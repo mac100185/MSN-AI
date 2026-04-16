@@ -89,6 +89,7 @@ class MSNAI {
       responseFormat: "", // Formato de respuesta: "" (texto) o "json"
       minP: 0, // Minimum probability threshold (0 = deshabilitado)
       stopSequences: "", // Stop sequences separadas por comas
+      showMetrics: true, // Mostrar estadísticas de generación
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
     };
@@ -3279,7 +3280,12 @@ class MSNAI {
       timestamp: new Date().toISOString(),
     };
     chat.messages.push(userMessage);
-    chat.title = this.generateChatTitle(chat);
+
+    // Renombrar título solo si no fue establecido manualmente
+    if (!chat.titleManuallySet) {
+      chat.title = this.generateChatTitle(chat);
+    }
+
     this.renderMessages(chat);
     this.playSound("message-out");
 
@@ -3514,6 +3520,7 @@ class MSNAI {
         responseFormat: "",
         minP: 0,
         stopSequences: "",
+        showMetrics: true,
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       const currentHost = window.location.hostname;
@@ -3853,6 +3860,7 @@ class MSNAI {
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
         let thinkingPrepended = false; // Flag para saber si ya se preprendió el thinking
+        let accumulatedThinking = ""; // Acumular thinking del modelo para display
 
         while (true) {
           const readStart = performance.now();
@@ -3900,8 +3908,8 @@ class MSNAI {
               // El campo 'thinking' contiene el proceso de razonamiento interno
               if (json.message?.thinking) {
                 // Acumular contenido del thinking para possible display
-                this.accumulatedThinking =
-                  (this.accumulatedThinking || "") + json.message.thinking;
+                accumulatedThinking =
+                  (accumulatedThinking || "") + json.message.thinking;
               }
 
               if (json.message?.content || json.response) {
@@ -3916,8 +3924,8 @@ class MSNAI {
                   const tokenStart = performance.now();
                   // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al contenido
                   let contentToSend = tokenBatch;
-                  if (this.accumulatedThinking && !thinkingPrepended) {
-                    const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                  if (accumulatedThinking && !thinkingPrepended) {
+                    const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
                     contentToSend = thinkingSection + tokenBatch;
                     thinkingPrepended = true;
                     console.log(
@@ -3964,6 +3972,26 @@ class MSNAI {
                   }
                 }
 
+                // Mostrar métricas si está habilitado
+                if (this.settings.showMetrics && json.done_reason !== "error") {
+                  const stats = {
+                    totalTime: (json.total_duration || 0) / 1e9,
+                    promptTokens: json.prompt_eval_count || 0,
+                    evalTokens: json.eval_count || 0,
+                    evalTime: (json.eval_duration || 0) / 1e9,
+                    speed:
+                      json.eval_count && json.eval_duration
+                        ? (
+                            json.eval_count /
+                            (json.eval_duration / 1e9)
+                          ).toFixed(1)
+                        : 0,
+                  };
+                  const metricsHtml = `\n\n📊 Estadísticas de generación: Tiempo total: ${stats.totalTime.toFixed(2)}s, Tokens de entrada: ${stats.promptTokens}, Tokens de salida: ${stats.evalTokens}, Tiempo de evaluación: ${stats.evalTime.toFixed(2)}s, Velocidad: ${stats.speed} tokens/segundo`;
+                  fullResponse += metricsHtml;
+                  onToken(metricsHtml);
+                }
+
                 // Enviar tokens restantes antes de terminar
                 if (tokenBatch) {
                   console.log(
@@ -3975,8 +4003,8 @@ class MSNAI {
                 }
 
                 // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al final
-                if (this.accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                if (accumulatedThinking && !thinkingPrepended) {
+                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
                   fullResponse += thinkingSection;
                   onToken(thinkingSection);
                   thinkingPrepended = true;
@@ -4002,8 +4030,8 @@ class MSNAI {
                 }
 
                 // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al error
-                if (this.accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                if (accumulatedThinking && !thinkingPrepended) {
+                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
                   fullResponse += thinkingSection;
                   onToken(thinkingSection);
                   thinkingPrepended = true;
@@ -5708,6 +5736,12 @@ class MSNAI {
       stopEl.value = this.settings.stopSequences || "";
     }
 
+    // Actualizar show metrics (mostrar estadísticas)
+    const showMetricsEl = document.getElementById("show-metrics-select");
+    if (showMetricsEl) {
+      showMetricsEl.value = this.settings.showMetrics ? "true" : "false";
+    }
+
     // Cargar system prompt para salas de chat grupales
     if (groupChatSystemPromptEl) {
       // Cargar la traducción actual del system prompt
@@ -7098,6 +7132,15 @@ class MSNAI {
         console.log(`⚙️ [Settings] Stop sequences actualizadas: ${stopValue}`);
       }
 
+      // Guardar show metrics (mostrar estadísticas)
+      const showMetricsValue = document.getElementById(
+        "show-metrics-select",
+      ).value;
+      this.settings.showMetrics = showMetricsValue === "true";
+      console.log(
+        `⚙️ [Settings] Show metrics actualizado a ${this.settings.showMetrics}`,
+      );
+
       // Guardar system prompt para salas de chat grupales
       const groupChatSystemPromptEl = document.getElementById(
         "group-chat-system-prompt",
@@ -7797,6 +7840,7 @@ class MSNAI {
     }
 
     chat.title = trimmedTitle;
+    chat.titleManuallySet = true; // Marcar que el título fue establecido manualmente
     this.saveChats();
     this.renderChatList();
 
