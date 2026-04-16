@@ -5556,6 +5556,8 @@ class MSNAI {
     const rateLimitSliderEl = document.getElementById("rate-limit-slider");
     const rateLimitValueEl = document.getElementById("rate-limit-value");
     const maxTokensEl = document.getElementById("max-tokens-input");
+    const numCtxEl = document.getElementById("num-ctx-input");
+    const apiKeyEl = document.getElementById("ollama-api-key");
     const groupChatSystemPromptEl = document.getElementById(
       "group-chat-system-prompt",
     );
@@ -5576,6 +5578,16 @@ class MSNAI {
     // Actualizar max tokens
     if (maxTokensEl) {
       maxTokensEl.value = this.settings.maxTokens || 4000;
+    }
+
+    // Actualizar num_ctx (tamaño del contexto)
+    if (numCtxEl) {
+      numCtxEl.value = this.settings.numCtx || 4096;
+    }
+
+    // Actualizar API key para modelos cloud
+    if (apiKeyEl) {
+      apiKeyEl.value = this.settings.ollamaApiKey || "";
     }
 
     // Cargar system prompt para salas de chat grupales
@@ -6912,6 +6924,26 @@ class MSNAI {
       if (maxTokensValue >= 512 && maxTokensValue <= 8192) {
         this.settings.maxTokens = maxTokensValue;
         console.log(`⚙️ [Settings] Max tokens actualizado a ${maxTokensValue}`);
+      }
+
+      // Guardar num_ctx (tamaño del contexto)
+      const numCtxValue = parseInt(
+        document.getElementById("num-ctx-input").value,
+      );
+      if (numCtxValue >= 512 && numCtxValue <= 32768) {
+        this.settings.numCtx = numCtxValue;
+        console.log(`⚙️ [Settings] num_ctx actualizado a ${numCtxValue}`);
+      }
+
+      // Guardar API key para modelos cloud
+      const apiKeyValue = document
+        .getElementById("ollama-api-key")
+        .value.trim();
+      if (apiKeyValue) {
+        this.settings.ollamaApiKey = apiKeyValue;
+        // Also save to localStorage for getOllamaHeaders to use
+        localStorage.setItem("ollama_api_key", apiKeyValue);
+        console.log(`⚙️ [Settings] API Key configurada`);
       }
 
       // Guardar system prompt para salas de chat grupales
