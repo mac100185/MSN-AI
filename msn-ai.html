@@ -394,6 +394,56 @@
                         </p>
                     </div>
 
+                    <!-- MIN P (MINIMUM PROBABILITY THRESHOLD) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.min_p">min_p (threshold)</span>:
+                        </label>
+                        <input
+                            type="number"
+                            id="min-p-input"
+                            min="0"
+                            max="1"
+                            step="0.05"
+                            value="0"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.min_p_description">Umbral mínimo de probabilidad para selección de tokens. Valor más alto = más restrictivo. Usar 0 para desactivar.</span>
+                        </p>
+                    </div>
+
+                    <!-- STOP SEQUENCES (CUSTOM STOP SEQUENCES) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.stop_sequences">Stop sequences</span>:
+                        </label>
+                        <input
+                            type="text"
+                            id="stop-input"
+                            value=""
+                            placeholder="secuencia1, secuencia2"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.stop_sequences_description">Secuencias personalizadas para detener la generación. Separar con comas para múltiples secuencias.</span>
+                        </p>
+                    </div>
+
+                    <!-- SHOW METRICS (MOSTRAR MÉTRICAS) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.show_metrics">Mostrar métricas</span>:
+                        </label>
+                        <select
+                            id="show-metrics-select"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                            <option value="true">Sí</option>
+                            <option value="false">No</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.show_metrics_description">Muestra estadísticas de generación al final de cada respuesta (tokens, tiempo, velocidad).</span>
+                        </p>
+                    </div>
+
                     <!-- SYSTEM PROMPT PARA SALAS DE CHAT GRUPALES -->
                     <div style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 4px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">

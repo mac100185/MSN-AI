@@ -87,6 +87,8 @@ class MSNAI {
       numCtx: 4096, // Tamaño del contexto (tokens de entrada que el modelo procesa)
       seed: 0, // Semilla para reproducibilidad (0 = aleatorio)
       responseFormat: "", // Formato de respuesta: "" (texto) o "json"
+      minP: 0, // Minimum probability threshold (0 = deshabilitado)
+      stopSequences: "", // Stop sequences separadas por comas
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
     };
@@ -3407,10 +3409,43 @@ class MSNAI {
         } else {
           aiMessage.content = error.message;
         }
+
+        // Si el error indica que el modelo no soporta imágenes, limpiar la imagen adjunta
+        if (
+          error.removeImageOnError &&
+          chat.attachments &&
+          chat.attachments.length > 0
+        ) {
+          // Encontrar y eliminar el último attachment de imagen
+          for (let i = chat.attachments.length - 1; i >= 0; i--) {
+            if (
+              chat.attachments[i].type &&
+              chat.attachments[i].type.startsWith("image/")
+            ) {
+              const attachment = chat.attachments[i];
+              // Eliminar de IndexedDB
+              this.deleteAttachment(attachment.id).catch((err) =>
+                console.warn("Error deleting attachment:", err),
+              );
+              // Eliminar del array
+              chat.attachments.splice(i, 1);
+              this.saveChats();
+              break;
+            }
+          }
+        }
       }
 
       // Limpiar recursos de streaming
       this.cleanupStreamResources(chat.id);
+
+      // Si el mensaje AI está vacío (error occurred before first token), eliminarlo
+      if (
+        !aiMessage.content &&
+        chat.messages[chat.messages.length - 1] === aiMessage
+      ) {
+        chat.messages.pop();
+      }
 
       if (this.currentChatId === chat.id) {
         this.renderMessages(chat);
@@ -3477,6 +3512,8 @@ class MSNAI {
         numCtx: 4096,
         seed: 0,
         responseFormat: "",
+        minP: 0,
+        stopSequences: "",
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       const currentHost = window.location.hostname;
@@ -3683,9 +3720,18 @@ class MSNAI {
           num_predict: parseInt(this.settings.maxTokens) || 4000,
           num_ctx: parseInt(this.settings.numCtx) || 4096,
           seed: parseInt(this.settings.seed) || 0,
+          min_p: parseFloat(this.settings.minP) || 0,
         },
         keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
       };
+
+      // Agregar stop sequences si están configuradas
+      if (this.settings.stopSequences && this.settings.stopSequences.trim()) {
+        requestBody.stop = this.settings.stopSequences
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+      }
 
       // Agregar format (structured outputs) si está configurado
       if (this.settings.responseFormat) {
@@ -3762,6 +3808,7 @@ class MSNAI {
               }
               const error = new Error(errorMsg);
               error.translationKey = "errors.model_no_image_support";
+              error.removeImageOnError = true; // Indicar que se debe limpiar la imagen adjunta
               throw error;
             }
           } catch (e) {
@@ -3778,6 +3825,7 @@ class MSNAI {
             }
             const error = new Error(errorMsg);
             error.translationKey = "errors.model_no_image_support";
+            error.removeImageOnError = true; // Indicar que se debe limpiar la imagen adjunta
             throw error;
           }
         }
@@ -3804,6 +3852,7 @@ class MSNAI {
         let batchCount = 0;
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
+        let thinkingPrepended = false; // Flag para saber si ya se preprendió el thinking
 
         while (true) {
           const readStart = performance.now();
@@ -3865,8 +3914,19 @@ class MSNAI {
                 // Solo llamar onToken cada BATCH_SIZE tokens para reducir actualizaciones
                 if (batchCount >= BATCH_SIZE) {
                   const tokenStart = performance.now();
-                  fullResponse += tokenBatch; // Asegurar que el contenido no se pierda en caso de AbortError
-                  onToken(tokenBatch);
+                  // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al contenido
+                  let contentToSend = tokenBatch;
+                  if (this.accumulatedThinking && !thinkingPrepended) {
+                    const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                    contentToSend = thinkingSection + tokenBatch;
+                    thinkingPrepended = true;
+                    console.log(
+                      `🔵 [Stream] Pensamiento preprendido (${thinkingSection.length} caracteres)`,
+                    );
+                  }
+
+                  fullResponse += contentToSend; // Asegurar que el contenido no se pierda en caso de AbortError
+                  onToken(contentToSend);
                   const tokenTime = performance.now() - tokenStart;
                   totalTokensSent++;
 
@@ -3913,6 +3973,18 @@ class MSNAI {
                   onToken(tokenBatch);
                   tokenBatch = "";
                 }
+
+                // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al final
+                if (this.accumulatedThinking && !thinkingPrepended) {
+                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                  fullResponse += thinkingSection;
+                  onToken(thinkingSection);
+                  thinkingPrepended = true;
+                  console.log(
+                    `🔵 [Stream] Thinking preprendido al final (${thinkingSection.length} caracteres)`,
+                  );
+                }
+
                 break;
               }
             } catch (e) {
@@ -3928,6 +4000,18 @@ class MSNAI {
                   onToken(tokenBatch);
                   tokenBatch = "";
                 }
+
+                // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al error
+                if (this.accumulatedThinking && !thinkingPrepended) {
+                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${this.accumulatedThinking}\n\n</details>\n\n`;
+                  fullResponse += thinkingSection;
+                  onToken(thinkingSection);
+                  thinkingPrepended = true;
+                  console.log(
+                    `🔵 [Stream] Thinking preprendido antes de error (${thinkingSection.length} caracteres)`,
+                  );
+                }
+
                 throw e;
               }
               console.warn("⚠️ [Stream] Línea no JSON:", line);
@@ -5612,6 +5696,18 @@ class MSNAI {
       responseFormatEl.value = this.settings.responseFormat || "";
     }
 
+    // Actualizar min_p (minimum probability threshold)
+    const minPEl = document.getElementById("min-p-input");
+    if (minPEl) {
+      minPEl.value = this.settings.minP || 0;
+    }
+
+    // Actualizar stop sequences (secuencias de parada)
+    const stopEl = document.getElementById("stop-input");
+    if (stopEl) {
+      stopEl.value = this.settings.stopSequences || "";
+    }
+
     // Cargar system prompt para salas de chat grupales
     if (groupChatSystemPromptEl) {
       // Cargar la traducción actual del system prompt
@@ -6984,6 +7080,22 @@ class MSNAI {
         console.log(
           `⚙️ [Settings] Response format actualizado a ${responseFormatValue}`,
         );
+      }
+
+      // Guardar min_p (minimum probability threshold)
+      const minPValue = parseFloat(
+        document.getElementById("min-p-input").value,
+      );
+      if (minPValue >= 0 && minPValue <= 1) {
+        this.settings.minP = minPValue;
+        console.log(`⚙️ [Settings] min_p actualizado a ${minPValue}`);
+      }
+
+      // Guardar stop sequences (secuencias de parada)
+      const stopValue = document.getElementById("stop-input").value.trim();
+      this.settings.stopSequences = stopValue;
+      if (stopValue) {
+        console.log(`⚙️ [Settings] Stop sequences actualizadas: ${stopValue}`);
       }
 
       // Guardar system prompt para salas de chat grupales
@@ -9697,9 +9809,18 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       num_predict: parseInt(this.settings.maxTokens) || 4000,
       num_ctx: parseInt(this.settings.numCtx) || 4096,
       seed: parseInt(this.settings.seed) || 0,
+      min_p: parseFloat(this.settings.minP) || 0,
     },
     keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
   };
+
+  // Agregar stop sequences si están configuradas
+  if (this.settings.stopSequences && this.settings.stopSequences.trim()) {
+    payload.stop = this.settings.stopSequences
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+  }
 
   // Agregar format (structured outputs) si está configurado
   if (this.settings.responseFormat) {
