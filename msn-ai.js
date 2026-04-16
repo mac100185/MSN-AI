@@ -84,6 +84,7 @@ class MSNAI {
       topK: 40,
       topP: 0.9,
       maxTokens: 4000, // Aumentado a 4000 para respuestas más completas
+      numCtx: 4096, // Tamaño del contexto (tokens de entrada que el modelo procesa)
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
     };
@@ -455,6 +456,33 @@ class MSNAI {
       "'": "&#039;",
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
+  }
+
+  /**
+   * Obtiene los headers para las solicitudes a Ollama
+   * Incluye API Key para modelos cloud si es necesario
+   * @returns {Object} Headers para fetch
+   */
+  getOllamaHeaders() {
+    const headers = {
+      "Content-Type": "application/json",
+    };
+
+    // Verificar si es servidor cloud (ollama.com)
+    const serverUrl = this.settings.ollamaServer || "";
+    if (
+      serverUrl.includes("ollama.com") ||
+      serverUrl.includes(" Ollama cloud")
+    ) {
+      // Buscar API key en localStorage o settings
+      const apiKey =
+        localStorage.getItem("ollama_api_key") || this.settings.ollamaApiKey;
+      if (apiKey) {
+        headers["Authorization"] = `Bearer ${apiKey}`;
+      }
+    }
+
+    return headers;
   }
 
   // =================== SISTEMA DE TRADUCCIÓN ===================
@@ -1694,8 +1722,9 @@ class MSNAI {
     const input = document.getElementById("message-input");
 
     // Crear nueva instancia de reconocimiento
-    this.voiceRecognition = new (window.SpeechRecognition ||
-      window.webkitSpeechRecognition)();
+    this.voiceRecognition = new (
+      window.SpeechRecognition || window.webkitSpeechRecognition
+    )();
 
     // Configurar reconocimiento
     this.voiceRecognition.lang =
@@ -3443,6 +3472,7 @@ class MSNAI {
         topK: 40,
         topP: 0.9,
         maxTokens: 4000,
+        numCtx: 4096,
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       const currentHost = window.location.hostname;
@@ -3647,6 +3677,7 @@ class MSNAI {
           top_k: parseInt(this.settings.topK) || 40,
           top_p: parseFloat(this.settings.topP) || 0.9,
           num_predict: parseInt(this.settings.maxTokens) || 4000,
+          num_ctx: parseInt(this.settings.numCtx) || 4096,
         },
         keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
       };
@@ -3665,7 +3696,7 @@ class MSNAI {
         async () => {
           return await fetch(`${this.settings.ollamaServer}/api/generate`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.getOllamaHeaders(),
             body: JSON.stringify(requestBody),
             signal: this.abortControllers[chatId].signal,
           });
@@ -3806,9 +3837,18 @@ class MSNAI {
                 throw new Error(json.error);
               }
 
-              if (json.response) {
-                fullResponse += json.response;
-                tokenBatch += json.response;
+              // Soporte para thinking models (deepseek-r1, qwen3, gpt-oss, etc.)
+              // El campo 'thinking' contiene el proceso de razonamiento interno
+              if (json.message?.thinking) {
+                // Acumular contenido del thinking para possible display
+                this.accumulatedThinking =
+                  (this.accumulatedThinking || "") + json.message.thinking;
+              }
+
+              if (json.message?.content || json.response) {
+                const tokenContent = json.message?.content || json.response;
+                fullResponse += tokenContent;
+                tokenBatch += tokenContent;
                 batchCount++;
                 tokenCount++;
 
@@ -3840,6 +3880,20 @@ class MSNAI {
                 }
               }
               if (json.done) {
+                // Verificar done_reason para detectar truncamiento
+                if (json.done_reason) {
+                  console.log(`🔵 [Stream] done_reason: ${json.done_reason}`);
+                  // done_reason puede ser: "stop", "max_tokens", "length", "eos"
+                  if (
+                    json.done_reason !== "stop" &&
+                    json.done_reason !== "eos"
+                  ) {
+                    console.warn(
+                      `⚠️ [Stream] Generación terminée por: ${json.done_reason}`,
+                    );
+                  }
+                }
+
                 // Enviar tokens restantes antes de terminar
                 if (tokenBatch) {
                   console.log(
@@ -3887,8 +3941,14 @@ class MSNAI {
           }
         }
       } finally {
-        reader.releaseLock();
-        console.log(`🔵 [Stream] Reader liberado para chat ${chatId}`);
+        // IMPORTANTE: Siempre liberar el reader en el finally block
+        // para asegurar que los recursos se limpien incluso en caso de error
+        try {
+          reader.releaseLock();
+          console.log(`🔵 [Stream] Reader liberado para chat ${chatId}`);
+        } catch (e) {
+          console.warn(`⚠️ [Stream] Error al liberar reader:`, e.message);
+        }
       }
 
       return fullResponse;
@@ -7330,7 +7390,9 @@ class MSNAI {
       // Usar el rate limiter para actualizar modelos
       const response = await this.rateLimiter.makeRequest(
         async () => {
-          return await fetch(`${this.settings.ollamaServer}/api/tags`);
+          return await fetch(`${this.settings.ollamaServer}/api/tags`, {
+            headers: this.getOllamaHeaders(),
+          });
         },
         { priority: "low", skipQueue: false },
       );
@@ -9561,6 +9623,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       top_k: parseInt(this.settings.topK) || 40,
       top_p: parseFloat(this.settings.topP) || 0.9,
       num_predict: parseInt(this.settings.maxTokens) || 4000,
+      num_ctx: parseInt(this.settings.numCtx) || 4096,
     },
     keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
   };
@@ -9605,9 +9668,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     async () => {
       return await fetch(`${this.settings.ollamaServer}/api/chat`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: this.getOllamaHeaders(),
         body: JSON.stringify(payload),
         signal: abortController.signal,
       });
