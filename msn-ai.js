@@ -85,6 +85,8 @@ class MSNAI {
       topP: 0.9,
       maxTokens: 4000, // Aumentado a 4000 para respuestas más completas
       numCtx: 4096, // Tamaño del contexto (tokens de entrada que el modelo procesa)
+      seed: 0, // Semilla para reproducibilidad (0 = aleatorio)
+      responseFormat: "", // Formato de respuesta: "" (texto) o "json"
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
     };
@@ -3473,6 +3475,8 @@ class MSNAI {
         topP: 0.9,
         maxTokens: 4000,
         numCtx: 4096,
+        seed: 0,
+        responseFormat: "",
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       const currentHost = window.location.hostname;
@@ -3678,9 +3682,15 @@ class MSNAI {
           top_p: parseFloat(this.settings.topP) || 0.9,
           num_predict: parseInt(this.settings.maxTokens) || 4000,
           num_ctx: parseInt(this.settings.numCtx) || 4096,
+          seed: parseInt(this.settings.seed) || 0,
         },
         keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
       };
+
+      // Agregar format (structured outputs) si está configurado
+      if (this.settings.responseFormat) {
+        requestBody.format = this.settings.responseFormat;
+      }
 
       // Si hay contexto de imagen o imágenes de attachments, agregarlas
       // Ollama requiere que las imágenes estén en el array 'images' como base64 puro (sin prefijo data:image)
@@ -5590,6 +5600,18 @@ class MSNAI {
       apiKeyEl.value = this.settings.ollamaApiKey || "";
     }
 
+    // Actualizar seed (semilla para reproducibilidad)
+    const seedEl = document.getElementById("seed-input");
+    if (seedEl) {
+      seedEl.value = this.settings.seed || 0;
+    }
+
+    // Actualizar response format (structured outputs)
+    const responseFormatEl = document.getElementById("response-format-select");
+    if (responseFormatEl) {
+      responseFormatEl.value = this.settings.responseFormat || "";
+    }
+
     // Cargar system prompt para salas de chat grupales
     if (groupChatSystemPromptEl) {
       // Cargar la traducción actual del system prompt
@@ -6944,6 +6966,24 @@ class MSNAI {
         // Also save to localStorage for getOllamaHeaders to use
         localStorage.setItem("ollama_api_key", apiKeyValue);
         console.log(`⚙️ [Settings] API Key configurada`);
+      }
+
+      // Guardar seed (semilla para reproducibilidad)
+      const seedValue = parseInt(document.getElementById("seed-input").value);
+      if (seedValue >= 0 && seedValue <= 2147483647) {
+        this.settings.seed = seedValue;
+        console.log(`⚙️ [Settings] Seed actualizado a ${seedValue}`);
+      }
+
+      // Guardar response format (structured outputs)
+      const responseFormatValue = document.getElementById(
+        "response-format-select",
+      ).value;
+      this.settings.responseFormat = responseFormatValue;
+      if (responseFormatValue) {
+        console.log(
+          `⚙️ [Settings] Response format actualizado a ${responseFormatValue}`,
+        );
       }
 
       // Guardar system prompt para salas de chat grupales
@@ -9656,9 +9696,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       top_p: parseFloat(this.settings.topP) || 0.9,
       num_predict: parseInt(this.settings.maxTokens) || 4000,
       num_ctx: parseInt(this.settings.numCtx) || 4096,
+      seed: parseInt(this.settings.seed) || 0,
     },
     keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
   };
+
+  // Agregar format (structured outputs) si está configurado
+  if (this.settings.responseFormat) {
+    payload.format = this.settings.responseFormat;
+  }
 
   // Agregar imagen si existe (temporal o de attachments)
   if (imageContext && imageContext.base64Data) {

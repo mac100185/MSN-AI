@@ -360,6 +360,40 @@
                         </p>
                     </div>
 
+                    <!-- SEED (SEMILLA PARA REPRODUCIBILIDAD) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.seed">Seed (semilla)</span>:
+                        </label>
+                        <input
+                            type="number"
+                            id="seed-input"
+                            min="0"
+                            max="2147483647"
+                            step="1"
+                            value="0"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.seed_description">Semilla aleatoria para generar respuestas reproducibles. Usar 0 para aleatorio.</span>
+                        </p>
+                    </div>
+
+                    <!-- FORMAT (SALIDAS ESTRUCTURADAS) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.response_format">Formato de respuesta</span>:
+                        </label>
+                        <select
+                            id="response-format-select"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                            <option value="">Texto (normal)</option>
+                            <option value="json">JSON</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.response_format_description">Permite obtener respuestas en formato JSON estructurado.</span>
+                        </p>
+                    </div>
+
                     <!-- SYSTEM PROMPT PARA SALAS DE CHAT GRUPALES -->
                     <div style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 4px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
