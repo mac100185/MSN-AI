@@ -10,7 +10,7 @@ msn-ai-diagnostics-*.zip
 .env.*.local
 
 # Temporary files
-temp/
+tmp/
 *.tmp
 *.log
 

@@ -72,6 +72,126 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.0.4] - 2026-04-14
+
+### ✨ Añadido
+
+#### 🎛️ Parámetros Avanzados de Ollama
+- **num_ctx (Tamaño de Contexto)**
+  - Configuración de longitud de contexto del modelo
+  - Rango configurable: 512-32768 tokens
+  - Valor por defecto: 4096 tokens
+  - Interfaz de usuario con input numérico
+  - Traducciones en 22 idiomas
+
+- **seed (Semilla para Reproducibilidad)**
+  - Control de reproducibilidad de salidas
+  - Rango: 0-2147483647
+  - Valor 0 = aleatorio
+  - Útil para depuración y pruebas
+
+- **min_p (Umbral de Probabilidad Mínima)**
+  - Filtrado de tokens según probabilidad acumulada
+  - Rango: 0-1, paso 0.05
+  - Valor por defecto: 0.0
+  - Control de diversidad de respuestas
+
+- **stop Sequences (Secuencias de Parada Personalizadas)**
+  - Input de texto para secuencias personalizadas
+  - Soporte para múltiples secuencias separadas por comas
+  - Útil para controlar salidas del modelo
+
+- **responseFormat (Salida JSON Estructurada)**
+  - Selector dropdown para formato de respuesta
+  - Opciones: "Texto (normal)" y "JSON"
+  - Habilita salidas estructuradas para integración
+
+#### 🔐 Autenticación para Modelos Cloud
+- **Soporte completo de API Key para Ollama Cloud**
+  - Input seguro para API Key en configuración
+  - Headers de autorización con Bearer token
+  - Mensajes de error 401 mejorados con instrucciones
+  - Enlace a https://ollama.com/settings/keys
+  - Funciona con modelos cloud: qwen3-vl, gpt-oss, etc.
+
+#### 🧠 Soporte para Modelos de Razonamiento
+- **Detección de thinking en streaming**
+  - Detección del campo "thinking" en respuestas de Ollama
+  - Acumulación de contenido de razonamiento
+  - Soporte para modelos: deepseek-r1, qwen3, gpt-oss
+  - Preparado para visualización futura
+
+### 📊 Métricas y Estadísticas
+
+#### 📈 Métricas de Uso Visibles
+- **Estadísticas de generación mostradas al usuario**
+  - Tiempo total de generación
+  - Tokens de entrada procesados
+  - Tokens de salida generados
+  - Tiempo de evaluación
+  - Velocidad en tokens/segundo
+  - Configurable (Sí/No) en panel de ajustes
+
+#### 🔍 Detección de Respuestas Truncadas
+- **Verificación de done_reason**
+  - Detección de truncamiento por: max_tokens, length, eos
+  - Warning cuando la respuesta no termina normalmente
+  - Logging para debugging
+  - Mejora en experiencia de usuario
+
+### 🔧 Mejorado
+
+#### 🚀 Manejo de Errores en Streaming
+- **Detección y manejo de errores durante streaming**
+  - Detección de json.error en chunks
+  - Propagación correcta de errores
+  - Limpieza de recursos con bloque finally
+  - Manejo de AbortError para respuestas parciales
+  - Mensajes de error amigables
+
+#### 💬thub Rate Limiter
+- **Sistema de rate limiting adaptativo**
+  - Ajuste dinámico de intervalos basado en errores 429
+  - Duplicación de intervalo en errores consecutivos
+  - Reducción gradual en éxito (85% del actual)
+  - Máximo intervalo: 20 segundos
+
+### 📊 Estadísticas Actualizadas
+
+#### Código Base
+- **12,759+ líneas totales** de código frontend
+  - HTML: 939 líneas (msn-ai.html)
+  - JavaScript: 10,054 líneas (msn-ai.js)
+  - CSS: 1,766 líneas (styles.css)
+  - 590+ funciones y métodos totales
+  - 90+ métodos principales en clase MSNAI
+
+#### Sistema de Configuración
+- **15+ nuevos parámetros** de configuración
+- **100% cobertura** de traducciones
+- **22 idiomas** soportados
+
+### 💡 Notas Técnicas v3.0.4
+
+#### Integración con Ollama API
+- **Endpoints utilizados:**
+  - `/api/generate` - Generación con streaming
+  - `/api/chat` - Chat sin streaming
+  - `/api/tags` - Listado de modelos
+- **Headers personalizados:**
+  - Authorization: Bearer {apiKey} para modelos cloud
+  - Content-Type: application/json
+- **Parámetros enviados en options:**
+  - num_ctx, seed, min_p, stop, format
+
+#### Modelos Compatibles
+- **Modelos estándar:** llama3, mistral, codellama, etc.
+- **Modelos de visión:** qwen2.5-vl, llava (con procesamiento de imágenes)
+- **Modelos de razonamiento:** deepseek-r1, qwen3, gpt-oss (con thinking)
+- **Modelos cloud:** qwen3-vl:235b-cloud, gpt-oss:120b-cloud (con API key)
+
+---
+
 ## [3.0.2] - 2025-01-14
 
 ### ✨ Añadido

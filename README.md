@@ -4,7 +4,7 @@
 
 > *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
-**Versión 3.0.3** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
+**Versión 3.0.4** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
   <img src="assets/screenshots/msn-ai-v3.0.4.png" alt="MSN-AI v3.0.4 - Interfaz principal" width="850"/>
@@ -64,6 +64,18 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **System Prompt para Salas Grupales** 🤖 - Instrucciones contextuales automáticas para cada modelo participante con variables dinámicas `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`.
 - **Detener respuesta** ⏹️ - Aborta generación en curso (funciona en chats individuales y salas de expertos).
 - **Notificación de estado a IA** - La IA sabe cuando cambias tu estado.
+- **Parámetros Avanzados de Ollama** 🎛️ - Configuración avanzada para controlar las respuestas:
+  - **num_ctx** - Tamaño de contexto (512-32768 tokens, por defecto 4096)
+  - **seed** - Semilla para reproducibilidad (0-2147483647)
+  - **min_p** - Umbral de probabilidad mínima (0-1)
+  - **stop sequences** - Secuencias de parada personalizadas
+  - **responseFormat** - Formato de salida (texto o JSON)
+- **Métricas de Generación** 📊 - Estadísticas visibles de cada respuesta:
+  - Tiempo total de generación
+  - Tokens de entrada/salida
+  - Velocidad en tokens/segundo
+- **Modelos de Razonamiento** 🧠 - Soporte para modelos con capacidad de reasoning (deepseek-r1, qwen3, gpt-oss)
+- **API Key para Modelos Cloud** 🔐 - Autenticación segura para modelos Ollama Cloud
 
 ### 💬 Gestión de Chats
 - **Persistencia automática** - localStorage del navegador.
@@ -991,7 +1003,8 @@ MSN-AI/
   - 97 imágenes (iconos, fondos, capturas)
 
 ### Funcionalidades
-- **582 funciones y métodos** en total (85+ métodos principales en clase MSNAI)
+- **590+ funciones y métodos** en total (90+ métodos principales en clase MSNAI)
+- **15+ nuevos parámetros** de configuración avanzados (num_ctx, seed, min_p, stop sequences, responseFormat, etc.)
 - **11 campos** en generador de prompts profesional
 - **4 estados** de presencia (Online, Away, Busy, Invisible)
 - **30 emoticones** integrados en 2 categorías (Naturales y Amor)
