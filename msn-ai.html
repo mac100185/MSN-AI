@@ -87,7 +87,7 @@
             </ul>
 
             <div id="chats-footer">
-                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.0.3 </span>
+                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.0.4 </span>
                 <div>
                     <span class="connection-status" id="connection-indicator"></span>
                     <span style="font-size: 7pt;" id="connection-text">Desconectado</span>
@@ -386,8 +386,8 @@
                         <select
                             id="response-format-select"
                             style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
-                            <option value="">Texto (normal)</option>
-                            <option value="json">JSON</option>
+                            <option value="" data-i18n="settings.response_format_text">Texto (normal)</option>
+                            <option value="json" data-i18n="settings.response_format_json">JSON</option>
                         </select>
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
                             <span data-i18n="settings.response_format_description">Permite obtener respuestas en formato JSON estructurado.</span>
@@ -421,6 +421,7 @@
                             type="text"
                             id="stop-input"
                             value=""
+                            data-i18n-placeholder="settings.stop_sequences_placeholder"
                             placeholder="secuencia1, secuencia2"
                             style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
@@ -436,8 +437,8 @@
                         <select
                             id="show-metrics-select"
                             style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
-                            <option value="true">Sí</option>
-                            <option value="false">No</option>
+                            <option value="true" data-i18n="settings.show_metrics_yes">Sí</option>
+                            <option value="false" data-i18n="settings.show_metrics_no">No</option>
                         </select>
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
                             <span data-i18n="settings.show_metrics_description">Muestra estadísticas de generación al final de cada respuesta (tokens, tiempo, velocidad).</span>

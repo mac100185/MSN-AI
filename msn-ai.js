@@ -1099,6 +1099,29 @@ class MSNAI {
       element.setAttribute("placeholder", translation);
     });
 
+    // Actualizar opciones de elementos select que tienen opciones con data-i18n
+    // Primero encontrar todos los selects afectados y guardar su valor seleccionado
+    const selectsToUpdate = new Set();
+    document.querySelectorAll("select option[data-i18n]").forEach((option) => {
+      selectsToUpdate.add(option.parentElement);
+    });
+
+    // Para cada select, guardar el valor seleccionado, actualizar opciones y restaurar
+    selectsToUpdate.forEach((select) => {
+      const selectedValue = select.value;
+
+      select.querySelectorAll("option[data-i18n]").forEach((option) => {
+        const key = option.getAttribute("data-i18n");
+        const translation = this.t(key);
+        if (translation && translation !== key) {
+          option.textContent = translation;
+        }
+      });
+
+      // Restaurar el valor seleccionado
+      select.value = selectedValue;
+    });
+
     // Actualizar elementos con data-i18n-template (requieren variables)
     document.querySelectorAll("[data-i18n-template]").forEach((element) => {
       const key = element.getAttribute("data-i18n-template");

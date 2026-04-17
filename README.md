@@ -7,7 +7,7 @@
 **Versión 3.0.3** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
-  <img src="assets/screenshots/msn-ai-v3.0.3.png" alt="MSN-AI v3.0.3 - Interfaz principal" width="850"/>
+  <img src="assets/screenshots/msn-ai-v3.0.4.png" alt="MSN-AI v3.0.4 - Interfaz principal" width="850"/>
 </p>
 
 ---
