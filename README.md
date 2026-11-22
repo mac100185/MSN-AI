@@ -1013,8 +1013,11 @@ MSN-AI/
 - **Sistema de detención** para respuestas individuales y grupales
 - **Rate Limiter inteligente** (clase OllamaRateLimiter) con:
   - Cola de prioridades (high, normal, low)
-  - Reintentos automáticos con backoff exponencial
-  - Control de solicitudes concurrentes
+  - **Carriles por destino**: cada proveedor cloud y el pool local son carriles independientes
+  - **Concurrencia real**: modelos cloud en paralelo (hasta 3), modelos locales secuenciales (RAM compartida)
+  - **Intervalo mínimo por carril**: consultar a un proveedor no bloquea a los demás
+  - Reintentos automáticos con backoff exponencial ante errores transitorios (429/5xx/red)
+  - Cancelación de peticiones en cola al abortar un chat (sin peticiones fantasma)
   - Prevención de sobrecarga (429 Too Many Requests)
 - **OCR para PDFs** escaneados con Tesseract.js
 - **Procesamiento de imágenes** multimodal con análisis visual por IA
