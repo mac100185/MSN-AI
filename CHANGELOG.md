@@ -83,6 +83,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🧠 El razonamiento aparecía de golpe y la respuesta salía cortada
+- **El razonamiento se publica EN VIVO**: antes solo se publicaba al terminar el stream (o cuando llegaba el primer token de respuesta). Como durante la fase de razonamiento **no llegan tokens de respuesta**, el contador no avanzaba y el bloque aparecía de golpe al final, sin que el usuario viera que el modelo estaba trabajando. Ahora se publica en cada fragmento de razonamiento (medido: **505 publicaciones** con el tamaño creciendo de 22 a 4102 caracteres).
+- **El presupuesto de generación no dejaba sitio a la respuesta**: el razonamiento y la respuesta comparten el mismo `num_predict`. Medido: `minimax-m3.1-flash:cloud` gastó **15750 caracteres** de razonamiento y la respuesta salió **cortada a mitad de frase**. Para los modelos que razonan se **duplica** el presupuesto, de modo que el razonamiento tiene su propio espacio y la respuesta llega completa.
+
+#### 🔄 El razonamiento se activaba y desactivaba entre rondas
+- El modo automático desactivaba el razonamiento en cuanto una vuelta tardaba más que el **presupuesto base** (180 s). Medido: `qwen3.5:4b` tardó 192 s en razonar, que cabe de sobra en el presupuesto **real** (720 s, el tiempo de espera ampliado), pero se comparaba contra los 180 s y se apagaba de un turno al siguiente.
+- Ahora se compara contra el presupuesto real y, si el razonamiento tardó 192 s, **se mantiene activado**.
+
+#### 📤 Exportar e imprimir no incluían el razonamiento
+- El razonamiento se guarda en un campo propio del mensaje, así que la exportación en texto y la impresión (que solo usaban `message.content`) lo perdían en silencio.
+- Ahora ambos incluyen el razonamiento, con un bloque `[Razonamiento]` en el TXT y un apartado distinguido en la impresión (con el contenido escapado, que antes se inyectaba sin escapar).
+
 #### ⏱️ El tiempo de espera se consumía esperando en la cola
 - La señal de tiempo de espera se creaba **antes** de encolar la petición en el limitador, así que la espera en la cola consumía el presupuesto del modelo.
 - **Medido** en una sala con 3 modelos: `qwen3.5:4b` tardaba 171 s y `llama3.2:latest` esperaba detrás; a este último solo le quedaban ~9 s de los 180 s y fallaba con `TimeoutError` **sin haber llegado a generar nada**.
@@ -146,15 +158,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **189 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 73 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
+- **198 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 82 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
 - **Medición del comportamiento real de los modelos locales** (con el prompt de sala, historial incluido):
   - `qwen3.5:4b` con `think:false` → 75 s, 802 caracteres de respuesta.
   - `qwen3.5:4b` con `think:true` y `num_predict=4000` → **703 s**, 7707 de razonamiento + 567 de respuesta.
   - `qwen3.5:4b` con `think:true` y `num_predict=1500` → 489 s, **0** de respuesta.
   - `llama3.2:latest` → 103–129 s, 1324–2054 caracteres.
   - La velocidad (3,2 tok/s) es independiente de `num_ctx` (4096, 8192 y 32768 dan lo mismo): el problema no es el contexto.
+- **Comprobación de que la app no trunca**: los longitudes del razonamiento registrados por la app coinciden exactamente con los del texto visible (por ejemplo 15750 y 4180 caracteres). Lo que se cortaba era la **respuesta**, por el presupuesto de tokens compartido, ya corregido.
 - **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
-  - El bloque de razonamiento **nace plegado** (`display:none`, sin atributo `open`), el razonamiento **no** aparece en el texto visible del mensaje y se despliega con un clic.
+  - El razonamiento **se publica en vivo** (505 publicaciones, 22 → 4102 caracteres) y el bloque **nace plegado** (`display:none`, sin atributo `open`), sin que el razonamiento aparezca en el texto visible del mensaje.
+  - La respuesta llega **completa** con el razonamiento presente (1042 caracteres).
+  - La exportación en texto y la impresión **incluyen el razonamiento** y la respuesta.
   - El payload enviado a `/api/chat` **no** lleva `think:false` para el local que razona: el razonamiento se conserva.
   - Con el servidor en CPU se detecta (`serverRunsOnCpu`), se avisa y el carril local baja a 1 en vuelo.
   - **Una sala con 2 modelos locales responde de los dos** (90 s en total) sin timeouts, con el segundo esperando en cola.
