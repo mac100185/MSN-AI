@@ -359,6 +359,23 @@ function Start-WebServer {
 
     Write-Host "Puerto disponible: $script:ServerPort" -ForegroundColor Yellow
 
+    # Detectar los datos del host donde corre Ollama (RAM real, nucleos,
+    # OLLAMA_MAX_LOADED_MODELS...). El navegador NO puede leerlos, asi que lo
+    # hace el lanzador, que esta en la misma maquina que el servidor de
+    # Ollama. El resultado se publica como host-info.json en la raiz
+    # servida, y la app lo descarga desde el mismo origen.
+    try {
+        $hostInfoScript = Join-Path (Split-Path $PSScriptRoot -Parent) "windows\host_info.ps1"
+        $hostInfoOut    = Join-Path (Split-Path $PSScriptRoot -Parent) "host-info.json"
+        if (Test-Path $hostInfoScript) {
+            Write-Host "Detectando datos del host para la app..." -ForegroundColor DarkGray
+            & powershell -ExecutionPolicy Bypass -File $hostInfoScript `
+                -OllamaUrl "http://localhost:11434" -Output $hostInfoOut | Out-Null
+        }
+    } catch {
+        Write-Host "No se pudieron detectar los datos del host (se usara la deteccion del navegador)" -ForegroundColor DarkGray
+    }
+
     $pythonCmd = $null
     if (Get-Command python -ErrorAction SilentlyContinue) {
         $pythonCmd = "python"

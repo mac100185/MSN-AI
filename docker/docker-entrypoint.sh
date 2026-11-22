@@ -155,6 +155,41 @@ start_web_server() {
     echo "✅ Archivo principal encontrado: msn-ai.html"
     echo "   Tamaño: $(stat -c%s msn-ai.html 2>/dev/null || echo 'unknown') bytes"
 
+    # Detectar los datos del host para la app (RAM, config de Ollama).
+    #
+    # En Docker, Ollama corre en OTRO contenedor (servicio "ollama"), asi que
+    # el presupuesto de memoria relevante es el limite de ese contenedor, no
+    # el del contenedor de la app (512M). El limite esta declarado en
+    # docker-compose.yml, que forma parte de la imagen, asi que se puede
+    # leer aqui y pasarselo al detector.
+    if [ -f "/app/host_info.sh" ]; then
+        OLLAMA_RAM_LIMIT=""
+        if [ -f "/app/docker/docker-compose.yml" ]; then
+            # Extrae el limite "memory:" del servicio ollama.
+            OLLAMA_RAM_LIMIT=$(awk '
+                /^  ollama:/ { in_ollama=1; next }
+                /^  [a-zA-Z]/ { in_ollama=0 }
+                in_ollama && /memory:/ {
+                    gsub(/[^0-9KMGkMgG]/, "", $0)
+                    print $0
+                    exit
+                }
+            ' /app/docker/docker-compose.yml 2>/dev/null)
+        fi
+        if [ -n "$OLLAMA_RAM_LIMIT" ]; then
+            # Convierte "4G" / "512M" / "1048576K" a bytes.
+            case "$OLLAMA_RAM_LIMIT" in
+                *G) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%G} * 1024 * 1024 * 1024 )) ;;
+                *M) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%M} * 1024 * 1024 )) ;;
+                *K) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%K} * 1024 )) ;;
+                *)  HOST_INFO_TOTAL_RAM=$OLLAMA_RAM_LIMIT ;;
+            esac
+            export HOST_INFO_TOTAL_RAM
+            echo "   ℹ️  Limite de memoria del contenedor de Ollama: $OLLAMA_RAM_LIMIT"
+        fi
+        bash /app/host_info.sh "http://${OLLAMA_HOST}" /app/host-info.json 2>/dev/null || true
+    fi
+
     # Try Python first
     if command -v python3 >/dev/null 2>&1; then
         echo "🐍 Usando Python 3 HTTP Server"

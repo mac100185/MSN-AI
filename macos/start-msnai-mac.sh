@@ -221,6 +221,15 @@ start_server() {
 
     echo "📡 Servidor web en puerto: $PORT"
 
+    # Detectar los datos del host donde corre Ollama (RAM real, nucleos,
+    # OLLAMA_MAX_LOADED_MODELS...). El navegador NO puede leerlos, asi que lo
+    # hace el lanzador, que esta en la misma maquina que el servidor de
+    # Ollama. El resultado se publica como host-info.json en la raiz
+    # servida, y la app lo descarga desde el mismo origen.
+    bash "$PROJECT_ROOT/host_info.sh" \
+        "http://localhost:11434" \
+        "$PROJECT_ROOT/host-info.json" 2>/dev/null || true
+
     # Intentar Python 3 primero, luego Python 2
     if command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."

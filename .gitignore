@@ -55,3 +55,6 @@ upload/*
 
 # Local configuration
 config.local.*
+
+# Datos del host detectados por el lanzador (se regeneran en cada arranque)
+host-info.json
