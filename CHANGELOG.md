@@ -91,6 +91,28 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 💥 Un `ReferenceError` tumbaba cualquier respuesta que tardara más de 1 s
+- El aviso de "Lectura lenta" usaba una variable `now` que **no existía en ese ámbito**: solo se rompía cuando una lectura tardaba más de 1 s, y entonces **caía la respuesta entera** con `now is not defined` (y el usuario veía "No se pudo obtener respuesta").
+- Por eso las pruebas end-to-end no lo cazaban: en ellas las lecturas tardaban menos de 1 s.
+- El aviso se ha movido a un método comprobable por separado (`shouldWarnSlowRead`), con su propia prueba de regresión.
+
+#### 🧠 Los errores del modelo contaminaban el historial de la conversación (E11)
+- Cuando un modelo fallaba, su mensaje de error ("⚠️ no se pudo obtener respuesta") se reenviaba al modelo **como si fuera su respuesta**. El modelo lo leía, lo comentaba y se desvíaba del tema: en un log real, el siguiente turno de `qwen3.5:4b` empieza con "el turno anterior del asistente mostró un mensaje de error" y de ahí en adelante comenta el error en lugar de responder.
+- Ahora **los mensajes de error se marcan** (`isError`) y **quedan fuera del historial** que ve el modelo, en los cuatro caminos: chat individual, cambio de estado, zumbido individual y zumbido en sala de expertos.
+
+#### 🔕 El zumbido en sala de expertos dejaba el turno EN BLANCO (E12)
+- El zumbido usaba el objeto `{content, thinking}` completo como contenido del mensaje. El renderizador recibía un objeto en vez de texto, devolvía cadena vacía y **el turno no se veía** (sin error visible: solo un `warning` en consola).
+- Ahora se extrae el texto y el razonamiento se conserva en su campo propio, como en el resto de la aplicación.
+
+#### 📉 El monitor confundía la congelación de la pestaña con un bloqueo del hilo (E13)
+- Informaba de "HILO PRINCIPAL BLOQUEADO por **140192 ms**" y "por **169333 ms**": en realidad la pestaña había estado congelada por el sistema (App Nap) y el hueco medido era el tiempo en segundo plano, no trabajo de la aplicación (el streaming continuaba con normalidad mientras tanto).
+- Ahora se contabiliza el tiempo que la pestaña estuvo oculta y **se resta** del hueco medido: solo se informa de bloqueos reales.
+- Además, un retraso de 150 ms–1 s (el jitter normal del renderizado de Markdown) se avisa como **aviso**, no como error.
+
+#### 🗑️ Los modelos retirados por el servidor volvían a aparecer tras recargar (E14)
+- El retiro por `HTTP 410` solo se guardaba en memoria: al recargar la página, el modelo retirado volvía a los selectores y a fallar en cada intento.
+- Ahora **se persiste** (`msnai-retired-models`) y el **chat individual** también retira el modelo cuando recibe un 410 (antes solo lo hacía la sala de expertos), con un mensaje propio que no habla de "eliminarse de la sala".
+
 #### 🖨️ La impresión mostraba el Markdown como texto plano y no respetaba el estado de los bloques
 - La impresión se rehacia a mano con `message.content` (texto plano) y con un bloque de razonamiento siempre visible.
 - Ahora **clona el DOM real** del área de mensajes: el Markdown va renderizado (encabezados, listas, código, tablas) y **cada bloque de razonamiento conserva el estado en el que está** (desplegado o plegado), tal como aparece en pantalla.

@@ -400,10 +400,61 @@ class MSNAI {
   startMainThreadMonitor() {
     console.log("🔍 [Monitor] Iniciando monitor de bloqueo del hilo principal");
 
+    // E13: cuando la pestaña pasa a segundo plano, el navegador recorta los
+    // temporizadores e incluso CONGELA la pestaña (macOS App Nap, Safari tab
+    // freezing). Al volver, el temporizador pendiente se dispara de golpe y
+    // el hueco medido es de segundos o incluso de minutos.
+    //
+    // Ese hueco NO es un bloqueo del hilo principal: el hilo estaba
+    // congelado por el SO, no ocupado por trabajo de la app. Medido en un
+    // log real: "BLOQUEADO por 140192ms" y "por 169333ms" mientras el
+    // streaming de la sala de expertos continuaba con normalidad.
+    //
+    // Para distinguirlo se contabiliza el tiempo que la pestaña estuvo
+    // oculta y se resta del hueco medido. El monitor solo informa de
+    // bloqueos REALES del hilo principal.
+    //
+    // `tabHiddenAt` marca el INICIO del periodo oculto actual (null si la
+    // pestaña es visible). Se mantiene hasta que llega el evento de
+    // "vuelta a visible", de modo que el temporizador que se dispara durante
+    // elrestore (antes de que se entregue ese evento) tambien sabe que el
+    // hueco no es un bloqueo real.
+    this.tabHiddenAt = null;
+    this.tabHiddenDuration = 0;
+    this.onVisibilityChange = () => {
+      if (typeof document === "undefined") return;
+      const ahora = Date.now();
+      if (document.visibilityState === "hidden") {
+        if (this.tabHiddenAt === null) this.tabHiddenAt = ahora;
+      } else {
+        if (this.tabHiddenAt !== null) {
+          this.tabHiddenDuration += ahora - this.tabHiddenAt;
+          this.tabHiddenAt = null;
+        }
+      }
+      // Al cambiar la visibilidad la linea base se reinicia: el tiempo en
+      // segundo plano no cuenta como bloqueo del hilo principal.
+      this.lastMainThreadCheck = ahora;
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener(
+        "visibilitychange",
+        this.onVisibilityChange,
+      );
+    }
+
     // Verificar cada 100ms si el hilo está respondiendo
     this.mainThreadBlockDetector = setInterval(() => {
       const now = Date.now();
       const elapsed = now - this.lastMainThreadCheck;
+
+      // E13: la pestaña está oculta (o su evento de "vuelta a visible"
+      // todavía no se ha entregado): el hueco mide el recorte de
+      // temporizadores del navegador, no trabajo de la app. No se informa.
+      if (this.tabHiddenAt !== null) {
+        this.lastMainThreadCheck = now;
+        return;
+      }
 
       // Si han pasado más de 150ms, el hilo estuvo bloqueado.
       //
@@ -414,22 +465,40 @@ class MSNAI {
       const pestanaVisible =
         typeof document === "undefined" || document.visibilityState !== "hidden";
 
-      if (elapsed > 150 && pestanaVisible) {
-        console.error(
-          `❌❌❌ [Monitor] HILO PRINCIPAL BLOQUEADO por ${elapsed}ms (esperado: ~100ms)`,
+      // E13: el hueco medido cubre parte del tiempo en que la pestaña estuvo
+      // congelada por el sistema. Se resta ese tiempo: lo que queda es el
+      // bloqueo real del hilo principal.
+      const tiempoOculto = this.tabHiddenDuration;
+      this.tabHiddenDuration = 0;
+      const bloqueoReal = elapsed - tiempoOculto;
+
+      if (bloqueoReal > 150 && pestanaVisible) {
+        // Solo un bloqueo real (no un recorte de temporizador) se informa
+        // como ERROR. Entre 150 ms y 1 s es jitter normal del renderizado de
+        // Markdown: se avisa, pero no se marca como fallo.
+        const esFalloReal = bloqueoReal > 1000;
+        const nivel = esFalloReal ? "error" : "warn";
+        const icono = esFalloReal ? "❌❌❌" : "⚠️";
+
+        console[nivel](
+          `${icono} [Monitor] ${
+            esFalloReal
+              ? `HILO PRINCIPAL BLOQUEADO por ${bloqueoReal}ms (esperado: ~100ms)`
+              : `Hilo principal con retraso de ${bloqueoReal}ms (renderizado, no es un fallo)`
+          }`,
         );
 
         // Verificar qué está activo
         if (this.respondingChats.size > 0) {
-          console.error(
-            `❌ [Monitor] Chats respondiendo activos:`,
+          console[nivel](
+            `${esFalloReal ? "❌" : "⚠️"} [Monitor] Chats respondiendo activos:`,
             Array.from(this.respondingChats),
           );
         }
 
         if (Object.keys(this.isProcessingStream).length > 0) {
-          console.error(
-            `❌ [Monitor] Streams en procesamiento:`,
+          console[nivel](
+            `${esFalloReal ? "❌" : "⚠️"} [Monitor] Streams en procesamiento:`,
             Object.keys(this.isProcessingStream),
           );
         }
@@ -558,8 +627,23 @@ class MSNAI {
    */
   renderMarkdownSafe(markdown, useCache = true) {
     if (typeof markdown !== "string") {
-      console.warn("renderMarkdownSafe recibió un valor no string:", markdown);
-      return "";
+      // E12: defensa en profundidad. Si alguien pasa { content, thinking }
+      // (el contrato de sendToAIWithoutStreaming) en lugar de un string, se
+      // extrae el texto en vez de devolver "" (que dejaba el mensaje en
+      // blanco sin avisar de nada visible en la interfaz).
+      if (
+        markdown &&
+        typeof markdown === "object" &&
+        typeof markdown.content === "string"
+      ) {
+        console.warn(
+          "renderMarkdownSafe recibió un objeto; se usa su campo 'content'.",
+        );
+        markdown = markdown.content;
+      } else {
+        console.warn("renderMarkdownSafe recibió un valor no string:", markdown);
+        return "";
+      }
     }
 
     if (typeof marked === "undefined" || typeof DOMPurify === "undefined") {
@@ -1517,6 +1601,9 @@ class MSNAI {
         aiMessage.content = this.t("messages.status_change_noticed_help", {
           status: statusName,
         });
+        // E11: este texto lo genera la app, no el modelo. Marcado como error
+        // para que no se reenvíe como si fuera una respuesta del asistente.
+        aiMessage.isError = true;
       }
 
       // Limpiar recursos de streaming
@@ -1690,7 +1777,7 @@ class MSNAI {
           );
 
           // Enviar con el sistema de rate limiting
-          const response = await this.sendToAIWithRetry(
+          const result = await this.sendToAIWithRetry(
             nudgeMessage,
             chat.id,
             model,
@@ -1699,6 +1786,16 @@ class MSNAI {
             3, // máximo 3 intentos
           );
 
+          // E12: sendToAIWithoutStreaming devuelve { content, thinking }, NO un
+          // string. Aquí se usaba el objeto entero como contenido del mensaje,
+          // así que renderMarkdownSafe recibía un objeto (y devolvía "") y el
+          // zumbido se veía VACÍO en la sala. Además el razonamiento se
+          // perdía por el camino.
+          const response =
+            typeof result === "string" ? result : result?.content || "";
+          const thinking =
+            typeof result === "object" ? result?.thinking || "" : "";
+
           // Agregar respuesta inmediatamente cuando llega
           const aiMessage = {
             type: "ai",
@@ -1706,6 +1803,10 @@ class MSNAI {
             model: model,
             timestamp: new Date().toISOString(),
           };
+          // El razonamiento va en su campo propio (E5), no dentro del texto.
+          if (thinking) {
+            aiMessage.thinking = thinking;
+          }
           chat.messages.push(aiMessage);
 
           // Agregar al DOM sin re-renderizar todo si es el chat actual
@@ -1766,6 +1867,8 @@ class MSNAI {
             content: errorContent,
             model: model,
             timestamp: new Date().toISOString(),
+            // E11: un error no es contenido de debate (ver buildExpertRoomHistory).
+            isError: true,
           };
           chat.messages.push(errorMsg);
 
@@ -1859,6 +1962,8 @@ class MSNAI {
       } else {
         // Mostrar mensaje de error apropiado
         aiMessage.content = error.message;
+        // E11: un error no es contenido del asistente (ver sendToAI).
+        aiMessage.isError = true;
       }
 
       // Limpiar recursos de streaming
@@ -3734,6 +3839,13 @@ class MSNAI {
           aiMessage.content = error.message;
         }
 
+        // E11: marcar como error para que NO entre en el historial que ve el
+        // modelo. Un error es un aviso de la app, no una respuesta del
+        // asistente: si entra, el modelo lo comenta en su siguiente turno
+        // ("el turno anterior mostró un mensaje de error...") en lugar de
+        // responder a lo que el usuario pregunto.
+        aiMessage.isError = true;
+
         // Si el error indica que el modelo no soporta imágenes, limpiar la imagen adjunta
         if (
           error.removeImageOnError &&
@@ -4000,11 +4112,18 @@ class MSNAI {
     // historial lo incluyera, el modelo recibiría la misma pregunta dos veces:
     // gastaba contexto de sobra y se confundía sobre cuál era el tema real
     // ("¿podrías aclarar qué tema estamos tratando?").
+    //
+    // E11: los mensajes de error se excluyen del historial. Un error es un
+    // aviso de la app, NO una respuesta del modelo. Si entra, el modelo lo
+    // lee como parte de la conversación y empieza a comentarlo ("el turno
+    // anterior mostró un mensaje de error..."), lo que además gasta contexto
+    // y confunde la conversación real.
     const historyWindow = chat.messages
       .slice(-12)
       // El marcador de posición vacío que se crea para el streaming no
       // aporta nada al contexto (y solo genera una línea "Asistente:" vacía).
-      .filter((msg) => !(msg.type === "ai" && !msg.content));
+      .filter((msg) => !(msg.type === "ai" && !msg.content))
+      .filter((msg) => !msg.isError);
     if (
       historyWindow.length > 0 &&
       historyWindow[historyWindow.length - 1].type === "user"
@@ -4269,7 +4388,6 @@ class MSNAI {
         let batchCount = 0;
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
-        let lastSlowReadWarn = 0;
 
         while (true) {
           const readStart = performance.now();
@@ -4282,8 +4400,12 @@ class MSNAI {
           // ~150 ms, y el aviso salia 1282 veces en una sola sesion. Eso es
           // ruido, no informacion: el umbral sube a 1 s y se avisa como
           // mucho una vez cada 10 s.
-          if (readTime > 1000 && now - lastSlowReadWarn > 10000) {
-            lastSlowReadWarn = now;
+          //
+          // La comprobacion vive en un metodo propio (shouldWarnSlowRead):
+          // dentro del bucle, una referencia a una variable mal definida
+          // solo se detecta cuando se cumple la condicion, y eso rompia
+          // cualquier respuesta cuya lectura tardara mas de 1 s.
+          if (this.shouldWarnSlowRead(readTime, performance.now())) {
             console.warn(
               `⚠️ [Stream] Lectura lenta: ${readTime.toFixed(2)}ms ` +
                 `(puede ser un modelo local ejecutandose en la CPU)`,
@@ -4546,6 +4668,13 @@ class MSNAI {
         throw error;
       }
 
+      // E14: HTTP 410 = el modelo fue retirado del servidor. No hay nada que
+      // reintentar: se retira de los selectores (y se persiste) para que el
+      // chat individual no vuelva a ofrecerlo.
+      if (error && error.isRetiredModel) {
+        this.retireModel(chat.model, null);
+      }
+
       // Crear mensaje de error amigable usando el mismo sistema que salas de expertos
       const errorMessage = error.message || "";
       let friendlyError = new Error();
@@ -4584,6 +4713,12 @@ class MSNAI {
         });
       } else if (errorMessage.includes("HTTP 404")) {
         friendlyError.message = this.t("expert_room.error_http_404", {
+          model: chat.model,
+        });
+      } else if (errorMessage.includes("HTTP 410")) {
+        // E14: mensaje propio del chat individual (el de la sala habla de
+        // "eliminada de la sala", que aqui no aplica).
+        friendlyError.message = this.t("expert_room.error_http_410_chat", {
           model: chat.model,
         });
       } else if (errorMessage.includes("HTTP 503")) {
@@ -8575,6 +8710,11 @@ class MSNAI {
 
     this.loadSettings();
 
+    // E14: recuperar los modelos que el servidor ya retiró (HTTP 410). Si no
+    // se recuperan aqui, vuelven a los selectores tras cada recarga y
+    // vuelven a fallar.
+    this.loadRetiredModels();
+
     // Migrar el system prompt de las salas de expertos si el usuario tenía
     // el de fábrica (se reconoce por hash exacto). Así el nuevo prompt de
     // debate se aplica sin depender de que el usuario abra los ajustes o
@@ -10668,6 +10808,32 @@ MSNAI.prototype.syncThinkingBlock = function (messageElement, message, label) {
 };
 
 /**
+ * Decide si hay que avisar de una lectura lenta del stream.
+ *
+ * Va aparte del bucle de streaming a proposito: dentro del bucle, una
+ * referencia a una variable mal definida solo se detecta cuando se cumple
+ * la condicion, y eso rompia cualquier respuesta cuya lectura tardara mas de
+ * 1 s ("now is not defined"). Aqui se puede probar de forma aislada.
+ *
+ * Regla: se avisa si la lectura tardo mas de 1 s y no se ha avisado en los
+ * ultimos 10 s.
+ *
+ * @param {number} readTimeMs - Duracion de la lectura
+ * @param {number} nowMs - Instante actual (ms)
+ * @returns {boolean} true si hay que avisar
+ */
+MSNAI.prototype.shouldWarnSlowRead = function (readTimeMs, nowMs) {
+  const LIMITE_MS = 1000;
+  const INTERVALO_MS = 10000;
+
+  if (!(readTimeMs > LIMITE_MS)) return false;
+  if (nowMs - (this.lastSlowReadWarn || 0) <= INTERVALO_MS) return false;
+
+  this.lastSlowReadWarn = nowMs;
+  return true;
+};
+
+/**
  * Publica el razonamiento del modelo durante el streaming.
  *
  * El razonamiento se guarda en un campo PROPIO del mensaje (message.thinking)
@@ -11121,7 +11287,13 @@ MSNAI.prototype.retireModel = function (model, chat) {
   if (!this.retiredModels) this.retiredModels = new Set();
   if (this.retiredModels.has(model)) return;
   this.retiredModels.add(model);
-  console.log(`🗑️ [ExpertRoom] Modelo retirado del servidor: ${model}`);
+  console.log(`🗑️ Modelo retirado del servidor: ${model}`);
+
+  // E14: el retiro se persiste. Antes solo vivia en memoria, asi que al
+  // recargar la pagina el modelo retirado volvia a aparecer en los selectores
+  // y a fallar con HTTP 410 en cada intento. El servidor no lo va a
+  // reponer, asi que el retiro es permanente.
+  this.saveRetiredModels();
 
   if (chat && Array.isArray(chat.models)) {
     const before = chat.models.length;
@@ -11146,6 +11318,43 @@ MSNAI.prototype.retireModel = function (model, chat) {
     `🗑️ ${model} fue retirado del servidor y ya no está disponible`,
     "warning",
   );
+};
+
+/**
+ * Guarda la lista de modelos retirados (E14).
+ *
+ * Un modelo retirado por el servidor (HTTP 410) no va a volver: persistirlo
+ * evita que aparezca de nuevo en los selectores despues de recargar.
+ */
+MSNAI.prototype.saveRetiredModels = function () {
+  try {
+    const lista = Array.from(this.retiredModels || []);
+    localStorage.setItem("msnai-retired-models", JSON.stringify(lista));
+  } catch (e) {
+    console.warn("⚠️ No se pudieron guardar los modelos retirados:", e);
+  }
+};
+
+/**
+ * Recupera la lista de modelos retirados (E14).
+ *
+ * @returns {Set<string>} Modelos que el servidor ya no sirve
+ */
+MSNAI.prototype.loadRetiredModels = function () {
+  this.retiredModels = new Set();
+  try {
+    const raw = localStorage.getItem("msnai-retired-models");
+    if (!raw) return this.retiredModels;
+    const lista = JSON.parse(raw);
+    if (Array.isArray(lista)) {
+      for (const m of lista) {
+        if (typeof m === "string" && m) this.retiredModels.add(m);
+      }
+    }
+  } catch (e) {
+    console.warn("⚠️ No se pudieron leer los modelos retirados:", e);
+  }
+  return this.retiredModels;
 };
 
 /**

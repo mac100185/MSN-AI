@@ -462,6 +462,7 @@
     "error_http_500": "⚠️ {model}: El servidor está experimentando problemas. Intenta con otro modelo o más tarde.",
     "error_http_404": "❌ {model}: Este modelo no está disponible actualmente.",
     "error_http_410": "🗑️ {model}: Este modelo fue retirado del servidor y ya no está disponible. Se ha eliminado de la sala.",
+    "error_http_410_chat": "🗑️ {model}: Este modelo fue retirado del servidor y ya no está disponible. Se ha eliminado de la lista de modelos.",
     "error_empty_response": "🤷 {model}: El modelo consumió todo su presupuesto razonando y no llegó a responder. Inténtalo de nuevo o usa otro modelo.",
     "error_http_503": "⚙️ {model}: El servicio está en mantenimiento. Intenta más tarde.",
     "error_network": "🌐 {model}: Error de conexión. Verifica tu conexión a internet.",

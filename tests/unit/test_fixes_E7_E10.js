@@ -158,6 +158,9 @@ const methods = [
   "decodeHtmlEntities",
   "noteReasoningDuration",
   "isReasoningTooSlow",
+  "shouldWarnSlowRead",
+  // E14: retireModel persiste la lista de modelos retirados.
+  "saveRetiredModels",
 ];
 
 // Constantes de la planificacion de RAM (vienen en el prototipo).
@@ -194,6 +197,16 @@ const hashString = new Function(
 )(MSNAI);
 
 // --- Aplicacion de prueba -------------------------------------------------
+// E14: retireModel persiste los modelos retirados en localStorage. En Node no
+// existe, asi que se simula con un almacen en memoria.
+const localStore = new Map();
+global.localStorage = {
+  getItem: (k) => (localStore.has(k) ? localStore.get(k) : null),
+  setItem: (k, v) => localStore.set(k, String(v)),
+  removeItem: (k) => localStore.delete(k),
+  clear: () => localStore.clear(),
+};
+
 function makeApp(overrides = {}) {
   const app = {
     settings: {
@@ -1213,12 +1226,35 @@ function room(models, messages) {
     // --- Fluidez: el aviso de lectura lenta no inunda la consola -----------
     check(
       "el aviso de lectura lenta se limita a una vez cada 10 s",
-      src.includes("lastSlowReadWarn") && src.includes("10000"),
+      src.includes("shouldWarnSlowRead") && src.includes("INTERVALO_MS = 10000"),
     );
     check(
       "y el umbral sube a 1 s (una lectura de 150 ms es normal en CPU)",
-      src.includes("readTime > 1000"),
+      src.includes("LIMITE_MS = 1000"),
     );
+    // Regresion: dentro del bucle de streaming se usaba una variable "now"
+    // que no existia en ese ambito. Solo fallaba cuando una lectura tardaba
+    // mas de 1 s, y en ese caso la respuesta entera se caia con
+    // "now is not defined". El aviso va ahora en un metodo comprobable.
+    {
+      const app = makeApp({ availableModels: [] });
+      check(
+        "una lectura rapida no avisa",
+        app.shouldWarnSlowRead(150, 100000) === false,
+      );
+      check(
+        "una lectura lenta avisa la primera vez",
+        app.shouldWarnSlowRead(1500, 100000) === true,
+      );
+      check(
+        "y no vuelve a avisar dentro del intervalo",
+        app.shouldWarnSlowRead(1500, 105000) === false,
+      );
+      check(
+        "vuelve a avisar pasado el intervalo",
+        app.shouldWarnSlowRead(1500, 111000) === true,
+      );
+    }
   }
 
   console.log("\n=== L: el razonamiento NO se reenvia al modelo ===\n");

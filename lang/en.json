@@ -462,6 +462,7 @@
     "error_http_500": "⚠️ {model}: The server is experiencing problems. Try another model or try again later.",
     "error_http_404": "❌ {model}: This model is not currently available.",
     "error_http_410": "🗑️ {model}: This model was retired by the server and is no longer available. It has been removed from the room.",
+    "error_http_410_chat": "🗑️ {model}: This model was retired by the server and is no longer available. It has been removed from the model list.",
     "error_empty_response": "🤷 {model}: The model used up its whole budget reasoning and never got to answer. Try again or use another model.",
     "error_http_503": "⚙️ {model}: The service is under maintenance. Please try again later.",
     "error_network": "🌐 {model}: Connection error. Please check your internet connection.",

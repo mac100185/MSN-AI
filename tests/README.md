@@ -41,6 +41,7 @@ tests/
     test_expert_room.js        integración: paralelismo, cancelación, aislamiento de fallos
     test_fixes_E1_E6.js        contexto adaptativo, prefijo de identidad, i18n, thinking
     test_fixes_E7_E10.js       debate, HTTP 410, presupuesto de RAM, razonamiento, exportación
+    test_fixes_E11_E14.js      historial sin errores, zumbido en blanco, monitor, retiro persistente
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -68,12 +69,13 @@ tests/
 | `test_rate_limiter.js` | Bugs A–F: carriles, cancelación, reintentos, concurrencia | 24 |
 | `test_expert_room.js` | Integración de la sala: paralelismo, aislamiento de fallos | 10 |
 | `test_fixes_E1_E6.js` | Contexto adaptativo, prefijo de identidad, i18n, bloque plegable | 43 |
-| `test_fixes_E7_E10.js` | Debate, 410, RAM real, razonamiento, exportación, impresion | 128 |
+| `test_fixes_E7_E10.js` | Debate, 410, RAM real, razonamiento, exportación, impresion | 132 |
+| `test_fixes_E11_E14.js` | Historial sin errores, zumbido en blanco, monitor, retiro persistente | 29 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, migración | ~30 |
 
-Total de comprobaciones automáticas: **más de 200**.
+Total de comprobaciones automáticas: **más de 230**.
 
 ---
 
