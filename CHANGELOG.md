@@ -83,6 +83,24 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🖨️ La impresión mostraba el Markdown como texto plano y no respetaba el estado de los bloques
+- La impresión se rehacia a mano con `message.content` (texto plano) y con un bloque de razonamiento siempre visible.
+- Ahora **clona el DOM real** del área de mensajes: el Markdown va renderizado (encabezados, listas, código, tablas) y **cada bloque de razonamiento conserva el estado en el que está** (desplegado o plegado), tal como aparece en pantalla.
+- Se acompañan las hojas de estilo de la aplicación, con unas pocas reglas de impresión encima (fondo blanco, sin partir un mensaje entre dos páginas, el bloque de razonamiento sin el alto máximo de 320 px).
+
+#### 📄 La exportación a .txt no delimitaba el bloque de razonamiento
+- Ahora el razonamiento va entre `[Razonamiento]` y `[/Razonamiento]`, de modo que se distingue dónde acaba el razonamiento y empieza la respuesta (y se ve si el texto está truncado).
+- La exportación incluye también el título y la fecha de cualquier chat, no solo de las salas de expertos.
+
+#### ⚠️ La consola se inundaba de avisos de "Lectura lenta"
+- Medido: **1282 avisos** en una sola sesión. Con un modelo local en CPU (3,2 tok/s) cada lectura tarda ~150 ms, así que el aviso salía en cada fragmento.
+- El umbral sube a 1 s y se avisa como mucho **una vez cada 10 s**.
+
+#### 🖼️ Renderizar durante el streaming estaba registrado como error
+- Al pulsar otro chat mientras uno responde, se registraba un `ERROR` con un volcado de pila de 8 líneas. En las salas de expertos además se **abortaba el render**, con lo que al volver a la sala se veía una vista anticuada o vacía.
+- Ahora se renderiza igualmente (no hay conflictos: el render reconstruye el área a partir de `chat.messages`, la misma fuente que usa el aviso incremental) y se avisa con una línea.
+- Además, al re-renderizar **se conserva el estado de los bloques de razonamiento** que el usuario tenía desplegados.
+
 #### 🧠 El razonamiento aparecía de golpe y la respuesta salía cortada
 - **El razonamiento se publica EN VIVO**: antes solo se publicaba al terminar el stream (o cuando llegaba el primer token de respuesta). Como durante la fase de razonamiento **no llegan tokens de respuesta**, el contador no avanzaba y el bloque aparecía de golpe al final, sin que el usuario viera que el modelo estaba trabajando. Ahora se publica en cada fragmento de razonamiento (medido: **505 publicaciones** con el tamaño creciendo de 22 a 4102 caracteres).
 - **El presupuesto de generación no dejaba sitio a la respuesta**: el razonamiento y la respuesta comparten el mismo `num_predict`. Medido: `minimax-m3.1-flash:cloud` gastó **15750 caracteres** de razonamiento y la respuesta salió **cortada a mitad de frase**. Para los modelos que razonan se **duplica** el presupuesto, de modo que el razonamiento tiene su propio espacio y la respuesta llega completa.
@@ -166,10 +184,13 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - `llama3.2:latest` → 103–129 s, 1324–2054 caracteres.
   - La velocidad (3,2 tok/s) es independiente de `num_ctx` (4096, 8192 y 32768 dan lo mismo): el problema no es el contexto.
 - **Comprobación de que la app no trunca**: los longitudes del razonamiento registrados por la app coinciden exactamente con los del texto visible (por ejemplo 15750 y 4180 caracteres). Lo que se cortaba era la **respuesta**, por el presupuesto de tokens compartido, ya corregido.
+### 🧪 Verificado
+- **208 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 92 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM, la migración de los chats antiguos y la exportación/impresión.
 - **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
-  - El razonamiento **se publica en vivo** (505 publicaciones, 22 → 4102 caracteres) y el bloque **nace plegado** (`display:none`, sin atributo `open`), sin que el razonamiento aparezca en el texto visible del mensaje.
-  - La respuesta llega **completa** con el razonamiento presente (1042 caracteres).
-  - La exportación en texto y la impresión **incluyen el razonamiento** y la respuesta.
+  - El razonamiento **se publica en vivo** (324 publicaciones, 14 → 2219 caracteres) y el bloque **nace plegado** (`display:none`, sin atributo `open`), sin que el razonamiento aparezca en el texto visible del mensaje.
+  - La respuesta llega **completa** con el razonamiento presente (957 caracteres).
+  - La exportación en texto incluye el razonamiento **con los dos límites** (`[Razonamiento]` … `[/Razonamiento]`) y la respuesta.
+  - La impresión **renderiza el Markdown** (encabezados y listas, no texto plano), incluye el bloque de razonamiento, aplica las hojas de estilo de la app y **conserva el atributo `open`** del bloque según esté desplegado o plegado.
   - El payload enviado a `/api/chat` **no** lleva `think:false` para el local que razona: el razonamiento se conserva.
   - Con el servidor en CPU se detecta (`serverRunsOnCpu`), se avisa y el carril local baja a 1 en vuelo.
   - **Una sala con 2 modelos locales responde de los dos** (90 s en total) sin timeouts, con el segundo esperando en cola.
