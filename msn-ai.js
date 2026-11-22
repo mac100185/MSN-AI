@@ -334,6 +334,9 @@ class MSNAI {
       // (host-info.json del lanzador o, en su defecto, el navegador).
       // Se rellena a mano cuando el servidor de Ollama es externo.
       serverRamGB: 0,
+      // Control del razonamiento del modelo: "auto" | "on" | "off".
+      // Ver getThinkOption().
+      modelThinking: "auto",
       // Tamaño del contexto (tokens de entrada que el modelo procesa).
       // 0 = AUTOMÁTICO: se usa el contexto real que declara el modelo
       // (context_length en /api/tags), acotado por minContextSize/maxContextSize.
@@ -367,9 +370,14 @@ class MSNAI {
     this.hostInfoLevel = "unknown";
     this.browserMemoryGB = 0;
 
-    // Cronometraje de la primera peticion a cada modelo: sirve para estimar
-    // el tiempo de carga en RAM con datos reales en vez de con una heuristica.
+    // Cronometraje de la primera peticion a cada modelo: sirve para estimar el
+    // tiempo de carga en RAM con datos reales en vez de con una heuristica.
     this.modelFirstCallMs = {};
+
+    // Tamano REAL en memoria de los modelos cargados (/api/ps). El tamano en
+    // disco no es la huella en RAM: la cache KV ocupa mucho mas.
+    this.residentModelSizes = {};
+    this.residentSizesFetchedAt = 0;
 
     this.init();
     this.startMainThreadMonitor();
@@ -594,6 +602,12 @@ class MSNAI {
           "th",
           "td",
           "button",
+          // El bloque de razonamiento se renderiza como <details> para que
+          // quede plegado por defecto. Sin estas dos etiquetas, DOMPurify
+          // las eliminaba y el razonamiento se mostraba SIEMPRE desplegado,
+          // encima de la respuesta (bug: razonamientos no minimizables).
+          "details",
+          "summary",
         ],
         ALLOWED_ATTR: ["class", "href", "target", "data-code", "title"],
         FORBID_TAGS: [
@@ -3673,6 +3687,8 @@ class MSNAI {
         maxTokens: 4000,
         // 0 = deteccion automatica de la RAM del servidor
         serverRamGB: 0,
+        // "auto" | "on" | "off": control del razonamiento del modelo
+        modelThinking: "auto",
         // 0 = contexto automático (E1)
         numCtx: 0,
         minContextSize: 8192,
@@ -3902,6 +3918,15 @@ class MSNAI {
 
     let fullResponse = ""; // Mover fuera del try para que sea accesible en catch
 
+    // Estado del razonamiento y del contenido. Estas variables se consultan
+    // DESPUÉS del bucle de streaming (comprobación E8 de respuesta vacía), asi
+    // que tienen que vivir en el ámbito exterior: si se declaran dentro del
+    // try interno, al terminar el stream salta un ReferenceError y el chat
+    // entero falla con "No se pudo obtener respuesta".
+    let thinkingPrepended = false; // Flag para saber si ya se preprendió el thinking
+    let accumulatedThinking = ""; // Acumular thinking del modelo para display
+    let contentChars = 0; // Caracteres de RESPUESTA (sin contar el razonamiento)
+
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
       // E1: contexto y longitud de generacion adaptativos al modelo. Con
@@ -3943,13 +3968,19 @@ class MSNAI {
         requestBody.format = this.settings.responseFormat;
       }
 
-      // Si hay contexto de imagen o imágenes de attachments, agregarlas
+      // Si el contexto de imagen o imágenes de attachments, agregarlas
       // Ollama requiere que las imágenes estén en el array 'images' como base64 puro (sin prefijo data:image)
       if (imageContext && imageContext.base64Data) {
         requestBody.images = [imageContext.base64Data];
       } else if (attachmentImages.length > 0) {
         // Usar solo la primera imagen de los attachments para no saturar
         requestBody.images = [attachmentImages[0]];
+      }
+
+      // Control del razonamiento del modelo (ver getThinkOption).
+      const thinkOption = this.getThinkOption(chat.model);
+      if (thinkOption !== undefined) {
+        requestBody.think = thinkOption;
       }
 
       // Usar el rate limiter para hacer la solicitud
@@ -4062,8 +4093,6 @@ class MSNAI {
         let batchCount = 0;
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
-        let thinkingPrepended = false; // Flag para saber si ya se preprendió el thinking
-        let accumulatedThinking = ""; // Acumular thinking del modelo para display
 
         while (true) {
           const readStart = performance.now();
@@ -4108,15 +4137,21 @@ class MSNAI {
               }
 
               // Soporte para thinking models (deepseek-r1, qwen3, gpt-oss, etc.)
-              // El campo 'thinking' contiene el proceso de razonamiento interno
-              if (json.message?.thinking) {
-                // Acumular contenido del thinking para possible display
-                accumulatedThinking =
-                  (accumulatedThinking || "") + json.message.thinking;
+              // El campo 'thinking' contiene el proceso de razonamiento interno.
+              //
+              // OJO: /api/generate lo devuelve en el nivel superior (json.thinking)
+              // y /api/chat dentro del mensaje (json.message.thinking). Este
+              // chat usa /api/generate, asi que mirar solo json.message.thinking
+              // hacia que el razonamiento NUNCA se acumulase y el bloque
+              // plegable no apareciese nunca en el chat individual.
+              const thinkingChunk = json.message?.thinking || json.thinking || "";
+              if (thinkingChunk) {
+                accumulatedThinking += thinkingChunk;
               }
 
               if (json.message?.content || json.response) {
                 const tokenContent = json.message?.content || json.response;
+                contentChars += tokenContent.length;
                 fullResponse += tokenContent;
                 tokenBatch += tokenContent;
                 batchCount++;
@@ -4128,7 +4163,9 @@ class MSNAI {
                   // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al contenido
                   let contentToSend = tokenBatch;
                   if (accumulatedThinking && !thinkingPrepended) {
-                    const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
+                    const thinkingSection = this.buildThinkingSectionHTML(
+                      accumulatedThinking,
+                    );
                     contentToSend = thinkingSection + tokenBatch;
                     thinkingPrepended = true;
                     console.log(
@@ -4207,7 +4244,9 @@ class MSNAI {
 
                 // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al final
                 if (accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
+                  const thinkingSection = this.buildThinkingSectionHTML(
+                    accumulatedThinking,
+                  );
                   fullResponse += thinkingSection;
                   onToken(thinkingSection);
                   thinkingPrepended = true;
@@ -4234,7 +4273,9 @@ class MSNAI {
 
                 // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al error
                 if (accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${accumulatedThinking}\n\n</details>\n\n`;
+                  const thinkingSection = this.buildThinkingSectionHTML(
+                    accumulatedThinking,
+                  );
                   fullResponse += thinkingSection;
                   onToken(thinkingSection);
                   thinkingPrepended = true;
@@ -4276,6 +4317,20 @@ class MSNAI {
         }
       }
 
+      // E8 (streaming): el razonamiento y la respuesta comparten el MISMO
+      // presupuesto de tokens. Un modelo que razona puede gastarlo TODO
+      // pensando y devolver la respuesta VACIA (done_reason "length"). En el
+      // chat con streaming no habia ningun aviso: el usuario veia un turno
+      // con solo las estadisticas y ningun texto.
+      if (contentChars === 0 && accumulatedThinking.trim()) {
+        const vacioMsg = `\n\n${this.t("expert_room.error_empty_response", { model: chat.model })}`;
+        fullResponse += vacioMsg;
+        onToken(vacioMsg);
+        console.warn(
+          `⚠️ [Stream] ${chat.model} devolvió respuesta vacía (solo razonamiento): ${accumulatedThinking.length} caracteres de razonamiento, 0 de respuesta`,
+        );
+      }
+
       return fullResponse;
     } catch (error) {
       if (error.name === "AbortError") {
@@ -4285,6 +4340,14 @@ class MSNAI {
         // No lanzar error, solo retornar lo que se generó
         return fullResponse;
       }
+
+      // Registrar el error ORIGINAL: el mensaje amigable que se muestra al
+      // usuario no incluye la causa, asi que sin esto no hay forma de
+      // depurar un fallo de streaming.
+      console.error(
+        `❌ [Stream] Error original con ${chat.model}:`,
+        error?.message || error,
+      );
 
       // Crear mensaje de error amigable usando el mismo sistema que salas de expertos
       const errorMessage = error.message || "";
@@ -5363,6 +5426,10 @@ class MSNAI {
       <div class="message-content">${formattedContent}</div>
     `;
 
+    // Bloque de razonamiento plegado, fuera del pipeline de Markdown: se
+    // muestra minimizado y el texto del modelo no se malformatea.
+    this.attachThinkingBlock(messageElement, message);
+
     messagesArea.appendChild(messageElement);
 
     // Configurar botones de código si hay bloques de código
@@ -5641,6 +5708,9 @@ class MSNAI {
       <div class="message-content">${formattedContent}</div>
     `;
 
+      // Bloque de razonamiento plegado, fuera del pipeline de Markdown.
+      this.attachThinkingBlock(messageElement, message);
+
       messagesArea.appendChild(messageElement);
     });
 
@@ -5857,15 +5927,18 @@ class MSNAI {
 
   updateModelStatus() {
     const modelElement = document.getElementById("current-model");
+    if (!modelElement) return;
     if (this.availableModels.length > 0) {
-      const current = this.availableModels.find(
-        (m) => m.name === this.settings.selectedModel,
-      );
+      // Si todavia no hay modelo elegido (primera ejecucion), se muestra el
+      // primero disponible en vez de un "(No disponible)" que confunde.
+      const selected =
+        this.settings.selectedModel || this.availableModels[0].name;
+      const current = this.availableModels.find((m) => m.name === selected);
       if (current) {
         modelElement.textContent = `${current.name} (${(current.size / 1024 / 1024 / 1024).toFixed(1)}GB)`;
       } else {
         modelElement.textContent = this.t("connection.model_not_available", {
-          model: this.settings.selectedModel,
+          model: selected,
         });
       }
     } else {
@@ -5881,6 +5954,7 @@ class MSNAI {
     const rateLimitSliderEl = document.getElementById("rate-limit-slider");
     const rateLimitValueEl = document.getElementById("rate-limit-value");
     const maxTokensEl = document.getElementById("max-tokens-input");
+    const apiTimeoutEl = document.getElementById("api-timeout-input");
     const serverRamEl = document.getElementById("server-ram-input");
     const numCtxEl = document.getElementById("num-ctx-input");
     const apiKeyEl = document.getElementById("ollama-api-key");
@@ -5904,6 +5978,17 @@ class MSNAI {
     // Actualizar max tokens
     if (maxTokensEl) {
       maxTokensEl.value = this.settings.maxTokens || 4000;
+    }
+
+    // Control del razonamiento del modelo
+    const modelThinkingEl = document.getElementById("model-thinking-select");
+    if (modelThinkingEl) {
+      modelThinkingEl.value = this.settings.modelThinking || "auto";
+    }
+
+    // Actualizar el tiempo de espera por respuesta (en segundos)
+    if (apiTimeoutEl) {
+      apiTimeoutEl.value = Math.round((this.settings.apiTimeout || 180000) / 1000);
     }
 
     // Actualizar la RAM del servidor (0 = deteccion automatica)
@@ -7120,8 +7205,8 @@ class MSNAI {
       .getElementById("new-chat-btn")
       .addEventListener("click", () => this.createNewChat());
 
-    // Botón crear sala de expertos
-    this.addEventListenerSafe("new-room-btn", "click", () => {
+    // Botón crear sala de expertos.
+    this.addEventListenerSafe("new-room-btn", "click", async () => {
       this.showExpertRoomModal();
     });
 
@@ -7296,6 +7381,28 @@ class MSNAI {
         console.log(`⚙️ [Settings] Max tokens actualizado a ${maxTokensValue}`);
       }
 
+      // Guardar el control del razonamiento del modelo
+      const modelThinkingEl = document.getElementById("model-thinking-select");
+      if (modelThinkingEl) {
+        const mode = modelThinkingEl.value;
+        if (["auto", "on", "off"].includes(mode)) {
+          this.settings.modelThinking = mode;
+          console.log(`⚙️ [Settings] Razonamiento del modelo: ${mode}`);
+        }
+      }
+
+      // Guardar el tiempo de espera por respuesta (en segundos -> ms).
+      const apiTimeoutEl = document.getElementById("api-timeout-input");
+      if (apiTimeoutEl) {
+        const seconds = parseFloat(apiTimeoutEl.value);
+        if (Number.isFinite(seconds) && seconds >= 10 && seconds <= 3600) {
+          this.settings.apiTimeout = Math.round(seconds * 1000);
+          console.log(
+            `⚙️ [Settings] Tiempo de espera: ${this.settings.apiTimeout / 1000}s`,
+          );
+        }
+      }
+
       // Guardar la RAM del servidor de Ollama (0 = deteccion automatica).
       // Es el dato que permite calcular cuantos modelos locales caben en
       // paralelo cuando el servidor es externo.
@@ -7397,7 +7504,10 @@ class MSNAI {
       this.saveSettings();
       this.updateModelStatus();
 
-      alert(this.t("settings.settings_saved"));
+      // Un alert() nativo bloquea TODO el renderer (y en un navegador
+      // headless deja la pagina colgada). La app ya tiene su propio aviso
+      // flotante, que es lo que se usa en el resto de la interfaz.
+      this.showNotification(this.t("settings.settings_saved"), "success");
       document.getElementById("settings-modal").style.display = "none";
     });
 
@@ -7865,8 +7975,13 @@ class MSNAI {
       if (response.ok) {
         const data = await response.json();
         this.availableModels = data.models || [];
-        this.updateModelStatus();
         this.updateModelSelect();
+        // updateModelSelect() deja selectedModel apuntando a un modelo
+        // existente (o lo corrige si el guardado ya no existe), asi que la
+        // etiqueta del modelo actual se calcula DESPUÉS: antes se llamaba
+        // antes y, en la primera ejecución (selectedModel vacío), la cabecera
+        // se quedaba con "(No disponible)" aunque Ollama funcionase.
+        this.updateModelStatus();
       }
     } catch (error) {
       console.error("Error actualizando modelos:", error);
@@ -7904,6 +8019,10 @@ class MSNAI {
       this.settings.selectedModel = selectable[0].name;
       this.saveSettings();
     }
+    // La cabecera con el nombre del modelo actual debe reflejar SIEMPRE el
+    // mismo modelo que el selector: si no, se muestra "(No disponible)" con
+    // un modelo que sí existe.
+    this.updateModelStatus();
   }
 
   filterChats(query) {
@@ -8218,6 +8337,7 @@ class MSNAI {
     // ajuste manual. Se hace despues de loadSettings() porque necesita la
     // URL de Ollama configurada para validar que los datos correspondan.
     await this.loadHostInfo();
+
 
     // Actualizar la UI con el estado correcto después de cargar idiomas
     this.updateStatusDisplay(this.currentStatus, true);
@@ -9905,15 +10025,14 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         model: model,
         timestamp: new Date().toISOString(),
       };
-      // E5: el razonamiento del modelo se conserva en el mensaje para poder
-      // mostrarse (los modelos con capability "thinking" lo producen).
-      // Se usa el mismo formato <details> que el chat normal.
+      // E5: el razonamiento del modelo se conserva para poder mostrarlo, pero
+      // en un campo PROPIO y no dentro del contenido. Asi no se malformatea al
+      // pasar por el renderizador de Markdown, no se exporta como HTML crudo y
+      // se puede plegar para no tapar la respuesta.
       if (thinking) {
-        aiMessage.content =
-          `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${thinking}\n\n</details>\n\n` +
-          response;
+        aiMessage.thinking = thinking;
         console.log(
-          `🧠 [ExpertRoom] Razonamiento de ${model} incluido en el mensaje (${thinking.length} caracteres)`,
+          `🧠 [ExpertRoom] Razonamiento de ${model} separado del mensaje (${thinking.length} caracteres)`,
         );
       }
       chat.messages.push(aiMessage);
@@ -9951,7 +10070,18 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         errorMessage.includes("TimeoutError") ||
         errorMessage.includes("timed out")
       ) {
-        errorContent = this.t("expert_room.error_timeout", { model });
+        // Un modelo que razona puede agotar el tiempo solo pensando: no es
+        // lo mismo que un modelo colgado, y el mensaje debe decirlo.
+        if (this.isThinkingModel(model)) {
+          errorContent = this.t("expert_room.error_timeout_thinking", {
+            model,
+          });
+        } else {
+          errorContent = this.t("expert_room.error_timeout", { model });
+        }
+        if (!errorContent || errorContent.includes("expert_room.error_")) {
+          errorContent = `⏱️ ${model}: El modelo está tardando demasiado en responder. Intenta nuevamente más tarde.`;
+        }
       } else if (
         errorMessage.includes("HTTP 401") ||
         errorMessage.includes("Unauthorized")
@@ -10180,6 +10310,184 @@ MSNAI.prototype.stripThinkingBlock = function (content) {
 };
 
 /**
+ * Construye el bloque plegable del razonamiento como elemento del DOM.
+ *
+ * El razonamiento se inserta con textContent, nunca como HTML: es texto
+ * generado por el modelo y no debe interpretarse ni poder cerrar la etiqueta
+ * <details> antes de tiempo.
+ *
+ * Al construirlo fuera del pipeline de Markdown, el bloque se muestra SIEMPRE
+ * plegado (como en un editor) y el texto del razonamiento no se malformatea
+ * por el renderizador de Markdown.
+ */
+MSNAI.prototype.buildThinkingDetails = function (thinking) {
+  const text = String(thinking || "").trim();
+  if (!text) return null;
+
+  const details = document.createElement("details");
+  details.className = "thinking-block";
+
+  const summary = document.createElement("summary");
+  // Aquí el mensaje ya está terminado: la etiqueta "IA está pensando" solo
+  // tiene sentido mientras el modelo genera. Una vez completo, el bloque es
+  // el razonamiento del modelo, no una acción en curso.
+  summary.textContent = `🤔 ${this.t("chat.ai_reasoning") || "Razonamiento"}`;
+  details.appendChild(summary);
+
+  const body = document.createElement("div");
+  body.className = "thinking-body";
+  body.textContent = text;
+  details.appendChild(body);
+
+  return details;
+};
+
+/**
+ * Bloque de razonamiento en HTML para el chat con streaming.
+ *
+ * El razonamiento llega troceado mientras se genera, asi que no se puede
+ * esperar al final para insertarlo como elemento del DOM: se antepone al
+ * contenido. El texto se escapa para que no pueda cerrar la etiqueta
+ * <details> por su cuenta.
+ *
+ * La estructura debe ser EXACTAMENTE la misma que la de buildThinkingDetails
+ * (elemento del DOM): <details><summary>…</summary><div class="thinking-body">
+ * …</div></details>. Sin el div, el CSS que oculta el cuerpo al estar plegado
+ * (.thinking-block:not([open]) .thinking-body) no se aplica y el razonamiento
+ * se muestra SIEMPRE desplegado encima de la respuesta.
+ *
+ * Va en una sola linea y sin saltos en blanco intermedios: asi el renderizador
+ * de Markdown lo trata como un bloque HTML y no lo reparte en parrafos.
+ */
+MSNAI.prototype.buildThinkingSectionHTML = function (thinking) {
+  const safe = this.escapeHtml(String(thinking || ""));
+  const label = this.escapeHtml(
+    this.t("chat.ai_thinking") || "IA está pensando...",
+  );
+  return `<details class="thinking-block"><summary>🤔 ${label}</summary><div class="thinking-body">${safe}</div></details>`;
+};
+
+/**
+ * Inserta el bloque de razonamiento plegado en un mensaje ya construido.
+ *
+ * Los chats guardados antes de este cambio guardan el HTML <details> dentro
+ * del propio contenido; en ese caso el bloque lo renderiza el sanitizador
+ * (que ahora permite details/summary) y no hay que añadir nada aqui.
+ */
+MSNAI.prototype.attachThinkingBlock = function (messageElement, message) {
+  if (!messageElement || !message) return;
+  if (!message.thinking) return;
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+
+  const details = this.buildThinkingDetails(message.thinking);
+  if (!details) return;
+
+  contentDiv.parentNode.insertBefore(details, contentDiv);
+};
+
+/**
+ * Capacidades declaradas por el servidor para un modelo (/api/tags).
+ *
+ * Con "thinking" el modelo genera un razonamiento aparte que consume el mismo
+ * presupuesto de generacion que la respuesta.
+ */
+MSNAI.prototype.getModelCapabilities = function (model) {
+  const info = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  return info?.capabilities || [];
+};
+
+/** Indica si el modelo genera razonamiento antes de responder. */
+MSNAI.prototype.isThinkingModel = function (model) {
+  return this.getModelCapabilities(model).includes("thinking");
+};
+
+/**
+ * Valor del parámetro "think" que se envía a Ollama.
+ *
+ *   true      -> el modelo razona siempre
+ *   false     -> el modelo responde directamente
+ *   undefined -> no se envía: decide el modelo
+ *
+ * En modo "auto" los modelos LOCALES que razonan reciben "false". Motivo
+ * medido en esta maquina con qwen3.5:4b: el razonamiento va a 3,2-4,4
+ * tokens/segundo y consume el presupuesto ENTERO (800 tokens = 194 s, 0
+ * caracteres de respuesta; 4000 tokens serian unos 900 s), dejando la
+ * respuesta vacia. En los modelos cloud el razonamiento es rapido y util, asi
+ * que se deja que el modelo decida.
+ *
+ * El modo "on" NUNCA devuelve true para un modelo sin la capability
+ * "thinking": Ollama responde HTTP 400 ("does not support thinking") a
+ * cualquier modelo al que se le pida razonamiento y no lo tiene. Medido con
+ * llama3.2:latest, que declara ['completion','tools'].
+ */
+MSNAI.prototype.getThinkOption = function (model) {
+  const mode = this.settings.modelThinking || "auto";
+  if (mode === "on") {
+    // Pedir razonamiento a un modelo que no razona es un error del servidor.
+    return this.isThinkingModel(model) ? true : undefined;
+  }
+  if (mode === "off") return false;
+  if (this.isLocalModel(model) && this.isThinkingModel(model)) return false;
+  return undefined;
+};
+
+/**
+ * Tiempo de espera maximo para una peticion, segun el modelo.
+ *
+ * El timeout fijo (3 min por defecto) era insuficiente para los modelos con
+ * razonamiento: pueden gastar todo el presupuesto de generacion pensando
+ * antes de emitir la primera palabra de la respuesta. Medido en esta maquina,
+ * qwen3.5:4b con num_predict 4000 tardaba mas de 10 minutos, con lo que la
+ * sala abortaba la peticion y mostraba un error en vez de la respuesta.
+ *
+ * Los modelos con razonamiento reciben un margen mayor; el resto mantiene el
+ * timeout configurado.
+ */
+MSNAI.prototype.getTimeoutMsForModel = function (model) {
+  const base = parseInt(this.settings.apiTimeout) || 180000;
+  if (this.isThinkingModel(model)) {
+    return base * 4;
+  }
+  return base;
+};
+
+/**
+ * Convierte un prefijo de atribucion ajeno en una mencion "@nombre".
+ *
+ * El historial compartido etiqueta cada intervencion como "[modelo]: ". Alguna
+ * vez el modelo imita ese formato en su propia respuesta y se autoatribuye
+ * las palabras de otro participante (por ejemplo, llama3.2:latest
+ * respondia como "[qwen3.5:4b]: ..."). La atribucion la pone la interfaz, no
+ * el modelo, asi que el prefijo se convierte en mencion: se conserva la
+ * intencion de dirigirse a ese participante sin duplicar la atribucion.
+ */
+MSNAI.prototype.stripParticipantPrefixEcho = function (
+  content,
+  model,
+  participants,
+) {
+  if (!content || typeof content !== "string") return content;
+  const names = (participants || []).filter((n) => n && n !== model);
+
+  for (const name of names) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`^\\s*\\[${escaped}\\]\\s*[:\\-–]\\s*`, "i");
+    const out = content.replace(re, `@${name} `);
+    if (out !== content) {
+      console.log(
+        `🧹 [ExpertRoom] Prefijo de "${name}" convertido en mención @${name} (respuesta de ${model})`,
+      );
+      return out.trim();
+    }
+  }
+  return content;
+};
+
+/**
  * Recorta un texto para el contexto, cortando por línea cuando es posible
  * para no partir frases a la mitad.
  */
@@ -10279,6 +10587,8 @@ MSNAI.prototype.getSelectableModels = function () {
 // El resto queda para el sistema, el navegador y la cache de Ollama.
 MSNAI.prototype.LOCAL_RAM_BUDGET_RATIO = 0.75;
 
+// Factor entre el tamano en disco de un modelo y su huella real en RAM.
+//
 // Retenciones para modelos locales.
 MSNAI.prototype.LOCAL_KEEP_ALIVE_RESIDENT = "10m"; // cabe: se mantiene cargado
 MSNAI.prototype.LOCAL_KEEP_ALIVE_EVICTED = "30s"; // no cabe: se descarga
@@ -10405,7 +10715,7 @@ MSNAI.prototype.getOllamaMaxLoadedModels = function () {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** Tamano en disco de un modelo, en bytes (0 si no se conoce). */
+/** Tamano estimado en memoria de un modelo, en bytes (0 si no se conoce). */
 MSNAI.prototype.getLocalModelSizeBytes = function (model) {
   const info = (this.availableModels || []).find(
     (m) => m.name === model || m.model === model,
@@ -10786,6 +11096,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     keep_alive: this.getKeepAliveForModel(model, chat),
   };
 
+  // Control del razonamiento del modelo. Si el usuario no ha configurado nada
+  // se deja que el modelo decida, salvo en los modelos LOCALES que razonan:
+  // medido en esta maquina, su razonamiento consume el presupuesto entero y
+  // deja la respuesta vacia.
+  const thinkOption = this.getThinkOption(model);
+  if (thinkOption !== undefined) {
+    payload.think = thinkOption;
+  }
+
   // Agregar stop sequences si están configuradas
   if (this.settings.stopSequences && this.settings.stopSequences.trim()) {
     payload.stop = this.settings.stopSequences
@@ -10817,12 +11136,26 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // propaga al fetch. Antes se usaba Promise.race, que abandonaba la espera
   // pero dejaba la petición viva y ejecutándose en segundo plano: esas
   // peticiones fantasma consumían RAM y slots del limiter (bug F).
-  const timeoutMs = parseInt(this.settings.apiTimeout);
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const combinedSignal = AbortSignal.any([
-    abortController.signal,
-    timeoutSignal,
-  ]);
+  //
+  // El timeout se crea DENTRO de cada intento, no una sola vez para toda la
+  // llamada. Asi el reintento de E8 (que necesita mas presupuesto de
+  // generacion) dispone de su propia ventana en vez de heredar una ya
+  // agotada, que lo hacia fallar siempre.
+  //
+  // Ademas se adapta al modelo: los que generan razonamiento pueden tardar
+  // mucho mas que el resto.
+  const makeTimeoutSignal = () => {
+    const timeoutSignal = AbortSignal.timeout(
+      this.getTimeoutMsForModel(model),
+    );
+    return {
+      timeoutSignal,
+      combinedSignal: AbortSignal.any([
+        abortController.signal,
+        timeoutSignal,
+      ]),
+    };
+  };
 
   // Verificar que el rate limiter esté inicializado
   if (!this.rateLimiter) {
@@ -10839,11 +11172,18 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // La petición se encapsula en una función porque E8 puede exigir un
   // segundo intento con más presupuesto de generación.
   const callStartedAt = Date.now();
-  const requestOnce = async (numPredict) => {
+  // "thinkOption" ya se calculo mas arriba (linea del payload): requestOnce lo
+  // reutiliza y solo lo sustituye cuando un intento lleva un override
+  // explicito (por ejemplo, el reintento con think:false).
+  const requestOnce = async (numPredict, thinkOverride) => {
+    const { timeoutSignal, combinedSignal } = makeTimeoutSignal();
     const attemptPayload = {
       ...payload,
       options: { ...payload.options, num_predict: numPredict },
     };
+    const think =
+      thinkOverride === undefined ? thinkOption : thinkOverride;
+    if (think !== undefined) attemptPayload.think = think;
 
     const response = await this.rateLimiter.makeRequest(
       async () => {
@@ -10874,6 +11214,19 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
 
     if (!response.ok) {
+      // El mensaje del servidor explica MUCHO mas que el codigo: por
+      // ejemplo, Ollama contesta 400 con '"llama3.2:latest" does not support
+      // thinking'. Sin el cuerpo, el usuario solo ve "HTTP 400: Bad Request" y
+      // no sabe que hacer. Se lee una sola vez y se reutiliza para todos los
+      // estados.
+      let serverMessage = "";
+      try {
+        const body = await response.json();
+        serverMessage = body?.error || "";
+      } catch (parseError) {
+        serverMessage = "";
+      }
+
       // Manejar error 401 específicamente
       if (response.status === 401) {
         const error = new Error(`HTTP 401: Unauthorized`);
@@ -10886,13 +11239,6 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       // mucho más útil que un "410 Gone" genérico: el modelo ya no existe y
       // no se arregla reintentando.
       if (response.status === 410) {
-        let serverMessage = "";
-        try {
-          const body = await response.json();
-          serverMessage = body?.error || "";
-        } catch (parseError) {
-          serverMessage = "";
-        }
         const error = new Error(
           `HTTP 410: ${serverMessage || "El modelo ya no está disponible en el servidor"}`,
         );
@@ -10902,13 +11248,37 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         throw error;
       }
 
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      throw new Error(
+        `HTTP ${response.status}: ${serverMessage || response.statusText}`,
+      );
     }
 
     return await response.json();
   };
 
-  let data = await requestOnce(safeNumPredict);
+  let data;
+  try {
+    data = await requestOnce(safeNumPredict);
+  } catch (firstError) {
+    // Un modelo que razona puede agotar el tiempo SOLO pensando. En ese caso
+    // se reintenta sin razonamiento: la respuesta llega en segundos en vez de
+    // fallar. Es la misma proteccion que ante la respuesta vacia.
+    const firstMessage = firstError?.message || "";
+    const isTimeout =
+      firstError?.name === "TimeoutError" || firstMessage.includes("timed out");
+    if (
+      isTimeout &&
+      thinkOption !== false &&
+      this.isThinkingModel(model)
+    ) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model} agotó el tiempo pensando. Reintentando sin razonamiento (think=false)`,
+      );
+      data = await requestOnce(safeNumPredict, false);
+    } else {
+      throw firstError;
+    }
+  }
   console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
   // Cronometrar la primera llamada a este modelo. Sirve para estimar el
@@ -10930,6 +11300,10 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // VACÍA (done_reason "length") y la sala muestra un turno en blanco sin
   // explicar nada. Cuando se detecta ese caso se reintenta una vez con un
   // presupuesto mayor.
+  //
+  // Si aun así sigue vacío, se reintenta SIN razonamiento: es la unica
+  // palanca que ofrece Ollama 0.35 (no admite un presupuesto aparte para el
+  // razonamiento) y garantiza que el usuario recibe la respuesta.
   if (!String(rawContent).trim() && String(thinking).trim()) {
     const maxPredict = Math.max(512, effectiveCtx - promptTokens);
     const biggerPredict = Math.min(
@@ -10950,6 +11324,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         );
       }
     }
+
+    // Segundo nivel de proteccion: sin razonamiento, directo a la respuesta.
+    if (!String(rawContent).trim() && thinkOption !== false) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model} sigue sin responder. Reintentando sin razonamiento (think=false)`,
+      );
+      try {
+        data = await requestOnce(safeNumPredict, false);
+        thinking = data.message?.thinking || "";
+        rawContent = data.message?.content || data.response || "";
+      } catch (retryError) {
+        console.warn(
+          `⚠️ [ExpertRoom] El reintento sin razonamiento de ${model} falló: ${retryError.message}`,
+        );
+      }
+    }
   }
 
   // E2, E3, E6: quitar el prefijo de auto-identificacion que el system
@@ -10963,10 +11353,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     );
   }
 
+  // El historial compartido etiqueta cada intervencion como "[modelo]: ". Con
+  // ese formato delante, algun modelo lo imita y se autoatribuye las palabras
+  // de otro participante (por ejemplo, llama3.2:latest respondia como
+  // "[qwen3.5:4b]: ..."). Se convierte en mencion "@nombre": la intencion de
+  // dirigirse a ese participante se conserva, pero la atribucion la lleva la
+  // interfaz y no el texto del modelo.
+  const finalContent = this.stripParticipantPrefixEcho(
+    content,
+    model,
+    chat.models || [],
+  );
+
   // E8: si aun así no hay respuesta, no dejar un turno en blanco: se lanza un
   // error explícito para que la sala muestre un mensaje útil en lugar de un
   // turno vacío sin explicación.
-  if (!content) {
+  if (!finalContent) {
     const error = new Error(
       "HTTP 200: empty response (el modelo no devolvió ninguna respuesta)",
     );
@@ -10976,7 +11378,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     throw error;
   }
 
-  return { content, thinking };
+  return { content: finalContent, thinking };
 };
 
 /**

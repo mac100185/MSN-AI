@@ -85,7 +85,7 @@
     "model_description": "Modelo que será usado para novos chats. Os chats existentes mantêm o seu modelo.",
     "no_models": "Não há modelos instalados",
     "no_connection": "Sem conexão - Verifique as configurações",
-    "api_timeout": "Tempo limite (ms)",
+    "api_timeout": "Tempo limite de resposta (segundos)",
     "notify_status_changes": "Notificar mudanças de estado à IA",
     "notify_status_changes_description": "Quando alterar o seu estado (Online, Ausente, Ocupado, Invisível), a IA será notificada automaticamente no chat ativo.",
     "rate_limit": "Intervalo entre solicitações",
@@ -126,7 +126,13 @@
     "seed": "Semente aleatória",
     "seed_description": "Defina uma semente específica para respostas reproduzíveis. Use -1 para resultados aleatórios.",
     "server_ram": "RAM do servidor Ollama (GB)",
-    "server_ram_description": "Memoria da maquina que executa o Ollama. 0 = deteccao automatica (a app mede o servidor ao arrancar). Indique apenas se o Ollama estiver noutra maquina: determina quantos modelos locais podem ser carregados em simultaneo numa sala de especialistas."
+    "server_ram_description": "Memoria da maquina que executa o Ollama. 0 = deteccao automatica (a app mede o servidor ao arrancar). Indique apenas se o Ollama estiver noutra maquina: determina quantos modelos locais podem ser carregados em simultaneo numa sala de especialistas.",
+    "api_timeout_description": "Espera máxima por uma resposta. Modelos que raciocinam (qwen3, glm, kimi...) demoram muito mais e recebem automaticamente uma margem 4 vezes maior. Aumente se um modelo lento for cortado.",
+    "model_thinking": "Raciocínio do modelo",
+    "model_thinking_auto": "Automático (recomendado)",
+    "model_thinking_on": "Sempre (o raciocínio é mostrado, mais lento)",
+    "model_thinking_off": "Nunca (respostas mais rápidas)",
+    "model_thinking_description": "O raciocínio é mostrado recolhido. Em modelos locais que raciocinam (qwen3.5:4b) o raciocínio consome todo o orçamento e deixa a resposta vazia: ali é desligado automaticamente. Force \"Sempre\" para o ler, ou \"Nunca\" para respostas imediatas."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -316,7 +322,8 @@
     "message_placeholder": "Digite sua mensagem aqui...",
     "attachments_title": "Arquivos anexados",
     "attachments_context_header": "ARQUIVOS ANEXADOS AO CHAT",
-    "attachments_context_footer": "FIM DOS ARQUIVOS ANEXADOS"
+    "attachments_context_footer": "FIM DOS ARQUIVOS ANEXADOS",
+    "ai_reasoning": "Raciocínio"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",
@@ -458,6 +465,7 @@
     "local_memory_summary": "Locais: {size} de {budget} → {count} em paralelo",
     "estimated_wait": "≈{time} de espera na primeira ronda (carregamento dos modelos)",
     "server_cap_warning": "⚠️ O servidor limita a {count} modelo(s) carregado(s) em simultaneo: a sala respondera em serie.",
-    "ram_overflow_warning": "⚠️ Os modelos locais selecionados ocupam {size} e o orcamento e {budget}: serao carregados por turnos."
+    "ram_overflow_warning": "⚠️ Os modelos locais selecionados ocupam {size} e o orcamento e {budget}: serao carregados por turnos.",
+    "error_timeout_thinking": "⏱️ {model}: o modelo esgotou o tempo pensando antes de responder. Reduza o tamanho do contexto ou use um modelo mais rápido."
   }
 }

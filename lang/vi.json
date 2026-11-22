@@ -85,7 +85,7 @@
     "model_description": "Mô hình sẽ được sử dụng cho trò chuyện mới. Trò chuyện hiện có giữ nguyên mô hình của chúng.",
     "no_models": "Không có mô hình nào được cài đặt",
     "no_connection": "Không có kết nối - Kiểm tra cài đặt",
-    "api_timeout": "Thời gian chờ (ms)",
+    "api_timeout": "Thời gian chờ phản hồi (giây)",
     "notify_status_changes": "Thông báo thay đổi trạng thái cho AI",
     "notify_status_changes_description": "Khi bạn thay đổi trạng thái (Trực tuyến, Vắng mặt, Bận, Ẩn), AI sẽ được tự động thông báo trong cuộc trò chuyện đang hoạt động.",
     "rate_limit": "Khoảng thời gian giữa các yêu cầu",
@@ -126,7 +126,13 @@
     "seed": "Hạt giống ngẫu nhiên",
     "seed_description": "Đặt hạt giống cụ thể cho phản hồi có thể tái tạo. Sử dụng -1 cho kết quả ngẫu nhiên.",
     "server_ram": "RAM máy chủ Ollama (GB)",
-    "server_ram_description": "Bộ nhớ của máy đang chạy Ollama. 0 = tự động phát hiện (ứng dụng đo máy chủ khi khởi động). Chỉ điền khi Ollama nằm ở máy khác: nó quyết định có bao nhiêu mô hình cục bộ có thể nạp cùng lúc trong phòng chuyên gia."
+    "server_ram_description": "Bộ nhớ của máy đang chạy Ollama. 0 = tự động phát hiện (ứng dụng đo máy chủ khi khởi động). Chỉ điền khi Ollama nằm ở máy khác: nó quyết định có bao nhiêu mô hình cục bộ có thể nạp cùng lúc trong phòng chuyên gia.",
+    "api_timeout_description": "Thời gian chờ tối đa cho một phản hồi. Các mô hình có khả năng suy luận (qwen3, glm, kimi...) mất nhiều thời gian hơn nên tự động nhận thêm gấp 4 lần thời gian chờ. Hãy tăng giá trị này nếu một mô hình chậm bị cắt.",
+    "model_thinking": "Suy luận của mô hình",
+    "model_thinking_auto": "Tự động (khuyến nghị)",
+    "model_thinking_on": "Luôn luôn (hiển thị suy luận, chậm hơn)",
+    "model_thinking_off": "Không bao giờ (trả lời nhanh hơn)",
+    "model_thinking_description": "Suy luận được hiển thị ở dạng thu gọn. Với các mô hình cục bộ có suy luận (qwen3.5:4b), suy luận dùng hết ngân sách và để lại câu trả lời trống: ở đó nó được tắt tự động. Hãy chọn \"Luôn luôn\" để đọc suy luận, hoặc \"Không bao giờ\" để có câu trả lời ngay lập tức."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -233,7 +239,8 @@
     "message_placeholder": "Nhập tin nhắn của bạn tại đây...",
     "attachments_title": "Tệp đính kèm",
     "attachments_context_header": "TỆP ĐÍNH KÈM VÀO CUỘC TRÒ CHUYỆN",
-    "attachments_context_footer": "KẾT THÚC TỆP ĐÍNH KÈM"
+    "attachments_context_footer": "KẾT THÚC TỆP ĐÍNH KÈM",
+    "ai_reasoning": "Suy luận"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
@@ -454,6 +461,7 @@
     "local_memory_summary": "Cục bộ: {size} trên {budget} → {count} song song",
     "estimated_wait": "≈{time} chờ ở vòng đầu (nạp mô hình)",
     "server_cap_warning": "⚠️ Máy chủ chỉ cho nạp {count} mô hình cùng lúc: phòng sẽ trả lời tuần tự.",
-    "ram_overflow_warning": "⚠️ Các mô hình cục bộ đã chọn chiếm {size} trong khi hạn mức là {budget}: chúng sẽ được nạp theo lượt."
+    "ram_overflow_warning": "⚠️ Các mô hình cục bộ đã chọn chiếm {size} trong khi hạn mức là {budget}: chúng sẽ được nạp theo lượt.",
+    "error_timeout_thinking": "⏱️ {model}: mô hình đã hết thời gian suy nghĩ trước khi trả lời. Hãy giảm kích thước ngữ cảnh hoặc dùng mô hình nhanh hơn."
   }
 }

@@ -85,7 +85,7 @@
     "model_description": "用于新聊天的模型。现有聊天保持其模型。",
     "no_models": "未安装模型",
     "no_connection": "无连接 - 检查设置",
-    "api_timeout": "超时时间（毫秒）",
+    "api_timeout": "响应超时（秒）",
     "notify_status_changes": "通知AI状态更改",
     "notify_status_changes_description": "当您更改状态（在线、离开、忙碌、隐身）时，AI将在活动聊天中自动收到通知。",
     "rate_limit": "请求之间的间隔",
@@ -126,7 +126,13 @@
     "seed": "随机种子",
     "seed_description": "设置特定种子以获得可重现的响应。使用-1获得随机结果。",
     "server_ram": "Ollama 服务器内存 (GB)",
-    "server_ram_description": "运行 Ollama 的机器的内存。0 = 自动检测（应用在启动时测量服务器）。仅当 Ollama 在另一台机器上时才需填写：它决定专家房间中可同时加载多少个本地模型。"
+    "server_ram_description": "运行 Ollama 的机器的内存。0 = 自动检测（应用在启动时测量服务器）。仅当 Ollama 在另一台机器上时才需填写：它决定专家房间中可同时加载多少个本地模型。",
+    "api_timeout_description": "等待响应的最长时间。推理模型（qwen3、glm、kimi 等）耗时更长：会自动获得 4 倍的时间余量。如果慢模型被截断，请调高此值。",
+    "model_thinking": "模型推理",
+    "model_thinking_auto": "自动（推荐）",
+    "model_thinking_on": "始终（显示推理，较慢）",
+    "model_thinking_off": "从不（响应更快）",
+    "model_thinking_description": "推理内容以折叠形式显示。会推理的本地模型（qwen3.5:4b）的推理会耗尽整个预算，导致回答为空，因此会自动关闭。想阅读推理请选“始终”，想要立即回答请选“从不”。"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -316,7 +322,8 @@
     "message_placeholder": "在此输入您的消息...",
     "attachments_title": "附件",
     "attachments_context_header": "聊天附件",
-    "attachments_context_footer": "附件结束"
+    "attachments_context_footer": "附件结束",
+    "ai_reasoning": "推理"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",
@@ -458,6 +465,7 @@
     "local_memory_summary": "本地模型：{budget} 中 {size} → 可并行 {count} 个",
     "estimated_wait": "第一轮约需等待 {time}（加载模型）",
     "server_cap_warning": "⚠️ 服务器限制同时只能加载 {count} 个模型：房间将串行回复。",
-    "ram_overflow_warning": "⚠️ 所选本地模型占用 {size}，而预算为 {budget}：它们将分批加载。"
+    "ram_overflow_warning": "⚠️ 所选本地模型占用 {size}，而预算为 {budget}：它们将分批加载。",
+    "error_timeout_thinking": "⏱️ {model}：模型在回答前思考时超时。请减小上下文大小或使用更快的模型。"
   }
 }

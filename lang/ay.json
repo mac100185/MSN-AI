@@ -85,7 +85,7 @@
     "model_description": "Machaq aruskipawinakatakixa modeloxa. Jichhapachanaxa modelopanakawa.",
     "no_models": "Janiwa churata modelonakakiti",
     "no_connection": "Janiwa mayacht'atakiti - Wakicht'awinaka uñjaña",
-    "api_timeout": "Suyt'awi pacha (ms)",
+    "api_timeout": "Chimpay paskaspika pachak (sunksi)",
     "notify_status_changes": "AI-ru estado mayjt'awinaka yatiyaña",
     "notify_status_changes_description": "Estado mayjt'asiñänakaxa (Chiqaparu, Jayaru, Irnaqt'ata, Jan uñjata), AI uñt'ayatäniwa aruskipawi ch'amapanxa.",
     "rate_limit": "Mayiwinaka taypi tiempo",
@@ -126,7 +126,13 @@
     "seed": "Semilla aleatoria",
     "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios.",
     "server_ram": "Ollama servidor RAM (GB)",
-    "server_ram_description": "May imayna Ollama ruwirana. 0 = kikinmanta detectaq (aplikachiw uta servidorstu qhaway). Ollama maypi samañchat qhawas tinki katu; maypi aru manta qillata. Chaymanta aru inti may jaqk'a qhawaychata qillan."
+    "server_ram_description": "May imayna Ollama ruwirana. 0 = kikinmanta detectaq (aplikachiw uta servidorstu qhaway). Ollama maypi samañchat qhawas tinki katu; maypi aru manta qillata. Chaymanta aru inti may jaqk'a qhawaychata qillan.",
+    "api_timeout_description": "Chimpay paskaspika pachak. Yachaytaq markaq (qwen3, glm, kimi...) unay pachan; kaykunaqa kikin chinkayta wichq'ata. Chinkayllaq marka mana allichiychu chaytaq kaytaq chaytaq chay.",
+    "model_thinking": "Markan s nukha",
+    "model_thinking_auto": "Qullaw rimaykama (misk'arichisqa)",
+    "model_thinking_on": "Wiñapiki (nukha rikuchisqa, unay rikuchisqa)",
+    "model_thinking_off": "Mana raykullchu (kullaw achakusqa rikuchiy)",
+    "model_thinking_description": "Nukha q'umpta rikuchisqa. Ullanpina markakunapi (qwen3.5:4b) nukha llapan yachayta apichisqa, chaymanta rikuchiy ch'ullak rikuchisqa: chaypi kikinmanta apagadasqa. Nukhat ari yachaytaq \"Wiñapiki\", utaq kullaw rikuchiytaq \"Mana raykullchu\" akllay."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -233,7 +239,8 @@
     "show_less": "Juk'aki uñacht'ayaña",
     "attachments_title": "Wakichata qillqatanaka",
     "attachments_context_header": "ARUSKIPAWIRU WAKICHATA QILLQATANAKA",
-    "attachments_context_footer": "WAKICHATA QILLQATANAKAN TUKUYAWI"
+    "attachments_context_footer": "WAKICHATA QILLQATANAKAN TUKUYAWI",
+    "ai_reasoning": "Yachay"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",
@@ -454,6 +461,7 @@
     "local_memory_summary": "Lokal: {budget} manta {size} → {count} kikin llaqta",
     "estimated_wait": "Qullara muyurq mitaq ≈{time} suyas (modelo load)",
     "server_cap_warning": "⚠️ Servidor may qhawayta as qhaway modelokana {count} ukhama limits: tantan willaykusqan riniq riniqta.",
-    "ram_overflow_warning": "⚠️ Ak'haway modelo {size} llallqata, presupuesto {budget}: kikillara qhawayqankuna."
+    "ram_overflow_warning": "⚠️ Ak'haway modelo {size} llallqata, presupuesto {budget}: kikillara qhawayqankuna.",
+    "error_timeout_thinking": "⏱️ {model}: yachayta arirwchata, sumaqtañ qhawaytañ uta cutkata. Qillqa yatayataqta qichaytaq chaytañ uta llamk'ata."
   }
 }

@@ -85,7 +85,7 @@
     "model_description": "Modell, das für neue Chats verwendet wird. Vorhandene Chats behalten ihr Modell.",
     "no_models": "Keine Modelle installiert",
     "no_connection": "Keine Verbindung - Einstellungen überprüfen",
-    "api_timeout": "Zeitüberschreitung (ms)",
+    "api_timeout": "Antwort-Zeitlimit (Sekunden)",
     "notify_status_changes": "Statusänderungen an KI melden",
     "notify_status_changes_description": "Wenn Sie Ihren Status ändern (Online, Abwesend, Beschäftigt, Unsichtbar), wird die KI im aktiven Chat automatisch benachrichtigt.",
     "rate_limit": "Intervall zwischen Anfragen",
@@ -126,7 +126,13 @@
     "seed": "Zufallsseed",
     "seed_description": "Legen Sie einen bestimmten Seed für reproduzierbare Antworten fest. Verwenden Sie -1 für zufällige Ergebnisse.",
     "server_ram": "RAM des Ollama-Servers (GB)",
-    "server_ram_description": "Speicher des Rechners, auf dem Ollama lauft. 0 = automatische Erkennung (die App misst den Server beim Start). Nur angeben, wenn Ollama auf einem anderen Rechner lauft: es bestimmt, wie viele lokale Modelle in einem Expertenraum gleichzeitig geladen werden koennen."
+    "server_ram_description": "Speicher des Rechners, auf dem Ollama lauft. 0 = automatische Erkennung (die App misst den Server beim Start). Nur angeben, wenn Ollama auf einem anderen Rechner lauft: es bestimmt, wie viele lokale Modelle in einem Expertenraum gleichzeitig geladen werden koennen.",
+    "api_timeout_description": "Maximale Wartezeit auf eine Antwort. Denkende Modelle (qwen3, glm, kimi...) brauchen viel länger und erhalten automatisch das 4-Fache. Erhöhe den Wert, wenn ein langsames Modell abgeschnitten wird.",
+    "model_thinking": "Denken des Modells",
+    "model_thinking_auto": "Automatisch (empfohlen)",
+    "model_thinking_on": "Immer (Denken wird angezeigt, langsamer)",
+    "model_thinking_off": "Nie (schnellere Antworten)",
+    "model_thinking_description": "Das Denken wird eingeklappt angezeigt. Bei lokalen Modellen, die denken (qwen3.5:4b), verbraucht das Denken das gesamte Budget und laesst die Antwort leer: dort wird es automatisch abgeschaltet. \"Immer\" erzwingen, um es zu lesen, oder \"Nie\" fuer sofortige Antworten."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -316,7 +322,8 @@
     "show_less": "Weniger anzeigen",
     "attachments_title": "Angehängte Dateien",
     "attachments_context_header": "ANGEHÄNGTE DATEIEN ZUM CHAT",
-    "attachments_context_footer": "ENDE DER ANGEHÄNGTEN DATEIEN"
+    "attachments_context_footer": "ENDE DER ANGEHÄNGTEN DATEIEN",
+    "ai_reasoning": "Schlussfolgern"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
@@ -454,6 +461,7 @@
     "local_memory_summary": "Lokal: {size} von {budget} → {count} parallel",
     "estimated_wait": "≈{time} Wartezeit in der ersten Runde (Modelle werden geladen)",
     "server_cap_warning": "⚠️ Der Server erlaubt nur {count} gleichzeitig geladene(s) Modell(e): der Raum antwortet nacheinander.",
-    "ram_overflow_warning": "⚠️ Die gewahlten lokalen Modelle belegen {size}, das Budget ist {budget}: Sie werden nacheinander geladen."
+    "ram_overflow_warning": "⚠️ Die gewahlten lokalen Modelle belegen {size}, das Budget ist {budget}: Sie werden nacheinander geladen.",
+    "error_timeout_thinking": "⏱️ {model}: Dem Modell ist beim Nachdenken in die Zeit gelaufen, bevor es antworten konnte. Verringere die Kontextgröße oder verwende ein schnelleres Modell."
   }
 }

@@ -362,6 +362,39 @@
                         </p>
                     </div>
 
+                    <!-- RAZONAMIENTO DEL MODELO -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.model_thinking">Razonamiento del modelo</span>:
+                        </label>
+                        <select id="model-thinking-select" style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; font-family: Tahoma;">
+                            <option value="auto" data-i18n="settings.model_thinking_auto">Automático (recomendado)</option>
+                            <option value="on" data-i18n="settings.model_thinking_on">Siempre (se ve el razonamiento, más lento)</option>
+                            <option value="off" data-i18n="settings.model_thinking_off">Nunca (respuestas más rápidas)</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.model_thinking_description">El razonamiento se muestra plegado. En los modelos locales que razonan (qwen3.5:4b) el razonamiento consume todo el presupuesto y deja la respuesta vacía: ahí se desactiva solo. Fuerza "Siempre" para leerlo, o "Nunca" para respuestas inmediatas.</span>
+                        </p>
+                    </div>
+
+                    <!-- TIEMPO DE ESPERA POR RESPUESTA -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.api_timeout">Tiempo de espera por respuesta (segundos)</span>:
+                        </label>
+                        <input
+                            type="number"
+                            id="api-timeout-input"
+                            min="10"
+                            max="3600"
+                            step="10"
+                            value="180"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.api_timeout_description">Máximo de espera para una respuesta. Los modelos que razonan (qwen3, glm, kimi...) tardan mucho más: por eso reciben automáticamente un margen 4 veces mayor. Aumenta este valor si un modelo lento se corta.</span>
+                        </p>
+                    </div>
+
                     <!-- RAM DEL SERVIDOR OLLAMA -->
                     <div style="margin-bottom: 15px;">
                         <label style="display: block; margin-bottom: 6px; font-weight: bold;">

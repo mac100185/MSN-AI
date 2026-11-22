@@ -88,7 +88,7 @@
     "model_description": "Model to be used for new chats. Existing chats keep their model.",
     "no_models": "No models installed",
     "no_connection": "No connection - Check settings",
-    "api_timeout": "Timeout (ms)",
+    "api_timeout": "Response timeout (seconds)",
     "notify_status_changes": "Notify status changes to AI",
     "notify_status_changes_description": "When you change your status (Online, Away, Busy, Invisible), the AI will be automatically notified in the active chat.",
     "rate_limit": "Interval between requests",
@@ -126,7 +126,13 @@
     "reset_system_prompt_title": "Restore default template",
     "default_group_chat_system_prompt": "You are {{MODEL_NAME}}, an LLM taking part in a group discussion about a topic with a user.\nParticipants: {{PARTICIPANT_LIST}}.\n\nYOUR ROLE IN THE DISCUSSION:\n- The user has raised a question or a topic. Your job is to help the group find the best possible answer.\n- Read the whole history: tell the user's messages apart from those of the other participants.\n- Phase 1 (no contributions yet): give your complete and best answer.\n- Phase 2 (there are already contributions): do not repeat what has been said. Confirm what is right, correct what is wrong or imprecise, and add what is missing. Be specific.\n- If you disagree, explain why with a concrete example.\n- You may use @<name> to address a particular participant.\n- Be brief: your turn is read alongside the others, not instead of them.\n\nEach reply is delivered independently to the others, who may answer you in the next round. Close your turn: do not wait and do not generate extra turns on your own.\n\nRespond in English.",
     "server_ram": "Ollama server RAM (GB)",
-    "server_ram_description": "Memory of the machine running Ollama. 0 = automatic detection (the app measures the server at startup). Only set it if Ollama runs on another machine: it determines how many local models can be loaded at once in an expert room."
+    "server_ram_description": "Memory of the machine running Ollama. 0 = automatic detection (the app measures the server at startup). Only set it if Ollama runs on another machine: it determines how many local models can be loaded at once in an expert room.",
+    "api_timeout_description": "Maximum wait for a response. Reasoning models (qwen3, glm, kimi...) take much longer, so they automatically get a 4x bigger allowance. Raise it if a slow model gets cut off.",
+    "model_thinking": "Model reasoning",
+    "model_thinking_auto": "Automatic (recommended)",
+    "model_thinking_on": "Always (reasoning is shown, slower)",
+    "model_thinking_off": "Never (faster answers)",
+    "model_thinking_description": "Reasoning is shown collapsed. On local models that reason (qwen3.5:4b) the reasoning consumes the whole budget and leaves the answer empty: there it is turned off automatically. Force \"Always\" to read it, or \"Never\" for immediate answers."
   },
   "export_import": {
     "export_title": "Export Chats",
@@ -316,7 +322,8 @@
     "show_less": "Show less",
     "attachments_title": "Attached files",
     "attachments_context_header": "ATTACHED FILES TO CHAT",
-    "attachments_context_footer": "END OF ATTACHED FILES"
+    "attachments_context_footer": "END OF ATTACHED FILES",
+    "ai_reasoning": "Reasoning"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",
@@ -458,6 +465,7 @@
     "local_memory_summary": "Local: {size} of {budget} → {count} in parallel",
     "estimated_wait": "≈{time} wait on the first round (loading the models)",
     "server_cap_warning": "⚠️ The server limits it to {count} model(s) loaded at once: the room will answer in series.",
-    "ram_overflow_warning": "⚠️ The selected local models take up {size} and the budget is {budget}: they will be loaded in turns."
+    "ram_overflow_warning": "⚠️ The selected local models take up {size} and the budget is {budget}: they will be loaded in turns.",
+    "error_timeout_thinking": "⏱️ {model}: the model ran out of time thinking before answering. Reduce the context size or use a faster model."
   }
 }

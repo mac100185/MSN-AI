@@ -85,7 +85,7 @@
     "model_description": "Musuq rimanakuykunapaq modelomi llamk'anqa. Kaqmana rimanakuykuna paykunaq modelonta waqaychankum.",
     "no_models": "Mana churasqa modelokuna",
     "no_connection": "Mana tinkiy - Churay qhaway",
-    "api_timeout": "Suyay pacha (ms)",
+    "api_timeout": "Rutuyariy chullaymanta pachak (tukuy)",
     "notify_status_changes": "AI-man estado cambio willakuy",
     "notify_status_changes_description": "Estadoykita tikraqtiyki (Kikinchaw, Karumanta, Llank'asqaypi, Mana rikukuq), AI kikin willakunqa rimanakuy kikin kaqpi.",
     "rate_limit": "Mañakuykunapa chaypi tiempo",
@@ -126,7 +126,13 @@
     "seed": "Semilla aleatoria",
     "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios.",
     "server_ram": "Ollama servidor RAM (GB)",
-    "server_ram_description": "Maypi Ollama purichiq machinepa RAM n. 0 = kikinmanta detectaq (aplikativumanta chaymanta llamk'achisqa serverpata churayta qhawa). Ollama maypi kaqllamanta chayllamanta qillay; maypi wataq llapanmanta. Kaymi chayta riniqta riniqta llamk'achisqa modelokta huk iskaylla qhawanata churayta."
+    "server_ram_description": "Maypi Ollama purichiq machinepa RAM n. 0 = kikinmanta detectaq (aplikativumanta chaymanta llamk'achisqa serverpata churayta qhawa). Ollama maypi kaqllamanta chayllamanta qillay; maypi wataq llapanmanta. Kaymi chayta riniqta riniqta llamk'achisqa modelokta huk iskaylla qhawanata churayta.",
+    "api_timeout_description": "Rutuyariy chullaymanta pachak. Uchuytaq rikuchiqtaq rikuchiq marka (qwen3, glm, kimi...) unay ati allin pachan; paykuna mana tinkisqa 4 chinkaykama chaspin. Chinkayllaq marka mana llapanan chaytaq kaytaq chaytaq chay.",
+    "model_thinking": "Rikuchiq yuyaynin",
+    "model_thinking_auto": "Kikinmanta (munasqa)",
+    "model_thinking_on": "Sapanamanta (rikuchiy rikuchisqa, unay rikuchimanta)",
+    "model_thinking_off": "Mana rayku (kuyuy rikuchimanta)",
+    "model_thinking_description": "Rikuchiy nisqchasqa rikuchimanta rikuchisqa. Rikuchiq markakuna (qwen3.5:4b) pi rikuchiy llapan pachata rantinkamaqa, chaymanta rikuchisqa ch'ullak rikuchimanta: chaypi may kikinmanta apagadasqa. Rikuchiyta yachaykunapaq \"Sapanamanta\", utaq kuyuy rikuchimanta rikuchikunapaq \"Mana rayku\" akllay."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",
@@ -233,7 +239,8 @@
     "show_less": "Aswan pisi rikuchiy",
     "attachments_title": "Tinkisqa willañiqikuna",
     "attachments_context_header": "RIMANAKUYMAN TINKISQA WILLAÑIQIKUNA",
-    "attachments_context_footer": "TINKISQA WILLAÑIQIKUNAPA TUKUKUYNIN"
+    "attachments_context_footer": "TINKISQA WILLAÑIQIKUNAPA TUKUKUYNIN",
+    "ai_reasoning": "Yuyay"
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",
@@ -454,6 +461,7 @@
     "local_memory_summary": "Lokal: {budget} chawpiqta {size} → {count} huh huh",
     "estimated_wait": "Qayna muyurq mitaq ≈{time} suyay (modelo nisqaynin)",
     "server_cap_warning": "⚠️ Servidor chiqan modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
-    "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna."
+    "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna.",
+    "error_timeout_thinking": "⏱️ {model}: ary mikhuy hinaqsimantaq arí may, utaq qichayman kanchis. Kitiy chinkaytaqta ruraytaqta pisillaytaqta kay."
   }
 }

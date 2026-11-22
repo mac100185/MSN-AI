@@ -1764,3 +1764,53 @@ a {
     color: #0066cc;
     font-weight: bold;
 }
+
+/* ==========================================================================
+   BLOQUE DE RAZONAMIENTO PLEGABLE
+   ==========================================================================
+   El razonamiento de los modelos con capability "thinking" se muestra
+   plegado, como en un editor: el usuario lo despliega solo si le interesa.
+   El bloque se construye como elemento del DOM (no como HTML dentro del
+   contenido Markdown), asi que no depende de que el sanitizador permita
+   <details> ni de que el renderizador no lo malformatee.
+*/
+.thinking-block {
+    margin: 0 0 8px 0;
+    padding: 4px 8px;
+    border: 1px solid #d8c9a3;
+    border-radius: 4px;
+    background: #fdfaf1;
+    font-size: 8pt;
+    color: #5a5240;
+}
+
+.thinking-block > summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #8a7a4a;
+    list-style-position: inside;
+    user-select: none;
+}
+
+.thinking-block > summary:hover {
+    color: #6b5c30;
+}
+
+/* El cuerpo solo ocupa espacio cuando el bloque esta desplegado */
+.thinking-block:not([open]) .thinking-body {
+    display: none;
+}
+
+.thinking-body {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dotted #e0d5b8;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: "Courier New", monospace;
+    font-size: 7pt;
+    line-height: 1.45;
+    color: #6b6250;
+    max-height: 320px;
+    overflow-y: auto;
+}

@@ -88,7 +88,7 @@
     "model_description": "Modelo que se usará para nuevos chats. Los chats existentes mantienen su modelo.",
     "no_models": "No hay modelos instalados",
     "no_connection": "Sin conexión - Verifica configuración",
-    "api_timeout": "Tiempo de espera (ms)",
+    "api_timeout": "Tiempo de espera por respuesta (segundos)",
     "notify_status_changes": "Notificar cambios de estado a la IA",
     "notify_status_changes_description": "Cuando cambies tu estado (Online, Away, Busy, Invisible), la IA será notificada automáticamente en el chat activo.",
     "rate_limit": "Intervalo entre solicitudes",
@@ -126,7 +126,13 @@
     "reset_system_prompt_title": "Restaurar plantilla predeterminada",
     "default_group_chat_system_prompt": "Eres {{MODEL_NAME}}, un LLM participante en una discusión grupal sobre un tema con un usuario.\nParticipantes: {{PARTICIPANT_LIST}}.\n\nTU PAPEL EN LA DISCUSIÓN:\n- El usuario ha lanzado una pregunta o tema. Tu trabajo es ayudar al grupo a encontrar la mejor respuesta posible entre todos.\n- Lee el historial completo: distingue los mensajes del usuario de los de los demás participantes.\n- Fase 1 (sin aportes previos): da tu respuesta completa y mejor.\n- Fase 2 (ya hay aportes): no repitas lo ya dicho. Confirma lo acertado, corrige lo erróneo o impreciso y añade lo que falte. Sé concreto.\n- Si discrepas, explica por qué con un ejemplo concreto.\n- Puedes usar @<nombre> para dirigirte a un participante concreto.\n- Sé breve: tu intervención se lee junto a las de los demás, no en lugar de ellas.\n\nCada respuesta se entrega de forma independiente a los demás, que pueden responderte en la siguiente ronda. Cierra tu intervención: no esperes ni generes turnos adicionales.\n\nResponde en español.",
     "server_ram": "RAM del servidor Ollama (GB)",
-    "server_ram_description": "Memoria del equipo que ejecuta Ollama. 0 = deteccion automatica (la app mide el servidor al arrancar). Indicalo solo si Ollama esta en otro equipo: determina cuantos modelos locales pueden cargarse a la vez en una sala de expertos."
+    "server_ram_description": "Memoria del equipo que ejecuta Ollama. 0 = deteccion automatica (la app mide el servidor al arrancar). Indicalo solo si Ollama esta en otro equipo: determina cuantos modelos locales pueden cargarse a la vez en una sala de expertos.",
+    "api_timeout_description": "Máximo de espera para una respuesta. Los modelos que razonan (qwen3, glm, kimi...) tardan mucho más: por eso reciben automáticamente un margen 4 veces mayor. Aumenta este valor si un modelo lento se corta.",
+    "model_thinking": "Razonamiento del modelo",
+    "model_thinking_auto": "Automático (recomendado)",
+    "model_thinking_on": "Siempre (se ve el razonamiento, más lento)",
+    "model_thinking_off": "Nunca (respuestas más rápidas)",
+    "model_thinking_description": "El razonamiento se muestra plegado. En los modelos locales que razonan (qwen3.5:4b) el razonamiento consume todo el presupuesto y deja la respuesta vacía: ahí se desactiva solo. Fuerza \"Siempre\" para leerlo, o \"Nunca\" para respuestas inmediatas."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -316,7 +322,8 @@
     "show_less": "Ver menos",
     "attachments_title": "Archivos adjuntos",
     "attachments_context_header": "ARCHIVOS ADJUNTOS AL CHAT",
-    "attachments_context_footer": "FIN DE ARCHIVOS ADJUNTOS"
+    "attachments_context_footer": "FIN DE ARCHIVOS ADJUNTOS",
+    "ai_reasoning": "Razonamiento"
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",
@@ -458,6 +465,7 @@
     "local_memory_summary": "Locales: {size} de {budget} → {count} en paralelo",
     "estimated_wait": "≈{time} de espera en la primera ronda (carga de los modelos)",
     "server_cap_warning": "⚠️ El servidor limita a {count} modelo(s) cargado(s) a la vez: la sala respondera en serie.",
-    "ram_overflow_warning": "⚠️ Los modelos locales seleccionados ocupan {size} y el presupuesto es {budget}: se cargaran por turnos."
+    "ram_overflow_warning": "⚠️ Los modelos locales seleccionados ocupan {size} y el presupuesto es {budget}: se cargaran por turnos.",
+    "error_timeout_thinking": "⏱️ {model}: el modelo agotó el tiempo pensando antes de responder. Reduce el tamaño del contexto o usa un modelo más rápido."
   }
 }

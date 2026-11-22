@@ -84,7 +84,7 @@
     "model_description": "Model yang akan digunakan untuk obrolan baru. Obrolan yang ada mempertahankan modelnya.",
     "no_models": "Tidak ada model terinstal",
     "no_connection": "Tidak ada koneksi - Periksa pengaturan",
-    "api_timeout": "Batas waktu (ms)",
+    "api_timeout": "Batas waktu respons (detik)",
     "notify_status_changes": "Beritahu AI tentang perubahan status",
     "notify_status_changes_description": "Ketika Anda mengubah status (Online, Away, Sibuk, Tidak Terlihat), AI akan secara otomatis diberitahu dalam obrolan aktif.",
     "rate_limit": "Interval antara permintaan",
@@ -125,7 +125,13 @@
     "seed": "Benih acak",
     "seed_description": "Atur benih tertentu untuk respons yang dapat direproduksi. Gunakan -1 untuk hasil acak.",
     "server_ram": "RAM server Ollama (GB)",
-    "server_ram_description": "Memori mesin yang menjalankan Ollama. 0 = deteksi otomatis (aplikasi mengukur server saat mulai). Isi hanya jika Ollama berjalan di mesin lain: menentukan berapa model lokal yang bisa dimuat bersamaan di ruang ahli."
+    "server_ram_description": "Memori mesin yang menjalankan Ollama. 0 = deteksi otomatis (aplikasi mengukur server saat mulai). Isi hanya jika Ollama berjalan di mesin lain: menentukan berapa model lokal yang bisa dimuat bersamaan di ruang ahli.",
+    "api_timeout_description": "Waktu tunggu maksimum untuk respons. Model yang berpikir (qwen3, glm, kimi...) jauh lebih lama dan otomatis mendapat kelonggaran 4 kali lipat. Naikkan nilainya jika model lambat terpotong.",
+    "model_thinking": "Pemikiran model",
+    "model_thinking_auto": "Otomatis (disarankan)",
+    "model_thinking_on": "Selalu (pemikiran ditampilkan, lebih lambat)",
+    "model_thinking_off": "Tidak pernah (jawaban lebih cepat)",
+    "model_thinking_description": "Pemikiran ditampilkan terlipat. Pada model lokal yang berpikir (qwen3.5:4b), pemikiran menghabiskan seluruh anggaran dan menyisakan jawaban kosong: di sana dimatikan otomatis. Pilih \"Selalu\" untuk membacanya, atau \"Tidak pernah\" untuk jawaban instan."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -232,7 +238,8 @@
     "message_placeholder": "Tulis pesan Anda di sini...",
     "attachments_title": "File terlampir",
     "attachments_context_header": "FILE TERLAMPIR KE OBROLAN",
-    "attachments_context_footer": "AKHIR FILE TERLAMPIR"
+    "attachments_context_footer": "AKHIR FILE TERLAMPIR",
+    "ai_reasoning": "Penalaran"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",
@@ -453,6 +460,7 @@
     "local_memory_summary": "Lokal: {size} dari {budget} → {count} paralel",
     "estimated_wait": "≈{time} tunggu di ronde pertama (memuat model)",
     "server_cap_warning": "⚠️ Server membatasi {count} model yang dimuat sekaligus: ruang akan menjawab berurutan.",
-    "ram_overflow_warning": "⚠️ Model lokal yang dipilih memakai {size} dan anggaran {budget}: mereka akan dimuat bergantian."
+    "ram_overflow_warning": "⚠️ Model lokal yang dipilih memakai {size} dan anggaran {budget}: mereka akan dimuat bergantian.",
+    "error_timeout_thinking": "⏱️ {model}: model kehabisan waktu saat berpikir sebelum menjawab. Kurangi ukuran konteks atau gunakan model yang lebih cepat."
   }
 }

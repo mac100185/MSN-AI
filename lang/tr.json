@@ -85,7 +85,7 @@
     "model_description": "Yeni sohbetler için kullanılacak model. Mevcut sohbetler modellerini korur.",
     "no_models": "Kurulu model yok",
     "no_connection": "Bağlantı yok - Ayarları kontrol edin",
-    "api_timeout": "Zaman aşımı (ms)",
+    "api_timeout": "Yanıt zaman aşımı (saniye)",
     "notify_status_changes": "Durum değişikliklerini AI'ya bildir",
     "notify_status_changes_description": "Durumunuzu değiştirdiğinizde (Çevrimiçi, Uzakta, Meşgul, Görünmez), aktif sohbette AI otomatik olarak bilgilendirilecektir.",
     "rate_limit": "İstekler arası aralık",
@@ -126,7 +126,13 @@
     "seed": "Rastgele tohum",
     "seed_description": "Tekrarlanabilir yanıtlar için belirli bir tohum ayarlayın. Rastgele sonuçlar için -1 kullanın.",
     "server_ram": "Ollama sunucu RAM'ı (GB)",
-    "server_ram_description": "Ollama'nın çalıştığı makinenin belleği. 0 = otomatik algılama (uygulama başlangıçta sunucuyu ölçer). Yalnızca Ollama başka bir makinedeyse girin: uzman odasında aynı anda kaç yerel modelin yüklenebileceğini belirler."
+    "server_ram_description": "Ollama'nın çalıştığı makinenin belleği. 0 = otomatik algılama (uygulama başlangıçta sunucuyu ölçer). Yalnızca Ollama başka bir makinedeyse girin: uzman odasında aynı anda kaç yerel modelin yüklenebileceğini belirler.",
+    "api_timeout_description": "Yanıt için maksimum bekleme süresi. Düşünen modeller (qwen3, glm, kimi...) çok daha uzun sürer ve otomatik olarak 4 katı süre alırlar. Yavaş bir model kesiliyorsa bu değeri artırın.",
+    "model_thinking": "Modelin düşünmesi",
+    "model_thinking_auto": "Otomatik (önerilir)",
+    "model_thinking_on": "Her zaman (düşünme görünür, daha yavaş)",
+    "model_thinking_off": "Hiçbir zaman (daha hızlı yanıtlar)",
+    "model_thinking_description": "Düşünme katlanmış olarak gösterilir. Düşünen yerel modellerde (qwen3.5:4b) düşünme tüm bütçeyi tüketir ve yanıtı boş bırakır: orada otomatik olarak kapatılır. Okumak için \"Her zaman\", hızlı yanıtlar için \"Hiçbir zaman\" seçin."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -233,7 +239,8 @@
     "message_placeholder": "Mesajınızı buraya yazın...",
     "attachments_title": "Ekli dosyalar",
     "attachments_context_header": "SOHBETE EKLİ DOSYALAR",
-    "attachments_context_footer": "EKLİ DOSYALARIN SONU"
+    "attachments_context_footer": "EKLİ DOSYALARIN SONU",
+    "ai_reasoning": "Akıl yürütme"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
@@ -454,6 +461,7 @@
     "local_memory_summary": "Yerel: {budget} içinden {size} → {count} paralel",
     "estimated_wait": "İlk turda ≈{time} bekleme (modellerin yüklenmesi)",
     "server_cap_warning": "⚠️ Sunucu aynı anda yüklenecek model sayısını {count} ile sınırlıyor: oda sırayla yanıt verecek.",
-    "ram_overflow_warning": "⚠️ Seçilen yerel modeller {size} yer kaplıyor, bütçe {budget}: sırayla yüklenecekler."
+    "ram_overflow_warning": "⚠️ Seçilen yerel modeller {size} yer kaplıyor, bütçe {budget}: sırayla yüklenecekler.",
+    "error_timeout_thinking": "⏱️ {model}: model, yanıtlamadan önce düşünmekle zaman aşımına uğradı. Bağlam boyutunu küçültün veya daha hızlı bir model kullanın."
   }
 }

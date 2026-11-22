@@ -85,7 +85,7 @@
     "model_description": "新しいチャットで使用するモデル。既存のチャットは現在のモデルを維持します。",
     "no_models": "インストールされたモデルがありません",
     "no_connection": "接続なし - 設定を確認してください",
-    "api_timeout": "タイムアウト (ms)",
+    "api_timeout": "応答タイムアウト（秒）",
     "notify_status_changes": "ステータス変更をAIに通知",
     "notify_status_changes_description": "ステータスを変更すると（オンライン、離席中、取り込み中、非表示）、アクティブなチャットでAIに自動的に通知されます。",
     "rate_limit": "リクエスト間隔",
@@ -126,7 +126,13 @@
     "seed": "乱数シード",
     "seed_description": "再現可能な応答のために特定のシードを設定します。ランダムな結果には-1を使用してください。",
     "server_ram": "Ollama サーバーの RAM (GB)",
-    "server_ram_description": "Ollama が動作しているマシンのメモリ。0 = 自動検出（起動時にアプリがサーバーを測定します）。Ollama が別のマシンにある場合のみ指定してください。エキスパートルームで同時に読み込めるローカルモデルの数を決めます。"
+    "server_ram_description": "Ollama が動作しているマシンのメモリ。0 = 自動検出（起動時にアプリがサーバーを測定します）。Ollama が別のマシンにある場合のみ指定してください。エキスパートルームで同時に読み込めるローカルモデルの数を決めます。",
+    "api_timeout_description": "応答を待つ最大時間。推論モデル（qwen3、glm、kimi など）は時間のかかるため、自動的に 4 倍の余裕が与えられます。遅いモデルが切断されるときはこの値を上げてください。",
+    "model_thinking": "モデルの推論",
+    "model_thinking_auto": "自動（推奨）",
+    "model_thinking_on": "常に（推論を表示、遅くなります）",
+    "model_thinking_off": "なし（応答が速くなります）",
+    "model_thinking_description": "推論は折りたたんで表示されます。推論するローカルモデル（qwen3.5:4b）では推論が予算を使い切って応答が空になるため、そこでは自動的に無効になります。推論を読みたい場合は「常に」、即答したい場合は「なし」を選んでください。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -233,7 +239,8 @@
     "message_placeholder": "ここにメッセージを入力...",
     "attachments_title": "添付ファイル",
     "attachments_context_header": "チャットに添付されたファイル",
-    "attachments_context_footer": "添付ファイルの終わり"
+    "attachments_context_footer": "添付ファイルの終わり",
+    "ai_reasoning": "推論"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",
@@ -458,6 +465,7 @@
     "local_memory_summary": "ローカル: {budget} 中 {size} → {count} 件並列",
     "estimated_wait": "1 ラウンド目 ≈{time} の待ち時間（モデルの読み込み）",
     "server_cap_warning": "⚠️ サーバーは同時に読み込めるモデルを {count} 件に制限しています。ルームは直列で応答します。",
-    "ram_overflow_warning": "⚠️ 選択したローカルモデルは {size} 必要ですが、予算は {budget} です。順次読み込まれます。"
+    "ram_overflow_warning": "⚠️ 選択したローカルモデルは {size} 必要ですが、予算は {budget} です。順次読み込まれます。",
+    "error_timeout_thinking": "⏱️ {model}: 回答する前に思考でタイムアウトしました。コンテキストを小さくするか、より高速なモデルを使用してください。"
   }
 }
