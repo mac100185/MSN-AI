@@ -1,0 +1,28 @@
+{
+  "languages": [
+    "ar",
+    "ay",
+    "bn",
+    "de",
+    "en",
+    "es",
+    "fr",
+    "hi",
+    "id",
+    "ja",
+    "ko",
+    "mr",
+    "pa",
+    "pt",
+    "qu",
+    "ru",
+    "ta",
+    "te",
+    "tr",
+    "ur",
+    "vi",
+    "zh"
+  ],
+  "count": 22,
+  "note": "Indice de idiomas disponibles. La app lo consulta para no probar codigos inexistentes."
+}
