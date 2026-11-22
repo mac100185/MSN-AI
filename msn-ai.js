@@ -405,8 +405,16 @@ class MSNAI {
       const now = Date.now();
       const elapsed = now - this.lastMainThreadCheck;
 
-      // Si han pasado más de 150ms, el hilo estuvo bloqueado
-      if (elapsed > 150) {
+      // Si han pasado más de 150ms, el hilo estuvo bloqueado.
+      //
+      // PERO: si la pestaña no esta visible, el navegador recorta los
+      // temporizadores a 1 por segundo. Medido: 126 de 135 avisos fueron
+      // exactamente 999-1001 ms, que es la firma del recorte y NO un bloqueo
+      // real. Informarlos inunda la consola de falsos positivos.
+      const pestanaVisible =
+        typeof document === "undefined" || document.visibilityState !== "hidden";
+
+      if (elapsed > 150 && pestanaVisible) {
         console.error(
           `❌❌❌ [Monitor] HILO PRINCIPAL BLOQUEADO por ${elapsed}ms (esperado: ~100ms)`,
         );
@@ -3541,13 +3549,48 @@ class MSNAI {
       );
       const sendStart = performance.now();
 
-      const response = await this.sendToAI(
-        actualMessageToSend,
-        chat.id,
-        onToken,
-        pdfContextText,
-        imageContext,
-      );
+      let response;
+      try {
+        response = await this.sendToAI(
+          actualMessageToSend,
+          chat.id,
+          onToken,
+          pdfContextText,
+          imageContext,
+        );
+      } catch (error) {
+        // E8 (streaming): el modelo consumio todo su presupuesto pensando y
+        // dejo la respuesta vacia. Se reintenta SIN razonamiento: es la unica
+        // palanca que ofrece Ollama 0.35 (no admite un presupuesto aparte
+        // para el razonamiento) y garantiza que el usuario recibe la
+        // respuesta. El razonamiento ya publicado se conserva.
+        const sePuedeReintentar =
+          error &&
+          error.isEmptyResponse &&
+          this.isThinkingModel(chat.model) &&
+          this.getThinkOption(chat.model) !== false;
+
+        if (!sePuedeReintentar) throw error;
+
+        console.warn(
+          `⚠️ [SendMessage] ${chat.model} respondió vacío (solo razonamiento). Reintentando sin razonamiento (think=false)`,
+        );
+        this.noteReasoningDuration(
+          chat.model,
+          Date.now() - sendStart,
+          false,
+        );
+        // Reiniciar el acumulado: el primer intento no dejo texto util.
+        this.accumulatedResponses[chat.id] = "";
+        response = await this.sendToAI(
+          actualMessageToSend,
+          chat.id,
+          onToken,
+          pdfContextText,
+          imageContext,
+          false,
+        );
+      }
 
       const sendTime = performance.now() - sendStart;
       console.log(
@@ -3836,6 +3879,7 @@ class MSNAI {
     onToken,
     pdfContext = null,
     imageContext = null,
+    thinkOverride = undefined,
   ) {
     if (!this.isConnected) throw new Error(this.t("errors.no_connection"));
     const chat = this.chats.find((c) => c.id === chatId);
@@ -3998,25 +4042,42 @@ class MSNAI {
       }
 
       // Control del razonamiento del modelo (ver getThinkOption).
-      const thinkOption = this.getThinkOption(chat.model);
+      const thinkOption =
+        thinkOverride === undefined
+          ? this.getThinkOption(chat.model)
+          : thinkOverride;
       if (thinkOption !== undefined) {
         requestBody.think = thinkOption;
       }
 
       // Usar el rate limiter para hacer la solicitud
+      //
+      // El tiempo de espera arranca DENTRO del limitador, cuando la peticion
+      // sale de la cola: si se crease antes, un modelo que espera detras de
+      // otro se quedaria sin presupuesto.
+      let timeoutSignal = null;
       const response = await this.rateLimiter.makeRequest(
         async () => {
+          timeoutSignal = AbortSignal.timeout(
+            this.getTimeoutMsForModel(chat.model, thinkOption !== false),
+          );
+          const combinedSignal = AbortSignal.any([
+            this.abortControllers[chatId].signal,
+            timeoutSignal,
+          ]);
           return await fetch(`${this.settings.ollamaServer}/api/generate`, {
             method: "POST",
             headers: this.getOllamaHeaders(),
             body: JSON.stringify(requestBody),
-            signal: this.abortControllers[chatId].signal,
+            signal: combinedSignal,
           });
         },
         {
           priority: "normal",
           chatId: chatId,
           model: chat.model,
+          // Solo la cancelacion del usuario: el tiempo de espera no debe
+          // consumir presupuesto mientras la peticion espera en la cola.
           signal: this.abortControllers[chatId].signal,
         },
       );
@@ -4329,13 +4390,20 @@ class MSNAI {
       // pensando y devolver la respuesta VACIA (done_reason "length"). En el
       // chat con streaming no habia ningun aviso: el usuario veia un turno
       // con solo las estadisticas y ningun texto.
+      //
+      // Ahora se lanza un error REIDENTIFICABLE para que el llamante pueda
+      // reintentar sin razonamiento (el razonamiento ya esta publicado y se
+      // conserva: solo falta la respuesta).
       if (contentChars === 0 && accumulatedThinking.trim()) {
-        const vacioMsg = `\n\n${this.t("expert_room.error_empty_response", { model: chat.model })}`;
-        fullResponse += vacioMsg;
-        onToken(vacioMsg);
         console.warn(
           `⚠️ [Stream] ${chat.model} devolvió respuesta vacía (solo razonamiento): ${accumulatedThinking.length} caracteres de razonamiento, 0 de respuesta`,
         );
+        const emptyError = new Error(
+          `El modelo ${chat.model} consumió todo su presupuesto razonando y no llegó a responder.`,
+        );
+        emptyError.isEmptyResponse = true;
+        emptyError.model = chat.model;
+        throw emptyError;
       }
 
       return fullResponse;
@@ -4355,6 +4423,12 @@ class MSNAI {
         `❌ [Stream] Error original con ${chat.model}:`,
         error?.message || error,
       );
+
+      // E8: la respuesta vacia (solo razonamiento) es REIDENTIFICABLE: el
+      // llamante la reintenta sin razonamiento. Se propaga tal cual.
+      if (error && error.isEmptyResponse) {
+        throw error;
+      }
 
       // Crear mensaje de error amigable usando el mismo sistema que salas de expertos
       const errorMessage = error.message || "";
@@ -9729,6 +9803,9 @@ MSNAI.prototype.createExpertRoom = function () {
     type: "expert-room",
     isExpertRoom: true,
     title: roomTitle || this.t("expert_room.default_name"),
+    // Si el usuario escribió un título, no se sobrescribe con el título
+    // automático que se genera a partir del primer mensaje.
+    titleManuallySet: !!roomTitle,
     date: new Date().toISOString(),
     models: selectedModels,
     model: selectedModels[0], // Modelo principal (por compatibilidad)
@@ -10011,6 +10088,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
   // Los modelos locales que caben en la RAM del servidor se sirven en
   // paralelo; si no caben, se sirven por turnos (el limite lo pone la RAM,
   // no una suposicion).
+  //
+  // Antes se refresca la huella real: asi se detecta si el servidor ejecuta
+  // en CPU (y entonces conviene serves de uno en uno, porque en paralelo cada
+  // modelo va mas lento) y se planifica con los datos de ahora, no con los de
+  // hace una vuelta.
+  await this.refreshResidentModelSizes();
   this.applyLocalConcurrency(chat.models);
 
   const tasks = chat.models.map(async (model, index) => {
@@ -10220,7 +10303,10 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
   this.showAIThinking(false);
 
   // Actualizar título del chat si es necesario
-  if (chat.messages.length <= chat.models.length + 1) {
+  //
+  // El título que puso el usuario (incluido el de una sala de expertos) no se
+  // sobrescribe: solo se genera uno automatico si no hay ninguno.
+  if (!chat.titleManuallySet && chat.messages.length <= chat.models.length + 1) {
     chat.title = this.generateChatTitle(chat);
   }
 
@@ -10518,12 +10604,19 @@ MSNAI.prototype.isThinkingModel = function (model) {
  *   false     -> el modelo responde directamente
  *   undefined -> no se envía: decide el modelo
  *
- * En modo "auto" los modelos LOCALES que razonan reciben "false". Motivo
- * medido en esta maquina con qwen3.5:4b: el razonamiento va a 3,2-4,4
- * tokens/segundo y consume el presupuesto ENTERO (800 tokens = 194 s, 0
- * caracteres de respuesta; 4000 tokens serian unos 900 s), dejando la
- * respuesta vacia. En los modelos cloud el razonamiento es rapido y util, asi
- * que se deja que el modelo decida.
+ * Modos (settings.modelThinking):
+ *
+ *   "auto" (por defecto): el razonamiento se ACTIVA. Si un modelo local ha
+ *   demostrado que su razonamiento no cabe en el presupuesto de tiempo
+ *   (se midio en una vuelta anterior), se desactiva SOLO para ese modelo y
+ *   se avisa por consola: es mejor una respuesta rapida sin razonamiento
+ *   que un turno que agota el tiempo de espera.
+ *
+ *   "on": se pide razonamiento siempre. Con la extension de tiempo (x4)
+ *   queda margen para el caso patologico de los modelos locales que razonan
+ *   mucho (medido: qwen3.5:4b necesita ~700 s con num_predict 4000).
+ *
+ *   "off": nunca se pide razonamiento.
  *
  * El modo "on" NUNCA devuelve true para un modelo sin la capability
  * "thinking": Ollama responde HTTP 400 ("does not support thinking") a
@@ -10537,8 +10630,62 @@ MSNAI.prototype.getThinkOption = function (model) {
     return this.isThinkingModel(model) ? true : undefined;
   }
   if (mode === "off") return false;
-  if (this.isLocalModel(model) && this.isThinkingModel(model)) return false;
+
+  // Modo automatico.
+  if (!this.isThinkingModel(model)) return undefined;
+
+  // Si ya se ha comprobado que este modelo tarda mas de lo que el presupuesto
+  // permite, no se vuelve a perder el tiempo en el intento.
+  if (this.isReasoningTooSlow(model)) {
+    console.log(
+      `🧠 [Think] ${model}: el razonamiento se desactiva automaticamente (tarda mas que el presupuesto de ${Math.round(
+        (parseInt(this.settings.apiTimeout) || 180000) / 1000,
+      )} s)`,
+    );
+    return false;
+  }
+
   return undefined;
+};
+
+/**
+ * ¿Se ha comprobado que el razonamiento de este modelo no cabe en el
+ * presupuesto de tiempo?
+ *
+ * Se marca cuando un intento con razonamiento agota el tiempo de espera, o
+ * cuando tardo mas que el presupuesto base. A partir de ahi, el modo
+ * automatico deja de pedir razonamiento a ese modelo y responde sin el.
+ */
+MSNAI.prototype.isReasoningTooSlow = function (model) {
+  return !!(this.modelReasoningTooSlow && this.modelReasoningTooSlow[model]);
+};
+
+/**
+ * Registra como de lento es el razonamiento de un modelo.
+ *
+ * @param {string} model - Modelo
+ * @param {number} ms - Duracion del intento con razonamiento
+ * @param {boolean} timedOut - Si el intento agoto el tiempo de espera
+ */
+MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
+  if (!this.modelReasoningMs) this.modelReasoningMs = {};
+  if (!this.modelReasoningTooSlow) this.modelReasoningTooSlow = {};
+  this.modelReasoningMs[model] = ms;
+
+  const base = parseInt(this.settings.apiTimeout) || 180000;
+  if (timedOut || ms > base) {
+    if (!this.modelReasoningTooSlow[model]) {
+      console.warn(
+        `⚠️ [Think] ${model}: su razonamiento no cabe en el presupuesto (${Math.round(
+          ms / 1000,
+        )} s > ${Math.round(base / 1000)} s). Se pedira sin razonamiento.`,
+      );
+    }
+    this.modelReasoningTooSlow[model] = true;
+  } else if (this.modelReasoningTooSlow[model]) {
+    // El usuario ha subido el presupuesto: vuelve a intentarlo.
+    delete this.modelReasoningTooSlow[model];
+  }
 };
 
 /**
@@ -10550,14 +10697,24 @@ MSNAI.prototype.getThinkOption = function (model) {
  * qwen3.5:4b con num_predict 4000 tardaba mas de 10 minutos, con lo que la
  * sala abortaba la peticion y mostraba un error en vez de la respuesta.
  *
- * Los modelos con razonamiento reciben un margen mayor; el resto mantiene el
- * timeout configurado.
+ * Ademas, los modelos LOCALES son mas lentos que los cloud: si el servidor
+ * ejecuta en CPU (y no usa la GPU), un 4B va a 3 tokens/s en lugar de a 40.
+ * Medido en esa situacion: llama3.2:latest tardaba 129 s y se quedaba sin
+ * presupuesto con el limite de 180 s. Por eso los locales reciben el doble.
+ *
+ * El margen NO se multiplica en cadena: un modelo local que ademas razona
+ * recibe el maximo de los dos (x4), no x8.
+ *
+ * @param {string} model - Modelo consultado
+ * @param {boolean|undefined} thinkEnabled - Si esta activo el razonamiento
+ * @returns {number} Milisegundos
  */
-MSNAI.prototype.getTimeoutMsForModel = function (model) {
+MSNAI.prototype.getTimeoutMsForModel = function (model, thinkEnabled) {
   const base = parseInt(this.settings.apiTimeout) || 180000;
-  if (this.isThinkingModel(model)) {
-    return base * 4;
-  }
+  const razona =
+    thinkEnabled === false ? false : this.isThinkingModel(model);
+  if (razona) return base * 4;
+  if (this.isLocalModel(model)) return base * 2;
   return base;
 };
 
@@ -10617,19 +10774,56 @@ MSNAI.prototype.refreshResidentModelSizes = async function () {
     if (!res.ok) return result;
 
     const data = await res.json();
+    let enCpu = false;
     for (const m of data.models || []) {
       const name = m.name || m.model;
       if (name && typeof m.size === "number" && m.size > 0) {
         result[name] = m.size;
       }
+      // size_vram = 0 significa que el modelo NO esta en la GPU: Ollama lo
+      // esta ejecutando en la CPU. Medido en esta maquina: con la GPU
+      // descartada, un 4B va a 3,2 tok/s en lugar de a 40, y un turno de
+      // 1650 caracteres tarda 171 s (por eso se agotaba el tiempo de espera).
+      if (name && m.size_vram === 0) enCpu = true;
     }
     this.residentModelSizes = result;
     this.residentSizesFetchedAt = Date.now();
+    this.noteCpuInference(enCpu);
   } catch (e) {
     // /api/ps no existe en algunos proveedores cloud: se sigue con el
     // tamano en disco como aproximacion.
   }
   return result;
+};
+
+/**
+ * Registra si el servidor de Ollama parece estar ejecutando los modelos en
+ * la CPU en vez de en la GPU.
+ *
+ * Es MUY relevante para la experiencia: en CPU un modelo local va de 30-60
+ * tok/s a 3 tok/s, con lo que las salas de expertos se quedan sin tiempo de
+ * espera y el razonamiento de los modelos locales tarda 10 minutos.
+ *
+ * La deteccion es por /api/ps (size_vram = 0). Se avisa una sola vez.
+ */
+MSNAI.prototype.noteCpuInference = function (enCpu) {
+  if (!enCpu) {
+    this.serverRunsOnCpu = false;
+    return;
+  }
+  if (this.serverRunsOnCpu === true) return;
+
+  this.serverRunsOnCpu = true;
+  console.warn(
+    "⚠️ [Ollama] El servidor parece ejecutar los modelos locales en la CPU (no usa la GPU). " +
+      "Van entre 5 y 20 veces mas lentos de lo normal: por eso se agota el tiempo de espera " +
+      "y el razonamiento de los modelos locales tarda minutos. " +
+      "Revisa que Ollama detecte la GPU (log del servidor: 'inference compute id=...').",
+  );
+  this.showNotification(
+    "⚠️ Ollama ejecuta los modelos locales en la CPU: van muy lentos. Revisa la instalación de Ollama.",
+    "warning",
+  );
 };
 
 /**
@@ -11060,7 +11254,20 @@ MSNAI.prototype.planLocalResidency = function (models) {
 MSNAI.prototype.applyLocalConcurrency = function (models) {
   if (!this.rateLimiter) return null;
   const plan = this.planLocalResidency(models);
-  const wanted = Math.min(plan.maxParallel, plan.localModels.length || 1);
+  let wanted = Math.min(plan.maxParallel, plan.localModels.length || 1);
+
+  // Si el servidor ejecuta en CPU, servir dos modelos locales a la vez no
+  // acelera nada: ambos compiten por el mismo ancho de banda de memoria y
+  // cada uno va mas lento (medido: con 2 locales en paralelo, uno tardaba
+  // 171 s y el otro se quedaba sin presupuesto de tiempo). En CPU, de uno en
+  // uno.
+  if (this.serverRunsOnCpu && wanted > 1) {
+    console.log(
+      "🧠 [ExpertRoom] El servidor ejecuta en CPU: los modelos locales se sirven de uno en uno (en paralelo cada uno va mas lento)",
+    );
+    wanted = 1;
+  }
+
   this.rateLimiter.setLocalConcurrency(wanted);
   // El techo global no debe impedir el paralelismo que el presupuesto de
   // RAM permite.
@@ -11069,8 +11276,9 @@ MSNAI.prototype.applyLocalConcurrency = function (models) {
   if (plan.localModels.length > 1) {
     console.log(
       `🧠 [ExpertRoom] ${plan.localModels.length} modelos locales (${this.formatBytes(plan.totalBytes)}), ` +
-        `${plan.resident.size} residentes / ${plan.maxParallel} en paralelo ` +
-        `(presupuesto ${this.formatBytes(plan.budgetBytes)})`,
+        `${plan.resident.size} residentes / ${wanted} en paralelo ` +
+        `(presupuesto ${this.formatBytes(plan.budgetBytes)})` +
+        (this.serverRunsOnCpu ? " [servidor en CPU]" : ""),
     );
   }
   return plan;
@@ -11361,10 +11569,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     keep_alive: this.getKeepAliveForModel(model, chat),
   };
 
-  // Control del razonamiento del modelo. Si el usuario no ha configurado nada
-  // se deja que el modelo decida, salvo en los modelos LOCALES que razonan:
-  // medido en esta maquina, su razonamiento consume el presupuesto entero y
-  // deja la respuesta vacia.
+  // Control del razonamiento del modelo. Ver getThinkOption(): en modo
+  // automatico el razonamiento se ACTIVA (si el modelo no cabe en el
+  // presupuesto de tiempo, se desactiva solo para ese modelo).
   const thinkOption = this.getThinkOption(model);
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
@@ -11402,46 +11609,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // pero dejaba la petición viva y ejecutándose en segundo plano: esas
   // peticiones fantasma consumían RAM y slots del limiter (bug F).
   //
-  // El timeout se crea DENTRO de cada intento, no una sola vez para toda la
-  // llamada. Asi el reintento de E8 (que necesita mas presupuesto de
-  // generacion) dispone de su propia ventana en vez de heredar una ya
-  // agotada, que lo hacia fallar siempre.
+  // El tiempo de espera empieza CUANDO LA PETICIÓN SALE DE LA COLA del
+  // limitador, no cuando se encola.
   //
-  // Ademas se adapta al modelo: los que generan razonamiento pueden tardar
-  // mucho mas que el resto.
-  const makeTimeoutSignal = () => {
-    const timeoutSignal = AbortSignal.timeout(
-      this.getTimeoutMsForModel(model),
-    );
-    return {
-      timeoutSignal,
-      combinedSignal: AbortSignal.any([
-        abortController.signal,
-        timeoutSignal,
-      ]),
-    };
-  };
-
-  // Verificar que el rate limiter esté inicializado
-  if (!this.rateLimiter) {
-    console.error("❌ [ExpertRoom] Rate limiter no inicializado");
-    throw new Error(
-      "Rate limiter no inicializado. Asegúrate de que la aplicación esté completamente cargada antes de usar salas de expertos.",
-    );
-  }
-
-  // Usar el rate limiter para la solicitud. Se le pasa la señal combinada
-  // para que pueda cancelar la petición si sigue en la cola cuando expira el
-  // timeout o el usuario la detiene.
+  // Medido en una sala con 3 modelos: qwen3.5:4b tardaba 171 s y
+  // llama3.2:latest esperaba detras. Como la señal se creaba antes de
+  // encolar, a llama3.2 solo le quedaban ~9 s de los 180 s de presupuesto y
+  // fallaba con "TimeoutError" sin haber llegado a generar nada.
   //
-  // La petición se encapsula en una función porque E8 puede exigir un
-  // segundo intento con más presupuesto de generación.
+  // La cancelacion del usuario sigue siendo inmediata tambien en la cola:
+  // se le pasa abortController.signal al limitador, que laHONRA al
+  // despachar.
   const callStartedAt = Date.now();
   // "thinkOption" ya se calculo mas arriba (linea del payload): requestOnce lo
   // reutiliza y solo lo sustituye cuando un intento lleva un override
   // explicito (por ejemplo, el reintento con think:false).
   const requestOnce = async (numPredict, thinkOverride) => {
-    const { timeoutSignal, combinedSignal } = makeTimeoutSignal();
     const attemptPayload = {
       ...payload,
       options: { ...payload.options, num_predict: numPredict },
@@ -11450,8 +11633,21 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinkOverride === undefined ? thinkOption : thinkOverride;
     if (think !== undefined) attemptPayload.think = think;
 
+    // Referencia a la señal de tiempo de espera, para poder distinguir un
+    // timeout de una cancelacion del usuario despues.
+    let timeoutSignal = null;
+
     const response = await this.rateLimiter.makeRequest(
       async () => {
+        // El reloj del tiempo de espera arranca aqui: cuando la peticion
+        // sale de la cola y empieza a ejecutarse de verdad.
+        timeoutSignal = AbortSignal.timeout(
+          this.getTimeoutMsForModel(model, think !== false),
+        );
+        const combinedSignal = AbortSignal.any([
+          abortController.signal,
+          timeoutSignal,
+        ]);
         return await fetch(`${this.settings.ollamaServer}/api/chat`, {
           method: "POST",
           headers: this.getOllamaHeaders(),
@@ -11463,19 +11659,29 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         priority: "high",
         model: model,
         chatId: chatId,
-        signal: combinedSignal,
+        // Solo la cancelacion del usuario: el tiempo de espera no debe
+        // consumir el presupuesto mientras la peticion espera en la cola.
+        signal: abortController.signal,
         maxRetries: maxRetries,
       },
     );
 
-    // Traducir el motivo de la cancelación a un error coherente con el resto
+    // Verificar que el rate limiter esté inicializado
+  if (!this.rateLimiter) {
+    console.error("❌ [ExpertRoom] Rate limiter no inicializado");
+    throw new Error(
+      "Rate limiter no inicializado. Asegúrate de que la aplicación esté completamente cargada antes de usar salas de expertos.",
+    );
+  }
+
+  // Traducir el motivo de la cancelación a un error coherente con el resto
     // de la aplicación (AbortError = el usuario paró; TimeoutError = se agotó
     // el tiempo de espera configurado).
-    if (combinedSignal.aborted) {
-      if (timeoutSignal.aborted) {
-        throw new DOMException("Request timeout", "TimeoutError");
-      }
+    if (abortController.signal.aborted) {
       throw new DOMException("Request aborted by user", "AbortError");
+    }
+    if (timeoutSignal && timeoutSignal.aborted) {
+      throw new DOMException("Request timeout", "TimeoutError");
     }
 
     if (!response.ok) {
@@ -11539,6 +11745,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       console.warn(
         `⚠️ [ExpertRoom] ${model} agotó el tiempo pensando. Reintentando sin razonamiento (think=false)`,
       );
+      // El razonamiento de este modelo no cabe en el presupuesto: a partir de
+      // ahora se le pedira sin razonamiento (modo automatico).
+      this.noteReasoningDuration(model, Date.now() - callStartedAt, true);
       data = await requestOnce(safeNumPredict, false);
     } else {
       throw firstError;
@@ -11559,6 +11768,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // asi que no se descarta: se devuelve para que la sala pueda mostrarlo.
   let thinking = data.message?.thinking || "";
   let rawContent = data.message?.content || data.response || "";
+
+  // Registrar cuanto tardo el razonamiento de este modelo: si no cabe en el
+  // presupuesto, el modo automatico deja de pedirselo (ver getThinkOption).
+  if (thinking) {
+    this.noteReasoningDuration(model, Date.now() - callStartedAt, false);
+  }
 
   // E8: el razonamiento y la respuesta comparten el MISMO presupuesto
   // `num_predict`. Si el modelo se lo gasta todo pensando, la respuesta llega
