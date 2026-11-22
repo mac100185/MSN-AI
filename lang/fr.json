@@ -124,7 +124,9 @@
     "num_ctx": "Taille du contexte (num_ctx)",
     "num_ctx_description": "Jetons de contexte (entrée) que le modèle peut traiter. 0 = automatique : utilise le contexte réel du modèle, évitant les réponses tronquées dans les salons d'experts.",
     "seed": "Graine aléatoire",
-    "seed_description": "Définissez une graine spécifique pour des réponses reproductibles. Utilisez -1 pour des résultats aléatoires."
+    "seed_description": "Définissez une graine spécifique pour des réponses reproductibles. Utilisez -1 pour des résultats aléatoires.",
+    "server_ram": "RAM du serveur Ollama (Go)",
+    "server_ram_description": "Memoire de la machine qui execute Ollama. 0 = detection automatique (l'app mesure le serveur au demarrage). A renseigner seulement si Ollama tourne sur une autre machine : cela determine combien de modeles locaux peuvent etre charges a la fois dans une salle d'experts."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -448,6 +450,10 @@
     "error_network": "🌐 {model}: Erreur de connexion. Vérifiez votre connexion internet.",
     "error_generic": "⚠️ {model}: Impossible d'obtenir une réponse pour le moment.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Trop de requêtes. Le serveur limite les demandes. Veuillez attendre un moment avant de réessayer."
+    "error_http_429": "🚦 {model}: Trop de requêtes. Le serveur limite les demandes. Veuillez attendre un moment avant de réessayer.",
+    "local_memory_summary": "Locaux : {size} sur {budget} → {count} en parallele",
+    "estimated_wait": "≈{time} d'attente au premier tour (chargement des modeles)",
+    "server_cap_warning": "⚠️ Le serveur limite a {count} modele(s) charge(s) a la fois : la salle repondra en serie.",
+    "ram_overflow_warning": "⚠️ Les modeles locaux selectionnes occupent {size} et le budget est de {budget} : ils seront charges par tours."
   }
 }

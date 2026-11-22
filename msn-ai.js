@@ -330,6 +330,10 @@ class MSNAI {
       topK: 40,
       topP: 0.9,
       maxTokens: 4000, // Aumentado a 4000 para respuestas más completas
+      // RAM del servidor de Ollama en GB. 0 = deteccion automatica
+      // (host-info.json del lanzador o, en su defecto, el navegador).
+      // Se rellena a mano cuando el servidor de Ollama es externo.
+      serverRamGB: 0,
       // Tamaño del contexto (tokens de entrada que el modelo procesa).
       // 0 = AUTOMÁTICO: se usa el contexto real que declara el modelo
       // (context_length en /api/tags), acotado por minContextSize/maxContextSize.
@@ -355,6 +359,17 @@ class MSNAI {
     // cuando Ollama/cloud responde HTTP 410 para que la app deje de
     // ofrecerlos y no repita el error en cada ronda.
     this.retiredModels = new Set();
+
+    // Deteccion del host donde corre Ollama. El lanzador publica
+    // host-info.json; la app lo descarga y degrada por niveles si no esta
+    // disponible. Ver loadHostInfo() y planLocalResidency().
+    this.hostInfo = null;
+    this.hostInfoLevel = "unknown";
+    this.browserMemoryGB = 0;
+
+    // Cronometraje de la primera peticion a cada modelo: sirve para estimar
+    // el tiempo de carga en RAM con datos reales en vez de con una heuristica.
+    this.modelFirstCallMs = {};
 
     this.init();
     this.startMainThreadMonitor();
@@ -3656,6 +3671,8 @@ class MSNAI {
         topK: 40,
         topP: 0.9,
         maxTokens: 4000,
+        // 0 = deteccion automatica de la RAM del servidor
+        serverRamGB: 0,
         // 0 = contexto automático (E1)
         numCtx: 0,
         minContextSize: 8192,
@@ -5864,6 +5881,7 @@ class MSNAI {
     const rateLimitSliderEl = document.getElementById("rate-limit-slider");
     const rateLimitValueEl = document.getElementById("rate-limit-value");
     const maxTokensEl = document.getElementById("max-tokens-input");
+    const serverRamEl = document.getElementById("server-ram-input");
     const numCtxEl = document.getElementById("num-ctx-input");
     const apiKeyEl = document.getElementById("ollama-api-key");
     const groupChatSystemPromptEl = document.getElementById(
@@ -5886,6 +5904,11 @@ class MSNAI {
     // Actualizar max tokens
     if (maxTokensEl) {
       maxTokensEl.value = this.settings.maxTokens || 4000;
+    }
+
+    // Actualizar la RAM del servidor (0 = deteccion automatica)
+    if (serverRamEl) {
+      serverRamEl.value = this.settings.serverRamGB || 0;
     }
 
     // Actualizar num_ctx (tamaño del contexto)
@@ -7273,6 +7296,20 @@ class MSNAI {
         console.log(`⚙️ [Settings] Max tokens actualizado a ${maxTokensValue}`);
       }
 
+      // Guardar la RAM del servidor de Ollama (0 = deteccion automatica).
+      // Es el dato que permite calcular cuantos modelos locales caben en
+      // paralelo cuando el servidor es externo.
+      const serverRamEl = document.getElementById("server-ram-input");
+      if (serverRamEl) {
+        const ramValue = parseFloat(serverRamEl.value);
+        if (Number.isFinite(ramValue) && ramValue >= 0 && ramValue <= 1024) {
+          this.settings.serverRamGB = ramValue;
+          console.log(
+            `⚙️ [Settings] RAM del servidor: ${ramValue > 0 ? ramValue + " GB" : "deteccion automatica"}`,
+          );
+        }
+      }
+
       const numCtxValue = parseInt(
         document.getElementById("num-ctx-input").value,
       );
@@ -8174,6 +8211,13 @@ class MSNAI {
     // debate se aplica sin depender de que el usuario abra los ajustes o
     // cambie de idioma, y sin tocar los prompts que haya personalizado.
     this.updateGroupChatSystemPrompt();
+
+    // Detectar los datos del host donde corre Ollama (RAM real, tope de
+    // modelos residentes, version). El lanzador los publica en host-info.json;
+    // si no estan disponibles se degrada a la deteccion del navegador o al
+    // ajuste manual. Se hace despues de loadSettings() porque necesita la
+    // URL de Ollama configurada para validar que los datos correspondan.
+    await this.loadHostInfo();
 
     // Actualizar la UI con el estado correcto después de cargar idiomas
     this.updateStatusDisplay(this.currentStatus, true);
@@ -9456,11 +9500,27 @@ MSNAI.prototype.showExpertRoomModal = function () {
     checkbox.className = "expert-room-model-checkbox";
     checkbox.style.marginRight = "8px";
 
-    const text = document.createTextNode(modelName);
+    // Mostrar el tamano real del modelo: es el dato que decide cuantos
+    // pueden cargarse a la vez en RAM.
+    const isLocal = this.isLocalModel(modelName);
+    const sizeBytes = this.getLocalModelSizeBytes(modelName);
+    let labelText = modelName;
+    if (isLocal && sizeBytes > 0) {
+      labelText += ` — ${this.formatBytes(sizeBytes)}`;
+    } else if (!isLocal) {
+      labelText += " ☁️";
+    }
+
+    const text = document.createTextNode(labelText);
 
     label.appendChild(checkbox);
     label.appendChild(text);
     modelsList.appendChild(label);
+
+    // El resumen de memoria se actualiza al cambiar la seleccion.
+    checkbox.addEventListener("change", () => {
+      this.updateExpertRoomMemorySummary();
+    });
   });
 
   // Limpiar campo de título y poner nombre por defecto
@@ -9468,6 +9528,9 @@ MSNAI.prototype.showExpertRoomModal = function () {
 
   // Mostrar modal
   modal.style.display = "block";
+
+  // Resumen de memoria inicial (oculto hasta que se elijan locales).
+  this.updateExpertRoomMemorySummary();
 
   // Forzar actualización de traducciones después de mostrar el modal
   setTimeout(() => {
@@ -9514,6 +9577,19 @@ MSNAI.prototype.createExpertRoom = function () {
   this.renderChatList();
   this.selectChat(chatId);
   this.playSound("nudge");
+
+  // Planificar la memoria de la sala (plan B y D).
+  //
+  // Ajusta la concurrencia del carril local al numero de modelos locales que
+  // caben realmente en la RAM del servidor, y avisa si el propio servidor
+  // limita cuantos puede mantener cargados a la vez.
+  const plan = this.applyLocalConcurrency(newRoom.models);
+  if (plan && plan.serverCap !== null && plan.serverCap < plan.localModels.length) {
+    this.showNotification(
+      this.t("expert_room.server_cap_warning", { count: plan.serverCap }),
+      "warning",
+    );
+  }
 
   // Cerrar modal
   document.getElementById("expert-room-modal").style.display = "none";
@@ -9767,6 +9843,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
   // El limiter mantiene su propio orden de cola por carril, así que dos
   // modelos del MISMO proveedor (mismo carril) se serializan solos, mientras
   // que los de proveedores distintos avanzan a la vez.
+  // Ajustar la concurrencia del carril local al plan de memoria de la sala.
+  // Los modelos locales que caben en la RAM del servidor se sirven en
+  // paralelo; si no caben, se sirven por turnos (el limite lo pone la RAM,
+  // no una suposicion).
+  this.applyLocalConcurrency(chat.models);
+
   const tasks = chat.models.map(async (model, index) => {
     console.log(
       `🤖 [DEBUG] Despachando modelo ${index + 1}/${chat.models.length}:`,
@@ -10169,6 +10251,369 @@ MSNAI.prototype.getSelectableModels = function () {
   });
 };
 
+/* ==========================================================================
+ *  DETECCIÓN DEL HOST Y PLANIFICACIÓN DE MODELOS LOCALES
+ * ==========================================================================
+ *
+ * Cargar un modelo local en RAM cuesta segundos (medido en esta maquina:
+ * 8,6 s para llama3.2 y 10,6 s para qwen3.5:4b). Una sala con 2 locales
+ * tardaba 80 s en la primera ronda porque se servian en serie.
+ *
+ * Para decidir cuantos locales pueden convivir y cuantos conviene mantener
+ * cargados hace falta conocer la RAM del SERVIDOR. El navegador no puede:
+ *   - navigator.deviceMemory solo existe en Chromium, viene cuantizado y
+ *     describe la maquina del CLIENTE.
+ *   - La API de Ollama no expone RAM ni configuracion del servidor.
+ *
+ * Por eso el LAZADOR (que se ejecuta en la maquina del servidor) mide el
+ * host y publica host-info.json. La app lo descarga y degrada por niveles:
+ *
+ *   "exact"       -> host-info.json con la URL de Ollama verificada.
+ *   "approximate" -> navegador (deviceMemory/hardwareConcurrency). Solo
+ *                    vale si el servidor esta en esta misma maquina.
+ *   "manual"      -> el usuario indica la RAM del servidor en Ajustes.
+ *   "unknown"     -> no hay datos: se usa un valor prudente.
+ */
+
+// Fraccion de la RAM total que se considera disponible para los modelos.
+// El resto queda para el sistema, el navegador y la cache de Ollama.
+MSNAI.prototype.LOCAL_RAM_BUDGET_RATIO = 0.75;
+
+// Retenciones para modelos locales.
+MSNAI.prototype.LOCAL_KEEP_ALIVE_RESIDENT = "10m"; // cabe: se mantiene cargado
+MSNAI.prototype.LOCAL_KEEP_ALIVE_EVICTED = "30s"; // no cabe: se descarga
+
+/**
+ * Descarga y valida los datos del host publicados por el lanzador.
+ *
+ * @returns {Promise<string>} Nivel de deteccion conseguido:
+ *   "exact" | "approximate" | "manual" | "unknown"
+ */
+MSNAI.prototype.loadHostInfo = async function () {
+  this.hostInfo = null;
+  this.hostInfoLevel = "unknown";
+  this.browserMemoryGB = 0;
+
+  // --- Nivel 0: host-info.json publicado por el lanzador ------------------
+  try {
+    const res = await fetch("host-info.json", { cache: "no-store" });
+    if (res.ok) {
+      const info = await res.json();
+      if (info && info.schema === 1 && info.total_ram_bytes > 0) {
+        // Solo se usan si describen el servidor que realmente se esta
+        // usando. Si no, esos datos serian de otra maquina.
+        if (this.isSameOllamaServer(info.ollama_server, this.settings.ollamaServer)) {
+          this.hostInfo = info;
+          this.hostInfoLevel = "exact";
+        } else {
+          console.warn(
+            `⚠️ [HostInfo] host-info.json describe ${info.ollama_server} pero se usa ${this.settings.ollamaServer}: se descarta`,
+          );
+        }
+      }
+    }
+  } catch (e) {
+    // Sin host-info.json: la app se abrio sin el lanzador, o el servidor de
+    // Ollama es externo. Se continua con los otros niveles.
+  }
+
+  // --- Nivel 1: lo que sepa el navegador ----------------------------------
+  if (this.hostInfoLevel !== "exact") {
+    const dm = Number(navigator.deviceMemory);
+    if (Number.isFinite(dm) && dm > 0) {
+      this.browserMemoryGB = dm;
+      this.hostInfoLevel = "approximate";
+    }
+  }
+
+  // --- Nivel 2: ajuste manual del usuario ---------------------------------
+  if (parseFloat(this.settings.serverRamGB) > 0) {
+    this.hostInfoLevel = "manual";
+  }
+
+  console.log(`🖥️ [HostInfo] Nivel de detección: ${this.hostInfoLevel}`);
+  return this.hostInfoLevel;
+};
+
+/**
+ * Compara dos URL de Ollama teniendo en cuenta que "localhost" y la IP de la
+ * maquina actual son el mismo servidor.
+ */
+MSNAI.prototype.isSameOllamaServer = function (urlA, urlB) {
+  if (!urlA || !urlB) return false;
+
+  const parse = (u) => {
+    try {
+      const url = new URL(String(u));
+      let port = url.port;
+      if (!port) port = url.protocol === "https:" ? "443" : "80";
+      return { host: url.hostname.toLowerCase(), port, protocol: url.protocol };
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const a = parse(urlA);
+  const b = parse(urlB);
+  if (!a || !b) return false;
+  if (a.protocol !== b.protocol || a.port !== b.port) return false;
+  if (a.host === b.host) return true;
+
+  // "Esta maquina": loopback o el propio host desde el que se sirve la app.
+  const pageHost =
+    typeof window !== "undefined" && window.location
+      ? String(window.location.hostname || "").toLowerCase()
+      : "";
+  const isThisMachine = (host) =>
+    ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host) ||
+    (pageHost !== "" && host === pageHost);
+
+  return isThisMachine(a.host) && isThisMachine(b.host);
+};
+
+/**
+ * Presupuesto de RAM disponible para los modelos locales, en bytes.
+ *
+ * El ajuste manual del usuario tiene prioridad: si lo ha puesto, sabe mas
+ * que cualquier deteccion automatica.
+ */
+MSNAI.prototype.getLocalRamBudgetBytes = function () {
+  const manualGB = parseFloat(this.settings.serverRamGB);
+  if (manualGB > 0) {
+    return Math.floor(manualGB * 1e9 * this.LOCAL_RAM_BUDGET_RATIO);
+  }
+
+  if (this.hostInfoLevel === "exact" && this.hostInfo?.total_ram_bytes > 0) {
+    return Math.floor(
+      this.hostInfo.total_ram_bytes * this.LOCAL_RAM_BUDGET_RATIO,
+    );
+  }
+
+  if (this.hostInfoLevel === "approximate" && this.browserMemoryGB > 0) {
+    return Math.floor(this.browserMemoryGB * 1e9 * this.LOCAL_RAM_BUDGET_RATIO);
+  }
+
+  // Sin datos: valor prudente (la mayoria de equipos que ejecutan Ollama
+  // tienen 16 GB o mas).
+  return Math.floor(8 * 1e9 * this.LOCAL_RAM_BUDGET_RATIO);
+};
+
+/** Tope de modelos que el servidor de Ollama admiteresidentes a la vez. */
+MSNAI.prototype.getOllamaMaxLoadedModels = function () {
+  const raw = this.hostInfo?.ollama_max_loaded_models;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/** Tamano en disco de un modelo, en bytes (0 si no se conoce). */
+MSNAI.prototype.getLocalModelSizeBytes = function (model) {
+  const info = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  const size = info?.size;
+  return typeof size === "number" && size > 0 ? size : 0;
+};
+
+/** Indica si un modelo se sirve localmente (no es cloud). */
+MSNAI.prototype.isLocalModel = function (model) {
+  return !OllamaRateLimiter.getRemoteHost(model);
+};
+
+/**
+ * Planifica cuantos modelos locales pueden convivir y cuales se mantienen
+ * cargados entre rondas.
+ *
+ * Regla:
+ *  - Se recorren los locales de la sala en el orden en que el usuario los
+ *    eligio. Los que caben en el presupuesto (y en el tope del servidor) se
+ *    quedan residentes: las siguientes rondas NO pagan la carga.
+ *  - Los que no caben se descargan tras responder (retencion corta), para no
+ *    saturar la RAM.
+ *
+ * @param {string[]} models - Modelos de la sala
+ * @returns {object} Plan de residencia
+ */
+MSNAI.prototype.planLocalResidency = function (models) {
+  const localModels = (models || []).filter((m) => this.isLocalModel(m));
+  const budget = this.getLocalRamBudgetBytes();
+  const serverCap = this.getOllamaMaxLoadedModels();
+
+  const resident = new Set();
+  const evicted = new Set();
+  let totalBytes = 0;
+  let usedBytes = 0;
+  let kept = 0;
+
+  for (const m of localModels) {
+    const size = this.getLocalModelSizeBytes(m);
+    totalBytes += size;
+
+    const capOk = serverCap === null || kept < serverCap;
+    const roomOk = usedBytes + size <= budget;
+
+    if (capOk && roomOk) {
+      resident.add(m);
+      usedBytes += size;
+      kept++;
+    } else {
+      evicted.add(m);
+    }
+  }
+
+  return {
+    localModels,
+    totalBytes,
+    usedBytes,
+    budgetBytes: budget,
+    serverCap,
+    resident,
+    evicted,
+    fits: evicted.size === 0,
+    // Cuantos locales pueden servirse a la vez. Ollama solo puede atender
+    // los que estan cargados, asi que coincide con los residentes.
+    maxParallel: Math.max(1, resident.size),
+  };
+};
+
+/**
+ * Ajusta la concurrencia del carril local del rate limiter al plan de la sala.
+ *
+ * Antes el carril local era siempre de 1 en vuelo (suposicion conservadora:
+ * "cargar dos a la vez puede agotar la memoria"). Con el presupuesto real
+ * se sabe cuantos caben, y se pueden servir en paralelo.
+ */
+MSNAI.prototype.applyLocalConcurrency = function (models) {
+  if (!this.rateLimiter) return null;
+  const plan = this.planLocalResidency(models);
+  const wanted = Math.min(plan.maxParallel, plan.localModels.length || 1);
+  this.rateLimiter.setLocalConcurrency(wanted);
+  // El techo global no debe impedir el paralelismo que el presupuesto de
+  // RAM permite.
+  this.rateLimiter.ensureGlobalConcurrency(wanted);
+
+  if (plan.localModels.length > 1) {
+    console.log(
+      `🧠 [ExpertRoom] ${plan.localModels.length} modelos locales (${this.formatBytes(plan.totalBytes)}), ` +
+        `${plan.resident.size} residentes / ${plan.maxParallel} en paralelo ` +
+        `(presupuesto ${this.formatBytes(plan.budgetBytes)})`,
+    );
+  }
+  return plan;
+};
+
+/**
+ * Estima el tiempo de carga en RAM de un modelo local.
+ *
+ * Se usa la medicion real cuando el modelo ya ha respondido alguna vez (la
+ * app cronometra su primera peticion); si no, se estima a partir del
+ * tamano (medido: ~3,5 s por GB).
+ */
+MSNAI.prototype.estimateLocalLoadMs = function (model) {
+  const measured = this.modelFirstCallMs?.[model];
+  if (measured && measured > 0) return measured;
+
+  const sizeBytes = this.getLocalModelSizeBytes(model);
+  if (!sizeBytes) return 0;
+  const seconds = (sizeBytes / 1e9) * 3.5;
+  return Math.round(seconds * 1000);
+};
+
+/** Formatea bytes como texto legible ("4,98 GB"). */
+MSNAI.prototype.formatBytes = function (bytes) {
+  const b = Number(bytes);
+  if (!Number.isFinite(b) || b <= 0) return "?";
+  if (b >= 1e9) return `${(b / 1e9).toFixed(2)} GB`;
+  if (b >= 1e6) return `${(b / 1e6).toFixed(0)} MB`;
+  return `${Math.round(b / 1e3)} KB`;
+};
+
+/** Formatea una duracion en milisegundos ("25 s", "1 min 30 s"). */
+MSNAI.prototype.formatDuration = function (ms) {
+  const total = Math.max(0, Math.round(Number(ms) / 1000));
+  if (total < 60) return `${total} s`;
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`;
+};
+
+/**
+ * Resumen de memoria del modal de sala (plan C).
+ *
+ * Muestra cuantos modelos locales caben en RAM a la vez, cuanto ocuparan y
+ * cuanto tardara la primera ronda en cargarlos. Convierte una espera
+ * invisible de 80 s en informacion accionable antes de crear la sala.
+ */
+MSNAI.prototype.updateExpertRoomMemorySummary = function () {
+  const el = document.getElementById("expert-room-memory-summary");
+  if (!el) return;
+
+  const selected = Array.from(
+    document.querySelectorAll(".expert-room-model-checkbox:checked"),
+  ).map((cb) => cb.value);
+
+  const localModels = selected.filter((m) => this.isLocalModel(m));
+
+  if (localModels.length === 0) {
+    el.style.display = "none";
+    el.innerHTML = "";
+    return;
+  }
+
+  const plan = this.planLocalResidency(selected);
+  const lines = [];
+
+  lines.push(
+    this.t("expert_room.local_memory_summary", {
+      size: this.formatBytes(plan.totalBytes),
+      budget: this.formatBytes(plan.budgetBytes),
+      count: plan.maxParallel,
+    }),
+  );
+
+  // Tiempo estimado hasta que los modelos estan cargados.
+  // En paralelo no es la suma: manda el mas lento, que es lo que marca el
+  // tiempo mientras el otro se carga.
+  const slowest = localModels.reduce(
+    (acc, m) => Math.max(acc, this.estimateLocalLoadMs(m)),
+    0,
+  );
+  const total = localModels.reduce(
+    (acc, m) => acc + this.estimateLocalLoadMs(m),
+    0,
+  );
+  const effective = plan.maxParallel > 1 ? slowest : total;
+  if (effective > 0) {
+    lines.push(
+      this.t("expert_room.estimated_wait", {
+        time: this.formatDuration(effective),
+      }),
+    );
+  }
+
+  // El servidor puede limitar cuantos modelos mantiene cargados a la vez
+  // (OLLAMA_MAX_LOADED_MODELS). Es informacion que el usuario no tiene de
+  // otra forma.
+  if (plan.serverCap !== null && plan.serverCap < localModels.length) {
+    lines.push(
+      this.t("expert_room.server_cap_warning", { count: plan.serverCap }),
+    );
+  }
+
+  // Los locales seleccionados no caben todos en el presupuesto: se cargaran
+  // por turnos y el usuario tiene que saberlo.
+  if (plan.evicted.size > 0) {
+    lines.push(
+      this.t("expert_room.ram_overflow_warning", {
+        size: this.formatBytes(plan.totalBytes),
+        budget: this.formatBytes(plan.budgetBytes),
+      }),
+    );
+  }
+
+  el.innerHTML = lines.map((l) => `<div>${l}</div>`).join("");
+  el.style.display = "block";
+};
+
 /**
  * Envía un mensaje a Ollama sin streaming (para salas de expertos)
  * @param {string} message - Mensaje del usuario
@@ -10393,6 +10838,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   //
   // La petición se encapsula en una función porque E8 puede exigir un
   // segundo intento con más presupuesto de generación.
+  const callStartedAt = Date.now();
   const requestOnce = async (numPredict) => {
     const attemptPayload = {
       ...payload,
@@ -10464,6 +10910,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   let data = await requestOnce(safeNumPredict);
   console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
+
+  // Cronometrar la primera llamada a este modelo. Sirve para estimar el
+  // tiempo de carga en RAM con datos reales en vez de con la heuristica de
+  // tamaño. Es una cota superior (incluye la generacion), asi que la
+  // estimacion que muestra el modal es conservadora.
+  if (!this.modelFirstCallMs[model]) {
+    this.modelFirstCallMs[model] = Date.now() - callStartedAt;
+  }
 
   // E5: algunos modelos (los que tienen capability "thinking") devuelven su
   // razonamiento en un campo aparte. Ese texto consume tokens del contexto,
@@ -10754,17 +11208,35 @@ MSNAI.prototype.getKeepAliveForModel = function (model, chat) {
     (m) => !OllamaRateLimiter.getRemoteHost(m),
   );
 
-  if (localModels.length > 1) {
-    // Varios modelos locales en la misma sala: retenerlos todos agota la RAM.
-    // Retención corta para que Ollama descargue los que no se usan.
-    console.log(
-      `🧠 [KeepAlive] ${localModels.length} modelos locales en la misma sala: reduciendo retención para evitar presión de RAM`,
-    );
-    return "30s";
+  if (localModels.length <= 1) {
+    // Un único modelo local: la retención larga acelera las siguientes consultas.
+    return "5m";
   }
 
-  // Un único modelo local: la retención larga acelera las siguientes consultas.
-  return "5m";
+  // Varios modelos locales en la misma sala.
+  //
+  // Antes se usaba SIEMPRE una retención corta (30 s) para no saturar la
+  // RAM. Pero medido en esta maquina, con 30 s los modelos se descargaban
+  // entre rondas (el usuario tarda mas de 30 s en escribir) y cada ronda
+  // volvia a pagar la carga: ~19 s perdidos por ronda, en un debate de 5
+  // rondas son ~95 s.
+  //
+  // Ahora se consulta el plan de residencia, que ya tiene en cuenta la RAM
+  // real del servidor: los que caben se mantienen cargados y las siguientes
+  // rondas no pagan la carga; los que no caben se descargan tras responder.
+  const plan = this.planLocalResidency(modelsInChat);
+
+  if (plan.resident.has(model)) {
+    console.log(
+      `🧠 [KeepAlive] ${model} cabe en el presupuesto: se mantiene cargado (${this.formatBytes(plan.usedBytes)} de ${this.formatBytes(plan.budgetBytes)})`,
+    );
+    return this.LOCAL_KEEP_ALIVE_RESIDENT;
+  }
+
+  console.log(
+    `🧠 [KeepAlive] ${model} no cabe en el presupuesto de RAM: se descargará tras responder`,
+  );
+  return this.LOCAL_KEEP_ALIVE_EVICTED;
 };
 
 /**
@@ -11016,6 +11488,53 @@ class OllamaRateLimiter {
       this.lanes.set(laneKey, lane);
     }
     return lane;
+  }
+
+  /**
+   * Ajusta en caliente la concurrencia del carril local.
+   *
+   * Antes el carril local era siempre de 1 peticion en vuelo, por una
+   * suposicion conservadora ("cargar dos modelos a la vez puede agotar la
+   * memoria"). Con el presupuesto real de RAM del servidor se sabe cuantos
+   * modelos caben, y por tanto cuantos pueden servirse en paralelo.
+   *
+   * @param {number} n - Peticiones locales simultaneas admitidas
+   */
+  setLocalConcurrency(n) {
+    const max = Math.max(1, parseInt(n) || 1);
+    if (this.localLaneConcurrency === max) {
+      // Aun asi hay que asegurar que el carril existente reflects el valor.
+      const existing = this.lanes.get("local");
+      if (existing && existing.maxConcurrent !== max) {
+        existing.maxConcurrent = max;
+      }
+      return;
+    }
+    this.localLaneConcurrency = max;
+    const lane = this.lanes.get("local");
+    if (lane) {
+      lane.maxConcurrent = max;
+    }
+    console.log(
+      `🔧 [RateLimiter] Concurrencia del carril local ajustada a ${max} en vuelo`,
+    );
+  }
+
+  /**
+   * Asegura que el techo global de concurrencia permite al menos `n`
+   * peticiones simultaneas.
+   *
+   * El techo global existe para acotar el fan-out total, pero si el plan de
+   * residencia dice que caben N modelos locales, un techo global menor
+   * impediria servirlos en paralelo (y anularia el calculo de RAM).
+   */
+  ensureGlobalConcurrency(n) {
+    const min = Math.max(1, parseInt(n) || 1);
+    if (this.maxConcurrentRequests >= min) return;
+    this.maxConcurrentRequests = min;
+    console.log(
+      `🔧 [RateLimiter] Techo global de concurrencia elevado a ${min}`,
+    );
   }
 
   /**

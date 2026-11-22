@@ -124,7 +124,9 @@
     "num_ctx": "Tamaño de contexto (num_ctx)",
     "num_ctx_description": "Kawsay yachay (chullay) llamk'aqta rurunki. 0 = automatico: musuqta llamk'aqpa churin llapanata llamk'achi, manaq Llasaq kamachiyuq rimasqita qichurachu.",
     "seed": "Semilla aleatoria",
-    "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios."
+    "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios.",
+    "server_ram": "Ollama servidor RAM (GB)",
+    "server_ram_description": "Maypi Ollama purichiq machinepa RAM n. 0 = kikinmanta detectaq (aplikativumanta chaymanta llamk'achisqa serverpata churayta qhawa). Ollama maypi kaqllamanta chayllamanta qillay; maypi wataq llapanmanta. Kaymi chayta riniqta riniqta llamk'achisqa modelokta huk iskaylla qhawanata churayta."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",
@@ -448,6 +450,10 @@
     "error_network": "🌐 {model}: Tinkiypi pantay. Internet tinkikiyta qhaway.",
     "error_generic": "⚠️ {model}: Kunanqa manam kutichiyta taripakuyta atisqachu.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Ancha mañakuykuna. Servidorqa mañakuykunata harkakushanmi. Watiqmanta kallpachanaykipaq huk ratolla suyay."
+    "error_http_429": "🚦 {model}: Ancha mañakuykuna. Servidorqa mañakuykunata harkakushanmi. Watiqmanta kallpachanaykipaq huk ratolla suyay.",
+    "local_memory_summary": "Lokal: {budget} chawpiqta {size} → {count} huh huh",
+    "estimated_wait": "Qayna muyurq mitaq ≈{time} suyay (modelo nisqaynin)",
+    "server_cap_warning": "⚠️ Servidor chiqan modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
+    "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna."
   }
 }

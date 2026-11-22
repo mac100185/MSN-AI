@@ -124,7 +124,9 @@
     "num_ctx": "上下文大小 (num_ctx)",
     "num_ctx_description": "模型可处理的上下文令牌数量（输入）。0 = 自动：使用模型的实际上下文，避免专家房间中的回答被截断。",
     "seed": "随机种子",
-    "seed_description": "设置特定种子以获得可重现的响应。使用-1获得随机结果。"
+    "seed_description": "设置特定种子以获得可重现的响应。使用-1获得随机结果。",
+    "server_ram": "Ollama 服务器内存 (GB)",
+    "server_ram_description": "运行 Ollama 的机器的内存。0 = 自动检测（应用在启动时测量服务器）。仅当 Ollama 在另一台机器上时才需填写：它决定专家房间中可同时加载多少个本地模型。"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -452,6 +454,10 @@
     "error_network": "🌐 {model}：连接错误。请检查您的网络连接。",
     "error_generic": "⚠️ {model}：目前无法获取响应。",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}：请求过多。服务器正在限制请求速率。请稍等片刻后重试。"
+    "error_http_429": "🚦 {model}：请求过多。服务器正在限制请求速率。请稍等片刻后重试。",
+    "local_memory_summary": "本地模型：{budget} 中 {size} → 可并行 {count} 个",
+    "estimated_wait": "第一轮约需等待 {time}（加载模型）",
+    "server_cap_warning": "⚠️ 服务器限制同时只能加载 {count} 个模型：房间将串行回复。",
+    "ram_overflow_warning": "⚠️ 所选本地模型占用 {size}，而预算为 {budget}：它们将分批加载。"
   }
 }

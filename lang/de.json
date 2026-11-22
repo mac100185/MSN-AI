@@ -124,7 +124,9 @@
     "num_ctx": "Kontextgröße (num_ctx)",
     "num_ctx_description": "Kontext-Token (Eingabe), die das Modell verarbeiten kann. 0 = automatisch: verwendet den tatsächlichen Kontext des Modells und vermeidet abgeschnittene Antworten in Expertenräumen.",
     "seed": "Zufallsseed",
-    "seed_description": "Legen Sie einen bestimmten Seed für reproduzierbare Antworten fest. Verwenden Sie -1 für zufällige Ergebnisse."
+    "seed_description": "Legen Sie einen bestimmten Seed für reproduzierbare Antworten fest. Verwenden Sie -1 für zufällige Ergebnisse.",
+    "server_ram": "RAM des Ollama-Servers (GB)",
+    "server_ram_description": "Speicher des Rechners, auf dem Ollama lauft. 0 = automatische Erkennung (die App misst den Server beim Start). Nur angeben, wenn Ollama auf einem anderen Rechner lauft: es bestimmt, wie viele lokale Modelle in einem Expertenraum gleichzeitig geladen werden koennen."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -448,6 +450,10 @@
     "error_network": "🌐 {model}: Verbindungsfehler. Bitte überprüfen Sie Ihre Internetverbindung.",
     "error_generic": "⚠️ {model}: Derzeit kann keine Antwort abgerufen werden.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Zu viele Anfragen. Der Server limitiert die Anfragen. Bitte warten Sie einen Moment, bevor Sie es erneut versuchen."
+    "error_http_429": "🚦 {model}: Zu viele Anfragen. Der Server limitiert die Anfragen. Bitte warten Sie einen Moment, bevor Sie es erneut versuchen.",
+    "local_memory_summary": "Lokal: {size} von {budget} → {count} parallel",
+    "estimated_wait": "≈{time} Wartezeit in der ersten Runde (Modelle werden geladen)",
+    "server_cap_warning": "⚠️ Der Server erlaubt nur {count} gleichzeitig geladene(s) Modell(e): der Raum antwortet nacheinander.",
+    "ram_overflow_warning": "⚠️ Die gewahlten lokalen Modelle belegen {size}, das Budget ist {budget}: Sie werden nacheinander geladen."
   }
 }

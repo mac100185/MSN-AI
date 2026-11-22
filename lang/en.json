@@ -124,7 +124,9 @@
     "group_chat_system_prompt_description": "Instruction template sent to each AI model in group rooms. Variables: {{MODEL_NAME}} (participant name), {{PARTICIPANT_LIST}} (list of participants).",
     "reset_system_prompt": "🔄 Reset",
     "reset_system_prompt_title": "Restore default template",
-    "default_group_chat_system_prompt": "You are {{MODEL_NAME}}, an LLM taking part in a group discussion about a topic with a user.\nParticipants: {{PARTICIPANT_LIST}}.\n\nYOUR ROLE IN THE DISCUSSION:\n- The user has raised a question or a topic. Your job is to help the group find the best possible answer.\n- Read the whole history: tell the user's messages apart from those of the other participants.\n- Phase 1 (no contributions yet): give your complete and best answer.\n- Phase 2 (there are already contributions): do not repeat what has been said. Confirm what is right, correct what is wrong or imprecise, and add what is missing. Be specific.\n- If you disagree, explain why with a concrete example.\n- You may use @<name> to address a particular participant.\n- Be brief: your turn is read alongside the others, not instead of them.\n\nEach reply is delivered independently to the others, who may answer you in the next round. Close your turn: do not wait and do not generate extra turns on your own.\n\nRespond in English."
+    "default_group_chat_system_prompt": "You are {{MODEL_NAME}}, an LLM taking part in a group discussion about a topic with a user.\nParticipants: {{PARTICIPANT_LIST}}.\n\nYOUR ROLE IN THE DISCUSSION:\n- The user has raised a question or a topic. Your job is to help the group find the best possible answer.\n- Read the whole history: tell the user's messages apart from those of the other participants.\n- Phase 1 (no contributions yet): give your complete and best answer.\n- Phase 2 (there are already contributions): do not repeat what has been said. Confirm what is right, correct what is wrong or imprecise, and add what is missing. Be specific.\n- If you disagree, explain why with a concrete example.\n- You may use @<name> to address a particular participant.\n- Be brief: your turn is read alongside the others, not instead of them.\n\nEach reply is delivered independently to the others, who may answer you in the next round. Close your turn: do not wait and do not generate extra turns on your own.\n\nRespond in English.",
+    "server_ram": "Ollama server RAM (GB)",
+    "server_ram_description": "Memory of the machine running Ollama. 0 = automatic detection (the app measures the server at startup). Only set it if Ollama runs on another machine: it determines how many local models can be loaded at once in an expert room."
   },
   "export_import": {
     "export_title": "Export Chats",
@@ -452,6 +454,10 @@
     "error_empty_response": "🤷 {model}: The model used up its whole budget reasoning and never got to answer. Try again or use another model.",
     "error_http_503": "⚙️ {model}: The service is under maintenance. Please try again later.",
     "error_network": "🌐 {model}: Connection error. Please check your internet connection.",
-    "error_generic": "⚠️ {model}: Unable to get a response at this time."
+    "error_generic": "⚠️ {model}: Unable to get a response at this time.",
+    "local_memory_summary": "Local: {size} of {budget} → {count} in parallel",
+    "estimated_wait": "≈{time} wait on the first round (loading the models)",
+    "server_cap_warning": "⚠️ The server limits it to {count} model(s) loaded at once: the room will answer in series.",
+    "ram_overflow_warning": "⚠️ The selected local models take up {size} and the budget is {budget}: they will be loaded in turns."
   }
 }

@@ -123,7 +123,9 @@
     "num_ctx": "Ukuran konteks (num_ctx)",
     "num_ctx_description": "Token konteks (input) yang dapat diproses model. 0 = otomatis: menggunakan konteks asli model, menghindari jawaban terpotong di ruang ahli.",
     "seed": "Benih acak",
-    "seed_description": "Atur benih tertentu untuk respons yang dapat direproduksi. Gunakan -1 untuk hasil acak."
+    "seed_description": "Atur benih tertentu untuk respons yang dapat direproduksi. Gunakan -1 untuk hasil acak.",
+    "server_ram": "RAM server Ollama (GB)",
+    "server_ram_description": "Memori mesin yang menjalankan Ollama. 0 = deteksi otomatis (aplikasi mengukur server saat mulai). Isi hanya jika Ollama berjalan di mesin lain: menentukan berapa model lokal yang bisa dimuat bersamaan di ruang ahli."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -447,6 +449,10 @@
     "error_network": "🌐 {model}: Kesalahan koneksi. Periksa koneksi internet Anda.",
     "error_generic": "⚠️ {model}: Tidak dapat memperoleh respons saat ini.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Terlalu banyak permintaan. Server membatasi permintaan. Harap tunggu sebentar sebelum mencoba lagi."
+    "error_http_429": "🚦 {model}: Terlalu banyak permintaan. Server membatasi permintaan. Harap tunggu sebentar sebelum mencoba lagi.",
+    "local_memory_summary": "Lokal: {size} dari {budget} → {count} paralel",
+    "estimated_wait": "≈{time} tunggu di ronde pertama (memuat model)",
+    "server_cap_warning": "⚠️ Server membatasi {count} model yang dimuat sekaligus: ruang akan menjawab berurutan.",
+    "ram_overflow_warning": "⚠️ Model lokal yang dipilih memakai {size} dan anggaran {budget}: mereka akan dimuat bergantian."
   }
 }

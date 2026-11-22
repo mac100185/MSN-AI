@@ -124,7 +124,9 @@
     "num_ctx": "Bağlam boyutu (num_ctx)",
     "num_ctx_description": "Modelin işleyebileceği bağlam belirteçleri (giriş). 0 = otomatik: modelin gerçek bağlamını kullanır, uzman odalarında kesilen yanıtları önler.",
     "seed": "Rastgele tohum",
-    "seed_description": "Tekrarlanabilir yanıtlar için belirli bir tohum ayarlayın. Rastgele sonuçlar için -1 kullanın."
+    "seed_description": "Tekrarlanabilir yanıtlar için belirli bir tohum ayarlayın. Rastgele sonuçlar için -1 kullanın.",
+    "server_ram": "Ollama sunucu RAM'ı (GB)",
+    "server_ram_description": "Ollama'nın çalıştığı makinenin belleği. 0 = otomatik algılama (uygulama başlangıçta sunucuyu ölçer). Yalnızca Ollama başka bir makinedeyse girin: uzman odasında aynı anda kaç yerel modelin yüklenebileceğini belirler."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -448,6 +450,10 @@
     "error_network": "🌐 {model}: Bağlantı hatası. İnternet bağlantınızı kontrol edin.",
     "error_generic": "⚠️ {model}: Şu anda yanıt alınamıyor.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Çok fazla istek. Sunucu istekleri sınırlandırıyor. Lütfen tekrar denemeden önce bir süre bekleyin."
+    "error_http_429": "🚦 {model}: Çok fazla istek. Sunucu istekleri sınırlandırıyor. Lütfen tekrar denemeden önce bir süre bekleyin.",
+    "local_memory_summary": "Yerel: {budget} içinden {size} → {count} paralel",
+    "estimated_wait": "İlk turda ≈{time} bekleme (modellerin yüklenmesi)",
+    "server_cap_warning": "⚠️ Sunucu aynı anda yüklenecek model sayısını {count} ile sınırlıyor: oda sırayla yanıt verecek.",
+    "ram_overflow_warning": "⚠️ Seçilen yerel modeller {size} yer kaplıyor, bütçe {budget}: sırayla yüklenecekler."
   }
 }

@@ -124,7 +124,9 @@
     "num_ctx": "Tamanho do contexto (num_ctx)",
     "num_ctx_description": "Tokens de contexto (entrada) que o modelo pode processar. 0 = automático: usa o contexto real do modelo, evitando respostas truncadas em salas de especialistas.",
     "seed": "Semente aleatória",
-    "seed_description": "Defina uma semente específica para respostas reproduzíveis. Use -1 para resultados aleatórios."
+    "seed_description": "Defina uma semente específica para respostas reproduzíveis. Use -1 para resultados aleatórios.",
+    "server_ram": "RAM do servidor Ollama (GB)",
+    "server_ram_description": "Memoria da maquina que executa o Ollama. 0 = deteccao automatica (a app mede o servidor ao arrancar). Indique apenas se o Ollama estiver noutra maquina: determina quantos modelos locais podem ser carregados em simultaneo numa sala de especialistas."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -452,6 +454,10 @@
     "error_http_503": "⚙️ {model}: O serviço está em manutenção. Tente mais tarde.",
     "error_network": "🌐 {model}: Erro de conexão. Verifique sua conexão com a internet.",
     "error_generic": "⚠️ {model}: Não foi possível obter resposta no momento.",
-    "error_http_429": "🚦 {model}: Muitas solicitações. O servidor está limitando as requisições. Aguarde um momento antes de tentar novamente."
+    "error_http_429": "🚦 {model}: Muitas solicitações. O servidor está limitando as requisições. Aguarde um momento antes de tentar novamente.",
+    "local_memory_summary": "Locais: {size} de {budget} → {count} em paralelo",
+    "estimated_wait": "≈{time} de espera na primeira ronda (carregamento dos modelos)",
+    "server_cap_warning": "⚠️ O servidor limita a {count} modelo(s) carregado(s) em simultaneo: a sala respondera em serie.",
+    "ram_overflow_warning": "⚠️ Os modelos locais selecionados ocupam {size} e o orcamento e {budget}: serao carregados por turnos."
   }
 }

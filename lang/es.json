@@ -124,7 +124,9 @@
     "group_chat_system_prompt_description": "Plantilla de instrucciones enviadas a cada modelo de IA en salas grupales. Variables: {{MODEL_NAME}} (nombre del participante), {{PARTICIPANT_LIST}} (lista de participantes).",
     "reset_system_prompt": "🔄 Restaurar",
     "reset_system_prompt_title": "Restaurar plantilla predeterminada",
-    "default_group_chat_system_prompt": "Eres {{MODEL_NAME}}, un LLM participante en una discusión grupal sobre un tema con un usuario.\nParticipantes: {{PARTICIPANT_LIST}}.\n\nTU PAPEL EN LA DISCUSIÓN:\n- El usuario ha lanzado una pregunta o tema. Tu trabajo es ayudar al grupo a encontrar la mejor respuesta posible entre todos.\n- Lee el historial completo: distingue los mensajes del usuario de los de los demás participantes.\n- Fase 1 (sin aportes previos): da tu respuesta completa y mejor.\n- Fase 2 (ya hay aportes): no repitas lo ya dicho. Confirma lo acertado, corrige lo erróneo o impreciso y añade lo que falte. Sé concreto.\n- Si discrepas, explica por qué con un ejemplo concreto.\n- Puedes usar @<nombre> para dirigirte a un participante concreto.\n- Sé breve: tu intervención se lee junto a las de los demás, no en lugar de ellas.\n\nCada respuesta se entrega de forma independiente a los demás, que pueden responderte en la siguiente ronda. Cierra tu intervención: no esperes ni generes turnos adicionales.\n\nResponde en español."
+    "default_group_chat_system_prompt": "Eres {{MODEL_NAME}}, un LLM participante en una discusión grupal sobre un tema con un usuario.\nParticipantes: {{PARTICIPANT_LIST}}.\n\nTU PAPEL EN LA DISCUSIÓN:\n- El usuario ha lanzado una pregunta o tema. Tu trabajo es ayudar al grupo a encontrar la mejor respuesta posible entre todos.\n- Lee el historial completo: distingue los mensajes del usuario de los de los demás participantes.\n- Fase 1 (sin aportes previos): da tu respuesta completa y mejor.\n- Fase 2 (ya hay aportes): no repitas lo ya dicho. Confirma lo acertado, corrige lo erróneo o impreciso y añade lo que falte. Sé concreto.\n- Si discrepas, explica por qué con un ejemplo concreto.\n- Puedes usar @<nombre> para dirigirte a un participante concreto.\n- Sé breve: tu intervención se lee junto a las de los demás, no en lugar de ellas.\n\nCada respuesta se entrega de forma independiente a los demás, que pueden responderte en la siguiente ronda. Cierra tu intervención: no esperes ni generes turnos adicionales.\n\nResponde en español.",
+    "server_ram": "RAM del servidor Ollama (GB)",
+    "server_ram_description": "Memoria del equipo que ejecuta Ollama. 0 = deteccion automatica (la app mide el servidor al arrancar). Indicalo solo si Ollama esta en otro equipo: determina cuantos modelos locales pueden cargarse a la vez en una sala de expertos."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -452,6 +454,10 @@
     "error_empty_response": "🤷 {model}: El modelo consumió todo su presupuesto razonando y no llegó a responder. Inténtalo de nuevo o usa otro modelo.",
     "error_http_503": "⚙️ {model}: El servicio está en mantenimiento. Intenta más tarde.",
     "error_network": "🌐 {model}: Error de conexión. Verifica tu conexión a internet.",
-    "error_generic": "⚠️ {model}: No se pudo obtener respuesta en este momento."
+    "error_generic": "⚠️ {model}: No se pudo obtener respuesta en este momento.",
+    "local_memory_summary": "Locales: {size} de {budget} → {count} en paralelo",
+    "estimated_wait": "≈{time} de espera en la primera ronda (carga de los modelos)",
+    "server_cap_warning": "⚠️ El servidor limita a {count} modelo(s) cargado(s) a la vez: la sala respondera en serie.",
+    "ram_overflow_warning": "⚠️ Los modelos locales seleccionados ocupan {size} y el presupuesto es {budget}: se cargaran por turnos."
   }
 }

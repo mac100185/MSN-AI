@@ -124,7 +124,9 @@
     "num_ctx": "コンテキストサイズ (num_ctx)",
     "num_ctx_description": "モデルが処理できるコンテキストトークン数（入力）。0 = 自動：モデルの実際のコンテキストを使用し、エキスパートルームで回答が切れることを防ぎます。",
     "seed": "乱数シード",
-    "seed_description": "再現可能な応答のために特定のシードを設定します。ランダムな結果には-1を使用してください。"
+    "seed_description": "再現可能な応答のために特定のシードを設定します。ランダムな結果には-1を使用してください。",
+    "server_ram": "Ollama サーバーの RAM (GB)",
+    "server_ram_description": "Ollama が動作しているマシンのメモリ。0 = 自動検出（起動時にアプリがサーバーを測定します）。Ollama が別のマシンにある場合のみ指定してください。エキスパートルームで同時に読み込めるローカルモデルの数を決めます。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -452,6 +454,10 @@
     "error_network": "🌐 {model}：接続エラー。インターネット接続を確認してください。",
     "error_generic": "⚠️ {model}：現在応答を取得できません。",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}：リクエストが多すぎます。サーバーがリクエストを制限しています。しばらく待ってから再度お試しください。"
+    "error_http_429": "🚦 {model}：リクエストが多すぎます。サーバーがリクエストを制限しています。しばらく待ってから再度お試しください。",
+    "local_memory_summary": "ローカル: {budget} 中 {size} → {count} 件並列",
+    "estimated_wait": "1 ラウンド目 ≈{time} の待ち時間（モデルの読み込み）",
+    "server_cap_warning": "⚠️ サーバーは同時に読み込めるモデルを {count} 件に制限しています。ルームは直列で応答します。",
+    "ram_overflow_warning": "⚠️ 選択したローカルモデルは {size} 必要ですが、予算は {budget} です。順次読み込まれます。"
   }
 }

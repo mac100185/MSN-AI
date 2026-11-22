@@ -124,7 +124,9 @@
     "num_ctx": "Tamaño de contexto (num_ctx)",
     "num_ctx_description": "Modelo llama uyari uskuni yachay (yachayta qhaway). 0 = automatico: modelo utji llapan yachayta llamk'achi, k'ayllata uyariwankuna mana truncachiyachu.",
     "seed": "Semilla aleatoria",
-    "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios."
+    "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios.",
+    "server_ram": "Ollama servidor RAM (GB)",
+    "server_ram_description": "May imayna Ollama ruwirana. 0 = kikinmanta detectaq (aplikachiw uta servidorstu qhaway). Ollama maypi samañchat qhawas tinki katu; maypi aru manta qillata. Chaymanta aru inti may jaqk'a qhawaychata qillan."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -448,6 +450,10 @@
     "error_network": "🌐 {model}: Mayañ pantjasiwa. Internet mayaña uñakipäm.",
     "error_generic": "⚠️ {model}: Jichhax janiw jaysäwi katuqañ yatktanti.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: Juk'a mayirinakawa. Servidoroxa mayirinaka jark'aqirikiwa. Wasitata mayañatakix juk'a pachax suytarakipäm."
+    "error_http_429": "🚦 {model}: Juk'a mayirinakawa. Servidoroxa mayirinaka jark'aqirikiwa. Wasitata mayañatakix juk'a pachax suytarakipäm.",
+    "local_memory_summary": "Lokal: {budget} manta {size} → {count} kikin llaqta",
+    "estimated_wait": "Qullara muyurq mitaq ≈{time} suyas (modelo load)",
+    "server_cap_warning": "⚠️ Servidor may qhawayta as qhaway modelokana {count} ukhama limits: tantan willaykusqan riniq riniqta.",
+    "ram_overflow_warning": "⚠️ Ak'haway modelo {size} llallqata, presupuesto {budget}: kikillara qhawayqankuna."
   }
 }

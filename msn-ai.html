@@ -362,6 +362,24 @@
                         </p>
                     </div>
 
+                    <!-- RAM DEL SERVIDOR OLLAMA -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.server_ram">RAM del servidor Ollama (GB)</span>:
+                        </label>
+                        <input
+                            type="number"
+                            id="server-ram-input"
+                            min="0"
+                            max="1024"
+                            step="1"
+                            value="0"
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.server_ram_description">Memoria del equipo que ejecuta Ollama. 0 = detección automática (la app mide el servidor al arrancar). Indícalo solo si Ollama está en otro equipo: determina cuántos modelos locales pueden cargarse a la vez en una sala de expertos.</span>
+                        </p>
+                    </div>
+
                     <!-- SEED (SEMILLA PARA REPRODUCIBILIDAD) -->
                     <div style="margin-bottom: 15px;">
                         <label style="display: block; margin-bottom: 6px; font-weight: bold;">
@@ -1018,6 +1036,8 @@
                 <div id="expert-room-models-list" style="max-height: 300px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin: 10px 0; background: #f9f9f9;">
                     <!-- Los modelos se cargarán dinámicamente -->
                 </div>
+                <!-- Resumen de memoria: cuantos modelos locales caben en paralelo -->
+                <div id="expert-room-memory-summary" style="margin: 8px 0; padding: 8px; border: 1px solid #c7d9f0; border-radius: 4px; background: #f2f7fd; font-size: 8pt; color: #234; display: none;"></div>
                 <div style="margin-top: 15px;">
                     <label for="room-title-input" style="display: block; margin-bottom: 5px; font-weight: bold;">
                         <span data-i18n="expert_room.room_name">Nombre de la Sala:</span>

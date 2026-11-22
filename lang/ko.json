@@ -124,7 +124,9 @@
     "num_ctx": "컨텍스트 크기 (num_ctx)",
     "num_ctx_description": "모델이 처리할 수 있는 컨텍스트 토큰 수(입력). 0 = 자동: 모델의 실제 컨텍스트를 사용하여 전문가 방에서 답변이 잘리는 것을 방지합니다.",
     "seed": "무작위 시드",
-    "seed_description": "재현 가능한 응답을 위해 특정 시드를 설정하세요. 무작위 결과에는 -1을 사용하세요."
+    "seed_description": "재현 가능한 응답을 위해 특정 시드를 설정하세요. 무작위 결과에는 -1을 사용하세요.",
+    "server_ram": "Ollama 서버 RAM(GB)",
+    "server_ram_description": "Ollama가 실행되는 컴퓨터의 메모리입니다. 0 = 자동 감지(앱이 시작할 때 서버를 측정합니다). Ollama가 다른 컴퓨터에 있을 때만 입력하세요. 전문가 방에서 동시에 로드할 수 있는 로컬 모델 수가 결정됩니다."
   },
   "export_import": {
     "export_title": "대화 내보내기",
@@ -452,6 +454,10 @@
     "error_network": "🌐 {model}: 연결 오류. 인터넷 연결을 확인하세요.",
     "error_generic": "⚠️ {model}: 현재 응답을 받을 수 없습니다.",
     "error_http_401": "🔐 {model}: Authentication required. Please run 'ollama signin' in your terminal.",
-    "error_http_429": "🚦 {model}: 요청이 너무 많습니다. 서버가 요청을 제한하고 있습니다. 잠시 기다린 후 다시 시도하세요."
+    "error_http_429": "🚦 {model}: 요청이 너무 많습니다. 서버가 요청을 제한하고 있습니다. 잠시 기다린 후 다시 시도하세요.",
+    "local_memory_summary": "로컬: {budget} 중 {size} → {count}개 병렬",
+    "estimated_wait": "첫 라운드 약 {time} 대기(모델 로드)",
+    "server_cap_warning": "⚠️ 서버가 동시에 로드할 수 있는 모델을 {count}개로 제한합니다. 방은 순차적으로 응답합니다.",
+    "ram_overflow_warning": "⚠️ 선택한 로컬 모델은 {size}가 필요하지만 예산은 {budget}입니다. 순차적으로 로드됩니다."
   }
 }
