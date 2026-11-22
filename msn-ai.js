@@ -3754,7 +3754,10 @@ class MSNAI {
           seed: parseInt(this.settings.seed) || 0,
           min_p: parseFloat(this.settings.minP) || 0,
         },
-        keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
+        // keep_alive adaptativo (bug C): si el chat usa un modelo local y hay
+        // más modelos locales disponibles, se reduce la retención para no
+        // agotar la RAM del servidor.
+        keep_alive: this.getKeepAliveForModel(chat.model, chat),
       };
 
       // Agregar stop sequences si están configuradas
@@ -3793,6 +3796,7 @@ class MSNAI {
           priority: "normal",
           chatId: chatId,
           model: chat.model,
+          signal: this.abortControllers[chatId].signal,
         },
       );
 
@@ -9580,28 +9584,38 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     "modelos",
   );
 
-  for (let i = 0; i < chat.models.length; i++) {
-    const model = chat.models[i];
+  // Despachar las consultas a TODOS los modelos en paralelo (no secuencial).
+  //
+  // Antes el bucle `for` esperaba cada respuesta antes de pedir la siguiente,
+  // de modo que una sala de N modelos tardaba N × (latencia + intervalo). Con
+  // el rate limiter por carriles, las consultas a modelos de proveedores
+  // distintos ya no se bloquean entre sí, así que se puede lanzar todo en
+  // paralelo y dejar que el limiter imponga el techo de concurrencia.
+  //
+  // El limiter mantiene su propio orden de cola por carril, así que dos
+  // modelos del MISMO proveedor (mismo carril) se serializan solos, mientras
+  // que los de proveedores distintos avanzan a la vez.
+  const tasks = chat.models.map(async (model, index) => {
     console.log(
-      `🤖 [DEBUG] Procesando modelo ${i + 1}/${chat.models.length}:`,
+      `🤖 [DEBUG] Despachando modelo ${index + 1}/${chat.models.length}:`,
       model,
     );
 
     // Verificar si se abortó el procesamiento
     if (!this.respondingChats.has(chat.id)) {
       console.log("🛑 [ExpertRoom] Procesamiento abortado por el usuario");
-      break;
+      return;
     }
 
     try {
       console.log(
-        `🤖 [ExpertRoom] Consultando a ${model}... (${i + 1}/${chat.models.length})`,
+        `🤖 [ExpertRoom] Consultando a ${model}... (${index + 1}/${chat.models.length})`,
       );
 
       // Actualizar progreso para salas con múltiples modelos
-      if (chat.models.length > 1 && i > 0) {
+      if (chat.models.length > 1) {
         this.showNotification(
-          `🤖 Consultando experto ${i + 1}/${chat.models.length}: ${model}`,
+          `🤖 Consultando experto ${index + 1}/${chat.models.length}: ${model}`,
           "info",
         );
       }
@@ -9642,14 +9656,14 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 
       console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
-      results.push({ model, success: true });
+      return { model, success: true };
     } catch (error) {
       console.error(`❌ [ExpertRoom] Error con ${model}:`, error);
 
       // Si fue abortado, no agregar mensaje de error
       if (error.name === "AbortError" || !this.respondingChats.has(chat.id)) {
         console.log(`🛑 [ExpertRoom] Solicitud a ${model} abortada`);
-        continue;
+        return;
       }
 
       // Crear mensaje de error amigable para el usuario usando traducciones
@@ -9709,10 +9723,18 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         this.saveChats();
       }
 
-      results.push({ model, success: false });
+      return { model, success: false };
     }
+  });
 
-    // El rate limiter maneja automáticamente el espaciado entre solicitudes
+  // Esperar a que terminen TODAS las consultas en paralelo.
+  const settled = await Promise.allSettled(tasks);
+
+  // Recolectar los resultados respetando el orden de los modelos de la sala.
+  for (const outcome of settled) {
+    if (outcome.status === "fulfilled" && outcome.value) {
+      results.push(outcome.value);
+    }
   }
 
   // Marcar sala como NO respondiendo y agregar a no leídos si no es el chat actual
@@ -9766,9 +9788,9 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
  * @param {string} message - Mensaje del usuario
  * @param {string} chatId - ID del chat
  * @param {string} model - Modelo a usar
- * @param {string} pdfContext - Contexto PDF opcional
+ * @param {object} pdfContext - Contexto PDF opcional
  * @param {object} imageContext - Contexto de imagen opcional
- * @param {number} maxRetries - Numero maximo de reintentos ante errores transitorios
+ * @param {number} maxRetries - Número máximo de reintentos ante errores transitorios
  * @returns {Promise<string>} - Respuesta completa del modelo
  */
 MSNAI.prototype.sendToAIWithoutStreaming = async function (
@@ -9901,7 +9923,11 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       seed: parseInt(this.settings.seed) || 0,
       min_p: parseFloat(this.settings.minP) || 0,
     },
-    keep_alive: "5m", // Mantener modelo en memoria por 5 minutos
+    // keep_alive adaptativo (bug C): retener un modelo local 5 minutos puede
+    // agotar la RAM del servidor cuando la sala incluye varios modelos
+    // locales. Para los modelos cloud la retención es gratuita (se ejecuta
+    // en remoto), así que se mantiene larga.
+    keep_alive: this.getKeepAliveForModel(model, chat),
   };
 
   // Agregar stop sequences si están configuradas
@@ -9931,18 +9957,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   console.log(`📤 [ExpertRoom] Enviando a ${model}`);
 
-  // Combinar señales de timeout y abort manual
-  const timeoutSignal = AbortSignal.timeout(parseInt(this.settings.apiTimeout));
-
-  // Crear una promesa que se resuelve cuando cualquiera de las señales aborta
-  const combinedAbort = new Promise((_, reject) => {
-    abortController.signal.addEventListener("abort", () => {
-      reject(new DOMException("Request aborted by user", "AbortError"));
-    });
-    timeoutSignal.addEventListener("abort", () => {
-      reject(new DOMException("Request timeout", "TimeoutError"));
-    });
-  });
+  // Combinar señales de timeout y abort manual en UNA SOLA señal que se
+  // propaga al fetch. Antes se usaba Promise.race, que abandonaba la espera
+  // pero dejaba la petición viva y ejecutándose en segundo plano: esas
+  // peticiones fantasma consumían RAM y slots del limiter (bug F).
+  const timeoutMs = parseInt(this.settings.apiTimeout);
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const combinedSignal = AbortSignal.any([
+    abortController.signal,
+    timeoutSignal,
+  ]);
 
   // Verificar que el rate limiter esté inicializado
   if (!this.rateLimiter) {
@@ -9952,25 +9976,36 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     );
   }
 
-  // Usar el rate limiter para la solicitud
-  const fetchPromise = this.rateLimiter.makeRequest(
+  // Usar el rate limiter para la solicitud. Se le pasa la señal combinada
+  // para que pueda cancelar la petición si sigue en la cola cuando expira el
+  // timeout o el usuario la detiene.
+  const response = await this.rateLimiter.makeRequest(
     async () => {
       return await fetch(`${this.settings.ollamaServer}/api/chat`, {
         method: "POST",
         headers: this.getOllamaHeaders(),
         body: JSON.stringify(payload),
-        signal: abortController.signal,
+        signal: combinedSignal,
       });
     },
     {
       priority: "high",
       model: model,
       chatId: chatId,
+      signal: combinedSignal,
       maxRetries: maxRetries,
     },
   );
 
-  const response = await Promise.race([fetchPromise, combinedAbort]);
+  // Traducir el motivo de la cancelación a un error coherente con el resto
+  // de la aplicación (AbortError = el usuario paró; TimeoutError = se agotó
+  // el tiempo de espera configurado).
+  if (combinedSignal.aborted) {
+    if (timeoutSignal.aborted) {
+      throw new DOMException("Request timeout", "TimeoutError");
+    }
+    throw new DOMException("Request aborted by user", "AbortError");
+  }
 
   if (!response.ok) {
     // Manejar error 401 específicamente
@@ -9989,11 +10024,48 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 };
 
 /**
+ * Calcula el valor de `keep_alive` para una petición (bug C).
+ *
+ * Un modelo cloud se ejecuta en un servidor remoto: retenerlo en el proceso
+ * local de Ollama no consume RAM, así que puede mantenerse mucho tiempo.
+ *
+ * Un modelo local sí ocupa RAM. Si la sala (o el chat) combina varios
+ * modelos locales, retenerlos todos a la vez puede agotar la memoria del
+ * servidor. En ese caso se reduce la retención para que Ollama libere el
+ * modelo cuando ya no se usa.
+ */
+MSNAI.prototype.getKeepAliveForModel = function (model, chat) {
+  const isCloud = !!OllamaRateLimiter.getRemoteHost(model);
+  if (isCloud) {
+    // Los modelos cloud no ocupan RAM local: retención larga sin coste.
+    return "5m";
+  }
+
+  // Contar cuántos modelos LOCALES participan en esta conversación.
+  const modelsInChat = chat && chat.isExpertRoom ? chat.models || [] : [model];
+  const localModels = modelsInChat.filter(
+    (m) => !OllamaRateLimiter.getRemoteHost(m),
+  );
+
+  if (localModels.length > 1) {
+    // Varios modelos locales en la misma sala: retenerlos todos agota la RAM.
+    // Retención corta para que Ollama descargue los que no se usan.
+    console.log(
+      `🧠 [KeepAlive] ${localModels.length} modelos locales en la misma sala: reduciendo retención para evitar presión de RAM`,
+    );
+    return "30s";
+  }
+
+  // Un único modelo local: la retención larga acelera las siguientes consultas.
+  return "5m";
+};
+
+/**
  * Envía un mensaje a Ollama con reintentos automáticos en caso de error 429
  * @param {string} message - Mensaje del usuario
  * @param {string} chatId - ID del chat
  * @param {string} model - Modelo a usar
- * @param {string} pdfContext - Contexto PDF opcional
+ * @param {object} pdfContext - Contexto PDF opcional
  * @param {object} imageContext - Contexto de imagen opcional
  * @param {number} maxRetries - Número máximo de reintentos (default: 3)
  * @returns {Promise<string>} - Respuesta completa del modelo
@@ -10007,11 +10079,11 @@ MSNAI.prototype.sendToAIWithRetry = async function (
   maxRetries = 3,
 ) {
   // El rate limiter ejecuta los reintentos con backoff exponencial. Antes el
-  // parametro maxRetries se ignoraba por completo (bug E): ahora se propaga
-  // al limiter mediante las opciones de la peticion, de modo que el numero
-  // de intentos sea realmente el solicitado. Se propaga por opciones (y no
+  // parámetro maxRetries se ignoraba por completo (bug E): ahora se propaga al
+  // limiter mediante las opciones de la petición, de modo que el número de
+  // intentos sea realmente el solicitado. Se propaga por opciones (y no
   // mutando el limiter) para que varias consultas concurrentes puedan usar
-  // limites distintos sin interferirse.
+  // límites distintos sin interferirse.
   try {
     const response = await this.sendToAIWithoutStreaming(
       message,
@@ -10130,11 +10202,19 @@ MSNAI.prototype.createNewChat = function () {
  * La API de Ollama en localhost tiene límites de rate muy estrictos que no están
  * documentados claramente. Esta clase implementa:
  *
- * 1. Cola de prioridades con ejecución ESTRICTAMENTE SECUENCIAL
- * 2. Espera mínima de 2.5 segundos entre CADA solicitud
- * 3. Solo 1 solicitud concurrente (sin paralelismo)
- * 4. Reintentos automáticos con backoff exponencial
- * 5. Logging detallado para monitoreo y debugging
+ * 1. Cola de prioridades agrupada en CARRILES (lanes) por destino
+ * 2. Espera mínima entre solicitudes SOLO dentro del mismo carril
+ * 3. Concurrencia limitada por carril (local=1, cloud=3) y global
+ * 4. Reintentos automáticos con backoff exponencial para errores transitorios
+ * 5. Cancelación de solicitudes en cola cuando se aborta el chat
+ * 6. Logging detallado para monitoreo y debugging
+ *
+ * CARRILES: un modelo local y un modelo cloud NO compiten por los mismos
+ * recursos. Los modelos locales comparten la RAM de la máquina (cargar dos a
+ * la vez puede agotarla), así que su carril es estrictamente secuencial. Los
+ * modelos cloud se ejecutan en servidores remotos independientes, así que
+ * pueden ir en paralelo entre sí. El rate limit real (429) lo impone el
+ * proveedor cloud, no el servidor local de Ollama.
  *
  * IMPORTANTE: Modificar estos valores puede resultar en error 429 persistente.
  */
