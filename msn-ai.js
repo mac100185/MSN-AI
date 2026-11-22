@@ -8,6 +8,59 @@
 // - Notificaciones de progreso mejoradas para archivos grandes
 // - Límites de carga aumentados: 100 MB para txt, pdf e imágenes
 // ===================
+
+// Hashes (FNV-1a de 64 bits) de los prompts por defecto de las salas de
+// expertos publicados hasta ahora, uno por idioma.
+//
+// Sirven para migrar al nuevo prompt de debate SOLO cuando el usuario tenía
+// el de fábrica. Sin ellos, cualquier prompt que contuviera los marcadores
+// {{MODEL_NAME}} se daba por "default" y se sobrescribía, perdiendo las
+// personalizaciones del usuario.
+const DEFAULT_GROUP_PROMPT_HASHES = [
+  "d1d6edea2759ecd4",
+  "8e08a886a3db6b5d",
+  "100d4d1074c8cd88",
+  "8ca4f875abb515c1",
+  "0351fd8bf6fabc72",
+  "3a3c8e07e67812c0",
+  "a173e5a19e3a8a2d",
+  "eaaea75d6b1c6fd9",
+  "2fa830160d562276",
+  "a6b976dfd34aa0e9",
+  "8b73de8d9169ce51",
+  "4d2d4ac672ebbf17",
+  "63a7e4e6f0b31d26",
+  "dc6c89605bad06cb",
+  "eacef5a54edce7df",
+  "85eb59af76f27ab0",
+  "0312c14a6e418c74",
+  "7549be4c1bd47e49",
+  "77439deae000b40c",
+  "d6873e6bd8467225",
+  "7d6452788fe03a3b",
+  "ed43677313025d7b",
+];
+
+/**
+ * Hash determinista de una cadena (FNV-1a de 64 bits, dos mitades de 32).
+ *
+ * Se usa para reconocer los prompts por defecto publicados sin depender de
+ * comparaciones frágiles de texto.
+ */
+function hashString(text) {
+  const s = String(text || "");
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  return (
+    h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")
+  );
+}
+
 class MSNAI {
   /**
    * Lista de reserva de códigos ISO 639-1 (E4).
@@ -297,6 +350,11 @@ class MSNAI {
       maxConcurrentRequests: 4, // Techo global de consultas simultáneas a Ollama
     };
     this.currentStatus = "online"; // Estado inicial
+
+    // E7: modelos que el servidor ya no sirve (retirados). Se registran
+    // cuando Ollama/cloud responde HTTP 410 para que la app deje de
+    // ofrecerlos y no repita el error en cada ronda.
+    this.retiredModels = new Set();
 
     this.init();
     this.startMainThreadMonitor();
@@ -940,6 +998,14 @@ class MSNAI {
    */
   isDefaultSystemPrompt(prompt) {
     if (!prompt) return true;
+
+    // Coincidencia EXACTA con un prompt por defecto publicado (uno por
+    // idioma). Es la vía precisa de migración: el prompt de fábrica se
+    // actualiza al nuevo, pero un prompt personalizado del usuario se
+    // respeta aunque conserve los marcadores {{MODEL_NAME}}.
+    if (DEFAULT_GROUP_PROMPT_HASHES.includes(hashString(prompt.trim()))) {
+      return true;
+    }
 
     // Lista de patrones que identifican un system prompt default
     const defaultPatterns = [
@@ -3729,7 +3795,24 @@ class MSNAI {
     this.updateStopButtonVisibility();
 
     // Construir contexto del historial (solo últimos 10 mensajes de interacción)
-    const context = chat.messages
+    //
+    // E10: el mensaje del usuario YA está en chat.messages (se acaba de
+    // añadir en sendMessage) y además se envía al final del prompt. Si el
+    // historial lo incluyera, el modelo recibiría la misma pregunta dos veces:
+    // gastaba contexto de sobra y se confundía sobre cuál era el tema real
+    // ("¿podrías aclarar qué tema estamos tratando?").
+    const historyWindow = chat.messages
+      .slice(-12)
+      // El marcador de posición vacío que se crea para el streaming no
+      // aporta nada al contexto (y solo genera una línea "Asistente:" vacía).
+      .filter((msg) => !(msg.type === "ai" && !msg.content));
+    if (
+      historyWindow.length > 0 &&
+      historyWindow[historyWindow.length - 1].type === "user"
+    ) {
+      historyWindow.pop(); // se envía aparte, al final del prompt
+    }
+    const context = historyWindow
       .slice(-10)
       .map(
         (msg) =>
@@ -7748,7 +7831,9 @@ class MSNAI {
     if (!select) return;
     const currentValue = this.settings.selectedModel;
     select.innerHTML = "";
-    if (this.availableModels.length === 0) {
+    // E7: se excluyen los modelos retirados por el servidor.
+    const selectable = this.getSelectableModels();
+    if (selectable.length === 0) {
       const option = document.createElement("option");
       option.value = "";
       option.textContent = this.isConnected
@@ -7758,18 +7843,18 @@ class MSNAI {
       select.appendChild(option);
       return;
     }
-    this.availableModels.forEach((model) => {
+    selectable.forEach((model) => {
       const option = document.createElement("option");
       option.value = model.name;
       const sizeGB = (model.size / 1024 / 1024 / 1024).toFixed(1);
       option.textContent = `${model.name} (${sizeGB}GB)`;
       select.appendChild(option);
     });
-    if (this.availableModels.some((m) => m.name === currentValue)) {
+    if (selectable.some((m) => m.name === currentValue)) {
       select.value = currentValue;
-    } else if (this.availableModels.length > 0) {
-      select.value = this.availableModels[0].name;
-      this.settings.selectedModel = this.availableModels[0].name;
+    } else if (selectable.length > 0) {
+      select.value = selectable[0].name;
+      this.settings.selectedModel = selectable[0].name;
       this.saveSettings();
     }
   }
@@ -8073,6 +8158,12 @@ class MSNAI {
     await this.loadLanguages();
 
     this.loadSettings();
+
+    // Migrar el system prompt de las salas de expertos si el usuario tenía
+    // el de fábrica (se reconoce por hash exacto). Así el nuevo prompt de
+    // debate se aplica sin depender de que el usuario abra los ajustes o
+    // cambie de idioma, y sin tocar los prompts que haya personalizado.
+    this.updateGroupChatSystemPrompt();
 
     // Actualizar la UI con el estado correcto después de cargar idiomas
     this.updateStatusDisplay(this.currentStatus, true);
@@ -9330,7 +9421,8 @@ MSNAI.prototype.showExpertRoomModal = function () {
   this.updateDataI18nElements();
 
   // Generar checkboxes para cada modelo
-  this.availableModels.forEach((model) => {
+  // E7: se excluyen los modelos que el servidor retiró (HTTP 410).
+  this.getSelectableModels().forEach((model) => {
     const modelName = model.name || model;
 
     const label = document.createElement("label");
@@ -9756,7 +9848,14 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       let errorContent = "";
       const errorMessage = error.message || "";
 
-      if (
+      if (error.isEmptyResponse) {
+        // E8: el modelo consumió todo el presupuesto razonando y no llegó a
+        // responder. Es un fallo recuperable, no un error del usuario.
+        errorContent = this.t("expert_room.error_empty_response", { model });
+        if (!errorContent || errorContent.includes("expert_room.error_")) {
+          errorContent = `🤷 ${model}: El modelo consumió todo su presupuesto razonando y no llegó a responder. Inténtalo de nuevo o usa otro modelo.`;
+        }
+      } else if (
         errorMessage.includes("TimeoutError") ||
         errorMessage.includes("timed out")
       ) {
@@ -9770,6 +9869,17 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         if (!errorContent || errorContent.includes("expert_room.error_")) {
           errorContent = `🔐 ${model}: Este modelo requiere autenticación. Por favor, ejecuta 'ollama signin' en tu terminal.`;
         }
+      } else if (
+        errorMessage.includes("HTTP 410") ||
+        errorMessage.includes("was retired")
+      ) {
+        // E7: el modelo fue retirado del servidor. Reintentarlo no tiene
+        // sentido, así que se avisa y se retira de la sala.
+        errorContent = this.t("expert_room.error_http_410", { model });
+        if (!errorContent || errorContent.includes("expert_room.error_")) {
+          errorContent = `🗑️ ${model}: Este modelo fue retirado del servidor y ya no está disponible.`;
+        }
+        this.retireModel(model, chat);
       } else if (
         errorMessage.includes("HTTP 429") ||
         errorMessage.includes("Too Many Requests")
@@ -9800,6 +9910,10 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         content: errorContent,
         model: model,
         timestamp: new Date().toISOString(),
+        // E9: se marca como error para que no entre en el historial
+        // compartido de los demás participantes (un error no es contenido
+        // de debate).
+        isError: true,
       };
       chat.messages.push(errorMsg);
 
@@ -9870,6 +9984,182 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 };
 
 /**
+ * Construye el historial COMPARTIDO de una sala de expertos (E9).
+ *
+ * Todos los participantes reciben el mismo hilo, con la intervención de cada
+ * uno etiquetada como `[modelo]:` para que el modelo distinga lo suyo de lo
+ * ajeno. Sin esto el debate es imposible: cada modelo solo veía sus propios
+ * mensajes, así que nadie podía matizar lo que otro acababa de decir.
+ *
+ * El contexto se acota para que compartirlo no dispare el gasto de tokens:
+ *  - se omiten los mensajes de error (no son contenido de debate);
+ *  - se descarta el bloque de razonamiento `<details>`, que solo se guarda
+ *    para poder mostrarlo en la UI;
+ *  - las intervenciones ajenas se recortan y solo se conservan las últimas
+ *    rondas de cada participante.
+ *
+ * E10: el último mensaje del usuario NO se incluye aquí, porque se envía
+ * aparte como mensaje final. Incluirlo duplicaría la pregunta.
+ *
+ * Nota sobre el paralelismo: en la primera ronda todos los modelos se
+ * despachan a la vez, así que todavía no se ven entre sí (opiniones
+ * independientes). El debate compartido empieza a partir de la segunda
+ * ronda, que es justo cuando ya hay aportes que comentar.
+ *
+ * @param {object} chat - La sala de expertos
+ * @param {string} model - El modelo que va a recibir el historial
+ * @returns {Array<{role: string, content: string}>} Historial listo para Ollama
+ */
+MSNAI.prototype.buildExpertRoomHistory = function (chat, model) {
+  const MAX_FOREIGN_CHARS = 1500;
+  const MAX_OWN_CHARS = 6000;
+  const MAX_FOREIGN_TURNS = 3;
+
+  if (!chat || !Array.isArray(chat.messages)) return [];
+
+  // Contar las participaciones de cada modelo para descartar las más antiguas.
+  const turnsByModel = new Map();
+  for (const m of chat.messages) {
+    if (m.type !== "ai" || !m.model || m.isError) continue;
+    const list = turnsByModel.get(m.model) || [];
+    list.push(m);
+    turnsByModel.set(m.model, list);
+  }
+
+  // E10: localizar el último mensaje del usuario (se envía como mensaje final).
+  let lastUserIndex = -1;
+  for (let i = chat.messages.length - 1; i >= 0; i--) {
+    if (chat.messages[i].type === "user") {
+      lastUserIndex = i;
+      break;
+    }
+  }
+
+  const history = [];
+  for (let i = 0; i < chat.messages.length; i++) {
+    const m = chat.messages[i];
+
+    if (m.type === "user") {
+      if (i === lastUserIndex) continue; // se envía aparte, al final
+      history.push({ role: "user", content: String(m.content || "") });
+      continue;
+    }
+
+    if (m.type !== "ai") continue;
+    if (m.isError) continue; // los errores no son contenido de debate
+
+    const author = m.model || "participante";
+    const body = this.stripThinkingBlock(m.content);
+    if (!body) continue;
+
+    const isOwn = !!model && author === model;
+
+    if (!isOwn) {
+      // Solo las últimas rondas de cada participante ajeno: el resto es
+      // contexto que el modelo ya no necesita para seguir el debate.
+      const turns = turnsByModel.get(author) || [];
+      const idx = turns.indexOf(m);
+      if (idx < turns.length - MAX_FOREIGN_TURNS) continue;
+    }
+
+    history.push({
+      role: "assistant",
+      content: `[${author}]: ${this.truncateForContext(
+        body,
+        isOwn ? MAX_OWN_CHARS : MAX_FOREIGN_CHARS,
+      )}`,
+    });
+  }
+
+  return history;
+};
+
+/**
+ * Quita el bloque de razonamiento `<details>` de un mensaje de la sala.
+ *
+ * El razonamiento del modelo se guarda al principio del mensaje para poder
+ * mostrarlo desplegable en la UI. Al reenviar el historial a los demás no
+ * aporta nada (solo consume contexto) y puede confundir: parece parte de la
+ * respuesta en sí.
+ */
+MSNAI.prototype.stripThinkingBlock = function (content) {
+  if (!content || typeof content !== "string") return "";
+  return content.replace(/^\s*<details>[\s\S]*?<\/details>\s*/i, "").trim();
+};
+
+/**
+ * Recorta un texto para el contexto, cortando por línea cuando es posible
+ * para no partir frases a la mitad.
+ */
+MSNAI.prototype.truncateForContext = function (text, maxChars) {
+  const s = String(text || "");
+  if (!maxChars || s.length <= maxChars) return s;
+  const cut = s.slice(0, maxChars);
+  const lastBreak = cut.lastIndexOf("\n");
+  const base = lastBreak > maxChars * 0.6 ? cut.slice(0, lastBreak) : cut;
+  return `${base.trimEnd()}…`;
+};
+
+/**
+ * Retira un modelo que el servidor ya no sirve (E7).
+ *
+ * Ollama y los proveedores cloud responden HTTP 410 cuando un modelo es
+ * retirado ("X was retired on ..."). Reintentarlo no tiene sentido, asi que
+ * se marca como retirado: deja de ofrecerse en los selectores y se elimina de
+ * las salas donde participe, para que la siguiente ronda no vuelva a fallar
+ * por lo mismo.
+ *
+ * @param {string} model - Modelo retirado
+ * @param {object} chat - Sala de expertos (opcional)
+ */
+MSNAI.prototype.retireModel = function (model, chat) {
+  if (!model) return;
+  if (!this.retiredModels) this.retiredModels = new Set();
+  if (this.retiredModels.has(model)) return;
+  this.retiredModels.add(model);
+  console.log(`🗑️ [ExpertRoom] Modelo retirado del servidor: ${model}`);
+
+  if (chat && Array.isArray(chat.models)) {
+    const before = chat.models.length;
+    chat.models = chat.models.filter((m) => m !== model);
+    if (chat.models.length !== before) {
+      this.saveChats();
+      this.renderChatList();
+      if (this.currentChatId === chat.id) {
+        const statusEl = document.getElementById("chat-status-message");
+        if (statusEl) {
+          const modelsLabel =
+            this.t("expert_room.models_label") || "Expertos";
+          statusEl.textContent = `🏢 ${modelsLabel}: ${chat.models.join(", ")}`;
+        }
+      }
+    }
+  }
+
+  // Refrescar los selectores para que el modelo retirado desaparezca.
+  this.updateModelSelect();
+  this.showNotification(
+    `🗑️ ${model} fue retirado del servidor y ya no está disponible`,
+    "warning",
+  );
+};
+
+/**
+ * Devuelve los modelos que siguen siendo utilizables (E7).
+ *
+ * Filtra los que el servidor retiró (HTTP 410): no se ofrecen ni para chats
+ * nuevos ni para salas de expertos, porque cada intento volvería a fallar.
+ */
+MSNAI.prototype.getSelectableModels = function () {
+  const models = this.availableModels || [];
+  if (!this.retiredModels || this.retiredModels.size === 0) return models;
+  return models.filter((model) => {
+    const name = model?.name || model;
+    return !this.retiredModels.has(name);
+  });
+};
+
+/**
  * Envía un mensaje a Ollama sin streaming (para salas de expertos)
  * @param {string} message - Mensaje del usuario
  * @param {string} chatId - ID del chat
@@ -9898,13 +10188,27 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     this.expertRoomAbortControllers[chatId].push(abortController);
   }
 
-  // Construir historial de mensajes (solo del usuario y este modelo específico)
-  const history = chat.messages
-    .filter((m) => m.type === "user" || (m.type === "ai" && m.model === model))
-    .map((m) => ({
-      role: m.type === "user" ? "user" : "assistant",
-      content: m.content,
-    }));
+  // E9: historial COMPARTIDO con atribución.
+  //
+  // Antes cada modelo recibía únicamente los mensajes del usuario y los suyos
+  // propios (filtro `m.model === model`). Por eso los modelos NO se veían
+  // entre sí: el debate era imposible (nadie podía matizar lo que otro
+  // acababa de decir porque no lo leía) y el mismo hilo se mantenía N veces
+  // divergente, uno por modelo.
+  //
+  // Ahora todos los participantes reciben el mismo hilo, con cada
+  // intervención etiquetada como `[modelo]:` para que se sepa quién habló y
+  // qué es propio y qué es ajeno.
+  const history = chat.isExpertRoom
+    ? this.buildExpertRoomHistory(chat, model)
+    : chat.messages
+        .filter(
+          (m) => m.type === "user" || (m.type === "ai" && m.model === model),
+        )
+        .map((m) => ({
+          role: m.type === "user" ? "user" : "assistant",
+          content: m.content,
+        }));
 
   // Cargar todos los archivos adjuntos del chat desde IndexedDB
   // NOTA: En salas de expertos, cada modelo recibirá el contenido completo de los attachments
@@ -10076,52 +10380,113 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // Usar el rate limiter para la solicitud. Se le pasa la señal combinada
   // para que pueda cancelar la petición si sigue en la cola cuando expira el
   // timeout o el usuario la detiene.
-  const response = await this.rateLimiter.makeRequest(
-    async () => {
-      return await fetch(`${this.settings.ollamaServer}/api/chat`, {
-        method: "POST",
-        headers: this.getOllamaHeaders(),
-        body: JSON.stringify(payload),
+  //
+  // La petición se encapsula en una función porque E8 puede exigir un
+  // segundo intento con más presupuesto de generación.
+  const requestOnce = async (numPredict) => {
+    const attemptPayload = {
+      ...payload,
+      options: { ...payload.options, num_predict: numPredict },
+    };
+
+    const response = await this.rateLimiter.makeRequest(
+      async () => {
+        return await fetch(`${this.settings.ollamaServer}/api/chat`, {
+          method: "POST",
+          headers: this.getOllamaHeaders(),
+          body: JSON.stringify(attemptPayload),
+          signal: combinedSignal,
+        });
+      },
+      {
+        priority: "high",
+        model: model,
+        chatId: chatId,
         signal: combinedSignal,
-      });
-    },
-    {
-      priority: "high",
-      model: model,
-      chatId: chatId,
-      signal: combinedSignal,
-      maxRetries: maxRetries,
-    },
-  );
+        maxRetries: maxRetries,
+      },
+    );
 
-  // Traducir el motivo de la cancelación a un error coherente con el resto
-  // de la aplicación (AbortError = el usuario paró; TimeoutError = se agotó
-  // el tiempo de espera configurado).
-  if (combinedSignal.aborted) {
-    if (timeoutSignal.aborted) {
-      throw new DOMException("Request timeout", "TimeoutError");
+    // Traducir el motivo de la cancelación a un error coherente con el resto
+    // de la aplicación (AbortError = el usuario paró; TimeoutError = se agotó
+    // el tiempo de espera configurado).
+    if (combinedSignal.aborted) {
+      if (timeoutSignal.aborted) {
+        throw new DOMException("Request timeout", "TimeoutError");
+      }
+      throw new DOMException("Request aborted by user", "AbortError");
     }
-    throw new DOMException("Request aborted by user", "AbortError");
-  }
 
-  if (!response.ok) {
-    // Manejar error 401 específicamente
-    if (response.status === 401) {
-      const error = new Error(`HTTP 401: Unauthorized`);
-      error.statusCode = 401;
-      throw error;
+    if (!response.ok) {
+      // Manejar error 401 específicamente
+      if (response.status === 401) {
+        const error = new Error(`HTTP 401: Unauthorized`);
+        error.statusCode = 401;
+        throw error;
+      }
+
+      // E7: HTTP 410 Gone = el modelo fue RETIRADO del servidor. Ollama lo
+      // explica en el cuerpo ("X was retired on ... Try Y instead"), que es
+      // mucho más útil que un "410 Gone" genérico: el modelo ya no existe y
+      // no se arregla reintentando.
+      if (response.status === 410) {
+        let serverMessage = "";
+        try {
+          const body = await response.json();
+          serverMessage = body?.error || "";
+        } catch (parseError) {
+          serverMessage = "";
+        }
+        const error = new Error(
+          `HTTP 410: ${serverMessage || "El modelo ya no está disponible en el servidor"}`,
+        );
+        error.statusCode = 410;
+        error.isRetiredModel = true;
+        error.retiredModel = model;
+        throw error;
+      }
+
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  }
 
-  const data = await response.json();
+    return await response.json();
+  };
+
+  let data = await requestOnce(safeNumPredict);
   console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
   // E5: algunos modelos (los que tienen capability "thinking") devuelven su
   // razonamiento en un campo aparte. Ese texto consume tokens del contexto,
   // asi que no se descarta: se devuelve para que la sala pueda mostrarlo.
-  const thinking = data.message?.thinking || "";
-  const rawContent = data.message?.content || data.response || "";
+  let thinking = data.message?.thinking || "";
+  let rawContent = data.message?.content || data.response || "";
+
+  // E8: el razonamiento y la respuesta comparten el MISMO presupuesto
+  // `num_predict`. Si el modelo se lo gasta todo pensando, la respuesta llega
+  // VACÍA (done_reason "length") y la sala muestra un turno en blanco sin
+  // explicar nada. Cuando se detecta ese caso se reintenta una vez con un
+  // presupuesto mayor.
+  if (!String(rawContent).trim() && String(thinking).trim()) {
+    const maxPredict = Math.max(512, effectiveCtx - promptTokens);
+    const biggerPredict = Math.min(
+      Math.max(safeNumPredict * 3, 2048),
+      maxPredict,
+    );
+    if (biggerPredict > safeNumPredict) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model} devolvió respuesta vacía (solo razonamiento). Reintentando con num_predict ${safeNumPredict} -> ${biggerPredict}`,
+      );
+      try {
+        data = await requestOnce(biggerPredict);
+        thinking = data.message?.thinking || "";
+        rawContent = data.message?.content || data.response || "";
+      } catch (retryError) {
+        console.warn(
+          `⚠️ [ExpertRoom] El reintento de ${model} falló: ${retryError.message}`,
+        );
+      }
+    }
+  }
 
   // E2, E3, E6: quitar el prefijo de auto-identificacion que el system
   // prompt exige. La identidad la muestra la UI con el nombre real del
@@ -10132,6 +10497,19 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     console.log(
       `🧹 [ExpertRoom] Prefijo de auto-identificación eliminado de la respuesta de ${model}`,
     );
+  }
+
+  // E8: si aun así no hay respuesta, no dejar un turno en blanco: se lanza un
+  // error explícito para que la sala muestre un mensaje útil en lugar de un
+  // turno vacío sin explicación.
+  if (!content) {
+    const error = new Error(
+      "HTTP 200: empty response (el modelo no devolvió ninguna respuesta)",
+    );
+    error.statusCode = 200;
+    error.isEmptyResponse = true;
+    error.thinking = thinking;
+    throw error;
   }
 
   return { content, thinking };
