@@ -3264,9 +3264,14 @@ class MSNAI {
             : chat.isExpertRoom && m.model
               ? `IA (${m.model})`
               : "IA";
-        return `${sender}: ${m.content}`;
+        // El razonamiento tambien se exporta: es parte de lo que el modelo
+        // escribio y antes se perdia en silencio.
+        const reasoning = m.thinking
+          ? `\n[Razonamiento]\n${m.thinking}\n`
+          : "";
+        return `${sender}:${reasoning}\n${m.content}`;
       })
-      .join("\n");
+      .join("\n\n");
 
     const blob = new Blob([header + content], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
@@ -3299,11 +3304,20 @@ class MSNAI {
             : chat.isExpertRoom && m.model
               ? `IA (${m.model})`
               : "IA";
-        return `${sender}: ${m.content}`;
+        // El razonamiento tambien se imprime: es parte de lo que el modelo
+        // escribio y antes se perdia en silencio.
+        const reasoning = m.thinking
+          ? `<div style="margin:4px 0 8px 0;padding:6px 8px;border-left:3px solid #b8a06a;background:#fdfaf1;color:#5a5240;font-size:8pt;"><strong>Razonamiento:</strong><br>${this.escapeHtml(
+              m.thinking,
+            )}</div>`
+          : "";
+        return `<strong>${sender}:</strong>${reasoning}${this.escapeHtml(
+          m.content || "",
+        )}`;
       })
-      .join("\n");
+      .join("<hr style='border:none;border-top:1px solid #ccc;margin:10px 0;'>");
 
-    const printContent = `<html><head><title>Chat</title><style>body{font-family:Tahoma;font-size:9pt;}pre{white-space:pre-wrap;word-wrap:break-word;}</style></head><body>${header}<pre>${messagesHTML}</pre></body></html>`;
+    const printContent = `<html><head><title>Chat</title><meta charset="utf-8"><style>body{font-family:Tahoma;font-size:9pt;white-space:pre-wrap;word-wrap:break-word;}</style></head><body>${header}${messagesHTML}</body></html>`;
     const win = window.open("", "", "width=800,height=600");
     win.document.write(printContent);
     win.document.close();
@@ -4228,6 +4242,16 @@ class MSNAI {
               const thinkingChunk = json.message?.thinking || json.thinking || "";
               if (thinkingChunk) {
                 accumulatedThinking += thinkingChunk;
+                // Publicar el razonamiento EN VIVO, mientras el modelo
+                // piensa. Antes solo se publicaba al final del stream (o
+                // cuando llegaba el primer token de respuesta), asi que el
+                // bloque de razonamiento aparecia de golpe y el usuario no
+                // veia que el modelo estaba trabajando.
+                //
+                // Durante la fase de razonamiento NO llegan tokens de
+                // respuesta, por lo que el contador de contenido no avanza y
+                // la publicacion solo se disparaba al terminar.
+                this.publishStreamingThinking(chat, accumulatedThinking);
               }
 
               if (json.message?.content || json.response) {
@@ -10639,7 +10663,7 @@ MSNAI.prototype.getThinkOption = function (model) {
   if (this.isReasoningTooSlow(model)) {
     console.log(
       `🧠 [Think] ${model}: el razonamiento se desactiva automaticamente (tarda mas que el presupuesto de ${Math.round(
-        (parseInt(this.settings.apiTimeout) || 180000) / 1000,
+        this.getTimeoutMsForModel(model, true) / 1000,
       )} s)`,
     );
     return false;
@@ -10672,18 +10696,31 @@ MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
   if (!this.modelReasoningTooSlow) this.modelReasoningTooSlow = {};
   this.modelReasoningMs[model] = ms;
 
-  const base = parseInt(this.settings.apiTimeout) || 180000;
-  if (timedOut || ms > base) {
+  // El presupuesto real de un modelo que razona es el TIEMPO DE ESPERA
+  // ampliado (x4), no el base. Medido: qwen3.5:4b tardo 192 s en razonar y
+  // con el limite de 720 s cabe de sobra; al comparar contra los 180 s
+  // base se desactivaba el razonamiento de un turno al siguiente (el
+  // usuario lo percibía como un comportamiento incoherente).
+  const budget = this.getTimeoutMsForModel(model, true);
+
+  if (timedOut || ms > budget) {
     if (!this.modelReasoningTooSlow[model]) {
       console.warn(
         `⚠️ [Think] ${model}: su razonamiento no cabe en el presupuesto (${Math.round(
           ms / 1000,
-        )} s > ${Math.round(base / 1000)} s). Se pedira sin razonamiento.`,
+        )} s > ${Math.round(budget / 1000)} s). Se pedira sin razonamiento.`,
       );
     }
     this.modelReasoningTooSlow[model] = true;
   } else if (this.modelReasoningTooSlow[model]) {
-    // El usuario ha subido el presupuesto: vuelve a intentarlo.
+    // El presupuesto alcanza: vuelve a intentarlo.
+    console.log(
+      `🧠 [Think] ${model}: su razonamiento (${Math.round(
+        ms / 1000,
+      )} s) cabe en el presupuesto (${Math.round(
+        budget / 1000,
+      )} s). Se vuelve a pedir razonamiento.`,
+    );
     delete this.modelReasoningTooSlow[model];
   }
 };
@@ -11621,6 +11658,13 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // se le pasa abortController.signal al limitador, que laHONRA al
   // despachar.
   const callStartedAt = Date.now();
+  // Referencia a la señal de tiempo de espera, para poder distinguir un
+  // timeout de una cancelacion del usuario despues.
+  let timeoutSignal = null;
+  // Instante en que la peticion sale de la cola y empieza a ejecutarse: es
+  // lo que mide de verdad la duracion del razonamiento (la espera en cola no
+  // cuenta).
+  let dispatchedAt = null;
   // "thinkOption" ya se calculo mas arriba (linea del payload): requestOnce lo
   // reutiliza y solo lo sustituye cuando un intento lleva un override
   // explicito (por ejemplo, el reintento con think:false).
@@ -11633,12 +11677,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinkOverride === undefined ? thinkOption : thinkOverride;
     if (think !== undefined) attemptPayload.think = think;
 
-    // Referencia a la señal de tiempo de espera, para poder distinguir un
-    // timeout de una cancelacion del usuario despues.
-    let timeoutSignal = null;
-
     const response = await this.rateLimiter.makeRequest(
       async () => {
+        dispatchedAt = Date.now();
         // El reloj del tiempo de espera arranca aqui: cuando la peticion
         // sale de la cola y empieza a ejecutarse de verdad.
         timeoutSignal = AbortSignal.timeout(
@@ -11771,8 +11812,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   // Registrar cuanto tardo el razonamiento de este modelo: si no cabe en el
   // presupuesto, el modo automatico deja de pedirselo (ver getThinkOption).
+  //
+  // Se mide desde que la peticion SALE DE LA COLA: la espera no es tiempo
+  // de generacion del modelo y no debe contar.
   if (thinking) {
-    this.noteReasoningDuration(model, Date.now() - callStartedAt, false);
+    const desde = dispatchedAt || callStartedAt;
+    this.noteReasoningDuration(model, Date.now() - desde, false);
   }
 
   // E8: el razonamiento y la respuesta comparten el MISMO presupuesto
@@ -11912,6 +11957,14 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0) {
   // del system prompt de salas (el mayor caso habitual).
   const reserved = promptTokens > 0 ? promptTokens : 2048;
 
+  // El razonamiento y la respuesta comparten el MISMO presupuesto
+  // (num_predict). Medido: minimax-m3.1-flash:cloud gasto 15750 caracteres
+  // de razonamiento y la respuesta salio CORTADA a mitad de frase.
+  //
+  // Para los modelos que razonan se duplica el presupuesto: asi el
+  // razonamiento tiene su propio espacio y la respuesta llega completa.
+  const budget = this.isThinkingModel(model) ? requested * 2 : requested;
+
   const available = ctx - reserved;
   if (available <= 0) {
     // No cabe nada: devolver un minimo y dejar que el modelo responda
@@ -11919,7 +11972,7 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0) {
     return Math.max(256, Math.floor(ctx * 0.25));
   }
 
-  return Math.max(256, Math.min(requested, available));
+  return Math.max(256, Math.min(budget, available));
 };;
 
 /**
