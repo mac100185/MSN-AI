@@ -26,6 +26,29 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - Los prompts de fábrica se reconocen por **hash exacto** (uno por idioma), de modo que solo se actualizan si el usuario no lo había personalizado.
   - La migración se aplica al arrancar la aplicación: no hace falta abrir los ajustes ni cambiar de idioma.
 
+#### 🏠 Detección del host y planificación de RAM de las salas de expertos
+- **El lanzador mide el equipo donde corre Ollama**
+  - `host_info.sh` (macOS/Linux/Docker) y `windows/host_info.ps1` publican `host-info.json` en la raíz servida con la RAM total, la RAM disponible, el número de CPUs y el tope de modelos residentes (`OLLAMA_MAX_LOADED_MODELS`).
+  - En Docker el límite real del contenedor `ollama` se extrae del `compose` y se propaga al `host-info.json`, de modo que la app no razona sobre la RAM del anfitrión.
+  - **El navegador no puede saberlo**: `navigator.deviceMemory` solo existe en Chromium, viene cuantizado y describe la máquina del *cliente*; la API de Ollama no expone ni la RAM ni su configuración.
+- **La app consume esos datos con degradación por niveles**
+  - `exact` (el `host-info.json` cuya URL de Ollama coincide con la configurada) → `approximate` (el navegador) → `manual` (el usuario indica la RAM del servidor) → `unknown` (valor prudente).
+  - **Validación cruzada de la URL**: si el `host-info.json` describe otro servidor, se descarta en lugar de aplicar una RAM que no es la del servidor en uso.
+- **Retención adaptativa de los modelos locales (A)**
+  - Antes, varias salas con más de un modelo local usaban **siempre 30 s** de retención para no saturar la RAM. Medido en esta máquina, eso provocaba que los modelos se descargaran entre rondas y **cada ronda volviera a pagar ~19 s de carga** (en un debate de 5 rondas, ~95 s perdidos).
+  - Ahora los modelos que caben en el presupuesto real se mantienen cargados (**10 min**) y las rondas siguientes no pagan la carga; los que no caben se descargan tras responder (30 s).
+- **Concurrencia local adaptativa (B)**
+  - El carril local del limitador estaba fijado en **1 petición en vuelo** por una suposición conservadora. Con el presupuesto real se sabe cuántos modelos caben y se sirven **en paralelo**.
+  - El techo global de concurrencia se eleva cuando el plan de RAM permite más paralelismo, para que el cálculo de RAM no quede anulado.
+- **El modal de sala informa de la memoria (C)**
+  - Cada modelo de la lista muestra su **tamaño real** (o ☁️ si es cloud).
+  - Un resumen indica total ocupado, presupuesto disponible, **cuántos caben en paralelo** y **el tiempo estimado** hasta que están cargados (con la primera llamada cronometrada en real; si no hay medición, se estima a ~3,5 s por GB).
+- **Aviso cuando el propio servidor limita la paralelización (D)**
+  - Si `OLLAMA_MAX_LOADED_MODELS` es menor que los locales elegidos, se avisa en el modal y al crear la sala.
+  - Si los locales no caben todos en el presupuesto, se avisa de que se servirán **por turnos**.
+- **Ajuste manual de la RAM del servidor**
+  - Nuevo campo en Ajustes → Avanzado (`settings.server_ram`): 0 = detección automática. Solo hace falta rellenarlo cuando Ollama está en **otro equipo**.
+
 ### 🔧 Corregido
 
 #### 💬 El mensaje del usuario se enviaba dos veces (E10)
@@ -46,9 +69,11 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **113 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh --live`), incluidas 39 nuevas para E7–E10.
+- **124 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh --live`), incluidas 21 nuevas para la detección del host y el plan de RAM, y 39 para E7–E10.
+- **Medición real del coste de la carga en RAM**: en frío, `llama3.2:latest` tarda 8,6 s y `qwen3.5:4b` 10,6 s; con retención de 30 s los modelos se descargaban entre rondas (0 residentes tras 35 s) y con 5 min se mantenían (2 residentes).
+- **Concurrencia real**: una ronda con 2 locales tardaba 80,3 s en serie frente a 69,1 s en paralelo (−14 %). El cuello de botella real es la **generación compartida** (61 de los 80 s), no la carga: por eso la retención larga (A) aporta más que el paralelismo (B).
 - **Prueba end-to-end contra Ollama real** (2 modelos, 2 rondas): ambos modelos citan y matizan al otro con `@nombre` — antes la tasa era **0/3**.
-- Arranque en navegador sin excepciones.
+- Arranque en navegador sin excepciones; el nivel de detección se registra en consola (`🖥️ [HostInfo] Nivel de detección: exact`).
 
 ---
 
