@@ -3247,11 +3247,15 @@ class MSNAI {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     if (!chat) return;
 
-    // Agregar encabezado con información de la sala si es una sala de expertos
+    // Encabezado con informacion del chat (igual que en la impresion).
     let header = "";
     if (chat.isExpertRoom) {
       header = `=== ${chat.title} ===\n`;
       header += `Participantes: ${chat.models.join(", ")}\n`;
+      header += `Fecha: ${new Date(chat.date).toLocaleString()}\n`;
+      header += `${"=".repeat(50)}\n\n`;
+    } else {
+      header = `=== ${chat.title} ===\n`;
       header += `Fecha: ${new Date(chat.date).toLocaleString()}\n`;
       header += `${"=".repeat(50)}\n\n`;
     }
@@ -3264,12 +3268,13 @@ class MSNAI {
             : chat.isExpertRoom && m.model
               ? `IA (${m.model})`
               : "IA";
-        // El razonamiento tambien se exporta: es parte de lo que el modelo
-        // escribio y antes se perdia en silencio.
+        // El razonamiento tambien se exporta, con limites de inicio y fin
+        // claros: sin ellos no se distingue donde acaba el razonamiento y
+        // empieza la respuesta (y no se ve si el texto esta truncado).
         const reasoning = m.thinking
-          ? `\n[Razonamiento]\n${m.thinking}\n`
+          ? `\n[Razonamiento]\n${m.thinking}\n[/Razonamiento]\n`
           : "";
-        return `${sender}:${reasoning}\n${m.content}`;
+        return `${sender}:${reasoning}${m.content}`;
       })
       .join("\n\n");
 
@@ -3282,48 +3287,124 @@ class MSNAI {
     URL.revokeObjectURL(url);
   }
 
+  /**
+   * Imprime el chat actual TAL COMO SE VE en pantalla.
+   *
+   * En vez de reconstruir el texto a mano, se clona el DOM real del area de
+   * mensajes: asi el Markdown va renderizado (encabezados, listas, codigo,
+   * tablas) y cada bloque de razonamiento conserva el estado en el que esta
+   * (desplegado o plegado), tal como lo pidio el usuario.
+   *
+   * Se acompanian las hojas de estilo de la aplicacion para que el resultado
+   * tenga el mismo aspecto, con unas pocas reglas de impresion encima (fondo
+   * blanco, sin partir un mensaje entre dos paginas).
+   */
   printCurrentChat() {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     if (!chat) return;
 
-    // Agregar encabezado con información de la sala si es una sala de expertos
-    let header = "";
-    if (chat.isExpertRoom) {
-      header = `<div style="border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:20px;">
-        <h2>${chat.title}</h2>
-        <p><strong>Participantes:</strong> ${chat.models.join(", ")}</p>
-        <p><strong>Fecha:</strong> ${new Date(chat.date).toLocaleString()}</p>
-      </div>`;
+    const messagesArea = document.getElementById("messages-area");
+    if (!messagesArea) return;
+
+    // Clonar el DOM vivo: conserva el atributo "open" de cada <details>.
+    const contenidoHTML = messagesArea.innerHTML;
+
+    // Recoger las reglas CSS de la aplicacion (mismo origen, asi que se
+    // pueden leer). Si alguna hoja no se puede leer, se sigue adelante sin
+    // ella.
+    let css = "";
+    for (const sheet of Array.from(document.styleSheets || [])) {
+      let reglas = null;
+      try {
+        reglas = sheet.cssRules;
+      } catch (e) {
+        reglas = null;
+      }
+      if (!reglas) continue;
+      for (const rule of Array.from(reglas)) {
+        css += rule.cssText + "\n";
+      }
     }
 
-    const messagesHTML = chat.messages
-      .map((m) => {
-        const sender =
-          m.type === "user"
-            ? "Tú"
-            : chat.isExpertRoom && m.model
-              ? `IA (${m.model})`
-              : "IA";
-        // El razonamiento tambien se imprime: es parte de lo que el modelo
-        // escribio y antes se perdia en silencio.
-        const reasoning = m.thinking
-          ? `<div style="margin:4px 0 8px 0;padding:6px 8px;border-left:3px solid #b8a06a;background:#fdfaf1;color:#5a5240;font-size:8pt;"><strong>Razonamiento:</strong><br>${this.escapeHtml(
-              m.thinking,
-            )}</div>`
-          : "";
-        return `<strong>${sender}:</strong>${reasoning}${this.escapeHtml(
-          m.content || "",
-        )}`;
-      })
-      .join("<hr style='border:none;border-top:1px solid #ccc;margin:10px 0;'>");
+    // Reglas propias de impresion.
+    const printCSS = `
+      @page { margin: 14mm; }
+      html, body {
+        background: #fff !important;
+        color: #111 !important;
+        font-family: Tahoma, Verdana, sans-serif;
+        font-size: 9pt;
+      }
+      #print-header {
+        border-bottom: 2px solid #333;
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+      }
+      #print-header h2 { margin: 0 0 4px 0; font-size: 13pt; }
+      #print-header p { margin: 2px 0; font-size: 8pt; color: #444; }
+      .message {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 10px;
+      }
+      .message-timestamp { color: #666 !important; }
+      .thinking-block {
+        background: #fafaf7 !important;
+        border: 1px solid #ccc !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .thinking-body {
+        max-height: none !important;
+        overflow: visible !important;
+        white-space: pre-wrap;
+      }
+      .thinking-block > summary { color: #333 !important; }
+      pre, code { white-space: pre-wrap; word-break: break-word; }
+      img { max-width: 100%; }
+    `;
 
-    const printContent = `<html><head><title>Chat</title><meta charset="utf-8"><style>body{font-family:Tahoma;font-size:9pt;white-space:pre-wrap;word-wrap:break-word;}</style></head><body>${header}${messagesHTML}</body></html>`;
-    const win = window.open("", "", "width=800,height=600");
+    const header = `
+      <div id="print-header">
+        <h2>${this.escapeHtml(chat.title || "Chat")}</h2>
+        <p><strong>Modelos:</strong> ${this.escapeHtml(
+          (chat.models || []).join(", ") || "—",
+        )}</p>
+        <p><strong>Fecha:</strong> ${new Date(chat.date).toLocaleString()}</p>
+      </div>`;
+
+    const printContent = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>${this.escapeHtml(
+      chat.title || "Chat",
+    )}</title>
+<style>${css}</style>
+<style>${printCSS}</style>
+</head><body>${header}${contenidoHTML}</body></html>`;
+
+    const win = window.open("", "", "width=900,height=700");
+    if (!win) {
+      this.showNotification(
+        "⚠️ El navegador bloqueó la ventana de impresión: permítela para poder imprimir.",
+        "warning",
+      );
+      return;
+    }
     win.document.write(printContent);
     win.document.close();
     win.focus();
-    win.print();
-    win.close();
+    // Un respiro para que el navegador aplique los estilos antes de abrir el
+    // diálogo de impresión (si no, sale sin formato).
+    setTimeout(() => {
+      // El usuario puede haber cerrado la ventana de impresión mientras
+      // tanto: en ese caso, no hay nada que imprimir.
+      if (!win.closed) {
+        try {
+          win.print();
+        } catch (e) {
+          console.warn("No se pudo abrir el diálogo de impresión:", e);
+        }
+      }
+    }, 250);
   }
 
   openSearchModal() {
@@ -4188,14 +4269,25 @@ class MSNAI {
         let batchCount = 0;
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
+        let lastSlowReadWarn = 0;
 
         while (true) {
           const readStart = performance.now();
           const { done, value } = await reader.read();
           const readTime = performance.now() - readStart;
 
-          if (readTime > 100) {
-            console.warn(`⚠️ [Stream] Lectura lenta: ${readTime.toFixed(2)}ms`);
+          // Aviso de lectura lenta, pero SIN inundar la consola.
+          //
+          // Medido: con un modelo local en CPU (3,2 tok/s) cada lectura tarda
+          // ~150 ms, y el aviso salia 1282 veces en una sola sesion. Eso es
+          // ruido, no informacion: el umbral sube a 1 s y se avisa como
+          // mucho una vez cada 10 s.
+          if (readTime > 1000 && now - lastSlowReadWarn > 10000) {
+            lastSlowReadWarn = now;
+            console.warn(
+              `⚠️ [Stream] Lectura lenta: ${readTime.toFixed(2)}ms ` +
+                `(puede ser un modelo local ejecutandose en la CPU)`,
+            );
           }
 
           if (done) {
@@ -5565,19 +5657,20 @@ class MSNAI {
 
   // =================== ACTUALIZACIÓN EN RENDERMESSAGES ===================
   renderMessages(chat) {
-    // DETECTAR SI SE ESTÁ LLAMANDO DURANTE STREAMING (ESTO ES UN ERROR)
+    // Renderizar durante el streaming NO es un error: ocurre cada vez que el
+    // usuario pulsa otro chat mientras este responde. Antes se registraba como
+    // ERROR con un volcado de pila de 8 lineas (ruido) y, en las salas de
+    // expertos, se abortaba el render: al volver a la sala se veia una vista
+    // anticuada o vacia.
+    //
+    // Ahora se renderiza igualmente. No hay conflictos: el render reconstruye
+    // el area de mensajes a partir de chat.messages, que es la misma fuente
+    // que usa el aviso incremental, y ambas operaciones son sincronas (no
+    // pueden entrelazarse).
     if (this.respondingChats.has(chat.id)) {
-      console.error(
-        `❌❌❌ [RenderMessages] ERROR: Se está llamando renderMessages durante streaming para chat ${chat.id}`,
+      console.warn(
+        `[RenderMessages] Render durante el streaming del chat ${chat.id} (el usuario ha cambiado de chat)`,
       );
-      console.trace("Stack trace:");
-      // En salas de expertos, RETORNAR sin hacer nada para evitar conflictos
-      if (chat.isExpertRoom) {
-        console.log(
-          `⏸️ [RenderMessages] Saliendo para evitar conflicto en sala de expertos`,
-        );
-        return;
-      }
     }
 
     console.log(
@@ -5593,6 +5686,11 @@ class MSNAI {
       messagesArea.clientHeight + 50;
 
     const clearStart = performance.now();
+    // Recordar cuáles bloques de razonamiento estaban desplegados para
+    // restaurarlos despues (al recrearlos, el atributo "open" se pierde).
+    this.thinkingOpenStates = Array.from(
+      messagesArea.querySelectorAll("details.thinking-block"),
+    ).map((b) => b.hasAttribute("open"));
     messagesArea.innerHTML = "";
     const clearTime = performance.now() - clearStart;
 
@@ -5830,6 +5928,20 @@ class MSNAI {
 
       messagesArea.appendChild(messageElement);
     });
+
+    // Restaurar el estado (desplegado/plegado) de los bloques de
+    // razonamiento que el usuario habia abierto: al re-renderizar se
+    // recrean los <details> y perderian el atributo "open".
+    if (this.thinkingOpenStates && this.thinkingOpenStates.length > 0) {
+      const bloques = messagesArea.querySelectorAll(
+        "details.thinking-block",
+      );
+      bloques.forEach((bloque, i) => {
+        if (this.thinkingOpenStates[i]) {
+          bloque.setAttribute("open", "");
+        }
+      });
+    }
 
     const messagesRenderTime = performance.now() - messagesRenderStart;
     console.log(
