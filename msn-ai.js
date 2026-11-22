@@ -9661,7 +9661,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       console.log("🏢 [DEBUG] Llamando sendToAIWithRetry para modelo:", model);
 
       // El rate limiter manejará automáticamente el espaciado y los reintentos
-      const response = await this.sendToAIWithRetry(
+      const result = await this.sendToAIWithRetry(
         actualMessageToSend,
         chat.id,
         model,
@@ -9669,6 +9669,11 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         imageContext,
         3, // máximo 3 intentos
       );
+
+      // sendToAIWithoutStreaming devuelve { content, thinking }.
+      // `content` ya viene sin el prefijo de auto-identificación (E2/E3/E6).
+      const response = result.content;
+      const thinking = result.thinking || "";
 
       console.log(
         "✅ [DEBUG] Respuesta recibida de",
@@ -9684,6 +9689,17 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         model: model,
         timestamp: new Date().toISOString(),
       };
+      // E5: el razonamiento del modelo se conserva en el mensaje para poder
+      // mostrarse (los modelos con capability "thinking" lo producen).
+      // Se usa el mismo formato <details> que el chat normal.
+      if (thinking) {
+        aiMessage.content =
+          `<details><summary>🤔 ${this.t("chat.ai_thinking") || "IA está pensando..."}</summary>\n\n${thinking}\n\n</details>\n\n` +
+          response;
+        console.log(
+          `🧠 [ExpertRoom] Razonamiento de ${model} incluido en el mensaje (${thinking.length} caracteres)`,
+        );
+      }
       chat.messages.push(aiMessage);
 
       // Agregar al DOM sin re-renderizar todo si es el chat actual
@@ -10069,7 +10085,24 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   const data = await response.json();
   console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
-  return data.message?.content || data.response || "";
+  // E5: algunos modelos (los que tienen capability "thinking") devuelven su
+  // razonamiento en un campo aparte. Ese texto consume tokens del contexto,
+  // asi que no se descarta: se devuelve para que la sala pueda mostrarlo.
+  const thinking = data.message?.thinking || "";
+  const rawContent = data.message?.content || data.response || "";
+
+  // E2, E3, E6: quitar el prefijo de auto-identificacion que el system
+  // prompt exige. La identidad la muestra la UI con el nombre real del
+  // modelo; el prefijo solo producia duplicacion y respuestas repetidas.
+  const content = this.stripModelPrefix(rawContent, model);
+
+  if (content !== rawContent) {
+    console.log(
+      `🧹 [ExpertRoom] Prefijo de auto-identificación eliminado de la respuesta de ${model}`,
+    );
+  }
+
+  return { content, thinking };
 };
 
 /**
@@ -10144,6 +10177,140 @@ MSNAI.prototype.estimateTokens = function (text) {
   return Math.ceil(String(text).length / 3.4);
 };
 /**
+ * Normaliza la respuesta de un modelo en una sala de expertos (E2, E3, E6).
+ *
+ * El system prompt de las salas pide al modelo que se auto-denomine
+ * (`[{{MODEL_NAME}}]: - Contexto grupal confirmado`). Eso provocaba tres
+ * problemas:
+ *   E3: la UI ya muestra `IA (modelo)` como remitente, asi que el prefijo
+ *       era una duplicacion visual.
+ *   E2: al ver en el historial su propia respuesta ya prefijada, el modelo
+ *       re-emitia el bloque completo ("- Contexto grupal confirmado" otra
+ *       vez), generando respuestas duplicadas.
+ *   E6: el modelo escribia su nombre a mano y lo deformaba
+ *       ("lamina3.2:latest" en vez de "llama3.2:latest").
+ *
+ * Aqui se elimina el prefijo del contenido. La identidad la aporta siempre
+ * la UI, que usa el nombre real del modelo, no el que el modelo dice de si
+ * mismo.
+ *
+ * @param {string} content - Contenido devuelto por el modelo
+ * @param {string} model - Nombre real del modelo
+ * @returns {string} Contenido sin el prefijo de auto-identificación
+ */
+MSNAI.prototype.stripModelPrefix = function (content, model) {
+  if (!content || typeof content !== "string") return content;
+
+  let out = content;
+
+  // 1) Prefijo con el nombre exacto del modelo: "[modelo]: " o "[modelo] -"
+  if (model) {
+    const escaped = model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const exactRe = new RegExp(
+      `^\\s*\\[${escaped}\\]\\s*[:\\-–]\\s*`,
+      "i",
+    );
+    out = out.replace(exactRe, "");
+  }
+
+  // 2) Prefijo con cualquier variante del nombre (el modelo puede
+  //    deformarlo, p.ej. "lamina3.2:latest" en vez de "llama3.2:latest").
+  //    La comparación es tolerante a esos errores de escritura.
+  const looseRe =
+    /^\s*\[\s*([^\]]{2,60}?)\s*\]\s*[:\-–]\s*(Contexto grupal confirmado\.?)?\s*/i;
+  const m = out.match(looseRe);
+  if (m) {
+    const spoken = m[1];
+    if (model && this.isSameModelName(spoken, model)) {
+      out = out.slice(m[0].length);
+    }
+  }
+
+  // 3) Frase de confirmación de contexto que el prompt exige al inicio:
+  //    "- Contexto grupal confirmado." (a veces sin prefijo de modelo).
+  out = out.replace(
+    /^\s*[-–]?\s*Contexto grupal confirmado\.?\s*/i,
+    "",
+  );
+
+  return out.trim();
+};;
+
+/**
+ * Normaliza un nombre de modelo para compararlo de forma tolerante:
+ * sin tag (":latest"), sin sufijo de proveedor y en minúsculas.
+ */
+MSNAI.prototype.normalizeModelName = function (name) {
+  if (!name) return "";
+  let n = String(name).trim().toLowerCase();
+  n = n.replace(/:[^:]*$/, ""); // quitar tag (:latest, :cloud, :397b-cloud)
+  n = n.replace(/\s+/g, "");
+  return n;
+};
+
+/**
+ * Indica si dos nombres de modelo se refieren al mismo modelo, tolerando
+ * los errores de escritura del propio modelo (E6).
+ *
+ * El modelo se auto-denominaba "lamina3.2:latest" en vez de
+ * "llama3.2:latest". Una comparación exacta fallaba, asi que se usa una
+ * similitud por trigramas: dos nombres se consideran el mismo si comparten
+ * suficiente evidencia en comun (p.ej. "llama3.2" vs "lamina3.2").
+ */
+MSNAI.prototype.isSameModelName = function (spoken, canonical) {
+  if (!spoken || !canonical) return false;
+
+  const a = this.normalizeModelName(spoken);
+  const b = this.normalizeModelName(canonical);
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  // Un nombre es variante del otro si uno es prefijo del otro y comparte
+  // suficiente longitud ("llama3" vs "llama3.2").
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  if (longer.startsWith(shorter) && shorter.length >= 3) return true;
+
+  // Distancia de edicion (Levenshtein) normalizada. Tolera errores de
+  // escritura del modelo: "lamina3.2" vs "llama3.2" -> distancia 2 de 8.
+  const dist = this.levenshtein(a, b);
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return false;
+
+  // Se acepta como el mismo modelo si la diferencia es pequena en
+  // proporcion al nombre. "lamina3.2" vs "llama3.2" tiene distancia 3
+  // sobre 8 caracteres (37%), dentro de la tolerancia.
+  const tolerance = Math.max(3, Math.floor(maxLen * 0.4));
+  return dist <= tolerance;
+};
+
+/**
+ * Distancia de edicion de Levenshtein entre dos cadenas.
+ */
+MSNAI.prototype.levenshtein = function (a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n];
+};
+
+/**
  * Calcula el valor de `keep_alive` para una petición (bug C).
  *
  * Un modelo cloud se ejecuta en un servidor remoto: retenerlo en el proceso
@@ -10205,7 +10372,7 @@ MSNAI.prototype.sendToAIWithRetry = async function (
   // mutando el limiter) para que varias consultas concurrentes puedan usar
   // límites distintos sin interferirse.
   try {
-    const response = await this.sendToAIWithoutStreaming(
+    const result = await this.sendToAIWithoutStreaming(
       message,
       chatId,
       model,
@@ -10213,7 +10380,7 @@ MSNAI.prototype.sendToAIWithRetry = async function (
       imageContext,
       maxRetries,
     );
-    return response;
+    return result;
   } catch (error) {
     const errorMessage = error.message || "";
 
