@@ -957,6 +957,16 @@ class MSNAI {
     const defaultPrompt =
       this.t("settings.default_group_chat_system_prompt") || "";
 
+    // Si la traducción no está disponible, t() devuelve la propia clave. En
+    // ese caso NO se debe tocar el prompt guardado: se acabaría enviando la
+    // cadena "settings.default_group_chat_system_prompt" al modelo.
+    if (defaultPrompt.includes("settings.default_group_chat_system_prompt")) {
+      console.warn(
+        "⚠️ [updateGroupChatSystemPrompt] Traducción del prompt no disponible; se conserva el actual",
+      );
+      return;
+    }
+
     // Si el system prompt actual es el default del idioma anterior, actualizarlo
     // Solo actualizamos si está en la UI de settings abierta o si coincide con un default anterior
     if (defaultPrompt) {
