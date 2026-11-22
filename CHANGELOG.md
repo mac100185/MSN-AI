@@ -9,6 +9,49 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [No publicado]
+
+### ✨ Añadido
+
+#### 🏢 Salas de expertos como debate real
+- **Historial compartido entre participantes (E9)**
+  - Antes cada modelo recibía únicamente los mensajes del usuario y los suyos propios: **ninguno veía lo que decían los demás**, así que era imposible matizar o corregir a otro experto y el debate no existía.
+  - Ahora todos los participantes reciben el mismo hilo, con cada intervención etiquetada como `[modelo]:` para que se distinga lo propio de lo ajeno.
+  - El contexto se acota: se excluye el bloque de razonamiento y los mensajes de error, y solo se conservan las últimas rondas de cada participante ajeno.
+- **Nuevo prompt de debate (22 idiomas)**
+  - Sustituye al prompt anterior, que era excessivamente verboso (1731 tokens en español) y además estaba **contradictorio con el código**: exigía el prefijo `[{{MODEL_NAME}}]:` que las correcciones E2/E3 ya eliminaban.
+  - Dos fases explícitas: sin aportes previos (respuesta completa) y con aportes ya (no repetir, confirmar, corregir y añadir lo que falte), más la posibilidad de dirigirse a otro participante con `@`.
+  - Mucho más compacto: **993 caracteres en español** (antes 6326). Son ~1560 tokens menos por petición y por modelo, en cada ronda de cada sala.
+- **Migración precisa del prompt de fábrica**
+  - Los prompts de fábrica se reconocen por **hash exacto** (uno por idioma), de modo que solo se actualizan si el usuario no lo había personalizado.
+  - La migración se aplica al arrancar la aplicación: no hace falta abrir los ajustes ni cambiar de idioma.
+
+### 🔧 Corregido
+
+#### 💬 El mensaje del usuario se enviaba dos veces (E10)
+- En las salas de expertos y en el chat normal, el mensaje del usuario estaba **dentro del historial y además se enviaba como mensaje final**.
+- El modelo recibía la misma pregunta dos veces: gastaba contexto de sobra y se confundía sobre cuál era el tema real.
+- Ahora se envía una sola vez.
+
+#### 🗑️ Modelos retirados por el servidor (E7)
+- Ollama y los proveedores cloud responden **HTTP 410** cuando un modelo es retirado (`"X was retired on ..."`). La app mostraba un error genérico y lo reintentaba en cada ronda.
+- Ahora se muestra el mensaje real del servidor, **el modelo se retira de la sala** y deja de ofrecerse en los selectores.
+
+#### 🧠 Respuestas vacías por presupuesto de razonamiento (E8)
+- Los modelos con capacidad de razonamiento consumen el **mismo `num_predict` que la respuesta**. Si se lo gastan todo pensando, la respuesta llega vacía (`done_reason: "length"`) y la sala mostraba un turno en blanco sin explicación.
+- Ahora se reintenta una vez con más presupuesto y, si tampoco hay respuesta, se informa con un error claro.
+
+#### 🌐 El prompt de la sala no se sobrescribe si falla la carga de idiomas
+- `t()` devuelve la propia clave cuando no encuentra la traducción. Con la migración ejecutándose al arrancar, un fallo de red al cargar `lang/xxx.json` habría guardado literalmente `settings.default_group_chat_system_prompt` como prompt del sistema.
+- Ahora se detecta ese caso y se conserva el prompt guardado.
+
+### 🧪 Verificado
+- **113 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh --live`), incluidas 39 nuevas para E7–E10.
+- **Prueba end-to-end contra Ollama real** (2 modelos, 2 rondas): ambos modelos citan y matizan al otro con `@nombre` — antes la tasa era **0/3**.
+- Arranque en navegador sin excepciones.
+
+---
+
 ## [3.0.3] - 2025-01-15
 
 ### 🔧 Corregido
