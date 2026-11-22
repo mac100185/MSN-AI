@@ -9768,6 +9768,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
  * @param {string} model - Modelo a usar
  * @param {string} pdfContext - Contexto PDF opcional
  * @param {object} imageContext - Contexto de imagen opcional
+ * @param {number} maxRetries - Numero maximo de reintentos ante errores transitorios
  * @returns {Promise<string>} - Respuesta completa del modelo
  */
 MSNAI.prototype.sendToAIWithoutStreaming = async function (
@@ -9776,6 +9777,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   model,
   pdfContext = null,
   imageContext = null,
+  maxRetries = 3,
 ) {
   const chat = this.chats.find((c) => c.id === chatId);
   if (!chat) throw new Error("Chat no encontrado");
@@ -9960,7 +9962,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         signal: abortController.signal,
       });
     },
-    { priority: "high", model: model, chatId: chatId },
+    {
+      priority: "high",
+      model: model,
+      chatId: chatId,
+      maxRetries: maxRetries,
+    },
   );
 
   const response = await Promise.race([fetchPromise, combinedAbort]);
@@ -9999,8 +10006,12 @@ MSNAI.prototype.sendToAIWithRetry = async function (
   imageContext = null,
   maxRetries = 3,
 ) {
-  // El rate limiter ahora maneja automáticamente los reintentos con backoff exponencial
-  // Solo necesitamos hacer la llamada una vez
+  // El rate limiter ejecuta los reintentos con backoff exponencial. Antes el
+  // parametro maxRetries se ignoraba por completo (bug E): ahora se propaga
+  // al limiter mediante las opciones de la peticion, de modo que el numero
+  // de intentos sea realmente el solicitado. Se propaga por opciones (y no
+  // mutando el limiter) para que varias consultas concurrentes puedan usar
+  // limites distintos sin interferirse.
   try {
     const response = await this.sendToAIWithoutStreaming(
       message,
@@ -10008,6 +10019,7 @@ MSNAI.prototype.sendToAIWithRetry = async function (
       model,
       pdfContext,
       imageContext,
+      maxRetries,
     );
     return response;
   } catch (error) {
