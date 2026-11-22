@@ -13,6 +13,21 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🔒 El razonamiento ya no se le reenvía al modelo
+- **Nuevo ajuste `settings.send_reasoning`** (22 idiomas) en Ajustes → Avanzado: `No` (por defecto) / `Sí`.
+- **Por defecto el razonamiento NO se envía al modelo** en ninguno de los dos caminos.
+  - En el chat individual el razonamiento se anteponía **dentro del contenido del mensaje** (HTML `<details>`), de modo que la siguiente petición reenviaba al modelo su propio razonamiento y el HTML del bloque.
+  - En las salas de expertos ya se enviaban solo respuestas, pero ahora el comportamiento es **explícito y el mismo** en ambos caminos.
+- **Por qué no se envía** (medido en esta máquina):
+  - Ollama no tiene canal de entrada de reasoning: el razonamiento solo puede reenviarse como texto plano y el modelo **no puede continuar** su proceso de razonamiento con él. Se paga el contexto sin obtener el beneficio.
+  - Coste desproporcionado: el razonamiento de `qwen3.5:4b` mide 785–3309 caracteres según el presupuesto.
+  - El modelo ve su propio HTML y puede imitarlo o tratar el razonamiento como parte de la respuesta.
+  - El prompt de debate está pensado para compartir **respuestas**: compartir razonamientos rompería esa premisa.
+- **El razonamiento se guarda en un campo propio** (`message.thinking`), igual que en las salas. Consecuencias: el historial que ve el modelo queda limpio, el chat exportado ya no contiene HTML crudo y el bloque plegable se puede mostrar sin tocar el contenido.
+- **Medición del ahorro**: en una segunda vuelta del chat individual, la petición pasó de **2105 a 966 bytes** (−54 %) al dejar de arrastrar el razonamiento.
+- Si se activa la opción, el razonamiento se envía marcado como `[razonamiento interno]` y acotado (1200 caracteres en el chat individual, 800–2000 en las salas) para que no se coma el contexto.
+- **Migración de los chats antiguos**: los mensajes que tenían el HTML del razonamiento dentro del contenido se separan al arrancar (`migrateLegacyThinking`), con soporte para los dos formatos antiguos (con y sin `div.thinking-body`).
+
 #### 🧠 Control del razonamiento del modelo (plegable y desactivable)
 - **El razonamiento ya no se muestra junto a la respuesta**
   - El bloque de razonamiento se renderiza como `<details>`/`<summary>`: **nace plegado**, con el mismo comportamiento que en un editor, y se despliega con un clic.
@@ -103,7 +118,13 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **158 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 42 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable y el plan de RAM.
+- **179 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 63 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
+- **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
+  - El bloque de razonamiento **nace plegado** (`display:none`, sin atributo `open`), el razonamiento **no** aparece en el texto visible del mensaje y se despliega con un clic.
+  - El payload enviado a `/api/chat` lleva `"think":false` para el local que razona y **sin `think`** para el que no lo soporta.
+  - **El razonamiento no aparece en ninguna petición** al modelo (chat individual ni sala de expertos) y **sí** aparece cuando se activa `settings.sendReasoning`.
+  - Un chat guardado con el HTML del razonamiento dentro del contenido se migra correctamente al arrancar.
+  - Comprobación automática de que `loadChats` y `saveChats` usan la misma clave de almacenamiento (si no, la conversación se pierde al recargar).
 - **Medición real del comportamiento de los modelos que razonan** (`qwen3.5:4b`):
   - `num_predict=200` → 74 s, **0 caracteres** de respuesta, 785 de razonamiento, 3,2 tok/s.
   - `num_predict=800` → 194 s, **0 caracteres** de respuesta, 3309 de razonamiento, 4,4 tok/s.

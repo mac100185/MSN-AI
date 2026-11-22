@@ -132,7 +132,11 @@
     "model_thinking_auto": "Automatique (recommandé)",
     "model_thinking_on": "Toujours (le raisonnement est affiché, plus lent)",
     "model_thinking_off": "Jamais (réponses plus rapides)",
-    "model_thinking_description": "Le raisonnement est affiché replié. Sur les modèles locaux qui raisonnent (qwen3.5:4b), le raisonnement consomme tout le budget et laisse la réponse vide : il y est désactivé automatiquement. Forcez « Toujours » pour le lire, ou « Jamais » pour des réponses immédiates."
+    "model_thinking_description": "Le raisonnement est affiché replié. Sur les modèles locaux qui raisonnent (qwen3.5:4b), le raisonnement consomme tout le budget et laisse la réponse vide : il y est désactivé automatiquement. Forcez « Toujours » pour le lire, ou « Jamais » pour des réponses immédiates.",
+    "send_reasoning": "Envoyer le raisonnement au modèle",
+    "send_reasoning_off": "Non (recommandé)",
+    "send_reasoning_on": "Oui",
+    "send_reasoning_description": "Le raisonnement vous est toujours affiché, mais il n'est pas renvoyé au modèle lors des tours suivants. Ollama n'accepte pas le raisonnement en entrée : il arrive comme du texte ordinaire et le modèle ne peut pas poursuivre son raisonnement, seul le contexte est gaspillé. Activez-le si vous voulez que le modèle voie aussi ses propres raisonnements."
   },
   "export_import": {
     "export_title": "Exporter les Chats",

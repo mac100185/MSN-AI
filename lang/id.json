@@ -131,7 +131,11 @@
     "model_thinking_auto": "Otomatis (disarankan)",
     "model_thinking_on": "Selalu (pemikiran ditampilkan, lebih lambat)",
     "model_thinking_off": "Tidak pernah (jawaban lebih cepat)",
-    "model_thinking_description": "Pemikiran ditampilkan terlipat. Pada model lokal yang berpikir (qwen3.5:4b), pemikiran menghabiskan seluruh anggaran dan menyisakan jawaban kosong: di sana dimatikan otomatis. Pilih \"Selalu\" untuk membacanya, atau \"Tidak pernah\" untuk jawaban instan."
+    "model_thinking_description": "Pemikiran ditampilkan terlipat. Pada model lokal yang berpikir (qwen3.5:4b), pemikiran menghabiskan seluruh anggaran dan menyisakan jawaban kosong: di sana dimatikan otomatis. Pilih \"Selalu\" untuk membacanya, atau \"Tidak pernah\" untuk jawaban instan.",
+    "send_reasoning": "Kirim penalaran ke model",
+    "send_reasoning_off": "Tidak (disarankan)",
+    "send_reasoning_on": "Ya",
+    "send_reasoning_description": "Penalaran selalu ditampilkan kepada Anda, tetapi tidak dikirim kembali ke model pada giliran berikutnya. Ollama tidak menerima penalaran sebagai input: penalaran itu tiba sebagai teks biasa dan model tidak dapat melanjutkan penalarannya, sehingga hanya konteks yang terbuang. Aktifkan jika Anda ingin model melihat penalarannya sendiri juga."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",

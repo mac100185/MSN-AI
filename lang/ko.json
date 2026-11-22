@@ -132,7 +132,11 @@
     "model_thinking_auto": "자동 (권장)",
     "model_thinking_on": "항상 (사고가 표시되어 느려집니다)",
     "model_thinking_off": "안 함 (더 빠른 응답)",
-    "model_thinking_description": "사고는 접힌 상태로 표시됩니다. 사고하는 로컬 모델(qwen3.5:4b)에서는 사고가 예산을 모두 사용해 응답이 비어 있어 자동으로 꺼집니다. 사고를 읽으려면 \"항상\", 즉시 답을 원하면 \"안 함\"을 선택하세요."
+    "model_thinking_description": "사고는 접힌 상태로 표시됩니다. 사고하는 로컬 모델(qwen3.5:4b)에서는 사고가 예산을 모두 사용해 응답이 비어 있어 자동으로 꺼집니다. 사고를 읽으려면 \"항상\", 즉시 답을 원하면 \"안 함\"을 선택하세요.",
+    "send_reasoning": "추론을 모델에 보내기",
+    "send_reasoning_off": "아니오 (권장)",
+    "send_reasoning_on": "예",
+    "send_reasoning_description": "추론은 항상 사용자에게 표시되지만, 다음 턴에서 모델로 다시 전달되지는 않습니다. Ollama는 추론을 입력으로 받지 않으므로 일반 텍스트로 전달되어 모델이 추론을 이어갈 수 없고, 컨텍스트만 낭비됩니다. 모델이 자신의 추론도 보게 하려면 켜세요."
   },
   "export_import": {
     "export_title": "대화 내보내기",

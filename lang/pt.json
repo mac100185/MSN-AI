@@ -132,7 +132,11 @@
     "model_thinking_auto": "Automático (recomendado)",
     "model_thinking_on": "Sempre (o raciocínio é mostrado, mais lento)",
     "model_thinking_off": "Nunca (respostas mais rápidas)",
-    "model_thinking_description": "O raciocínio é mostrado recolhido. Em modelos locais que raciocinam (qwen3.5:4b) o raciocínio consome todo o orçamento e deixa a resposta vazia: ali é desligado automaticamente. Force \"Sempre\" para o ler, ou \"Nunca\" para respostas imediatas."
+    "model_thinking_description": "O raciocínio é mostrado recolhido. Em modelos locais que raciocinam (qwen3.5:4b) o raciocínio consome todo o orçamento e deixa a resposta vazia: ali é desligado automaticamente. Force \"Sempre\" para o ler, ou \"Nunca\" para respostas imediatas.",
+    "send_reasoning": "Enviar o raciocínio ao modelo",
+    "send_reasoning_off": "Não (recomendado)",
+    "send_reasoning_on": "Sim",
+    "send_reasoning_description": "O raciocínio é sempre mostrado a você, mas não é reenviado ao modelo nas rodadas seguintes. O Ollama não aceita raciocínio como entrada: ele chega como texto simples e o modelo não consegue continuar o próprio raciocínio, gastando apenas contexto. Ative se quiser que o modelo veja também os seus raciocínios."
   },
   "export_import": {
     "export_title": "Exportar Chats",

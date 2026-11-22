@@ -132,7 +132,11 @@
     "model_thinking_auto": "Automático (recomendado)",
     "model_thinking_on": "Siempre (se ve el razonamiento, más lento)",
     "model_thinking_off": "Nunca (respuestas más rápidas)",
-    "model_thinking_description": "El razonamiento se muestra plegado. En los modelos locales que razonan (qwen3.5:4b) el razonamiento consume todo el presupuesto y deja la respuesta vacía: ahí se desactiva solo. Fuerza \"Siempre\" para leerlo, o \"Nunca\" para respuestas inmediatas."
+    "model_thinking_description": "El razonamiento se muestra plegado. En los modelos locales que razonan (qwen3.5:4b) el razonamiento consume todo el presupuesto y deja la respuesta vacía: ahí se desactiva solo. Fuerza \"Siempre\" para leerlo, o \"Nunca\" para respuestas inmediatas.",
+    "send_reasoning": "Enviar el razonamiento al modelo",
+    "send_reasoning_off": "No (recomendado)",
+    "send_reasoning_on": "Sí",
+    "send_reasoning_description": "El razonamiento se te muestra siempre, pero no se le reenvía al modelo en los turnos siguientes. Ollama no admite el razonamiento como entrada: llega como texto plano y el modelo no puede continuar su razonamiento, así que solo se gasta contexto. Actívalo si quieres que el modelo vea también sus propios razonamientos."
   },
   "export_import": {
     "export_title": "Exportar Chats",

@@ -132,7 +132,11 @@
     "model_thinking_auto": "自动（推荐）",
     "model_thinking_on": "始终（显示推理，较慢）",
     "model_thinking_off": "从不（响应更快）",
-    "model_thinking_description": "推理内容以折叠形式显示。会推理的本地模型（qwen3.5:4b）的推理会耗尽整个预算，导致回答为空，因此会自动关闭。想阅读推理请选“始终”，想要立即回答请选“从不”。"
+    "model_thinking_description": "推理内容以折叠形式显示。会推理的本地模型（qwen3.5:4b）的推理会耗尽整个预算，导致回答为空，因此会自动关闭。想阅读推理请选“始终”，想要立即回答请选“从不”。",
+    "send_reasoning": "将推理过程发送给模型",
+    "send_reasoning_off": "否（推荐）",
+    "send_reasoning_on": "是",
+    "send_reasoning_description": "推理过程始终会显示给你，但不会在后续轮次中回传给模型。Ollama 不接受推理作为输入：它会以纯文本形式送达，模型无法在此基础上继续推理，只会白白消耗上下文。如果希望模型也能看到自己的推理过程，请开启。"
   },
   "export_import": {
     "export_title": "导出聊天",

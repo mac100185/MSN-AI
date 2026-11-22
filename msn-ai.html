@@ -395,6 +395,20 @@
                         </p>
                     </div>
 
+                    <!-- ENVIAR EL RAZONAMIENTO AL MODELO -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.send_reasoning">Enviar el razonamiento al modelo</span>:
+                        </label>
+                        <select id="send-reasoning-select" style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; font-family: Tahoma;">
+                            <option value="false" data-i18n="settings.send_reasoning_off">No (recomendado)</option>
+                            <option value="true" data-i18n="settings.send_reasoning_on">Sí</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.send_reasoning_description">El razonamiento se muestra siempre al usuario, pero no se le reenvía al modelo en los turnos siguientes. Ollama no admite razón como entrada: reenviarlo llega como texto plano y el modelo no puede continuar su razonamiento, así que solo se gasta contexto. Actívalo si quieres que el modelo vea también sus propios razonamientos.</span>
+                        </p>
+                    </div>
+
                     <!-- RAM DEL SERVIDOR OLLAMA -->
                     <div style="margin-bottom: 15px;">
                         <label style="display: block; margin-bottom: 6px; font-weight: bold;">

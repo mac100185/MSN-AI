@@ -132,7 +132,11 @@
     "model_thinking_auto": "Tự động (khuyến nghị)",
     "model_thinking_on": "Luôn luôn (hiển thị suy luận, chậm hơn)",
     "model_thinking_off": "Không bao giờ (trả lời nhanh hơn)",
-    "model_thinking_description": "Suy luận được hiển thị ở dạng thu gọn. Với các mô hình cục bộ có suy luận (qwen3.5:4b), suy luận dùng hết ngân sách và để lại câu trả lời trống: ở đó nó được tắt tự động. Hãy chọn \"Luôn luôn\" để đọc suy luận, hoặc \"Không bao giờ\" để có câu trả lời ngay lập tức."
+    "model_thinking_description": "Suy luận được hiển thị ở dạng thu gọn. Với các mô hình cục bộ có suy luận (qwen3.5:4b), suy luận dùng hết ngân sách và để lại câu trả lời trống: ở đó nó được tắt tự động. Hãy chọn \"Luôn luôn\" để đọc suy luận, hoặc \"Không bao giờ\" để có câu trả lời ngay lập tức.",
+    "send_reasoning": "Gửi suy luận cho mô hình",
+    "send_reasoning_off": "Không (khuyến nghị)",
+    "send_reasoning_on": "Có",
+    "send_reasoning_description": "Suy luận luôn được hiển thị với bạn, nhưng không được gửi lại cho mô hình ở các lượt sau. Ollama không chấp nhận suy luận làm đầu vào: nó đến dưới dạng văn bản thuần và mô hình không thể tiếp tục suy luận của mình, nên chỉ lãng phí ngữ cảnh. Bật nếu bạn muốn mô hình cũng thấy suy luận của chính nó."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",

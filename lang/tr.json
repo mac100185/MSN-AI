@@ -132,7 +132,11 @@
     "model_thinking_auto": "Otomatik (önerilir)",
     "model_thinking_on": "Her zaman (düşünme görünür, daha yavaş)",
     "model_thinking_off": "Hiçbir zaman (daha hızlı yanıtlar)",
-    "model_thinking_description": "Düşünme katlanmış olarak gösterilir. Düşünen yerel modellerde (qwen3.5:4b) düşünme tüm bütçeyi tüketir ve yanıtı boş bırakır: orada otomatik olarak kapatılır. Okumak için \"Her zaman\", hızlı yanıtlar için \"Hiçbir zaman\" seçin."
+    "model_thinking_description": "Düşünme katlanmış olarak gösterilir. Düşünen yerel modellerde (qwen3.5:4b) düşünme tüm bütçeyi tüketir ve yanıtı boş bırakır: orada otomatik olarak kapatılır. Okumak için \"Her zaman\", hızlı yanıtlar için \"Hiçbir zaman\" seçin.",
+    "send_reasoning": "Akıl yürütmeyi modele gönder",
+    "send_reasoning_off": "Hayır (önerilir)",
+    "send_reasoning_on": "Evet",
+    "send_reasoning_description": "Akıl yürütme size her zaman gösterilir, ancak sonraki turlarda modele geri gönderilmez. Ollama akıl yürütmeyi girdi olarak kabul etmez: düz metin olarak ulaşır ve model kendi akıl yürütmesine devam edemez, böylece yalnızca bağlam harcanır. Modelin kendi akıl yürütmesini de görmesini istiyorsanız açın."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",

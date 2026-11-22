@@ -132,7 +132,11 @@
     "model_thinking_auto": "Automatisch (empfohlen)",
     "model_thinking_on": "Immer (Denken wird angezeigt, langsamer)",
     "model_thinking_off": "Nie (schnellere Antworten)",
-    "model_thinking_description": "Das Denken wird eingeklappt angezeigt. Bei lokalen Modellen, die denken (qwen3.5:4b), verbraucht das Denken das gesamte Budget und laesst die Antwort leer: dort wird es automatisch abgeschaltet. \"Immer\" erzwingen, um es zu lesen, oder \"Nie\" fuer sofortige Antworten."
+    "model_thinking_description": "Das Denken wird eingeklappt angezeigt. Bei lokalen Modellen, die denken (qwen3.5:4b), verbraucht das Denken das gesamte Budget und laesst die Antwort leer: dort wird es automatisch abgeschaltet. \"Immer\" erzwingen, um es zu lesen, oder \"Nie\" fuer sofortige Antworten.",
+    "send_reasoning": "Denkprozess an das Modell senden",
+    "send_reasoning_off": "Nein (empfohlen)",
+    "send_reasoning_on": "Ja",
+    "send_reasoning_description": "Der Denkprozess wird dem Nutzer immer angezeigt, aber in den folgenden Turns nicht an das Modell zurückgesendet. Ollama akzeptiert Denken nicht als Eingabe: Es kommt als normaler Text an und das Modell kann seinen Denkprozess nicht fortsetzen, sodass nur Kontext verbraucht wird. Aktiviere dies, wenn das Modell auch seine eigenen Denkprozesse sehen soll."
   },
   "export_import": {
     "export_title": "Chats exportieren",

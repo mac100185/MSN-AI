@@ -337,6 +337,16 @@ class MSNAI {
       // Control del razonamiento del modelo: "auto" | "on" | "off".
       // Ver getThinkOption().
       modelThinking: "auto",
+      // Enviar el razonamiento del modelo en el historial que se le manda
+      // al modelo en los turnos siguientes.
+      //
+      // Por defecto NO. Ollama no tiene canal de entrada de reasoning: el
+      // razonamiento solo se puede reenviar como texto plano, y el modelo no
+      // puede "reanudar" su proceso de razonamiento con el. Se paga el
+      // contexto (el razonamiento puede medir miles de caracteres) sin
+      // obtener el beneficio, ademas de que el modelo ve su propio HTML y
+      // puede imitarlo.
+      sendReasoning: false,
       // Tamaño del contexto (tokens de entrada que el modelo procesa).
       // 0 = AUTOMÁTICO: se usa el contexto real que declara el modelo
       // (context_length en /api/tags), acotado por minContextSize/maxContextSize.
@@ -3689,6 +3699,8 @@ class MSNAI {
         serverRamGB: 0,
         // "auto" | "on" | "off": control del razonamiento del modelo
         modelThinking: "auto",
+        // El razonamiento NO se reenvia al modelo por defecto.
+        sendReasoning: false,
         // 0 = contexto automático (E1)
         numCtx: 0,
         minContextSize: 8192,
@@ -3740,6 +3752,11 @@ class MSNAI {
         if (!chat.attachments) {
           chat.attachments = [];
         }
+        // Migración: los chats guardados antes de separar el razonamiento
+        // lo tenian DENTRO del contenido (como HTML). Si no se mueve al
+        // campo message.thinking, ese HTML seguiria en el historial que se
+        // manda al modelo.
+        this.migrateLegacyThinking(chat);
       });
     } else {
       this.chats = [
@@ -3859,7 +3876,11 @@ class MSNAI {
       .slice(-10)
       .map(
         (msg) =>
-          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${msg.content}`,
+          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${msg.content}` +
+          // El razonamiento solo se reenvia si el usuario lo pide
+          // (settings.sendReasoning). Por defecto no: el historial que ve el
+          // modelo debe contener respuestas, no razonamientos.
+          (msg.type === "ai" ? this.getReasoningForContext(msg, 1200) : ""),
       )
       .join("\n");
 
@@ -3923,7 +3944,6 @@ class MSNAI {
     // que tienen que vivir en el ámbito exterior: si se declaran dentro del
     // try interno, al terminar el stream salta un ReferenceError y el chat
     // entero falla con "No se pudo obtener respuesta".
-    let thinkingPrepended = false; // Flag para saber si ya se preprendió el thinking
     let accumulatedThinking = ""; // Acumular thinking del modelo para display
     let contentChars = 0; // Caracteres de RESPUESTA (sin contar el razonamiento)
 
@@ -4160,21 +4180,16 @@ class MSNAI {
                 // Solo llamar onToken cada BATCH_SIZE tokens para reducir actualizaciones
                 if (batchCount >= BATCH_SIZE) {
                   const tokenStart = performance.now();
-                  // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al contenido
-                  let contentToSend = tokenBatch;
-                  if (accumulatedThinking && !thinkingPrepended) {
-                    const thinkingSection = this.buildThinkingSectionHTML(
-                      accumulatedThinking,
-                    );
-                    contentToSend = thinkingSection + tokenBatch;
-                    thinkingPrepended = true;
-                    console.log(
-                      `🔵 [Stream] Pensamiento preprendido (${thinkingSection.length} caracteres)`,
-                    );
-                  }
 
-                  fullResponse += contentToSend; // Asegurar que el contenido no se pierda en caso de AbortError
-                  onToken(contentToSend);
+                  // El razonamiento NO forma parte del contenido del mensaje.
+                  // Se guarda aparte (message.thinking) para poder mostrarlo
+                  // plegado, y asi el historial que se reenvia al modelo no
+                  // lleva el HTML del razonamiento (que ademas el modelo podria
+                  // imitar). Ver settings.sendReasoning.
+                  this.publishStreamingThinking(chat, accumulatedThinking);
+
+                  fullResponse += tokenBatch; // Asegurar que el contenido no se pierda en caso de AbortError
+                  onToken(tokenBatch);
                   const tokenTime = performance.now() - tokenStart;
                   totalTokensSent++;
 
@@ -4242,16 +4257,12 @@ class MSNAI {
                   tokenBatch = "";
                 }
 
-                // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al final
-                if (accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = this.buildThinkingSectionHTML(
-                    accumulatedThinking,
-                  );
-                  fullResponse += thinkingSection;
-                  onToken(thinkingSection);
-                  thinkingPrepended = true;
+                // Si hay pensamiento acumulado, se publica aparte (no se
+                // antepone al contenido: ver publishStreamingThinking).
+                if (accumulatedThinking) {
+                  this.publishStreamingThinking(chat, accumulatedThinking);
                   console.log(
-                    `🔵 [Stream] Thinking preprendido al final (${thinkingSection.length} caracteres)`,
+                    `🔵 [Stream] Razonamiento publicado aparte (${accumulatedThinking.length} caracteres)`,
                   );
                 }
 
@@ -4271,16 +4282,12 @@ class MSNAI {
                   tokenBatch = "";
                 }
 
-                // Si hay pensamiento acumulado y aún no se ha preprendido, preprenderlo al error
-                if (accumulatedThinking && !thinkingPrepended) {
-                  const thinkingSection = this.buildThinkingSectionHTML(
-                    accumulatedThinking,
-                  );
-                  fullResponse += thinkingSection;
-                  onToken(thinkingSection);
-                  thinkingPrepended = true;
+                // Si hay pensamiento acumulado, se publica aparte (no se
+                // antepone al contenido: ver publishStreamingThinking).
+                if (accumulatedThinking) {
+                  this.publishStreamingThinking(chat, accumulatedThinking);
                   console.log(
-                    `🔵 [Stream] Thinking preprendido antes de error (${thinkingSection.length} caracteres)`,
+                    `🔵 [Stream] Razonamiento publicado antes del error (${accumulatedThinking.length} caracteres)`,
                   );
                 }
 
@@ -5139,6 +5146,15 @@ class MSNAI {
       );
       contentDiv.innerHTML = formattedContent;
 
+      // Bloque de razonamiento plegado: se actualiza en el mismo elemento
+      // (no se duplica) y con la etiqueta de "pensando" porque el modelo
+      // todavia esta generando.
+      this.syncThinkingBlock(
+        lastMessageElement,
+        lastMessage,
+        this.t("chat.ai_thinking") || "IA está pensando...",
+      );
+
       // Configurar botones de código después de actualizar el contenido
       this.setupCodeBlockButtons();
 
@@ -5220,6 +5236,9 @@ class MSNAI {
     // Renderizar markdown final con caché activado
     const formattedContent = this.renderMarkdownSafe(lastMessage.content, true);
     contentDiv.innerHTML = formattedContent;
+
+    // El mensaje ya está completo: el bloque pasa a llamarse "Razonamiento".
+    this.syncThinkingBlock(lastMessageElement, lastMessage);
 
     // Configurar botones de código
     this.setupCodeBlockButtons();
@@ -5989,6 +6008,12 @@ class MSNAI {
     // Actualizar el tiempo de espera por respuesta (en segundos)
     if (apiTimeoutEl) {
       apiTimeoutEl.value = Math.round((this.settings.apiTimeout || 180000) / 1000);
+    }
+
+    // Enviar el razonamiento al modelo en los turnos siguientes
+    const sendReasoningEl = document.getElementById("send-reasoning-select");
+    if (sendReasoningEl) {
+      sendReasoningEl.value = this.settings.sendReasoning ? "true" : "false";
     }
 
     // Actualizar la RAM del servidor (0 = deteccion automatica)
@@ -7405,6 +7430,17 @@ class MSNAI {
             `⚙️ [Settings] Tiempo de espera: ${this.settings.apiTimeout / 1000}s`,
           );
         }
+      }
+
+      // Guardar si el razonamiento se reenvia al modelo en el historial.
+      const sendReasoningEl = document.getElementById("send-reasoning-select");
+      if (sendReasoningEl) {
+        this.settings.sendReasoning = sendReasoningEl.value === "true";
+        console.log(
+          `⚙️ [Settings] Razonamiento en el historial: ${
+            this.settings.sendReasoning ? "sí" : "no"
+          }`,
+        );
       }
 
       // Guardar la RAM del servidor de Ollama (0 = deteccion automatica).
@@ -10294,10 +10330,17 @@ MSNAI.prototype.buildExpertRoomHistory = function (chat, model) {
 
     history.push({
       role: "assistant",
-      content: `[${author}]: ${this.truncateForContext(
-        body,
-        isOwn ? MAX_OWN_CHARS : MAX_FOREIGN_CHARS,
-      )}`,
+      content:
+        `[${author}]: ${this.truncateForContext(
+          body,
+          isOwn ? MAX_OWN_CHARS : MAX_FOREIGN_CHARS,
+        )}` +
+        // El razonamiento solo se comparte si el usuario lo pide
+        // (settings.sendReasoning). El prompt de debate esta pensado para
+        // compartir RESPUESTAS: compartir razonamientos romperia esa premisa
+        // (un participante podría matizar el proceso interno de otro en vez
+        // de su conclusion) y multiplicaria el contexto gastado.
+        this.getReasoningForContext(m, isOwn ? 2000 : 800),
     });
   }
 
@@ -10328,7 +10371,7 @@ MSNAI.prototype.stripThinkingBlock = function (content) {
  * plegado (como en un editor) y el texto del razonamiento no se malformatea
  * por el renderizador de Markdown.
  */
-MSNAI.prototype.buildThinkingDetails = function (thinking) {
+MSNAI.prototype.buildThinkingDetails = function (thinking, label) {
   const text = String(thinking || "").trim();
   if (!text) return null;
 
@@ -10336,10 +10379,11 @@ MSNAI.prototype.buildThinkingDetails = function (thinking) {
   details.className = "thinking-block";
 
   const summary = document.createElement("summary");
-  // Aquí el mensaje ya está terminado: la etiqueta "IA está pensando" solo
-  // tiene sentido mientras el modelo genera. Una vez completo, el bloque es
-  // el razonamiento del modelo, no una acción en curso.
-  summary.textContent = `🤔 ${this.t("chat.ai_reasoning") || "Razonamiento"}`;
+  // La etiqueta depende del estado: "IA está pensando" mientras el modelo
+  // genera (streaming) y "Razonamiento" cuando el mensaje ya está completo.
+  const texto =
+    label || this.t("chat.ai_reasoning") || "Razonamiento";
+  summary.textContent = `🤔 ${texto}`;
   details.appendChild(summary);
 
   const body = document.createElement("div");
@@ -10351,28 +10395,87 @@ MSNAI.prototype.buildThinkingDetails = function (thinking) {
 };
 
 /**
- * Bloque de razonamiento en HTML para el chat con streaming.
+ * Crea o actualiza el bloque de razonamiento plegado de un mensaje.
  *
- * El razonamiento llega troceado mientras se genera, asi que no se puede
- * esperar al final para insertarlo como elemento del DOM: se antepone al
- * contenido. El texto se escapa para que no pueda cerrar la etiqueta
- * <details> por su cuenta.
+ * A diferencia de attachThinkingBlock (que solo inserta), esta funcion
+ * ACTUALIZA el bloque ya existente en vez de duplicarlo: durante el streaming
+ * el mismo bloque va creciendo token a token, y recrearlo perderia el estado
+ * abierto/cerrado que el usuario haya elegido.
  *
- * La estructura debe ser EXACTAMENTE la misma que la de buildThinkingDetails
- * (elemento del DOM): <details><summary>…</summary><div class="thinking-body">
- * …</div></details>. Sin el div, el CSS que oculta el cuerpo al estar plegado
- * (.thinking-block:not([open]) .thinking-body) no se aplica y el razonamiento
- * se muestra SIEMPRE desplegado encima de la respuesta.
- *
- * Va en una sola linea y sin saltos en blanco intermedios: asi el renderizador
- * de Markdown lo trata como un bloque HTML y no lo reparte en parrafos.
+ * @param {HTMLElement} messageElement - Elemento .message del chat
+ * @param {object} message - Mensaje (usa message.thinking)
+ * @param {string} [label] - Etiqueta del summary (opcional)
  */
-MSNAI.prototype.buildThinkingSectionHTML = function (thinking) {
-  const safe = this.escapeHtml(String(thinking || ""));
-  const label = this.escapeHtml(
-    this.t("chat.ai_thinking") || "IA está pensando...",
-  );
-  return `<details class="thinking-block"><summary>🤔 ${label}</summary><div class="thinking-body">${safe}</div></details>`;
+MSNAI.prototype.syncThinkingBlock = function (messageElement, message, label) {
+  if (!messageElement || !message) return;
+
+  const existing = messageElement.querySelector("details.thinking-block");
+  const thinking = String(message.thinking || "").trim();
+
+  if (!thinking) {
+    if (existing) existing.remove();
+    return;
+  }
+
+  const texto = label || this.t("chat.ai_reasoning") || "Razonamiento";
+
+  if (existing) {
+    const summary = existing.querySelector("summary");
+    const body = existing.querySelector(".thinking-body");
+    if (summary && body) {
+      const nuevoResumen = `🤔 ${texto}`;
+      if (summary.textContent !== nuevoResumen) {
+        summary.textContent = nuevoResumen;
+      }
+      if (body.textContent !== thinking) {
+        body.textContent = thinking;
+      }
+      return;
+    }
+    // El bloque existe pero sin la estructura esperada: se rehace.
+    existing.remove();
+  }
+
+  const details = this.buildThinkingDetails(thinking, texto);
+  if (!details) return;
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+
+  contentDiv.parentNode.insertBefore(details, contentDiv);
+};
+
+/**
+ * Publica el razonamiento del modelo durante el streaming.
+ *
+ * El razonamiento se guarda en un campo PROPIO del mensaje (message.thinking)
+ * y jamas en message.content. Asi:
+ *   - el historial que se reenvia al modelo no lleva el HTML del razonamiento
+ *     (ni el texto), salvo que el usuario lo pida con settings.sendReasoning;
+ *   - el chat exportado no contiene HTML crudo.
+ *
+ * El bloque plegable lo pinta el renderizador (syncThinkingBlock), que durante
+ * el streaming va actualizando el mismo bloque para no perder el estado
+ * abierto/cerrado.
+ *
+ * @param {object} chat - Chat en curso
+ * @param {string} thinking - Razonamiento acumulado hasta ahora
+ */
+MSNAI.prototype.publishStreamingThinking = function (chat, thinking) {
+  if (!chat) return;
+  const texto = String(thinking || "");
+  if (!texto.trim()) return;
+
+  const last = chat.messages[chat.messages.length - 1];
+  if (!last || last.type !== "ai") return;
+
+  if (last.thinking === texto) return;
+  last.thinking = texto;
+
+  // Refrescar el bloque plegable mientras el modelo sigue pensando.
+  if (this.currentChatId === chat.id) {
+    this.scheduleStreamUpdate(chat);
+  }
 };
 
 /**
@@ -10386,13 +10489,8 @@ MSNAI.prototype.attachThinkingBlock = function (messageElement, message) {
   if (!messageElement || !message) return;
   if (!message.thinking) return;
 
-  const contentDiv = messageElement.querySelector(".message-content");
-  if (!contentDiv) return;
-
-  const details = this.buildThinkingDetails(message.thinking);
-  if (!details) return;
-
-  contentDiv.parentNode.insertBefore(details, contentDiv);
+  // syncThinkingBlock actualiza el bloque si ya existe en vez de duplicarlo.
+  this.syncThinkingBlock(messageElement, message);
 };
 
 /**
@@ -10567,6 +10665,100 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
   const lastBreak = cut.lastIndexOf("\n");
   const base = lastBreak > maxChars * 0.6 ? cut.slice(0, lastBreak) : cut;
   return `${base.trimEnd()}…`;
+};
+
+/**
+ * Migra los chats antiguos: el razonamiento estaba DENTRO del contenido del
+ * mensaje, como HTML <details>.
+ *
+ * Se extrae al campo message.thinking y se deja el contenido con solo la
+ * respuesta. Sin esta migración, el HTML del razonamiento seguiria en el
+ * historial que se manda al modelo (y en el chat exportado).
+ *
+ * @param {object} chat - Chat a migrar
+ */
+MSNAI.prototype.migrateLegacyThinking = function (chat) {
+  if (!chat || !Array.isArray(chat.messages)) return;
+
+  let migrated = 0;
+  for (const m of chat.messages) {
+    if (m.type !== "ai") continue;
+    const content = String(m.content || "");
+    if (!content.trim().toLowerCase().startsWith("<details")) continue;
+
+    const match = content.match(
+      /^\s*<details[^>]*>([\s\S]*?)<\/details>\s*/i,
+    );
+    if (!match) continue;
+
+    const inner = match[1];
+    const bodyMatch = inner.match(
+      /<div[^>]*class="thinking-body"[^>]*>([\s\S]*?)<\/div>/i,
+    );
+    let thinking = bodyMatch ? bodyMatch[1] : inner;
+    if (!bodyMatch) {
+      // Formato antiguo: el texto venia justo despues de <summary>.
+      thinking = thinking.replace(/<summary[^>]*>[\s\S]*?<\/summary>/i, "");
+    }
+
+    const decoded = this.decodeHtmlEntities(thinking).trim();
+    const rest = content.slice(match[0].length);
+
+    if (decoded) {
+      m.thinking = decoded;
+      m.content = rest;
+      migrated++;
+    }
+  }
+
+  if (migrated > 0) {
+    console.log(
+      `🔄 Migrados ${migrated} mensaje(s) con razonamiento dentro del contenido`,
+    );
+  }
+};
+
+/**
+ * Decodifica las entidades HTML basicas de un texto.
+ */
+MSNAI.prototype.decodeHtmlEntities = function (text) {
+  const s = String(text || "");
+  if (!s.includes("&")) return s;
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, "&");
+};
+
+/**
+ * Razonamiento de un mensaje tal y como se envia al modelo.
+ *
+ * Por defecto devuelve "" (el razonamiento NO se reenvia). Ollama no tiene
+ * canal de entrada de reasoning: reenviarlo llega como texto plano y el
+ * modelo no puede "reanudar" su proceso de razonamiento con el. Se paga el
+ * contexto (el razonamiento puede medir miles de caracteres) sin obtener el
+ * beneficio, y el modelo ve su propio HTML, que podria imitar.
+ *
+ * Con settings.sendReasoning activado se incluye, acotado para que no se
+ * coman el contexto.
+ *
+ * @param {object} message - Mensaje con message.thinking
+ * @param {number} [maxChars] - Tope de caracteres (por defecto 1200)
+ * @returns {string} Fragmento para el historial, o "" si no aplica
+ */
+MSNAI.prototype.getReasoningForContext = function (message, maxChars = 1200) {
+  if (!this.settings.sendReasoning) return "";
+  const thinking = String(message?.thinking || "").trim();
+  if (!thinking) return "";
+  return `\n[razonamiento interno]: ${this.truncateForContext(
+    thinking,
+    maxChars,
+  )}`;
 };
 
 /**
