@@ -7932,31 +7932,35 @@ class MSNAI {
     // ==================================================================================
     // INICIALIZACIÓN DEL RATE LIMITER - CONFIGURACIÓN CRÍTICA PARA EVITAR ERROR 429
     // ==================================================================================
-    // ACTUALIZACIÓN: Valores optimizados para mayor estabilidad
-    // - Intervalo mínimo: 3s (antes 2s) para evitar saturación
-    // - Max solicitudes: 20/min (antes 30/min) para reducir carga
-    // - Delay base reintentos: 5s (antes 3s) para dar más tiempo entre reintentos
-    // - Backoff exponencial más agresivo: 2.5^n (antes 2^n)
-    // - Jitter aumentado: 40% (antes 25%) para mejor dispersión
+    // ARQUITECTURA POR CARRILES (lanes):
+    // Las peticiones se agrupan por destino, no globalmente:
+    //   - "local": los modelos servidos por el proceso local de Ollama. Comparten
+    //     la RAM de la máquina, asi que se ejecutan de uno en uno (cargar dos a
+    //     la vez puede agotar la memoria) y con intervalo minimo 0 (Ollama ya
+    //     serializa localmente y no emite 429 por eso).
+    //   - "cloud:<proveedor>": los modelos remotos. Cada proveedor tiene su
+    //     propia cuota, asi que no deben bloquearse entre si: pueden ir en
+    //     paralelo (hasta cloudLaneConcurrency) y solo se espacian entre si
+    //     cuando apuntan al mismo proveedor.
     //
-    // CONFIGURACIÓN BALANCEADA:
-    // - Intervalo base de 1 segundo para buena experiencia de usuario
-    // - Sistema de ajuste dinámico que aumenta el intervalo si detecta errores 429
-    // - Máximo 1 solicitud concurrente para evitar saturación
-    // - El sistema se adapta automáticamente a las limitaciones del servidor
+    // CONCURRENCIA:
+    // - Techo global (maxConcurrentRequests): acota el fan-out total.
+    // - Carril local: 1 peticion en vuelo (RAM compartida).
+    // - Carril cloud: hasta 3 en vuelo (servidores remotos independientes).
     //
-    // SOLUCIÓN IMPLEMENTADA:
-    // - maxRequestsPerMinute: 30 (conservador pero razonable)
-    // - minRequestInterval: 1000ms (1 segundo base - buena UX)
-    // - maxConcurrentRequests: 1 (SOLO UNA solicitud a la vez)
-    // - Ajuste dinámico: si hay errores 429, aumenta hasta 15s automáticamente
-    // - Ejecución ESTRICTAMENTE SECUENCIAL
+    // AJUSTE DINAMICO:
+    // - Si un carril acumula errores 429, su intervalo minimo se duplica
+    //   progressivamente (hasta 20s) y se reduce de nuevo al tener exito.
+    // - El ajuste es POR CARRIL: la saturacion de un proveedor no ralentiza
+    //   a los demas.
     //
     // IMPACTO:
-    // - Las salas de expertos con N modelos tardarán mínimo N * 1 segundo
-    // - Ejemplo: 3 modelos = mínimo 3 segundos (en lugar de 15s)
-    // - Si hay errores 429, el sistema ajusta automáticamente el intervalo
-    // - Los archivos grandes se envían completos sin pérdida de información
+    // - Una sala de expertos con N modelos de proveedores distintos se consulta
+    //   en paralelo: el tiempo total es el de la respuesta mas lenta, no la
+    //   suma de todas.
+    // - Dos modelos del mismo proveedor se serializan solos, respetando su
+    //   cuota real.
+    // - Los archivos grandes se envian completos sin perdida de informacion.
     //
     // NOTA: El sistema aumentará el intervalo dinámicamente si detecta errores 429
     // ==================================================================================
