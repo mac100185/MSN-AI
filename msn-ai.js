@@ -49,10 +49,10 @@ class MSNAI {
     this.db = null; // IndexedDB para almacenar archivos adjuntos
 
     // Sistema de rate limiting y gestión de solicitudes
+    // NOTA: el estado real de cola/concurrencia vive en `this.rateLimiter`
+    // (clase OllamaRateLimiter), que se instancia en init(). Aquí solo se
+    // guardan los contadores globales de monitorización.
     this.rateLimiter = null; // Instancia del gestor de rate limiting
-    this.requestQueue = []; // Cola de solicitudes pendientes
-    this.activeRequests = 0; // Número de solicitudes activas
-    this.maxConcurrentRequests = 3; // Máximo de solicitudes simultáneas
     this.rateLimitEvents = []; // Registro de eventos de rate limit
 
     // Detectar Microsoft Edge
@@ -92,6 +92,7 @@ class MSNAI {
       showMetrics: true, // Mostrar estadísticas de generación
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
+      maxConcurrentRequests: 4, // Techo global de consultas simultáneas a Ollama
     };
     this.currentStatus = "online"; // Estado inicial
 
@@ -3544,6 +3545,7 @@ class MSNAI {
         minP: 0,
         stopSequences: "",
         showMetrics: true,
+        maxConcurrentRequests: 4,
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       const currentHost = window.location.hostname;
@@ -3787,7 +3789,11 @@ class MSNAI {
             signal: this.abortControllers[chatId].signal,
           });
         },
-        { priority: "normal", chatId: chatId },
+        {
+          priority: "normal",
+          chatId: chatId,
+          model: chat.model,
+        },
       );
 
       if (!response.ok) {
@@ -7083,10 +7089,19 @@ class MSNAI {
       );
       this.settings.rateLimitInterval = rateLimitValue * 1000; // Convertir a ms
 
-      // Actualizar el rate limiter con el nuevo valor
+      // Actualizar el rate limiter con el nuevo valor.
+      // El intervalo mínimo se aplica POR CARRIL: los carriles cloud heredan
+      // el nuevo valor, los locales lo mantienen en 0 (Ollama ya serializa
+      // localmente y no emite 429 por eso).
       if (this.rateLimiter) {
         this.rateLimiter.minRequestInterval = this.settings.rateLimitInterval;
         this.rateLimiter.originalMinInterval = this.settings.rateLimitInterval;
+        for (const lane of this.rateLimiter.lanes.values()) {
+          if (lane.key !== "local") {
+            lane.minRequestInterval = this.settings.rateLimitInterval;
+            lane.originalMinInterval = this.settings.rateLimitInterval;
+          }
+        }
         console.log(
           `⚙️ [RateLimiter] Intervalo actualizado a ${this.settings.rateLimitInterval}ms (${rateLimitValue}s)`,
         );
@@ -7942,12 +7957,18 @@ class MSNAI {
     // NOTA: El sistema aumentará el intervalo dinámicamente si detecta errores 429
     // ==================================================================================
     this.rateLimiter = new OllamaRateLimiter({
-      maxRequestsPerMinute: 20, // 20 req/min para evitar saturación
-      minRequestInterval: this.settings.rateLimitInterval || 3000, // 3s por defecto para mayor estabilidad
+      maxRequestsPerMinute: 20, // 20 req/min por carril
+      minRequestInterval: this.settings.rateLimitInterval || 3000, // 3s entre peticiones al MISMO destino
       maxRetries: 3,
-      baseRetryDelay: 5000, // 5s antes del primer reintento (aumentado)
+      baseRetryDelay: 5000, // 5s antes del primer reintento
       maxRetryDelay: 60000,
-      maxConcurrentRequests: 1, // CRÍTICO: Solo UNA solicitud a la vez
+      // Techo global de concurrencia. Los carriles locales son secuenciales
+      // (comparten RAM) y los cloud pueden ir en paralelo (servidores
+      // remotos independientes), así que el techo solo limita el fan-out
+      // total, no la capacidad por destino.
+      maxConcurrentRequests: this.settings.maxConcurrentRequests || 4,
+      localLaneConcurrency: 1, // Modelos locales: 1 en vuelo (RAM compartida)
+      cloudLaneConcurrency: 3, // Modelos cloud: hasta 3 en vuelo
     });
 
     // Inicializar IndexedDB para archivos adjuntos
@@ -10108,14 +10129,15 @@ MSNAI.prototype.createNewChat = function () {
 class OllamaRateLimiter {
   constructor(config = {}) {
     // Configuración balanceada con ajuste dinámico para evitar errores 429 (Too Many Requests)
-    // ACTUALIZACIÓN: Configuración más conservadora para máxima estabilidad
     // El sistema aumenta el intervalo automáticamente si detecta errores 429
-    this.maxRequestsPerMinute = config.maxRequestsPerMinute || 20; // 20 req/min para mayor estabilidad
+    this.maxRequestsPerMinute = config.maxRequestsPerMinute || 20; // 20 req/min por carril
     this.minRequestInterval = config.minRequestInterval || 3000; // 3 segundos base para evitar 429
     this.maxRetries = config.maxRetries || 3; // Reintentos automáticos con backoff exponencial
-    this.baseRetryDelay = config.baseRetryDelay || 5000; // ms - 5s antes del primer reintento (aumentado)
+    this.baseRetryDelay = config.baseRetryDelay || 5000; // ms - 5s antes del primer reintento
     this.maxRetryDelay = config.maxRetryDelay || 60000; // ms - Espera máxima entre reintentos
-    this.maxConcurrentRequests = config.maxConcurrentRequests || 1; // CRÍTICO: Solo 1 solicitud a la vez
+    this.maxConcurrentRequests = config.maxConcurrentRequests || 1; // Límite global de concurrencia
+    this.localLaneConcurrency = config.localLaneConcurrency || 1; // Carril local: 1 (RAM compartida)
+    this.cloudLaneConcurrency = config.cloudLaneConcurrency || 3; // Carril cloud: paralelo
 
     // Estado interno
     this.requestQueue = [];
@@ -10126,13 +10148,75 @@ class OllamaRateLimiter {
     this.isProcessingQueue = false;
     this.consecutive429Errors = 0; // Contador de errores 429 consecutivos
     this.originalMinInterval = this.minRequestInterval; // Guardar intervalo original
+    // Carriles: destino -> { timestamps, lastRequestTime, consecutive429Errors, activeRequests }
+    this.lanes = new Map();
 
     console.log("🔧 [RateLimiter] Inicializado con configuración:", {
       maxRequestsPerMinute: this.maxRequestsPerMinute,
       minRequestInterval: this.minRequestInterval,
       maxRetries: this.maxRetries,
       maxConcurrentRequests: this.maxConcurrentRequests,
+      localLaneConcurrency: this.localLaneConcurrency,
+      cloudLaneConcurrency: this.cloudLaneConcurrency,
     });
+  }
+
+  /**
+   * Devuelve el carril al que pertenece un modelo.
+   * - "local" para modelos servidos por el proceso local de Ollama.
+   * - "cloud:<proveedor>" para modelos remotos, agrupados por proveedor para
+   *   respetar el rate limit real que impone cada proveedor.
+   */
+  getLaneKey(model) {
+    if (!model) return "local";
+    const remote = OllamaRateLimiter.getRemoteHost(model);
+    if (!remote) return "local";
+    // Modelos cloud de Ollama cuelgan de ollama.com; el proveedor real es el
+    // prefijo del nombre (p.ej. "glm", "kimi", "minimax", "qwen").
+    const provider = OllamaRateLimiter.getProviderFromModelName(model);
+    return `cloud:${provider}`;
+  }
+
+  /** Extrae el host remoto de un nombre de modelo cloud (o null si es local). */
+  static getRemoteHost(model) {
+    if (typeof model !== "string") return null;
+    // Ollama marca los modelos cloud con el tag ":cloud" o "-cloud".
+    if (/:cloud$|-cloud$/.test(model)) return "https://ollama.com";
+    return null;
+  }
+
+  /** Deduce el proveedor a partir del nombre del modelo cloud. */
+  static getProviderFromModelName(model) {
+    const base = String(model).split(":")[0];
+    // Prefijos conocidos de proveedores cloud de Ollama.
+    const known = ["minimax", "glm", "kimi", "qwen", "deepseek", "gpt", "claude"];
+    for (const p of known) {
+      if (base.toLowerCase().startsWith(p)) return p;
+    }
+    return base.split(/[-.]/)[0] || "cloud";
+  }
+
+  /** Obtiene (o crea) el estado de un carril. */
+  getLane(laneKey) {
+    let lane = this.lanes.get(laneKey);
+    if (!lane) {
+      const isLocal = laneKey === "local";
+      lane = {
+        key: laneKey,
+        timestamps: [],
+        lastRequestTime: 0,
+        lastDispatchTime: 0,
+        consecutive429Errors: 0,
+        activeRequests: 0,
+        minRequestInterval: isLocal ? 0 : this.minRequestInterval,
+        originalMinInterval: isLocal ? 0 : this.minRequestInterval,
+        maxConcurrent: isLocal
+          ? this.localLaneConcurrency
+          : this.cloudLaneConcurrency,
+      };
+      this.lanes.set(laneKey, lane);
+    }
+    return lane;
   }
 
   /**
@@ -10144,10 +10228,12 @@ class OllamaRateLimiter {
   async makeRequest(requestFn, options = {}) {
     const priority = options.priority || "normal"; // 'high', 'normal', 'low'
     const skipQueue = options.skipQueue || false;
+    const laneKey = options.lane || this.getLaneKey(options.model);
+    const lane = this.getLane(laneKey);
 
     // Si skipQueue es true, ejecutar inmediatamente sin cola (para verificaciones de conexión)
     if (skipQueue) {
-      return await this._executeRequest(requestFn, options, 0);
+      return await this._executeRequest(requestFn, options, 0, lane);
     }
 
     // Agregar a la cola con prioridad
@@ -10155,6 +10241,8 @@ class OllamaRateLimiter {
       const queueItem = {
         requestFn,
         options,
+        laneKey,
+        lane,
         priority: this._getPriorityValue(priority),
         resolve,
         reject,
@@ -10167,8 +10255,35 @@ class OllamaRateLimiter {
       this.requestQueue.sort((a, b) => b.priority - a.priority);
 
       console.log(
-        `📋 [RateLimiter] Solicitud agregada a cola (prioridad: ${priority}, cola: ${this.requestQueue.length})`,
+        `📋 [RateLimiter] Solicitud agregada a cola (prioridad: ${priority}, carril: ${laneKey}, cola: ${this.requestQueue.length})`,
       );
+
+      // Registrar el abortador para poder cancelar la petición si el chat se aborta
+      // ANTES de que salga de la cola (evita peticiones fantasma: bug F).
+      const signal = options.signal;
+      if (signal) {
+        if (signal.aborted) {
+          // Ya estaba abortada: no encolar, fallar inmediatamente.
+          const idx = this.requestQueue.indexOf(queueItem);
+          if (idx !== -1) this.requestQueue.splice(idx, 1);
+          reject(new DOMException("Request aborted before dispatch", "AbortError"));
+          return;
+        }
+        const onAbort = () => {
+          const idx = this.requestQueue.indexOf(queueItem);
+          if (idx !== -1) {
+            this.requestQueue.splice(idx, 1);
+            console.log(
+              `🚫 [RateLimiter] Petición cancelada mientras esperaba en la cola (carril: ${laneKey})`,
+            );
+            reject(new DOMException("Request aborted while queued", "AbortError"));
+          }
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        // Limpiar el listener cuando la petición se despacha.
+        queueItem.cleanupAbortListener = () =>
+          signal.removeEventListener("abort", onAbort);
+      }
 
       // Procesar cola
       this._processQueue();
@@ -10188,88 +10303,77 @@ class OllamaRateLimiter {
 
     try {
       while (this.requestQueue.length > 0) {
-        // Verificar límite de solicitudes concurrentes
-        if (this.activeRequests >= this.maxConcurrentRequests) {
-          console.log(
-            `⏸️ [RateLimiter] Esperando: ${this.activeRequests} solicitudes activas (máx: ${this.maxConcurrentRequests})`,
-          );
-          await new Promise((resolve) => setTimeout(resolve, 100));
+        // Seleccionar la siguiente petición elegible: la de mayor prioridad
+        // cuyo carril tenga hueco y cuya espera mínima ya haya transcurrido.
+        const queueItem = this._selectNextQueueItem();
+        if (!queueItem) {
+          // Ninguna petición es elegible todavía. Esperar lo necesario para
+          // que la primera quede lista y reintentar.
+          const waitMs = this._getNextEligibleDelay();
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
           continue;
         }
 
-        // Verificar límite de solicitudes por minuto
-        const now = Date.now();
-        this._cleanOldTimestamps(now);
+        const lane = queueItem.lane;
 
-        if (this.requestTimestamps.length >= this.maxRequestsPerMinute) {
-          const oldestTimestamp = this.requestTimestamps[0];
-          const waitTime = 60000 - (now - oldestTimestamp);
+        // Marcar el instante de DESPACHO (no de finalización) para que el
+        // intervalo mínimo se mida entre envíos al mismo destino. Así dos
+        // peticiones al mismo proveedor quedan espaciadas, mientras que
+        // peticiones a proveedores distintos no se esperan entre sí.
+        lane.lastDispatchTime = Date.now();
 
-          if (waitTime > 0) {
-            console.log(
-              `⏳ [RateLimiter] Límite de ${this.maxRequestsPerMinute} req/min alcanzado. Esperando ${Math.ceil(waitTime / 1000)}s`,
-            );
-            await new Promise((resolve) => setTimeout(resolve, waitTime));
-            continue;
-          }
+        // Limpiar listener de abort (la petición ya está despachada).
+        if (queueItem.cleanupAbortListener) {
+          queueItem.cleanupAbortListener();
         }
 
-        // CRÍTICO: Forzar espera del intervalo mínimo ANTES de cada solicitud
-        // Recalcular now para tener el tiempo actual después de posibles esperas anteriores
-        const currentTime = Date.now();
-        const timeSinceLastRequest = currentTime - this.lastRequestTime;
-        if (
-          this.lastRequestTime > 0 &&
-          timeSinceLastRequest < this.minRequestInterval
-        ) {
-          const waitTime = this.minRequestInterval - timeSinceLastRequest;
-          console.log(
-            `⏱️ [RateLimiter] Esperando ${waitTime}ms para respetar intervalo mínimo`,
-          );
-          await new Promise((resolve) => setTimeout(resolve, waitTime));
-        }
-
-        // Obtener siguiente solicitud de la cola
-        const queueItem = this.requestQueue.shift();
-
-        if (!queueItem) {
-          break;
-        }
-
-        // CRÍTICO: ESPERAR a que la solicitud termine antes de continuar
-        // Esto asegura ejecución ESTRICTAMENTE SECUENCIAL
         const requestStartTime = Date.now();
         console.log(
-          `🔵 [RateLimiter] Iniciando solicitud secuencial (cola restante: ${this.requestQueue.length})`,
+          `🔵 [RateLimiter] Iniciando solicitud (carril: ${lane.key}, cola restante: ${this.requestQueue.length})`,
         );
 
-        try {
-          const result = await this._executeRequest(
-            queueItem.requestFn,
-            queueItem.options,
-            0,
-          );
-          queueItem.resolve(result);
+        // Despachar SIN esperar: la petición corre en segundo plano y el bucle
+        // sigue liberando las siguientes. El límite de concurrencia global y
+        // por carril se respetan porque _executeRequest incrementa los
+        // contadores de forma síncrona al iniciarse.
+        this._executeRequest(
+          queueItem.requestFn,
+          queueItem.options,
+          0,
+          lane,
+        )
+          .then(
+            (result) => {
+              const requestDuration = Date.now() - requestStartTime;
+              console.log(
+                `✅ [RateLimiter] Solicitud completada en ${requestDuration}ms (carril: ${lane.key})`,
+              );
+              queueItem.resolve(result);
+            },
+            (error) => {
+              const requestDuration = Date.now() - requestStartTime;
+              console.error(
+                `❌ [RateLimiter] Solicitud falló después de ${requestDuration}ms (carril: ${lane.key}): ${error.message}`,
+              );
+              queueItem.reject(error);
+            },
+          )
+          .finally(() => {
+            // Registrar el instante de finalización del carril.
+            const now = Date.now();
+            lane.lastRequestTime = now;
+            lane.timestamps.push(now);
+            this._cleanLaneTimestamps(lane, now);
 
-          const requestDuration = Date.now() - requestStartTime;
-          console.log(
-            `✅ [RateLimiter] Solicitud completada en ${requestDuration}ms`,
-          );
-        } catch (error) {
-          const requestDuration = Date.now() - requestStartTime;
-          console.error(
-            `❌ [RateLimiter] Solicitud falló después de ${requestDuration}ms: ${error.message}`,
-          );
-          queueItem.reject(error);
-        }
+            console.log(
+              `⏱️ [RateLimiter] Próxima solicitud del carril "${lane.key}" en mínimo ${lane.minRequestInterval}ms`,
+            );
 
-        // Actualizar timestamp DESPUÉS de que la solicitud termine
-        this.lastRequestTime = Date.now();
-        this.requestTimestamps.push(this.lastRequestTime);
-
-        console.log(
-          `⏱️ [RateLimiter] Próxima solicitud en mínimo ${this.minRequestInterval}ms`,
-        );
+            // Si quedan peticiones en cola, continuar procesando.
+            if (this.requestQueue.length > 0) {
+              setTimeout(() => this._processQueue(), 0);
+            }
+          });
       }
     } finally {
       this.isProcessingQueue = false;
@@ -10277,19 +10381,121 @@ class OllamaRateLimiter {
   }
 
   /**
+   * Selecciona la siguiente petición elegible de la cola.
+   * Prioriza mayor prioridad; dentro de la misma prioridad, el orden de
+   * inserción. Una petición es elegible si:
+   *  - el techo global de concurrencia no está alcanzado,
+   *  - su carril tiene hueco de concurrencia,
+   *  - su carril no ha superado el límite por minuto,
+   *  - y su carril ha respetado el intervalo mínimo desde el último envío.
+   */
+  _selectNextQueueItem() {
+    const now = Date.now();
+    let bestIndex = -1;
+    let bestItem = null;
+
+    for (let i = 0; i < this.requestQueue.length; i++) {
+      const item = this.requestQueue[i];
+      const lane = item.lane;
+
+      // Límite global de concurrencia.
+      if (this.activeRequests >= this.maxConcurrentRequests) {
+        break;
+      }
+
+      // Límite de concurrencia del carril.
+      if (lane.activeRequests >= lane.maxConcurrent) {
+        continue;
+      }
+
+      // Límite de solicitudes por minuto DEL CARRIL.
+      if (lane.timestamps.length >= this.maxRequestsPerMinute) {
+        continue;
+      }
+
+      // Espera mínima entre envíos AL MISMO CARRIL. Si el carril es otro, la
+      // petición no espera: el intervalo mínimo existe para no saturar un
+      // destino concreto, no para serializar destinos independientes.
+      const sinceLaneDispatch = now - lane.lastDispatchTime;
+      if (
+        lane.lastDispatchTime > 0 &&
+        lane.minRequestInterval > 0 &&
+        sinceLaneDispatch < lane.minRequestInterval
+      ) {
+        // Esta petición todavía tiene que esperar: se prueba con la
+        // siguiente de la cola, que puede pertenecer a otro carril.
+        continue;
+      }
+
+      if (
+        bestItem === null ||
+        item.priority > bestItem.priority ||
+        (item.priority === bestItem.priority && i < bestIndex)
+      ) {
+        bestItem = item;
+        bestIndex = i;
+      }
+    }
+
+    if (bestItem) {
+      this.requestQueue.splice(bestIndex, 1);
+    }
+    return bestItem;
+  }
+
+  /**
+   * Calcula cuánto hay que esperar para que alguna petición de la cola sea
+   * elegible. Evita esperas fijas y Burns CPU cuando la cola está bloqueada.
+   */
+  _getNextEligibleDelay() {
+    const now = Date.now();
+    let minDelay = Infinity;
+
+    for (const item of this.requestQueue) {
+      const lane = item.lane;
+
+      // Ya elegible por concurrencia: no hay que esperar por tiempo.
+      if (
+        lane.activeRequests < lane.maxConcurrent &&
+        lane.timestamps.length < this.maxRequestsPerMinute
+      ) {
+        const sinceDispatch = now - lane.lastDispatchTime;
+        if (
+          lane.lastDispatchTime === 0 ||
+          lane.minRequestInterval <= 0 ||
+          sinceDispatch >= lane.minRequestInterval
+        ) {
+          return 50;
+        }
+        minDelay = Math.min(minDelay, lane.minRequestInterval - sinceDispatch);
+      }
+    }
+
+    if (minDelay === Infinity) {
+      // Bloqueada por concurrencia o por límite por minuto: reintentar pronto.
+      return 100;
+    }
+    return Math.max(50, Math.min(minDelay, 1000));
+  }
+
+  /**
    * Ejecuta una solicitud con reintentos automáticos en caso de error 429
    */
-  async _executeRequest(requestFn, options, attempt) {
+  async _executeRequest(requestFn, options, attempt, lane) {
+    const targetLane = lane || this.getLane(options.lane || this.getLaneKey(options.model));
+
     // Solo incrementar activeRequests en el primer intento
     const isFirstAttempt = attempt === 0;
     if (isFirstAttempt) {
       this.activeRequests++;
+      targetLane.activeRequests++;
     }
 
     try {
       const execStartTime = Date.now();
+
       console.log(
-        `🚀 [RateLimiter] Ejecutando solicitud (activas: ${this.activeRequests}, intento: ${attempt + 1})`,
+        `🚀 [RateLimiter] Ejecutando solicitud (activas: ${this.activeRequests}, carril: ${targetLane.key}, intento: ${attempt + 1})`,
       );
 
       const response = await requestFn();
@@ -10301,44 +10507,63 @@ class OllamaRateLimiter {
 
       // Verificar si es un error 429
       if (response.status === 429) {
+        targetLane.consecutive429Errors++;
         this.consecutive429Errors++;
 
-        // AUMENTAR INTERVALO PROGRESIVAMENTE con errores 429
-        if (this.consecutive429Errors >= 2) {
+        // AUMENTAR INTERVALO PROGRESIVAMENTE con errores 429 (por carril)
+        if (targetLane.consecutive429Errors >= 2) {
           const newInterval = Math.min(
-            this.minRequestInterval * 2, // Duplicar el intervalo
+            targetLane.minRequestInterval * 2, // Duplicar el intervalo
             20000, // Máximo 20 segundos
           );
-          if (newInterval > this.minRequestInterval) {
+          if (newInterval > targetLane.minRequestInterval) {
             console.warn(
-              `⚠️ [RateLimiter] Demasiados errores 429 (${this.consecutive429Errors}). Aumentando intervalo de ${this.minRequestInterval}ms a ${newInterval}ms`,
+              `⚠️ [RateLimiter] Demasiados errores 429 en el carril "${targetLane.key}" (${targetLane.consecutive429Errors}). Aumentando intervalo de ${targetLane.minRequestInterval}ms a ${newInterval}ms`,
             );
-            this.minRequestInterval = newInterval;
+            targetLane.minRequestInterval = newInterval;
           }
         }
 
         throw new Error("HTTP 429: Too Many Requests");
       }
 
+      // Otros status transitorios del servidor (500/502/503/504). Antes se
+      // devolvían la respuesta tal cual, de modo que NUNCA entraban en el
+      // mecanismo de reintento: el llamante acababa viendo el error directamente.
+      // Ahora se lanzan para que el bloque catch los reintente. Cuando se
+      // agotan los reintentos se devuelve la respuesta original, de modo que
+      // el llamante conserve su propio manejo de errores (p.ej. el mensaje
+      // específico de "el modelo no soporta imágenes").
+      const transientStatuses = [500, 502, 503, 504];
+      if (
+        transientStatuses.includes(response.status) &&
+        attempt <
+          (options.maxRetries !== undefined
+            ? options.maxRetries
+            : this.maxRetries)
+      ) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
       // Resetear contador de errores 429 en caso de éxito
       if (response.status === 200) {
-        if (this.consecutive429Errors > 0) {
+        if (targetLane.consecutive429Errors > 0) {
           console.log(
-            `✅ [RateLimiter] Solicitud exitosa después de ${this.consecutive429Errors} errores 429. Reseteando contador.`,
+            `✅ [RateLimiter] Solicitud exitosa después de ${targetLane.consecutive429Errors} errores 429 en el carril "${targetLane.key}". Reseteando contador.`,
           );
-          this.consecutive429Errors = 0;
+          targetLane.consecutive429Errors = 0;
 
           // Reducir GRADUALMENTE el intervalo de vuelta al original si fue aumentado
-          if (this.minRequestInterval > this.originalMinInterval) {
+          if (targetLane.minRequestInterval > targetLane.originalMinInterval) {
             const newInterval = Math.max(
-              this.minRequestInterval * 0.85, // Reducción más lenta
-              this.originalMinInterval,
+              targetLane.minRequestInterval * 0.85, // Reducción más lenta
+              targetLane.originalMinInterval,
             );
-            if (newInterval < this.minRequestInterval) {
+            if (newInterval < targetLane.minRequestInterval) {
               console.log(
-                `📉 [RateLimiter] Reduciendo intervalo de ${this.minRequestInterval}ms a ${newInterval}ms`,
+                `📉 [RateLimiter] Reduciendo intervalo de ${targetLane.minRequestInterval}ms a ${newInterval}ms (carril: ${targetLane.key})`,
               );
-              this.minRequestInterval = newInterval;
+              targetLane.minRequestInterval = newInterval;
             }
           }
         }
@@ -10348,12 +10573,25 @@ class OllamaRateLimiter {
     } catch (error) {
       const errorMessage = error.message || "";
 
-      // Si es error 429 y quedan reintentos
-      if (
-        (errorMessage.includes("429") ||
-          errorMessage.includes("Too Many Requests")) &&
-        attempt < this.maxRetries
-      ) {
+      // Un abort explícito del usuario NO es un error transitorio: no reintentar.
+      if (error.name === "AbortError" || errorMessage.includes("aborted")) {
+        throw error;
+      }
+
+      // Clasificación de errores transitorios (bug D): antes solo se reintentaba
+      // el 429. Un 500/502/503/504 o un fallo de red son igual de transitorios
+      // y deben reintentarse; un 400/401/404 NO debe reintentarse porque
+      // volverá a fallar igual.
+      const isRetryable = this._isRetryableError(errorMessage);
+      // El número de reintentos puede venir por petición (opciones), lo que
+      // permite que varias llamadas concurrentes usen límites distintos sin
+      // compartir estado mutable.
+      const maxRetries =
+        options.maxRetries !== undefined
+          ? options.maxRetries
+          : this.maxRetries;
+
+      if (isRetryable && attempt < maxRetries) {
         // Calcular delay con backoff exponencial y jitter MÁS AGRESIVO
         const exponentialDelay = Math.min(
           this.baseRetryDelay * Math.pow(2.5, attempt), // Exponencial más agresivo
@@ -10365,7 +10603,7 @@ class OllamaRateLimiter {
         const totalDelay = exponentialDelay + jitter;
 
         console.warn(
-          `⚠️ [RateLimiter] Error 429 detectado. Reintentando en ${Math.ceil(totalDelay / 1000)}s (intento ${attempt + 1}/${this.maxRetries})`,
+          `⚠️ [RateLimiter] Error transitorio (${errorMessage.slice(0, 80)}). Reintentando en ${Math.ceil(totalDelay / 1000)}s (intento ${attempt + 1}/${maxRetries})`,
         );
 
         // Registrar evento de rate limit
@@ -10380,15 +10618,21 @@ class OllamaRateLimiter {
         await new Promise((resolve) => setTimeout(resolve, totalDelay));
 
         // Reintentar (sin incrementar activeRequests nuevamente)
-        return await this._executeRequest(requestFn, options, attempt + 1);
+        return await this._executeRequest(
+          requestFn,
+          options,
+          attempt + 1,
+          targetLane,
+        );
       }
 
-      // Si no es 429 o se agotaron los reintentos, lanzar error
+      // Si no es transitorio o se agotaron los reintentos, lanzar error
       throw error;
     } finally {
       // Solo decrementar activeRequests en el primer intento
       if (isFirstAttempt) {
         this.activeRequests--;
+        targetLane.activeRequests--;
 
         // Si hay solicitudes en cola, continuar procesando
         if (this.requestQueue.length > 0) {
@@ -10399,11 +10643,72 @@ class OllamaRateLimiter {
   }
 
   /**
+   * Determina si un error es transitorio y merece un reintento.
+   * - 429 (rate limit): siempre transitorio.
+   * - 500/502/503/504 (servicio caído): transitorio.
+   * - Errores de red (Failed to fetch, ECONNRESET, timeout): transitorios.
+   * - 400/401/403/404 (petición inválida o no autorizada): NO transitorios.
+   */
+  _isRetryableError(errorMessage) {
+    if (!errorMessage) return false;
+    const msg = errorMessage.toLowerCase();
+
+    if (
+      msg.includes("429") ||
+      msg.includes("too many requests") ||
+      msg.includes("rate limit")
+    ) {
+      return true;
+    }
+
+    // Errores de servidor transitorios.
+    if (
+      msg.includes("500") ||
+      msg.includes("502") ||
+      msg.includes("503") ||
+      msg.includes("504")
+    ) {
+      return true;
+    }
+
+    // Fallos de red.
+    if (
+      msg.includes("failed to fetch") ||
+      msg.includes("network") ||
+      msg.includes("econnreset") ||
+      msg.includes("etimedout") ||
+      msg.includes("socket hang up") ||
+      msg.includes("timeout")
+    ) {
+      return true;
+    }
+
+    // Errores de cliente: NO reintentar.
+    return false;
+  }
+
+  /**
    * Limpia timestamps antiguos (más de 1 minuto)
    */
   _cleanOldTimestamps(now) {
     const oneMinuteAgo = now - 60000;
     this.requestTimestamps = this.requestTimestamps.filter(
+      (timestamp) => timestamp > oneMinuteAgo,
+    );
+    // Limpiar también los timestamps de cada carril.
+    for (const lane of this.lanes.values()) {
+      lane.timestamps = lane.timestamps.filter(
+        (timestamp) => timestamp > oneMinuteAgo,
+      );
+    }
+  }
+
+  /**
+   * Limpia los timestamps antiguos (más de 1 minuto) de un carril concreto.
+   */
+  _cleanLaneTimestamps(lane, now) {
+    const oneMinuteAgo = now - 60000;
+    lane.timestamps = lane.timestamps.filter(
       (timestamp) => timestamp > oneMinuteAgo,
     );
   }
@@ -10468,12 +10773,24 @@ class OllamaRateLimiter {
       (event) => now - event.timestamp < 3600000, // Última hora
     );
 
+    const lanes = {};
+    for (const [key, lane] of this.lanes) {
+      lanes[key] = {
+        activeRequests: lane.activeRequests,
+        requestsLastMinute: lane.timestamps.length,
+        consecutive429Errors: lane.consecutive429Errors,
+        minRequestInterval: lane.minRequestInterval,
+        lastRequestTime: lane.lastRequestTime,
+      };
+    }
+
     return {
       queueSize: this.requestQueue.length,
       activeRequests: this.activeRequests,
       requestsLastMinute: this.requestTimestamps.length,
       rateLimitEventsLastHour: recentEvents.length,
       lastRequestTime: this.lastRequestTime,
+      lanes,
     };
   }
 }
