@@ -122,7 +122,7 @@
     "api_key": "Khóa API",
     "api_key_description": "Nhập khóa API của bạn cho các dịch vụ bên ngoài. Để trống cho Ollama cục bộ.",
     "num_ctx": "Kích thước ngữ cảnh (num_ctx)",
-    "num_ctx_description": "Số lượng token ngữ cảnh cho mô hình. Giá trị cao hơn cho phép cuộc trò chuyện dài hơn nhưng sử dụng nhiều bộ nhớ hơn.",
+    "num_ctx_description": "Số token ngữ cảnh (đầu vào) mà mô hình có thể xử lý. 0 = tự động: dùng ngữ cảnh thực của mô hình, tránh câu trả lời bị cắt trong phòng chuyên gia.",
     "seed": "Hạt giống ngẫu nhiên",
     "seed_description": "Đặt hạt giống cụ thể cho phản hồi có thể tái tạo. Sử dụng -1 cho kết quả ngẫu nhiên."
   },

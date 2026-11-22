@@ -122,7 +122,7 @@
     "api_key": "Clave API",
     "api_key_description": "Ingrese su clave API para servicios externos. Deje vacío para Ollama local.",
     "num_ctx": "Tamaño de contexto (num_ctx)",
-    "num_ctx_description": "Número de tokens de contexto para el modelo. Valores más altos permiten conversaciones más largas pero usan más memoria.",
+    "num_ctx_description": "Modelo llama uyari uskuni yachay (yachayta qhaway). 0 = automatico: modelo utji llapan yachayta llamk'achi, k'ayllata uyariwankuna mana truncachiyachu.",
     "seed": "Semilla aleatoria",
     "seed_description": "Establezca una semilla específica para respuestas reproducibles. Use -1 para resultados aleatorios."
   },

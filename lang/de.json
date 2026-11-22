@@ -122,7 +122,7 @@
     "api_key": "API-Schlüssel",
     "api_key_description": "Geben Sie Ihren API-Schlüssel für externe Dienste ein. Für lokale Ollama leer lassen.",
     "num_ctx": "Kontextgröße (num_ctx)",
-    "num_ctx_description": "Anzahl der Kontext-Token für das Modell. Höhere Werte ermöglichen längere Gespräche, verbrauchen aber mehr Speicher.",
+    "num_ctx_description": "Kontext-Token (Eingabe), die das Modell verarbeiten kann. 0 = automatisch: verwendet den tatsächlichen Kontext des Modells und vermeidet abgeschnittene Antworten in Expertenräumen.",
     "seed": "Zufallsseed",
     "seed_description": "Legen Sie einen bestimmten Seed für reproduzierbare Antworten fest. Verwenden Sie -1 für zufällige Ergebnisse."
   },

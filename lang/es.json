@@ -98,7 +98,7 @@
     "api_key": "API Key (modelos cloud)",
     "api_key_description": "API Key para modelos cloud de ollama.com. Opcional si usas 'ollama signin'.",
     "num_ctx": "Tamaño del contexto",
-    "num_ctx_description": "Número máximo de tokens de contexto (entrada) que el modelo puede procesar. Aumentar si hay warnings de 'context truncated'.",
+    "num_ctx_description": "Tokens de contexto (entrada) que el modelo puede procesar. 0 = automático: usa el contexto real del modelo, evitando respuestas recortadas en salas de expertos.",
     "seed": "Seed (semilla)",
     "seed_description": "Semilla aleatoria para generar respuestas reproducibles. Usar 0 para aleatorio.",
     "min_p": "min_p (umbral de probabilidad)",

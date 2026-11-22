@@ -98,7 +98,7 @@
     "api_key": "API Key (cloud models)",
     "api_key_description": "API Key for ollama.com cloud models. Optional if you use 'ollama signin'.",
     "num_ctx": "Context size",
-    "num_ctx_description": "Maximum number of context tokens (input) the model can process. Increase if you get 'context truncated' warnings.",
+    "num_ctx_description": "Context tokens (input) the model can process. 0 = automatic: uses the model's real context, avoiding truncated answers in expert rooms.",
     "seed": "Seed (for reproducibility)",
     "seed_description": "Random seed for reproducible outputs. Use 0 for random.",
     "min_p": "min_p (probability threshold)",

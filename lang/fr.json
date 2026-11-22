@@ -122,7 +122,7 @@
     "api_key": "Clé API",
     "api_key_description": "Entrez votre clé API pour les services externes. Laissez vide pour Ollama local.",
     "num_ctx": "Taille du contexte (num_ctx)",
-    "num_ctx_description": "Nombre de jetons de contexte pour le modèle. Des valeurs plus élevées permettent des conversations plus longues mais utilisent plus de mémoire.",
+    "num_ctx_description": "Jetons de contexte (entrée) que le modèle peut traiter. 0 = automatique : utilise le contexte réel du modèle, évitant les réponses tronquées dans les salons d'experts.",
     "seed": "Graine aléatoire",
     "seed_description": "Définissez une graine spécifique pour des réponses reproductibles. Utilisez -1 pour des résultats aléatoires."
   },

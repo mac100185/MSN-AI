@@ -122,7 +122,7 @@
     "api_key": "API Anahtarı",
     "api_key_description": "Harici hizmetler için API anahtarınızı girin. Yerel Ollama için boş bırakın.",
     "num_ctx": "Bağlam boyutu (num_ctx)",
-    "num_ctx_description": "Model için bağlam belirteçlerinin sayısı. Daha yüksek değerler daha uzun konuşmalara izin verir ancak daha fazla bellek kullanır.",
+    "num_ctx_description": "Modelin işleyebileceği bağlam belirteçleri (giriş). 0 = otomatik: modelin gerçek bağlamını kullanır, uzman odalarında kesilen yanıtları önler.",
     "seed": "Rastgele tohum",
     "seed_description": "Tekrarlanabilir yanıtlar için belirli bir tohum ayarlayın. Rastgele sonuçlar için -1 kullanın."
   },

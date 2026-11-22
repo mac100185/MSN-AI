@@ -122,7 +122,7 @@
     "api_key": "Chave API",
     "api_key_description": "Insira sua chave API para serviços externos. Deixe vazio para Ollama local.",
     "num_ctx": "Tamanho do contexto (num_ctx)",
-    "num_ctx_description": "Número de tokens de contexto para o modelo. Valores mais altos permitem conversas mais longas, mas usam mais memória.",
+    "num_ctx_description": "Tokens de contexto (entrada) que o modelo pode processar. 0 = automático: usa o contexto real do modelo, evitando respostas truncadas em salas de especialistas.",
     "seed": "Semente aleatória",
     "seed_description": "Defina uma semente específica para respostas reproduzíveis. Use -1 para resultados aleatórios."
   },

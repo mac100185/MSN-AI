@@ -121,7 +121,7 @@
     "api_key": "Kunci API",
     "api_key_description": "Masukkan kunci API Anda untuk layanan eksternal. Kosongkan untuk Ollama lokal.",
     "num_ctx": "Ukuran konteks (num_ctx)",
-    "num_ctx_description": "Jumlah token konteks untuk model. Nilai yang lebih tinggi memungkinkan percakapan lebih panjang tetapi menggunakan lebih banyak memori.",
+    "num_ctx_description": "Token konteks (input) yang dapat diproses model. 0 = otomatis: menggunakan konteks asli model, menghindari jawaban terpotong di ruang ahli.",
     "seed": "Benih acak",
     "seed_description": "Atur benih tertentu untuk respons yang dapat direproduksi. Gunakan -1 untuk hasil acak."
   },
