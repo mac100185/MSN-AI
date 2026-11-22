@@ -13,6 +13,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧠 Control del razonamiento del modelo (plegable y desactivable)
+- **El razonamiento ya no se muestra junto a la respuesta**
+  - El bloque de razonamiento se renderiza como `<details>`/`<summary>`: **nace plegado**, con el mismo comportamiento que en un editor, y se despliega con un clic.
+  - DOMPurify tenía una lista blanca de etiquetas que **no incluía `details` ni `summary`**, así que las eliminaba y el razonamiento quedaba siempre visible encima de la respuesta.
+  - El razonamiento se guarda en un **campo propio del mensaje** (`message.thinking`), no dentro de `content`: así no se malformatea al pasar por Markdown ni se exporta como HTML crudo.
+- **Ajuste `settings.model_thinking` (22 idiomas)**: `auto` (recomendado) / `on` / `off`.
+  - `auto`: los modelos **locales** que razonan reciben `think:false`; los cloud deciden.
+  - Motivo medido en esta máquina: `qwen3.5:4b` razona a 3,2–4,4 tokens/s y **consume el presupuesto entero** — con `num_predict=800` tardó 194 s y devolvió **0 caracteres** de respuesta (con 4000 tokens serían ~900 s).
+- **Ajuste `settings.api_timeout` (22 idiomas)**: tiempo de espera por respuesta en segundos (10–3600, 180 por defecto). Antes era un valor fijo no ajustable.
+- **El timeout se adapta al modelo**: los que generan razonamiento reciben un margen **4 veces mayor** (720 s en vez de 180 s), y cada intento de reintento tiene **su propia ventana** (antes heredaba la ya agotada y fallaba siempre).
+- **Mensajes de error específicos**: `error_timeout_thinking` (el modelo agotó el tiempo pensando) y `error_empty_response` (consumió el presupuesto sin responder).
+
 #### 🏢 Salas de expertos como debate real
 - **Historial compartido entre participantes (E9)**
   - Antes cada modelo recibía únicamente los mensajes del usuario y los suyos propios: **ninguno veía lo que decían los demás**, así que era imposible matizar o corregir a otro experto y el debate no existía.
@@ -51,6 +63,28 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 💬 El chat individual se rompía al terminar la respuesta (ReferenceError)
+- `contentChars` se declaraba con `let` **dentro** del `try` interno del streaming, pero se consultaba **fuera** de ese bloque: al terminar el stream saltaba un `ReferenceError` y **todos los chats individuales fallaban** con "No se pudo obtener respuesta en este momento".
+- El error original ahora se registra en consola (antes solo se veía el mensaje genérico, que hacía imposible depurar).
+
+#### 🧠 El razonamiento nunca se acumulaba en el chat individual
+- `/api/generate` devuelve el razonamiento en el **nivel superior** (`json.thinking`), no dentro del mensaje (`json.message.thinking`, que es el formato de `/api/chat`). El chat individual usa `/api/generate`, así que el razonamiento **se descartaba siempre** y el bloque plegable no aparecía nunca.
+
+#### 🚫 HTTP 400 al pedir razonamiento a un modelo que no razona
+- En modo `on` se enviaba `think: true` a **todos** los modelos. Ollama responde **HTTP 400** (`"llama3.2:latest" does not support thinking`) a cualquier modelo sin la capability `thinking`.
+- Ahora `think: true` solo se envía a quien lo declara. (Medido: `think: false` sí lo aceptan los modelos sin razonamiento.)
+- El error HTTP **incluye ahora el mensaje del servidor** en lugar de un escueto "HTTP 400: Bad Request".
+
+#### 🏷️ La cabecera mostraba "(No disponible)" con Ollama funcionando
+- `updateAvailableModels()` llamaba a `updateModelStatus()` **antes** de `updateModelSelect()`, y en la primera ejecución `selectedModel` todavía estaba vacío: la cabecera se quedaba con "(No disponible)" aunque el modelo existiese.
+
+#### 🚫 El `alert()` de "Ajustes guardados" bloqueaba el renderer
+- Un `alert()` nativo congela la página entera. Se sustituye por el aviso flotante que ya usa la app.
+
+#### 🧹 Los razonamientos se malformateaban al reenviarlos al grupo
+- El historial compartido etiquetaba cada intervención como `[modelo]: `. Algún modelo imitaba ese formato y se autoatribuía las palabras de otro participante (`llama3.2:latest` respondía como `[qwen3.5:4b]: ...`).
+- Ahora ese prefijo se convierte en mención `@nombre`: se conserva la intención de dirigirse a ese participante, pero **la atribución la lleva la interfaz**.
+
 #### 💬 El mensaje del usuario se enviaba dos veces (E10)
 - En las salas de expertos y en el chat normal, el mensaje del usuario estaba **dentro del historial y además se enviaba como mensaje final**.
 - El modelo recibía la misma pregunta dos veces: gastaba contexto de sobra y se confundía sobre cuál era el tema real.
@@ -69,7 +103,17 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **124 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh --live`), incluidas 21 nuevas para la detección del host y el plan de RAM, y 39 para E7–E10.
+- **158 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 42 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable y el plan de RAM.
+- **Medición real del comportamiento de los modelos que razonan** (`qwen3.5:4b`):
+  - `num_predict=200` → 74 s, **0 caracteres** de respuesta, 785 de razonamiento, 3,2 tok/s.
+  - `num_predict=800` → 194 s, **0 caracteres** de respuesta, 3309 de razonamiento, 4,4 tok/s.
+  - `think:false` → 52 s, **613 caracteres** de respuesta, `done:stop`.
+  - `think:"low"`, `num_think`, `think_budget`, `reasoning_budget` → **ignorados** por Ollama 0.35.1: no existe presupuesto de razonamiento aparte.
+- **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
+  - El bloque de razonamiento **nace plegado** (`display:none`, sin atributo `open`), el razonamiento **no** aparece en el texto visible del mensaje y se despliega con un clic.
+  - El payload enviado a `/api/chat` lleva `"think":false` para el local que razona y **sin `think`** para el que no lo soporta.
+  - El chat individual y la sala de expertos funcionan con el bloque plegado.
+- **Huella real de memoria** (`/api/ps`): `qwen3.5:4b` ocupa **4,21 GB** en RAM con 3,32 GB en disco; `llama3.2:latest` **5,99 GB** con 2,02 GB en disco. El plan de RAM usaba el tamaño en disco y **subestimaba ~2×**: ahora usa la huella real y, si el modelo no está cargado, aplica un factor empírico de 1,6.
 - **Medición real del coste de la carga en RAM**: en frío, `llama3.2:latest` tarda 8,6 s y `qwen3.5:4b` 10,6 s; con retención de 30 s los modelos se descargaban entre rondas (0 residentes tras 35 s) y con 5 min se mantenían (2 residentes).
 - **Concurrencia real**: una ronda con 2 locales tardaba 80,3 s en serie frente a 69,1 s en paralelo (−14 %). El cuello de botella real es la **generación compartida** (61 de los 80 s), no la carga: por eso la retención larga (A) aporta más que el paralelismo (B).
 - **Prueba end-to-end contra Ollama real** (2 modelos, 2 rondas): ambos modelos citan y matizan al otro con `@nombre` — antes la tasa era **0/3**.
