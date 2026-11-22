@@ -7206,7 +7206,11 @@ class MSNAI {
       .addEventListener("click", () => this.createNewChat());
 
     // Botón crear sala de expertos.
+    // Se refresca el tamano real en memoria de los modelos cargados antes de
+    // abrir el modal: el plan de RAM depende de la huella real y no del
+    // tamano en disco.
     this.addEventListenerSafe("new-room-btn", "click", async () => {
+      await this.refreshResidentModelSizes();
       this.showExpertRoomModal();
     });
 
@@ -8338,6 +8342,10 @@ class MSNAI {
     // URL de Ollama configurada para validar que los datos correspondan.
     await this.loadHostInfo();
 
+    // Tamano real en memoria de los modelos ya cargados. Se consulta una vez
+    // al arrancar y se refresca antes de crear una sala, porque el plan de
+    // RAM depende de la huella real y no del tamano en disco.
+    await this.refreshResidentModelSizes();
 
     // Actualizar la UI con el estado correcto después de cargar idiomas
     this.updateStatusDisplay(this.currentStatus, true);
@@ -10488,6 +10496,67 @@ MSNAI.prototype.stripParticipantPrefixEcho = function (
 };
 
 /**
+ * Tamaño REAL en memoria de los modelos cargados, segun /api/ps.
+ *
+ * El tamaño en disco del modelo no es su huella en RAM: al cargarlo, Ollama
+ * reserva ademas la cache KV, que depende del tamano del contexto. Medido en
+ * esta maquina: llama3.2:latest ocupa 2,02 GB en disco pero 5,99 GB resident.
+ * Planificar con el tamano en disco subestimaba la RAM real y era capaz de
+ * cargar mas modelos de los que caben.
+ *
+ * @returns {Promise<Object>} Mapa nombre -> bytes resident
+ */
+MSNAI.prototype.refreshResidentModelSizes = async function () {
+  const result = {};
+  try {
+    const server = (this.settings.ollamaServer || "").replace(/\/+$/, "");
+    if (!server) return result;
+
+    const res = await fetch(`${server}/api/ps`, {
+      headers: this.getOllamaHeaders(),
+      cache: "no-store",
+    });
+    if (!res.ok) return result;
+
+    const data = await res.json();
+    for (const m of data.models || []) {
+      const name = m.name || m.model;
+      if (name && typeof m.size === "number" && m.size > 0) {
+        result[name] = m.size;
+      }
+    }
+    this.residentModelSizes = result;
+    this.residentSizesFetchedAt = Date.now();
+  } catch (e) {
+    // /api/ps no existe en algunos proveedores cloud: se sigue con el
+    // tamano en disco como aproximacion.
+  }
+  return result;
+};
+
+/**
+ * Tamano en memoria estimado de un modelo.
+ *
+ * Prefiere el tamano resident real (de /api/ps) y, si el modelo aun no esta
+ * cargado, estima la huella a partir del tamano en disco con un factor que
+ * cubre la cache KV.
+ */
+MSNAI.prototype.getModelMemoryBytes = function (model) {
+  const resident = this.residentModelSizes?.[model];
+  if (typeof resident === "number" && resident > 0) return resident;
+
+  const info = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  const disk = info?.size;
+  if (typeof disk !== "number" || disk <= 0) return 0;
+
+  // Los pesos del modelo se comparten y se mapean en memoria, pero la cache
+  // KV ocupa una parte importante del total. Se aplica un factor conservador.
+  return Math.round(disk * this.LOCAL_RAM_DISK_FACTOR);
+};
+
+/**
  * Recorta un texto para el contexto, cortando por línea cuando es posible
  * para no partir frases a la mitad.
  */
@@ -10589,6 +10658,14 @@ MSNAI.prototype.LOCAL_RAM_BUDGET_RATIO = 0.75;
 
 // Factor entre el tamano en disco de un modelo y su huella real en RAM.
 //
+// Los pesos se mapean en memoria (compartidos entre modelos) pero la cache
+// KV se reserva aparte y depende del tamano del contexto. Medido en esta
+// maquina: llama3.2:latest mide 2,02 GB en disco pero ocupa 5,99 GB resident,
+// y qwen3.5:4b 3,32 GB en disco frente a 4,21 GB resident. Planificar solo
+// con el tamano en disco subestimaba la RAM real y era capaz de cargar
+// mas modelos de los que caben.
+MSNAI.prototype.LOCAL_RAM_DISK_FACTOR = 1.6;
+
 // Retenciones para modelos locales.
 MSNAI.prototype.LOCAL_KEEP_ALIVE_RESIDENT = "10m"; // cabe: se mantiene cargado
 MSNAI.prototype.LOCAL_KEEP_ALIVE_EVICTED = "30s"; // no cabe: se descarga
@@ -10717,11 +10794,7 @@ MSNAI.prototype.getOllamaMaxLoadedModels = function () {
 
 /** Tamano estimado en memoria de un modelo, en bytes (0 si no se conoce). */
 MSNAI.prototype.getLocalModelSizeBytes = function (model) {
-  const info = (this.availableModels || []).find(
-    (m) => m.name === model || m.model === model,
-  );
-  const size = info?.size;
-  return typeof size === "number" && size > 0 ? size : 0;
+  return this.getModelMemoryBytes(model);
 };
 
 /** Indica si un modelo se sirve localmente (no es cloud). */
