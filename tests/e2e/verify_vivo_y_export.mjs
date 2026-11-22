@@ -1,0 +1,309 @@
+/**
+ * Verifica las correcciones del diagnostico de los logs:
+ *
+ *  1) El razonamiento se publica EN VIVO (el bloque crece mientras el modelo
+ *     piensa), no de golpe al final.
+ *  2) La exportacion en texto incluye el razonamiento.
+ *  3) La impresion incluye el razonamiento.
+ */
+
+import {
+  CDP,
+  APP_URL,
+  connect,
+  findTarget,
+  launchChrome,
+  sleep,
+  waitFor,
+} from "./helper_cdp.mjs";
+
+// --- Arranque (navegador + conexion) -------------------------------------
+const chrome = launchChrome();
+if (!chrome) {
+  console.log(
+    "⚠️  No se encuentra Chrome/Chromium: prueba E2E omitida.\n" +
+      "    Define CHROME_PATH con la ruta al ejecutable para ejecutarla.",
+  );
+  process.exit(0);
+}
+const cdp = await connect(await findTarget());
+
+let fallos = 0;
+function check(nombre, cond, detalle = "") {
+  if (cond) console.log(`  ✅ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+  else {
+    fallos++;
+    console.log(`  ❌ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+  }
+}
+
+
+console.log("=== RAZONAMIENTO EN VIVO, EXPORTACIÓN E IMPRESIÓN ===\n");
+
+await cdp.send("Page.navigate", { url: APP_URL });
+await waitFor(
+  cdp,
+  `!!(window.msnai && window.msnai.availableModels && window.msnai.availableModels.length > 0)`,
+  40000,
+  "carga",
+);
+
+// Cloud con razonamiento + razonamiento activado.
+await cdp.evaluate(`(() => {
+  const s = JSON.parse(localStorage.getItem('msnai-settings') || '{}');
+  s.modelThinking = 'on';
+  s.maxTokens = 1200;
+  s.numCtx = 16384;
+  s.selectedModel = 'minimax-m3.1-flash:cloud';
+  localStorage.setItem('msnai-settings', JSON.stringify(s));
+  return true;
+})()`);
+await cdp.send("Page.reload", {});
+await waitFor(
+  cdp,
+  `!!(window.msnai && window.msnai.availableModels && window.msnai.availableModels.length > 0)`,
+  40000,
+  "recarga",
+);
+
+// Instrumentar la publicacion del razonamiento: contar cuantas veces se
+// publica con contenido DISTINTO (eso es "publicar en vivo"). Observar el
+// DOM no sirve: con un razonamiento corto llega en un solo trozo.
+await cdp.evaluate(`(() => {
+  window.__publicaciones = 0;
+  window.__tamanios = [];
+  const a = window.msnai;
+  const original = a.publishStreamingThinking.bind(a);
+  a.publishStreamingThinking = function (chat, thinking) {
+    const n = String(thinking || '').length;
+    window.__tamanios.push(n);
+    return original(chat, thinking);
+  };
+  return true;
+})()`);
+
+await cdp.evaluate(`(() => {
+  const a = window.msnai;
+  a.createNewChat();
+  const sel = document.getElementById('model-select');
+  if (sel) { sel.value = 'minimax-m3.1-flash:cloud'; sel.dispatchEvent(new Event('change')); }
+  return true;
+})()`);
+await sleep(800);
+await cdp.evaluate(`(() => {
+  document.getElementById('message-input').value =
+    'Compara mitosis y meiosis paso a paso, con sus fases y el resultado de cada una.';
+  document.getElementById('send-button').click();
+  return true;
+})()`);
+
+await waitFor(
+  cdp,
+  `document.querySelectorAll('details.thinking-block').length > 0`,
+  180000,
+  "bloque de razonamiento",
+).catch(() => {});
+// El reintento sin razonamiento (E8) puede tardar: esperar a que la
+// respuesta llegue.
+await waitFor(
+  cdp,
+  `(() => {
+    const m = document.querySelector('#messages-area .message:last-child .message-content');
+    return !!m && m.textContent.trim().length > 40;
+  })()`,
+  180000,
+  "respuesta",
+).catch(() => {});
+await sleep(1500);
+
+const muestras = JSON.parse(
+  await cdp.evaluate(`JSON.stringify(window.__tamanios)`),
+);
+console.log(
+  "   publicaciones del razonamiento durante el stream:",
+  JSON.stringify(muestras.slice(0, 25)),
+);
+const conContenido = muestras.filter((n) => n > 0);
+check(
+  "el razonamiento se publica EN VIVO (varias publicaciones con contenido creciente)",
+  conContenido.length >= 3,
+  `${conContenido.length} publicaciones con contenido: ${conContenido.slice(0, 8).join(" → ")}`,
+);
+check(
+  "el tamaño publicado CRECE (no se publica solo el final)",
+  conContenido.length > 1 &&
+    conContenido[conContenido.length - 1] > conContenido[0],
+  `${conContenido[0]} → ${conContenido[conContenido.length - 1]} caracteres`,
+);
+
+const bloque = JSON.parse(
+  await cdp.evaluate(`(() => {
+  const b = document.querySelector('details.thinking-block');
+  const body = b ? b.querySelector('.thinking-body') : null;
+  const msg = b ? b.closest('.message') : null;
+  const content = msg ? msg.querySelector('.message-content') : null;
+  return JSON.stringify({
+    hay_bloque: !!b,
+    tiene_open: b ? b.hasAttribute('open') : null,
+    display_cuerpo: body ? getComputedStyle(body).display : null,
+    razonamiento: body ? body.textContent.length : 0,
+    // El texto de la respuesta NO debe contener el razonamiento.
+    respuesta_contiene_razonamiento:
+      content && body
+        ? content.textContent.includes(body.textContent.trim().slice(0, 50))
+        : null,
+    respuesta: content ? content.textContent.trim().length : 0,
+  });
+})()`),
+);
+console.log("   ", JSON.stringify(bloque));
+check("el bloque sigue plegado", bloque.tiene_open === false);
+check("el cuerpo sigue oculto", bloque.display_cuerpo === "none");
+check(
+  "la respuesta NO incluye el razonamiento",
+  bloque.respuesta_contiene_razonamiento === false,
+);
+check(
+  "la respuesta llega COMPLETA (el razonamiento no se come el presupuesto)",
+  bloque.respuesta > 200,
+  `${bloque.respuesta} caracteres de respuesta`,
+);
+
+// ---- Exportación e impresión ---------------------------------------------
+console.log("\n→ Exportación e impresión\n");
+const exportacion = JSON.parse(
+  await cdp.evaluate(`(async () => {
+  const a = window.msnai;
+  let texto = null;
+  const original = URL.createObjectURL;
+  URL.createObjectURL = function (blob) {
+    texto = blob; return original.call(URL, blob);
+  };
+  a.exportCurrentChat();
+  URL.createObjectURL = original;
+  const contenido = texto ? await texto.text() : null;
+
+  // Impresion: capturar el HTML que se escribe en la ventana nueva.
+  let htmlImpresion = null;
+  const openOriginal = window.open;
+  window.open = function () {
+    return {
+      document: {
+        write: (h) => { htmlImpresion = h; },
+        close: () => {},
+      },
+      focus: () => {},
+      print: () => {},
+      close: () => {},
+    };
+  };
+  a.printCurrentChat();
+  window.open = openOriginal;
+
+  return JSON.stringify({
+    exportado: contenido,
+    impreso: htmlImpresion,
+  });
+})()`),
+);
+
+const txt = exportacion.exportado || "";
+console.log("  导出 (primeros 500 caracteres):\n" + txt.slice(0, 500) + "\n");
+check(
+  "la exportación en texto incluye el razonamiento",
+  txt.includes("[Razonamiento]"),
+  `${txt.length} caracteres exportados`,
+);
+check(
+  "la exportación incluye el texto del razonamiento",
+  txt.indexOf("[Razonamiento]") >= 0 &&
+    txt.slice(txt.indexOf("[Razonamiento]"), txt.indexOf("[Razonamiento]") + 400)
+      .replace(/\s+/g, "")
+      .length > 100,
+);
+check(
+  "la exportación marca el FIN del bloque de razonamiento",
+  txt.includes("[/Razonamiento]"),
+);
+check(
+  "la exportación sigue incluyendo la respuesta",
+  txt.includes("mitosis") || txt.includes("meiosis"),
+);
+
+// ---- Impresión: Markdown renderizado y estado de los bloques --------------
+console.log("\n→ Impresión\n");
+
+async function imprimir() {
+  return JSON.parse(
+    await cdp.evaluate(`(() => {
+      let html = null;
+      const openOriginal = window.open;
+      window.open = function () {
+        return {
+          document: {
+            write: (h) => { html = h; },
+            close: () => {},
+          },
+          focus: () => {},
+          print: () => {},
+          close: () => {},
+        };
+      };
+      window.msnai.printCurrentChat();
+      window.open = openOriginal;
+      return JSON.stringify({ html });
+    })()`),
+  );
+}
+
+// 1) Con el bloque de razonamiento plegado.
+const plegado = await imprimir();
+const htmlPlegado = plegado.html || "";
+console.log("   HTML impreso (plegado):", htmlPlegado.length, "caracteres");
+check(
+  "la impresión incluye el bloque de razonamiento",
+  htmlPlegado.includes('class="thinking-block"'),
+);
+check(
+  "con el bloque PLEGADO (sin atributo open)",
+  /<details class="thinking-block">/.test(htmlPlegado),
+);
+check(
+  "la impresión renderiza el Markdown (encabezados/listas, no texto plano)",
+  /<h[1-6][ >]/.test(htmlPlegado) || /<ul>|<ol>/.test(htmlPlegado),
+);
+check(
+  "la impresión aplica las hojas de estilo de la app",
+  htmlPlegado.includes(".message-content"),
+);
+check(
+  "la impresión escapa el contenido (sin HTML inyectado desde el chat)",
+  !htmlPlegado.includes("<script"),
+);
+
+// 2) Desplegando el bloque (como haria el usuario) y volviendo a imprimir.
+await cdp.evaluate(`(() => {
+  const b = document.querySelector('details.thinking-block');
+  b.setAttribute('open', '');
+  return true;
+})()`);
+const desplegado = await imprimir();
+const htmlDesplegado = desplegado.html || "";
+console.log("   HTML impreso (desplegado):", htmlDesplegado.length, "caracteres");
+check(
+  "con el bloque DESPLEGADO conserva el atributo open",
+  /<details class="thinking-block" open|<details open class="thinking-block"/.test(
+    htmlDesplegado,
+  ),
+);
+check(
+  "y el estado plegado ya no aparece",
+  !/<details class="thinking-block">/.test(htmlDesplegado),
+);
+
+console.log(
+  "\n=== " + (fallos === 0 ? "TODO EN VERDE" : fallos + " FALLOS") + " ===\n",
+);
+cdp.close();
+chrome.kill("SIGKILL");
+process.exit(fallos === 0 ? 0 : 1);

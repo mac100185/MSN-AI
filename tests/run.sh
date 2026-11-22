@@ -1,0 +1,177 @@
+#!/bin/bash
+# Batería de pruebas de MSN-AI.
+#
+# Uso:
+#   bash tests/run.sh              # unitarias + integración (rápido, sin dependencias)
+#   bash tests/run.sh --live       # además, prueba contra el Ollama real
+#   bash tests/run.sh --e2e        # además, pruebas end-to-end en navegador
+#   bash tests/run.sh --e2e-all    # E2E completas, incluidas las lentas
+#   bash tests/run.sh --watch      # repite las unitarias cada 5 s
+#
+# Requisitos:
+#   node      (obligatorio)
+#   python3   (opcional: solo para las herramientas de i18n de tests/tools/)
+#   Chrome    (opcional: solo para --e2e; se puede indicar con CHROME_PATH)
+#   Ollama    (opcional: solo para --live)
+
+set -u
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TESTS="$REPO/tests"
+UNIT="$TESTS/unit"
+LIVE_DIR="$TESTS/live"
+E2E="$TESTS/e2e"
+
+RUN_LIVE=0
+RUN_E2E=0
+RUN_E2E_ALL=0
+WATCH=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --live) RUN_LIVE=1 ;;
+    --e2e) RUN_E2E=1 ;;
+    --e2e-all) RUN_E2E=1; RUN_E2E_ALL=1 ;;
+    --watch) WATCH=1 ;;
+    -h|--help)
+      sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0 ;;
+    *) echo "Opción desconocida: $arg"; exit 2 ;;
+  esac
+done
+
+# --------------------------------------------------------------- watch
+if [ "$WATCH" = "1" ]; then
+  echo "🔄 Modo watch: se repetirá cada 5 segundos (Ctrl+C para salir)"
+  while true; do
+    clear
+    node "$UNIT/test_rate_limiter.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_expert_room.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E1_E6.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E7_E10.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    sleep 5
+  done
+fi
+
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║   MSN-AI — Batería de pruebas                                  ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+echo
+
+TOTAL=0
+FALLOS=0
+
+run() {
+  # run <etiqueta> <fichero> [patrón de filtrado]
+  local etiqueta="$1" fichero="$2"
+  local salida rc
+  salida="$(node "$fichero" 2>&1)"
+  rc=$?
+  echo "$salida" | grep -E "^(  ✅|  ❌|=== |===$|RESULTADO)"
+  if [ "$rc" != "0" ]; then
+    FALLOS=$((FALLOS + 1))
+    echo "  ⚠️  $etiqueta: el proceso terminó con código $rc"
+  fi
+  TOTAL=$((TOTAL + 1))
+  echo
+}
+
+# --- 1. Sintaxis -----------------------------------------------------------
+echo "▸ 1/7 Comprobando la sintaxis de msn-ai.js"
+if node --check "$REPO/msn-ai.js" 2>&1; then
+  echo "  ✅ msn-ai.js sin errores de sintaxis"
+else
+  echo "  ❌ Error de sintaxis en msn-ai.js"
+  exit 1
+fi
+echo
+
+# --- 2..5 Pruebas automaticas ---------------------------------------------
+echo "▸ 2/7 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+run "limitador" "$UNIT/test_rate_limiter.js"
+
+echo "▸ 3/7 Pruebas de integracion de la sala de expertos"
+run "integracion" "$UNIT/test_expert_room.js"
+
+echo "▸ 4/7 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
+
+echo "▸ 5/7 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
+
+# --- 6. Migracion del prompt de fabrica ------------------------------------
+echo "▸ 6/7 Verificando la migración del prompt de fábrica (hashes)"
+run "migracion" "$UNIT/verify_prompt_migration.js"
+
+# --- 7. Servidor Ollama real ----------------------------------------------
+echo "▸ 7/7 Prueba contra el servidor Ollama real"
+if [ "$RUN_LIVE" = "1" ]; then
+  if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
+    run "live" "$LIVE_DIR/ollama_live.test.js"
+  else
+    echo "  ⚠️  Ollama no responde en 127.0.0.1:11434 — prueba live omitida"
+  fi
+else
+  echo "  ℹ️  Omitida (añade --live para ejecutarla contra Ollama real)"
+fi
+echo
+
+# --- Pruebas end-to-end en navegador ---------------------------------------
+if [ "$RUN_E2E" = "1" ]; then
+  echo "══════════════════════════════════════════════════════════════"
+  echo "  PRUEBAS END-TO-END EN NAVEGADOR"
+  echo "══════════════════════════════════════════════════════════════"
+  echo
+
+  PUERTO_E2E="${E2E_PORT:-8097}"
+  SERVIDOR_PID=""
+  node "$E2E/servidor.mjs" > /tmp/msnai-tests-servidor.log 2>&1 &
+  SERVIDOR_PID=$!
+  sleep 1
+  if ! kill -0 "$SERVIDOR_PID" 2>/dev/null; then
+    echo "  ❌ No se pudo arrancar el servidor de pruebas"
+    FALLOS=$((FALLOS + 1))
+  else
+    export E2E_PORT="$PUERTO_E2E"
+    export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
+
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs"
+    E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs"
+
+    for f in $E2E_RAPIDAS; do
+      echo "▸ E2E: $f"
+      node "$E2E/$f" 2>&1 | grep -E "^(  ✅|  ❌|=== |===$|⚠️)"
+      rc=${PIPESTATUS[0]}
+      [ "$rc" != "0" ] && FALLOS=$((FALLOS + 1))
+      echo
+    done
+
+    if [ "$RUN_E2E_ALL" = "1" ]; then
+      for f in $E2E_LENTAS; do
+        echo "▸ E2E (lenta): $f"
+        node "$E2E/$f" 2>&1 | grep -E "^(  ✅|  ❌|=== |===$|⚠️)"
+        rc=${PIPESTATUS[0]}
+        [ "$rc" != "0" ] && FALLOS=$((FALLOS + 1))
+        echo
+      done
+    else
+      echo "  ℹ️  E2E lentas omitidas (añade --e2e-all)"
+      echo
+    fi
+
+    kill "$SERVIDOR_PID" 2>/dev/null
+    wait "$SERVIDOR_PID" 2>/dev/null
+  fi
+fi
+
+# --- Resumen ---------------------------------------------------------------
+echo "════════════════════════════════════════════════════════════════"
+if [ "$FALLOS" = "0" ]; then
+  echo "✅ TODAS LAS PRUEBAS PASAN ($TOTAL grupos)"
+  echo "════════════════════════════════════════════════════════════════"
+  exit 0
+else
+  echo "❌ HAY PRUEBAS QUE FALLAN ($FALLOS grupos con error)"
+  echo "════════════════════════════════════════════════════════════════"
+  exit 1
+fi

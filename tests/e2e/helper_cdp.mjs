@@ -1,0 +1,346 @@
+/**
+ * Helper compartido de las pruebas end-to-end.
+ *
+ * Concentra lo que estaba duplicado en cada script:
+ *   - el cliente del Chrome DevTools Protocol;
+ *   - el descubrimiento del navegador (con ruta configurable);
+ *   - un servidor estatico minimo, para no depender de Python;
+ *   - la espera activa de condiciones.
+ *
+ * Variables de entorno:
+ *   CHROME_PATH     Ruta al ejecutable de Chrome/Chromium. Si no se indica,
+ *                   se busca en las rutas habituales (incluido el Chromium de
+ *                   Playwright, si esta instalado).
+ *   E2E_BASE_URL    URL base de la app servida (por defecto
+ *                   http://127.0.0.1:8097).
+ *   E2E_PORT        Puerto del servidor de pruebas (por defecto 8097).
+ *   E2E_CDP_PORT    Puerto del Chrome DevTools Protocol (por defecto 9333).
+ */
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import { extname, join, normalize, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+export const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname);
+
+export const E2E_PORT = parseInt(process.env.E2E_PORT || "8097", 10);
+export const BASE_URL =
+  process.env.E2E_BASE_URL || `http://127.0.0.1:${E2E_PORT}`;
+export const APP_URL = `${BASE_URL}/msn-ai.html`;
+export const CDP_PORT = parseInt(process.env.E2E_CDP_PORT || "9333", 10);
+
+/** Rutas habituales donde puede estar Chrome/Chromium. */
+const CHROME_CANDIDATES = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/snap/bin/chromium",
+];
+
+/**
+ * Localiza el navegador. Devuelve null si no se encuentra (el script E2E
+ * avisa y sale con codigo 0: no es un fallo del proyecto).
+ */
+export function findChrome() {
+  if (process.env.CHROME_PATH) {
+    return existsSync(process.env.CHROME_PATH) ? process.env.CHROME_PATH : null;
+  }
+
+  // Chromium de Playwright, si esta instalado (version habitual).
+  const playwrightRoot =
+    process.env.PLAYWRIGHT_BROWSERS_PATH ||
+    join(process.env.HOME || "", "Library/Caches/ms-playwright");
+  if (existsSync(playwrightRoot)) {
+    try {
+      for (const dir of readdirSync(playwrightRoot)) {
+        if (!dir.startsWith("chromium")) continue;
+        for (const candidate of [
+          join(
+            playwrightRoot,
+            dir,
+            "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+          ),
+          join(
+            playwrightRoot,
+            dir,
+            "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+          ),
+          join(
+            playwrightRoot,
+            dir,
+            "chrome-linux/chrome",
+          ),
+        ]) {
+          if (existsSync(candidate)) return candidate;
+        }
+      }
+    } catch {
+      /* seguimos con las rutas del sistema */
+    }
+  }
+
+  for (const candidate of CHROME_CANDIDATES) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- CDP client
+export class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    this.consola = [];
+    this.excepciones = [];
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      } else if (msg.method === "Runtime.consoleAPICalled") {
+        this.consola.push(
+          `[${msg.params.type}] ` +
+            msg.params.args
+              .map((a) => a.value ?? a.description ?? a.type)
+              .join(" "),
+        );
+      } else if (msg.method === "Runtime.exceptionThrown") {
+        const d = msg.params.exceptionDetails;
+        this.excepciones.push(
+          d.exception?.description || d.text || JSON.stringify(d),
+        );
+      } else if (msg.method === "Page.javascriptDialogOpening") {
+        // Un alert() nativo bloquea el renderer: se acepta de inmediato.
+        this.send("Page.handleJavaScriptDialog", { accept: true });
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`timeout CDP ${method}`));
+        }
+      }, 600000);
+    });
+  }
+
+  async evaluate(expression) {
+    const r = await this.send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (r.exceptionDetails) {
+      throw new Error(
+        "JS error: " +
+          JSON.stringify(
+            r.exceptionDetails.exception?.description || r.exceptionDetails,
+          ),
+      );
+    }
+    return r.result.value;
+  }
+
+  /** Cierra la conexion con el navegador. */
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      /* ya estaba cerrada */
+    }
+  }
+}
+
+/** Lanza el navegador en modo headless y devuelve el proceso. */
+export function launchChrome() {
+  const chromePath = findChrome();
+  if (!chromePath) return null;
+
+  const userDataDir = `/tmp/cdp-profile-msnai-${process.pid}`;
+  const child = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      `--remote-debugging-port=${CDP_PORT}`,
+      "--remote-allow-origins=*",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-gpu",
+      `--user-data-dir=${userDataDir}`,
+      "--window-size=1280,900",
+      "about:blank",
+    ],
+    { stdio: "ignore", detached: false },
+  );
+  process.on("exit", () => child.kill("SIGKILL"));
+  return child;
+}
+
+/** Espera a que el navegador exponga un target de pagina. */
+export async function findTarget(port = CDP_PORT) {
+  for (let i = 0; i < 100; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      const targets = await res.json();
+      const page = targets.find((t) => t.type === "page");
+      if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
+    } catch {
+      /* aun no levanta */
+    }
+    await sleep(250);
+  }
+  throw new Error("El navegador no expuso ningun target");
+}
+
+/** Conecta el cliente CDP al target y activa los dominios basicos. */
+export async function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => {
+    ws.addEventListener("open", res, { once: true });
+    ws.addEventListener("error", rej, { once: true });
+  });
+  const cdp = new CDP(ws);
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+  await cdp.send("Log.enable");
+  return cdp;
+}
+
+/** Espera activa a que la expresion devuelva un valor verdadero. */
+export async function waitFor(cdp, expr, timeoutMs, label) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    let v = false;
+    try {
+      v = await cdp.evaluate(expr);
+    } catch {
+      v = false;
+    }
+    if (v) return Date.now() - t0;
+    await sleep(400);
+  }
+  throw new Error(`timeout esperando: ${label}`);
+}
+
+// ------------------------------------------------------- servidor estatico
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+/**
+ * Servidor estatico minimo para servir el repo durante las pruebas E2E.
+ * No depende de Python: solo Node.
+ */
+export function startServer(root = REPO_ROOT, port = E2E_PORT) {
+  const server = createServer((req, res) => {
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    } catch {
+      pathname = "/";
+    }
+    if (pathname === "/") pathname = "/msn-ai.html";
+
+    const filePath = join(root, normalize(pathname).replace(/^(\.\.[/\\])+/, ""));
+    if (!filePath.startsWith(root) || !existsSync(filePath)) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("404");
+      return;
+    }
+    if (statSync(filePath).isDirectory()) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("404");
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": MIME[extname(filePath).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-store",
+    });
+    createReadStream(filePath).pipe(res);
+  });
+
+  return new Promise((resolveServer) => {
+    server.listen(port, "127.0.0.1", () => resolveServer(server));
+  });
+}
+
+/** Comprueba que el servidor responde. */
+export async function serverIsUp(url = BASE_URL) {
+  try {
+    const res = await fetch(url, { method: "GET" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Espera a que el servidor este listo. */
+export async function waitForServer(url = BASE_URL, timeoutMs = 10000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    if (await serverIsUp(url)) return true;
+    await sleep(250);
+  }
+  return false;
+}
+
+// ------------------------------------------------------------------ utiles
+export { sleep };
+
+/** Resultado de una comprobacion, con recuento. */
+export function createChecker() {
+  let passed = 0;
+  let failed = 0;
+  return {
+    check(nombre, cond, detalle = "") {
+      if (cond) {
+        passed++;
+        console.log(`  ✅ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+      } else {
+        failed++;
+        console.log(`  ❌ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+      }
+    },
+    get passed() {
+      return passed;
+    },
+    get failed() {
+      return failed;
+    },
+    finish() {
+      console.log(
+        `\n=== ${failed === 0 ? "TODO EN VERDE" : failed + " FALLOS"} ===\n`,
+      );
+      return failed === 0 ? 0 : 1;
+    },
+  };
+}

@@ -22,6 +22,7 @@
 - [🧠 Comandos de Ollama](#-comandos-de-ollama-para-gestionar-modelos)
 - [🎮 Guía de Uso](#-guía-de-uso)
 - [⚙️ Configuración](#️-configuración)
+- [🧪 Pruebas](#-pruebas)
 - [🏗️ Arquitectura del Proyecto](#️-arquitectura-del-proyecto)
 - [📊 Estadísticas del Proyecto](#-estadísticas-del-proyecto)
 - [🤝 Contribuir](#-contribuir)
@@ -862,6 +863,33 @@ Accede desde el botón **⚙️** en la interfaz:
 - **Sistema de búsqueda** avanzado (global y por chat)
 - **Exportación múltiple** (todos, seleccionados, individual)
 - **Importación inteligente** con resolución de conflictos
+
+---
+
+## 🧪 Pruebas
+
+El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
+más de 200 comprobaciones automaticas que cubren el limitador de peticiones,
+las salas de expertos, el control del razonamiento, la migración de los
+idiomas y la exportación e impresión.
+
+```bash
+# Suite automática (rápida, sin dependencias externas)
+bash tests/run.sh
+
+# Además, contra el servidor Ollama real
+bash tests/run.sh --live
+
+# Además, pruebas end-to-end en navegador (arranca su propio servidor)
+bash tests/run.sh --e2e
+```
+
+Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
+
+> Varios de los bugs corregidos eran **silenciosos** (no daban error, solo un
+> comportamiento incorrecto: el razonamiento que no aparecía, el tiempo de
+> espera que se consumía en la cola, la clave de almacenamiento que no
+> coincidía). La batería de pruebas es lo que los hace visibles.
 
 ---
 

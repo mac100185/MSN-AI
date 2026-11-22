@@ -13,6 +13,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧪 La batería de pruebas pasa a formar parte del proyecto
+- Los tests estaban en `tmp_msn/`, que está en `.gitignore`: se habrían perdido y **nadie más podría ejecutarlos**. Ahora viven en `tests/`, versionados.
+- **Punto de entrada único**: `bash tests/run.sh` (rápido, sin dependencias), con `--live` (contra Ollama real), `--e2e` (navegador) y `--e2e-all` (E2E lentas incluidas).
+- **Las pruebas end-to-end ya no dependen de una instalación concreta**: el cliente del Chrome DevTools Protocol, el descubrimiento del navegador y el servidor estático se comparten en `tests/e2e/helper_cdp.mjs` (estaban duplicados en seis ficheros), y la ruta del navegador y los puertos se configuran por variables de entorno (`CHROME_PATH`, `E2E_PORT`, `E2E_BASE_URL`, `E2E_CDP_PORT`).
+- El servidor de pruebas ya **no depende de Python**: lo sirve Node.
+- **Documentación**: `tests/README.md` explica qué cubre cada grupo, cómo ejecutar uno suelto, cómo añadir pruebas y qué bugs ha cazado la batería.
+- Se conservan también las **herramientas de mantenimiento** (`tests/tools/`): los scripts que añaden claves a los 22 idiomas (ahora con rutas portables) y las mediciones que documentan el comportamiento real de los modelos.
+
 #### 🖥️ Detección de ejecución en CPU de Ollama
 - Cuando `/api/ps` informa `size_vram = 0`, el servidor está ejecutando los modelos locales **en la CPU y no en la GPU**. Se detecta al arrancar, al abrir el modal de sala y en cada ronda.
 - Se avisa al usuario con un mensaje accionable: en CPU un modelo local va de 30–60 tok/s a **3,2 tok/s** (medido), entre 5 y 20 veces más lento.
@@ -176,7 +184,7 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **198 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 82 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
+- **198 pruebas automáticas** en verde (`bash tests/run.sh`), incluidas 82 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
 - **Medición del comportamiento real de los modelos locales** (con el prompt de sala, historial incluido):
   - `qwen3.5:4b` con `think:false` → 75 s, 802 caracteres de respuesta.
   - `qwen3.5:4b` con `think:true` y `num_predict=4000` → **703 s**, 7707 de razonamiento + 567 de respuesta.
@@ -185,7 +193,7 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - La velocidad (3,2 tok/s) es independiente de `num_ctx` (4096, 8192 y 32768 dan lo mismo): el problema no es el contexto.
 - **Comprobación de que la app no trunca**: los longitudes del razonamiento registrados por la app coinciden exactamente con los del texto visible (por ejemplo 15750 y 4180 caracteres). Lo que se cortaba era la **respuesta**, por el presupuesto de tokens compartido, ya corregido.
 ### 🧪 Verificado
-- **208 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 92 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM, la migración de los chats antiguos y la exportación/impresión.
+- **208 pruebas automáticas** en verde (`bash tests/run.sh`), incluidas 92 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM, la migración de los chats antiguos y la exportación/impresión.
 - **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
   - El razonamiento **se publica en vivo** (324 publicaciones, 14 → 2219 caracteres) y el bloque **nace plegado** (`display:none`, sin atributo `open`), sin que el razonamiento aparezca en el texto visible del mensaje.
   - La respuesta llega **completa** con el razonamiento presente (957 caracteres).
