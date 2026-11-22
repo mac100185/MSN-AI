@@ -84,7 +84,16 @@ class MSNAI {
       topK: 40,
       topP: 0.9,
       maxTokens: 4000, // Aumentado a 4000 para respuestas más completas
-      numCtx: 4096, // Tamaño del contexto (tokens de entrada que el modelo procesa)
+      // Tamaño del contexto (tokens de entrada que el modelo procesa).
+      // 0 = AUTOMÁTICO: se usa el contexto real que declara el modelo
+      // (context_length en /api/tags), acotado por minContextSize/maxContextSize.
+      // Fijar 4096 (valor anterior) truncaba las respuestas en las salas de
+      // expertos: el system prompt (~1750 tokens) + num_predict (4000) ya
+      // superaban el limite, y Ollama descartaba tokens del historial en
+      // silencio, provocando respuestas cortadas y texto corrupto.
+      numCtx: 0,
+      minContextSize: 8192, // Contexto minimo garantizado (evita truncar cualquier prompt)
+      maxContextSize: 32768, // Tope del contexto automatico (equilibrio RAM/velocidad)
       seed: 0, // Semilla para reproducibilidad (0 = aleatorio)
       responseFormat: "", // Formato de respuesta: "" (texto) o "json"
       minP: 0, // Minimum probability threshold (0 = deshabilitado)
@@ -3539,7 +3548,10 @@ class MSNAI {
         topK: 40,
         topP: 0.9,
         maxTokens: 4000,
-        numCtx: 4096,
+        // 0 = contexto automático (E1)
+        numCtx: 0,
+        minContextSize: 8192,
+        maxContextSize: 32768,
         seed: 0,
         responseFormat: "",
         minP: 0,
@@ -3548,6 +3560,15 @@ class MSNAI {
         maxConcurrentRequests: 4,
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
+      // Migración (E1): el valor guardado 4096 era el que truncaba las
+      // respuestas. Si el usuario no lo cambió manualmente, se pasa a
+      // automático para que se use el contexto real del modelo.
+      if (savedSettings.numCtx === 4096) {
+        this.settings.numCtx = 0;
+        console.log(
+          "🔄 Contexto migrado a automático (antes 4096, insuficiente para salas de expertos)",
+        );
+      }
       const currentHost = window.location.hostname;
       const isLocalAccess =
         currentHost === "localhost" || currentHost === "127.0.0.1";
@@ -3741,6 +3762,13 @@ class MSNAI {
 
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
+      // E1: contexto y longitud de generacion adaptativos al modelo. Con
+      // num_ctx fijo (4096) el prompt largo (adjuntos + historial) podia
+      // superar el limite y Ollama recortaba la entrada en silencio.
+      const effectiveCtx = this.getEffectiveContextSize(chat.model);
+      const promptTokens = this.estimateTokens(prompt);
+      const safeNumPredict = this.getSafeNumPredict(chat.model, promptTokens);
+
       const requestBody = {
         model: chat.model,
         prompt: prompt,
@@ -3749,8 +3777,8 @@ class MSNAI {
           temperature: parseFloat(this.settings.temperature) || 0.7,
           top_k: parseInt(this.settings.topK) || 40,
           top_p: parseFloat(this.settings.topP) || 0.9,
-          num_predict: parseInt(this.settings.maxTokens) || 4000,
-          num_ctx: parseInt(this.settings.numCtx) || 4096,
+          num_predict: safeNumPredict,
+          num_ctx: effectiveCtx,
           seed: parseInt(this.settings.seed) || 0,
           min_p: parseFloat(this.settings.minP) || 0,
         },
@@ -7120,11 +7148,17 @@ class MSNAI {
         console.log(`⚙️ [Settings] Max tokens actualizado a ${maxTokensValue}`);
       }
 
-      // Guardar num_ctx (tamaño del contexto)
       const numCtxValue = parseInt(
         document.getElementById("num-ctx-input").value,
       );
-      if (numCtxValue >= 512 && numCtxValue <= 32768) {
+      // Guardar num_ctx (tamaño del contexto).
+      // 0 = AUTOMÁTICO: se usa el contexto real que declara el modelo.
+      if (numCtxValue === 0) {
+        this.settings.numCtx = 0;
+        console.log(
+          `⚙️ [Settings] num_ctx automático (se usará el contexto del modelo)`,
+        );
+      } else if (numCtxValue >= 512 && numCtxValue <= 32768) {
         this.settings.numCtx = numCtxValue;
         console.log(`⚙️ [Settings] num_ctx actualizado a ${numCtxValue}`);
       }
@@ -9914,6 +9948,17 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   });
 
   // Preparar payload base según documentación de Ollama API
+  // E1: el contexto y la longitud maxima de generacion se calculan de forma
+  // adaptativa. Con num_ctx fijo (4096) el system prompt de las salas
+  // (~1750 tokens) + num_predict (4000) superaban el limite: Ollama
+  // descartaba tokens del historial en silencio y el modelo respondia con
+  // texto cortado y corrupto ("the previous message arrived incomplete").
+  const effectiveCtx = this.getEffectiveContextSize(model);
+  const promptTokens = this.estimateTokens(
+    messages.map((m) => m.content).join("\n"),
+  );
+  const safeNumPredict = this.getSafeNumPredict(model, promptTokens);
+
   const payload = {
     model: model,
     messages: messages,
@@ -9922,8 +9967,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       temperature: parseFloat(this.settings.temperature) || 0.7,
       top_k: parseInt(this.settings.topK) || 40,
       top_p: parseFloat(this.settings.topP) || 0.9,
-      num_predict: parseInt(this.settings.maxTokens) || 4000,
-      num_ctx: parseInt(this.settings.numCtx) || 4096,
+      num_predict: safeNumPredict,
+      num_ctx: effectiveCtx,
       seed: parseInt(this.settings.seed) || 0,
       min_p: parseFloat(this.settings.minP) || 0,
     },
@@ -10027,6 +10072,77 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   return data.message?.content || data.response || "";
 };
 
+/**
+ * Calcula el tamaño de contexto efectivo para un modelo (E1).
+ *
+ * Si el usuario ha fijado un valor manual (numCtx > 0) se respeta. En caso
+ * contrario se usa el contexto real que declara el modelo en /api/tags
+ * (context_length), acotado entre minContextSize y maxContextSize.
+ *
+ * Sin esto, la app pedia 4096 tokens a modelos que admiten 131k-1M: el
+ * system prompt de las salas de expertos (~1750 tokens) + num_predict
+ * (4000) ya superaban ese limite, y Ollama descartaba parte del historial
+ * en silencio. El modelo respondia "the previous message arrived
+ * incomplete" y emitia texto corrupto al reconstruir lo que ya no tenia.
+ */
+MSNAI.prototype.getEffectiveContextSize = function (model) {
+  const manual = parseInt(this.settings.numCtx) || 0;
+  if (manual > 0) {
+    return manual;
+  }
+
+  const minCtx = parseInt(this.settings.minContextSize) || 8192;
+  const maxCtx = parseInt(this.settings.maxContextSize) || 32768;
+
+  // Contexto real declarado por el modelo, si lo conocemos.
+  const modelInfo = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  const declared = modelInfo?.details?.context_length;
+
+  if (!declared || declared <= 0) {
+    // Modelo desconocido: usar un valor prudente.
+    return minCtx;
+  }
+
+  return Math.max(minCtx, Math.min(declared, maxCtx));
+};;
+
+/**
+ * Calcula num_predict de forma segura para el contexto disponible (E1).
+ *
+ * Si num_predict + tokens estimados del prompt supera el contexto, la
+ * generacion se cortaria. Se reserva una fraccion del contexto para la
+ * entrada y se limita la salida a lo que realmente cabe.
+ */
+MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0) {
+  const requested = parseInt(this.settings.maxTokens) || 4000;
+  const ctx = this.getEffectiveContextSize(model);
+
+  // Si no conocemos el tamano del prompt, usar una estimacion prudente
+  // del system prompt de salas (el mayor caso habitual).
+  const reserved = promptTokens > 0 ? promptTokens : 2048;
+
+  const available = ctx - reserved;
+  if (available <= 0) {
+    // No cabe nada: devolver un minimo y dejar que el modelo responda
+    // lo que pueda en el espacio restante.
+    return Math.max(256, Math.floor(ctx * 0.25));
+  }
+
+  return Math.max(256, Math.min(requested, available));
+};;
+
+/**
+ * Estima el numero de tokens de un texto (aproximacion por caracteres).
+ * Se usa para reservar espacio del contexto antes de enviar la peticion.
+ */
+MSNAI.prototype.estimateTokens = function (text) {
+  if (!text) return 0;
+  // ~3.6 caracteres por token en espanol/ingles mixto (aproximacion
+  // conservadora para texto con acentos y puntuacion).
+  return Math.ceil(String(text).length / 3.4);
+};
 /**
  * Calcula el valor de `keep_alive` para una petición (bug C).
  *

@@ -350,13 +350,13 @@
                         <input
                             type="number"
                             id="num-ctx-input"
-                            min="512"
+                            min="0"
                             max="32768"
                             step="512"
-                            value="4096"
+                            value="0"
                             style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Tahoma;">
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
-                            <span data-i18n="settings.num_ctx_description">Número máximo de tokens de contexto (entrada) que el modelo puede procesar. Aumentar si hay warnings de 'context truncated'.</span>
+                            <span data-i18n="settings.num_ctx_description">Tokens de contexto (entrada) que el modelo puede procesar. 0 = automático: usa el contexto real del modelo, evitando respuestas recortadas en salas de expertos.</span>
                         </p>
                     </div>
 
