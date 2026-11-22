@@ -13,6 +13,11 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🖥️ Detección de ejecución en CPU de Ollama
+- Cuando `/api/ps` informa `size_vram = 0`, el servidor está ejecutando los modelos locales **en la CPU y no en la GPU**. Se detecta al arrancar, al abrir el modal de sala y en cada ronda.
+- Se avisa al usuario con un mensaje accionable: en CPU un modelo local va de 30–60 tok/s a **3,2 tok/s** (medido), entre 5 y 20 veces más lento.
+- **En CPU los modelos locales se sirven de uno en uno**: en paralelo ambos compiten por el mismo ancho de banda de memoria y cada uno va más lento (medido: uno tardaba 171 s y el otro se quedaba sin presupuesto).
+
 #### 🔒 El razonamiento ya no se le reenvía al modelo
 - **Nuevo ajuste `settings.send_reasoning`** (22 idiomas) en Ajustes → Avanzado: `No` (por defecto) / `Sí`.
 - **Por defecto el razonamiento NO se envía al modelo** en ninguno de los dos caminos.
@@ -78,6 +83,29 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### ⏱️ El tiempo de espera se consumía esperando en la cola
+- La señal de tiempo de espera se creaba **antes** de encolar la petición en el limitador, así que la espera en la cola consumía el presupuesto del modelo.
+- **Medido** en una sala con 3 modelos: `qwen3.5:4b` tardaba 171 s y `llama3.2:latest` esperaba detrás; a este último solo le quedaban ~9 s de los 180 s y fallaba con `TimeoutError` **sin haber llegado a generar nada**.
+- Ahora el reloj arranca cuando la petición sale de la cola. La cancelación del usuario sigue siendo inmediata también mientras espera (se le pasa el abortador al limitador).
+
+#### ⏱️ Los modelos locales se quedaban sin presupuesto
+- El límite de 180 s era insuficiente para un modelo local: medido, `llama3.2:latest` tardaba 129 s con un prompt de sala y 180 s con el historial de la segunda ronda, y agotaba el tiempo de espera.
+- Los modelos **locales** reciben ahora el **doble** de presupuesto (×2) y los que razonan el **cuádruple** (×4). Los márgenes no se multiplican en cadena: un local que razona recibe ×4, no ×8.
+
+#### 🧠 El razonamiento de los modelos locales quedaba desactivado
+- El modo automático enviaba `think: false` a los modelos locales con capacidad de razonamiento, así que **su razonamiento nunca aparecía** (el usuario no veía nada que desplegar).
+- Ahora el modo automático **activa** el razonamiento. Si un modelo demuestra que su razonamiento no cabe en el presupuesto de tiempo (se mide en una vuelta anterior o se agota el tiempo de espera), se desactiva **solo para ese modelo** y se avisa por consola.
+- **Medido** en esta máquina con `qwen3.5:4b` (que razona): con `think:true` y `num_predict=4000` tarda **703 s** y devuelve 7707 caracteres de razonamiento más 567 de respuesta; con `num_predict=1500` tarda 489 s y devuelve **0 caracteres**. Una instrucción en el system prompt para razonar breve **no funciona**: el modelo razona igual o más (6152 caracteres).
+- El chat individual también reintenta ahora sin razonamiento cuando la respuesta llega vacía (antes dejaba un turno en blanco con el aviso de error).
+
+#### 🏷️ El título de la sala se sobrescribía con el primer mensaje
+- Tras la primera ronda, la sala perdía el título que había puesto el usuario y lo sustituía por el texto de su mensaje.
+- Ahora el título manual se respeta (`titleManuallySet`).
+
+#### 📉 Falsos positivos del monitor del hilo principal
+- El monitor informaba de "hilo principal bloqueado" en casi todos los casos: **126 de 135 avisos fueron exactamente 999–1001 ms**, que es la firma del recorte de temporizadores que hace el navegador en las pestañas que no están visibles.
+- Ahora no informa cuando la pestaña está oculta.
+
 #### 💬 El chat individual se rompía al terminar la respuesta (ReferenceError)
 - `contentChars` se declaraba con `let` **dentro** del `try` interno del streaming, pero se consultaba **fuera** de ese bloque: al terminar el stream saltaba un `ReferenceError` y **todos los chats individuales fallaban** con "No se pudo obtener respuesta en este momento".
 - El error original ahora se registra en consola (antes solo se veía el mensaje genérico, que hacía imposible depurar).
@@ -118,10 +146,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Ahora se detecta ese caso y se conserva el prompt guardado.
 
 ### 🧪 Verificado
-- **179 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 63 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
+- **189 pruebas automáticas** en verde (`bash tmp_msn/_rea/run_tests.sh`), incluidas 73 nuevas para el razonamiento plegable, el control de `think`, el timeout adaptable, el plan de RAM y la migración de los chats antiguos.
+- **Medición del comportamiento real de los modelos locales** (con el prompt de sala, historial incluido):
+  - `qwen3.5:4b` con `think:false` → 75 s, 802 caracteres de respuesta.
+  - `qwen3.5:4b` con `think:true` y `num_predict=4000` → **703 s**, 7707 de razonamiento + 567 de respuesta.
+  - `qwen3.5:4b` con `think:true` y `num_predict=1500` → 489 s, **0** de respuesta.
+  - `llama3.2:latest` → 103–129 s, 1324–2054 caracteres.
+  - La velocidad (3,2 tok/s) es independiente de `num_ctx` (4096, 8192 y 32768 dan lo mismo): el problema no es el contexto.
 - **Verificación end-to-end en navegador** (Chromium por CDP, contra Ollama real):
   - El bloque de razonamiento **nace plegado** (`display:none`, sin atributo `open`), el razonamiento **no** aparece en el texto visible del mensaje y se despliega con un clic.
-  - El payload enviado a `/api/chat` lleva `"think":false` para el local que razona y **sin `think`** para el que no lo soporta.
+  - El payload enviado a `/api/chat` **no** lleva `think:false` para el local que razona: el razonamiento se conserva.
+  - Con el servidor en CPU se detecta (`serverRunsOnCpu`), se avisa y el carril local baja a 1 en vuelo.
+  - **Una sala con 2 modelos locales responde de los dos** (90 s en total) sin timeouts, con el segundo esperando en cola.
   - **El razonamiento no aparece en ninguna petición** al modelo (chat individual ni sala de expertos) y **sí** aparece cuando se activa `settings.sendReasoning`.
   - Un chat guardado con el HTML del razonamiento dentro del contenido se migra correctamente al arrancar.
   - Comprobación automática de que `loadChats` y `saveChats` usan la misma clave de almacenamiento (si no, la conversación se pierde al recargar).
