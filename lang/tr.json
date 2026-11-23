@@ -467,5 +467,10 @@
     "server_cap_warning": "⚠️ Sunucu aynı anda yüklenecek model sayısını {count} ile sınırlıyor: oda sırayla yanıt verecek.",
     "ram_overflow_warning": "⚠️ Seçilen yerel modeller {size} yer kaplıyor, bütçe {budget}: sırayla yüklenecekler.",
     "error_timeout_thinking": "⏱️ {model}: model, yanıtlamadan önce düşünmekle zaman aşımına uğradı. Bağlam boyutunu küçültün veya daha hızlı bir model kullanın."
+  },
+  "chat_header": {
+    "model": "Model",
+    "participants": "Katılımcılar",
+    "date": "Tarih"
   }
 }

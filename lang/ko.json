@@ -471,5 +471,10 @@
     "server_cap_warning": "⚠️ 서버가 동시에 로드할 수 있는 모델을 {count}개로 제한합니다. 방은 순차적으로 응답합니다.",
     "ram_overflow_warning": "⚠️ 선택한 로컬 모델은 {size}가 필요하지만 예산은 {budget}입니다. 순차적으로 로드됩니다.",
     "error_timeout_thinking": "⏱️ {model}: 답변하기 전에 사고하는 과정에서 시간이 초과되었습니다. 컨텍스트 크기를 줄이거나 더 빠른 모델을 사용하세요."
+  },
+  "chat_header": {
+    "model": "모델",
+    "participants": "참석자",
+    "date": "날짜"
   }
 }

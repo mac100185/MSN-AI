@@ -471,5 +471,10 @@
     "server_cap_warning": "⚠️ 服务器限制同时只能加载 {count} 个模型：房间将串行回复。",
     "ram_overflow_warning": "⚠️ 所选本地模型占用 {size}，而预算为 {budget}：它们将分批加载。",
     "error_timeout_thinking": "⏱️ {model}：模型在回答前思考时超时。请减小上下文大小或使用更快的模型。"
+  },
+  "chat_header": {
+    "model": "模型",
+    "participants": "参与者",
+    "date": "日期"
   }
 }

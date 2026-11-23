@@ -472,5 +472,10 @@
     "server_cap_warning": "⚠️ El servidor limita a {count} modelo(s) cargado(s) a la vez: la sala respondera en serie.",
     "ram_overflow_warning": "⚠️ Los modelos locales seleccionados ocupan {size} y el presupuesto es {budget}: se cargaran por turnos.",
     "error_timeout_thinking": "⏱️ {model}: el modelo agotó el tiempo pensando antes de responder. Reduce el tamaño del contexto o usa un modelo más rápido."
+  },
+  "chat_header": {
+    "model": "Modelo",
+    "participants": "Participantes",
+    "date": "Fecha"
   }
 }

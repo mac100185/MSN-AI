@@ -467,5 +467,10 @@
     "server_cap_warning": "⚠️ Der Server erlaubt nur {count} gleichzeitig geladene(s) Modell(e): der Raum antwortet nacheinander.",
     "ram_overflow_warning": "⚠️ Die gewahlten lokalen Modelle belegen {size}, das Budget ist {budget}: Sie werden nacheinander geladen.",
     "error_timeout_thinking": "⏱️ {model}: Dem Modell ist beim Nachdenken in die Zeit gelaufen, bevor es antworten konnte. Verringere die Kontextgröße oder verwende ein schnelleres Modell."
+  },
+  "chat_header": {
+    "model": "Modell",
+    "participants": "Teilnehmer",
+    "date": "Datum"
   }
 }

@@ -467,5 +467,10 @@
     "server_cap_warning": "⚠️ Servidor may qhawayta as qhaway modelokana {count} ukhama limits: tantan willaykusqan riniq riniqta.",
     "ram_overflow_warning": "⚠️ Ak'haway modelo {size} llallqata, presupuesto {budget}: kikillara qhawayqankuna.",
     "error_timeout_thinking": "⏱️ {model}: yachayta arirwchata, sumaqtañ qhawaytañ uta cutkata. Qillqa yatayataqta qichaytaq chaytañ uta llamk'ata."
+  },
+  "chat_header": {
+    "model": "Modelo",
+    "participants": "Participantes",
+    "date": "Fecha"
   }
 }

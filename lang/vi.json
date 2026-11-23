@@ -467,5 +467,10 @@
     "server_cap_warning": "⚠️ Máy chủ chỉ cho nạp {count} mô hình cùng lúc: phòng sẽ trả lời tuần tự.",
     "ram_overflow_warning": "⚠️ Các mô hình cục bộ đã chọn chiếm {size} trong khi hạn mức là {budget}: chúng sẽ được nạp theo lượt.",
     "error_timeout_thinking": "⏱️ {model}: mô hình đã hết thời gian suy nghĩ trước khi trả lời. Hãy giảm kích thước ngữ cảnh hoặc dùng mô hình nhanh hơn."
+  },
+  "chat_header": {
+    "model": "Mô hình",
+    "participants": "Thành viên",
+    "date": "Ngày"
   }
 }

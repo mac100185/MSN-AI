@@ -230,6 +230,38 @@ check(
   txt.includes("mitosis") || txt.includes("meiosis"),
 );
 
+// ---- E15: la cabecera indica el modelo ------------------------------------
+console.log("\n→ Cabecera con el modelo (exportar / imprimir)\n");
+const cabecera = JSON.parse(
+  await cdp.evaluate(`(() => {
+    const a = window.msnai;
+    const chat = a.chats.find(c => c.id === a.currentChatId);
+    return JSON.stringify({
+      titulo: chat ? chat.title : null,
+      modelo: chat ? chat.model : null,
+      esSala: chat ? !!chat.isExpertRoom : false,
+    });
+  })()`),
+);
+
+check(
+  "el chat actual tiene un modelo",
+  !!cabecera.modelo,
+  String(cabecera.modelo),
+);
+check(
+  "la exportación indica el modelo en la cabecera",
+  txt.includes(String(cabecera.modelo)),
+  `buscando "${cabecera.modelo}"`,
+);
+check(
+  "y lo hace en una línea de cabecera (antes del separador)",
+  new RegExp(
+    `(Modelo|Model|Participants|Participantes)[^\\n]*${String(cabecera.modelo).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}`,
+  ).test(txt),
+  txt.split("\\n").slice(0, 4).join(" | "),
+);
+
 // ---- Impresión: Markdown renderizado y estado de los bloques --------------
 console.log("\n→ Impresión\n");
 
@@ -279,6 +311,11 @@ check(
 check(
   "la impresión escapa el contenido (sin HTML inyectado desde el chat)",
   !htmlPlegado.includes("<script"),
+);
+check(
+  "la impresión indica el modelo en la cabecera",
+  htmlPlegado.includes(String(cabecera.modelo)),
+  `buscando "${cabecera.modelo}"`,
 );
 
 // 2) Desplegando el bloque (como haria el usuario) y volviendo a imprimir.

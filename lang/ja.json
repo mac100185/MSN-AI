@@ -471,5 +471,10 @@
     "server_cap_warning": "⚠️ サーバーは同時に読み込めるモデルを {count} 件に制限しています。ルームは直列で応答します。",
     "ram_overflow_warning": "⚠️ 選択したローカルモデルは {size} 必要ですが、予算は {budget} です。順次読み込まれます。",
     "error_timeout_thinking": "⏱️ {model}: 回答する前に思考でタイムアウトしました。コンテキストを小さくするか、より高速なモデルを使用してください。"
+  },
+  "chat_header": {
+    "model": "モデル",
+    "participants": "参加者",
+    "date": "日付"
   }
 }

@@ -42,6 +42,7 @@ tests/
     test_fixes_E1_E6.js        contexto adaptativo, prefijo de identidad, i18n, thinking
     test_fixes_E7_E10.js       debate, HTTP 410, presupuesto de RAM, razonamiento, exportación
     test_fixes_E11_E14.js      historial sin errores, zumbido en blanco, monitor, retiro persistente
+    test_fixes_E15.js          cabecera con el modelo (exportar/imprimir), respuesta parcial
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -71,11 +72,12 @@ tests/
 | `test_fixes_E1_E6.js` | Contexto adaptativo, prefijo de identidad, i18n, bloque plegable | 43 |
 | `test_fixes_E7_E10.js` | Debate, 410, RAM real, razonamiento, exportación, impresion | 132 |
 | `test_fixes_E11_E14.js` | Historial sin errores, zumbido en blanco, monitor, retiro persistente | 29 |
+| `test_fixes_E15.js` | Cabecera con el modelo (exportar/imprimir), respuesta parcial, i18n | 21 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, migración | ~30 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, migración | ~33 |
 
-Total de comprobaciones automáticas: **más de 230**.
+Total de comprobaciones automáticas: **más de 260**.
 
 ---
 

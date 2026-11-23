@@ -467,5 +467,10 @@
     "server_cap_warning": "⚠️ Servidor chiqan modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
     "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna.",
     "error_timeout_thinking": "⏱️ {model}: ary mikhuy hinaqsimantaq arí may, utaq qichayman kanchis. Kitiy chinkaytaqta ruraytaqta pisillaytaqta kay."
+  },
+  "chat_header": {
+    "model": "Modelo",
+    "participants": "Participantes",
+    "date": "Pachakuy"
   }
 }

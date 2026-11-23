@@ -1546,6 +1546,8 @@ class MSNAI {
       type: "ai",
       content: "",
       timestamp: new Date().toISOString(),
+      // E15: se guarda el modelo que responde (ver sendMessage).
+      model: chat.model,
     };
     chat.messages.push(aiMessage);
     this.renderMessages(chat);
@@ -1917,6 +1919,10 @@ class MSNAI {
       type: "ai",
       content: "",
       timestamp: new Date().toISOString(),
+      // E15: se guarda el modelo que responde. Sin esto, la exportación no
+      // puede atribuir cada respuesta a su modelo (el chat solo guardaba el
+      // modelo actual, no el de cada mensaje).
+      model: chat.model,
     };
     chat.messages.push(aiMessage);
     this.renderMessages(chat);
@@ -3348,34 +3354,64 @@ class MSNAI {
     }
   }
 
+  /**
+   * Datos de la cabecera de un chat: título, modelo(s) y fecha.
+   *
+   * E15: el chat individual tiene UN modelo (`chat.model`) y la sala de
+   * expertos una LISTA (`chat.models`). Antes de unificarlo:
+   * - la exportación del chat individual NO indicaba el modelo (había que
+   *   escribirlo a mano en el archivo),
+   * - la impresión mostraba "Modelos: —" en los chats individuales.
+   *
+   * @param {object} chat - Chat del que se extrae la cabecera
+   * @returns {{titulo: string, esSala: boolean, etiqueta: string, modelos: string, fecha: string}}
+   */
+  getChatHeaderInfo(chat) {
+    const esSala = !!chat.isExpertRoom;
+    const modelos = esSala
+      ? (chat.models || []).join(", ")
+      : chat.model || "";
+    return {
+      titulo: chat.title || "",
+      esSala,
+      etiqueta: esSala
+        ? this.t("chat_header.participants")
+        : this.t("chat_header.model"),
+      modelos: modelos || "—",
+      fecha: new Date(chat.date).toLocaleString(),
+    };
+  }
+
   exportCurrentChat() {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     if (!chat) return;
 
-    // Encabezado con informacion del chat (igual que en la impresion).
-    let header = "";
-    if (chat.isExpertRoom) {
-      header = `=== ${chat.title} ===\n`;
-      header += `Participantes: ${chat.models.join(", ")}\n`;
-      header += `Fecha: ${new Date(chat.date).toLocaleString()}\n`;
-      header += `${"=".repeat(50)}\n\n`;
-    } else {
-      header = `=== ${chat.title} ===\n`;
-      header += `Fecha: ${new Date(chat.date).toLocaleString()}\n`;
-      header += `${"=".repeat(50)}\n\n`;
-    }
+    // E15: la cabecera indica siempre el modelo. En el chat individual es el
+    // unico modelo con el que se converso; en la sala de expertos, los
+    // participantes. Antes el chat individual salia sin modelo y habia que
+    // anotarlo a mano en el archivo exportado.
+    const info = this.getChatHeaderInfo(chat);
+    let header = `=== ${info.titulo} ===\n`;
+    header += `${info.etiqueta}: ${info.modelos}\n`;
+    header += `${this.t("chat_header.date")}: ${info.fecha}\n`;
+    header += `${"=".repeat(50)}\n\n`;
 
     const content = chat.messages
       .map((m) => {
+        // E15: cada respuesta se atribuye a su modelo, tambien en el chat
+        // individual (igual que en las salas): asi se sabe quien contesto
+        // que. Si el mensaje no lo guarda (chats antiguos), se usa el del
+        // chat.
+        const modelo = m.model || (chat.isExpertRoom ? null : chat.model);
         const sender =
           m.type === "user"
-            ? "Tú"
-            : chat.isExpertRoom && m.model
-              ? `IA (${m.model})`
-              : "IA";
+            ? this.t("chat.you")
+            : modelo
+              ? `${this.t("chat.ai")} (${modelo})`
+              : this.t("chat.ai");
         // El razonamiento tambien se exporta, con limites de inicio y fin
         // claros: sin ellos no se distingue donde acaba el razonamiento y
-        // empieza la respuesta (y no se ve si el texto esta truncado).
+        // empieza la respuesta (y se ve si el texto esta truncado).
         const reasoning = m.thinking
           ? `\n[Razonamiento]\n${m.thinking}\n[/Razonamiento]\n`
           : "";
@@ -3469,13 +3505,19 @@ class MSNAI {
       img { max-width: 100%; }
     `;
 
+    // E15: la cabecera usa la MISMA informacion que la exportacion a .txt
+    // (mismo helper), de modo que no se desincronizan. En el chat individual
+    // ahora indica el modelo: antes salia "Modelos: —".
+    const info = this.getChatHeaderInfo(chat);
     const header = `
       <div id="print-header">
-        <h2>${this.escapeHtml(chat.title || "Chat")}</h2>
-        <p><strong>Modelos:</strong> ${this.escapeHtml(
-          (chat.models || []).join(", ") || "—",
+        <h2>${this.escapeHtml(info.titulo || "Chat")}</h2>
+        <p><strong>${this.escapeHtml(info.etiqueta)}:</strong> ${this.escapeHtml(
+          info.modelos,
         )}</p>
-        <p><strong>Fecha:</strong> ${new Date(chat.date).toLocaleString()}</p>
+        <p><strong>${this.escapeHtml(
+          this.t("chat_header.date"),
+        )}:</strong> ${info.fecha}</p>
       </div>`;
 
     const printContent = `<!DOCTYPE html>
@@ -3681,6 +3723,10 @@ class MSNAI {
       type: "ai",
       content: "",
       timestamp: new Date().toISOString(),
+      // E15: se guarda el modelo que responde. Sin esto, la exportación a
+      // .txt no puede atribuir cada respuesta a su modelo (solo se conoce el
+      // modelo del chat, no el de cada mensaje).
+      model: chat.model,
     };
     chat.messages.push(aiMessage);
     this.renderMessages(chat);
@@ -3828,23 +3874,36 @@ class MSNAI {
       } else {
         // Mostrar mensaje de error apropiado
         // Si el error tiene una clave de traducción, usarla; sino usar el mensaje directamente
+        let errorMsg;
         if (error.translationKey) {
-          let errorMsg = this.t(error.translationKey);
+          errorMsg = this.t(error.translationKey);
           // Si la traducción falló, usar el mensaje del error directamente
           if (!errorMsg || errorMsg.includes(".")) {
             errorMsg = error.message;
           }
-          aiMessage.content = errorMsg;
         } else {
-          aiMessage.content = error.message;
+          errorMsg = error.message;
         }
 
-        // E11: marcar como error para que NO entre en el historial que ve el
-        // modelo. Un error es un aviso de la app, no una respuesta del
-        // asistente: si entra, el modelo lo comenta en su siguiente turno
-        // ("el turno anterior mostró un mensaje de error...") en lugar de
-        // responder a lo que el usuario pregunto.
-        aiMessage.isError = true;
+        // E15: la respuesta PARCIAL ya se mostro al usuario mientras se
+        // generaba. Antes el mensaje de error la sustituye por completo y
+        // el usuario se queda sin nada (medido: 112 tokens generados y
+        // perdidos al agotarse el tiempo de espera). Ahora la respuesta
+        // parcial se conserva y el aviso del error se anade al final.
+        if (aiMessage.content) {
+          aiMessage.content += `\n\n---\n\n${errorMsg}`;
+          // No se marca como error: el contenido es real y forma parte de
+          // la conversacion (el modelo debe saber lo que ya dijo).
+        } else {
+          aiMessage.content = errorMsg;
+
+          // E11: marcar como error para que NO entre en el historial que ve el
+          // modelo. Un error es un aviso de la app, no una respuesta del
+          // asistente: si entra, el modelo lo comenta en su siguiente turno
+          // ("el turno anterior mostró un mensaje de error...") en lugar de
+          // responder a lo que el usuario pregunto.
+          aiMessage.isError = true;
+        }
 
         // Si el error indica que el modelo no soporta imágenes, limpiar la imagen adjunta
         if (
@@ -4022,6 +4081,8 @@ class MSNAI {
               content:
                 "¡Hola! Soy tu asistente de IA integrado en esta nostálgica interfaz de Windows Live Messenger. ¿En qué puedo ayudarte hoy?",
               timestamp: new Date().toISOString(),
+              // E15: se guarda el modelo que responde.
+              model: this.settings.selectedModel,
             },
           ],
         },

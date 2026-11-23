@@ -466,5 +466,10 @@
     "server_cap_warning": "⚠️ Server membatasi {count} model yang dimuat sekaligus: ruang akan menjawab berurutan.",
     "ram_overflow_warning": "⚠️ Model lokal yang dipilih memakai {size} dan anggaran {budget}: mereka akan dimuat bergantian.",
     "error_timeout_thinking": "⏱️ {model}: model kehabisan waktu saat berpikir sebelum menjawab. Kurangi ukuran konteks atau gunakan model yang lebih cepat."
+  },
+  "chat_header": {
+    "model": "Model",
+    "participants": "Peserta",
+    "date": "Tanggal"
   }
 }

@@ -91,6 +91,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 📄 La cabecera de la exportación y de la impresión no indicaba el modelo (E15)
+- En el **chat individual** la cabecera no decía con qué modelo se estaba conversando: al exportar a `.txt` había que **anotar el modelo a mano**, y al imprimir salía **"Modelos: —"**.
+- Ahora la cabecera se construye con un único helper (`getChatHeaderInfo`), el mismo para exportar e imprimir, así que no pueden desincronizarse:
+  - chat individual → `Modelo: gemma4:31b-cloud`
+  - sala de expertos → `Participantes: gemma4:31b-cloud, minimax-m3.1-flash:cloud`
+- **Cada respuesta se atribuye a su modelo** también en el chat individual (`IA (gemma4:31b-cloud)`), no solo en las salas. Para ello los mensajes guardan ahora el modelo que los respondió (antes solo se conocía el del chat).
+- Las etiquetas de la cabecera (`Modelo`, `Participantes`, `Fecha`) están **traducidas a los 22 idiomas** (antes estaban en español fijo dentro del código).
+
+#### 💥 La respuesta parcial se perdía cuando la petición fallaba a mitad (E15)
+- Al agotarse el tiempo de espera (o fallar la petición), el mensaje de error **sustituía por completo** a la respuesta que ya se había generado y mostrado: el usuario se quedaba sin nada. Medido en un log real: **112 tokens generados y perdidos** al agotarse el tiempo de espera.
+- Ahora la respuesta parcial **se conserva** y el aviso del error se añade al final, separado por una línea. Solo se marca como error (y queda fuera del historial del modelo) cuando **no** hay contenido alguno.
+
 #### 💥 Un `ReferenceError` tumbaba cualquier respuesta que tardara más de 1 s
 - El aviso de "Lectura lenta" usaba una variable `now` que **no existía en ese ámbito**: solo se rompía cuando una lectura tardaba más de 1 s, y entonces **caía la respuesta entera** con `now is not defined` (y el usuario veía "No se pudo obtener respuesta").
 - Por eso las pruebas end-to-end no lo cazaban: en ellas las lecturas tardaban menos de 1 s.
