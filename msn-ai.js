@@ -12608,6 +12608,42 @@ MSNAI.prototype.getEffectiveContextSize = function (model) {
 };
 
 /**
+ * Presupuesto de RAM del equipo que EJECUTA Ollama, en bytes (E19).
+ *
+ * A diferencia de getLocalRamBudgetBytes(), aqui NO se admite la estimacion
+ * aproximada a partir de la RAM del NAVEGADOR: esa es la RAM del equipo donde
+ * se abre la app, que no tiene nada que ver con la del equipo que aloja el
+ * servidor de Ollama cuando este es remoto.
+ *
+ * Solo se devuelve un valor cuando se sabe de donde sale:
+ *   - "exact": el lanzador publico host-info.json describiendo EXACTAMENTE el
+ *     servidor configurado (el lanzador siempre mide el Ollama de su propia
+ *     maquina), o el compose de Docker, que extrae el limite del contenedor
+ *     de Ollama.
+ *   - ajuste manual del usuario (serverRamGB): se presume que describe el
+ *     servidor.
+ *
+ * @returns {number} Bytes disponibles (0 si no se conoce con confianza)
+ */
+MSNAI.prototype.getServerRamBudgetBytes = function () {
+  const manualGB = parseFloat(this.settings.serverRamGB);
+  if (manualGB > 0) {
+    return Math.floor(manualGB * 1e9 * this.LOCAL_RAM_BUDGET_RATIO);
+  }
+
+  if (this.hostInfoLevel === "exact" && this.hostInfo?.total_ram_bytes > 0) {
+    return Math.floor(
+      this.hostInfo.total_ram_bytes * this.LOCAL_RAM_BUDGET_RATIO,
+    );
+  }
+
+  // Nivel "approximate" o desconocido: la unica RAM que se conoce es la del
+  // navegador, y no describe al servidor de Ollama si es remoto. No se
+  // recorta nada.
+  return 0;
+};
+
+/**
  * Contexto maximo que la RAM del host puede sostener para un modelo local
  * (E17).
  *
@@ -12620,11 +12656,16 @@ MSNAI.prototype.getEffectiveContextSize = function (model) {
  * (~0,033 MB por cada billon de parametros, medido con Llama/Qwen/Gemma:
  * 3B -> 112 KB/token, 4B -> 144 KB/token, 8B -> 278 KB/token).
  *
+ * Solo se aplica cuando la RAM del SERVIDOR de Ollama se conoce con
+ * confianza (ver getServerRamBudgetBytes): si Ollama esta en otro equipo, la
+ * RAM de aqui no dice nada de la de alla y recortarle el contexto seria
+ * un error.
+ *
  * @param {string} model - Modelo local
- * @returns {number} Tokens de contexto (0 si no hay datos de RAM)
+ * @returns {number} Tokens de contexto (0 si no se conoce la RAM del servidor)
  */
 MSNAI.prototype.getLocalContextCap = function (model) {
-  const budget = this.getLocalRamBudgetBytes();
+  const budget = this.getServerRamBudgetBytes();
   if (!(budget > 0)) return 0;
 
   const modelInfo = (this.availableModels || []).find(

@@ -164,6 +164,7 @@ const methods = [
   // E17: tope de contexto por RAM y prediccion del razonamiento.
   "getLocalContextCap",
   "getLocalRamBudgetBytes",
+  "getServerRamBudgetBytes",
   "getModelMemoryBytes",
   "getEstimatedTokensPerSecond",
   "canReasoningFit",

@@ -91,6 +91,24 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🖥️ Con Ollama en OTRO servidor, la app recortaba su contexto con la RAM equivocada (E19)
+- El tope de contexto por RAM (E17) usaba el presupuesto de RAM general, que
+  cuando la deteccion no es exacta cae a la **RAM del navegador** (la del
+  equipo donde se abre la app).
+- Con Ollama en otro equipo eso es **la RAM equivocada**: la app recortaba
+  el contexto de un servidor del que no sabe nada usando la RAM del portatil
+  del cliente. En un portatil de 8 GB son 6 GB de presupuesto, y un servidor
+  con 64 GB se quedaba con un contexto artificialmente corto.
+- Ahora el recorte por RAM solo se aplica cuando se conoce la RAM **del
+  equipo que ejecuta ese servidor de Ollama**:
+  - deteccion exacta (`host-info.json` del lanzador, que siempre mide el
+    Ollama de su propia maquina; en Docker, el limite del contenedor de
+    Ollama), o
+  - el ajuste manual del usuario, que se presume que describe el servidor.
+- Con un Ollama remoto y deteccion aproximada **no se recorta nada**: es
+  preferible un contexto alto del modelo que uno recortado por un dato que
+  no aplica.
+
 #### ✂️ Un participante de la sala entregaba la respuesta CORTADA a mitad (E18)
 - Cuando un modelo agota el presupuesto de generacion, Ollama responde con
   `done_reason: "length"`: la respuesta llega **incompleta**, cortada a mitad

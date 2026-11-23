@@ -99,6 +99,7 @@ const METODOS = [
   "getEstimatedTokensPerSecond",
   "canReasoningFit",
   "getLocalContextCap",
+  "getServerRamBudgetBytes",
   "getEffectiveContextSize",
   "getSafeNumPredict",
   "getTimeoutMsForModel",
@@ -109,6 +110,8 @@ const METODOS = [
 function MSNAI() {}
 // eslint-disable-next-line no-new-func
 new Function("MSNAI", METODOS.map(extractMethod).join("\n\n"))(MSNAI);
+// Constante de prototipo (no es un metodo): la usan los calculos de RAM.
+MSNAI.prototype.LOCAL_RAM_BUDGET_RATIO = 0.75;
 
 // --- Aplicacion de prueba -------------------------------------------------
 function makeApp(over = {}) {
@@ -338,6 +341,60 @@ console.log("\n=== E17: el contexto se limita por la RAM ===\n");
     "el contexto nunca baja del minimo configurado",
     app6.getEffectiveContextSize("qwen3.5:4b") >= 8192,
     `${app6.getEffectiveContextSize("qwen3.5:4b")} tokens`,
+  );
+}
+
+console.log("\n=== E19: la RAM que se usa es la del SERVIDOR de Ollama ===\n");
+{
+  // Ollama en OTRO equipo: la unica RAM que conoce la app es la del
+  // navegador, que no describe al servidor. No se debe recortar nada.
+  const remoto = makeApp({
+    availableModels: [QWEN],
+    hostInfoLevel: "approximate",
+    browserMemoryGB: 8,
+  });
+  check(
+    "con Ollama remoto y deteccion aproximada no se conoce la RAM del servidor",
+    remoto.getServerRamBudgetBytes() === 0,
+  );
+  check(
+    "y por tanto no se recorta el contexto",
+    remoto.getLocalContextCap("qwen3.5:4b") === 0,
+  );
+  check(
+    "el contexto del servidor remoto se queda como el declara el modelo",
+    remoto.getEffectiveContextSize("qwen3.5:4b") === 32768,
+  );
+
+  // Ollama en la MISMA maquina: el lanzador publico host-info.json con la
+  // RAM real, y si se conoce la de ese servidor.
+  const local = makeApp({
+    availableModels: [QWEN],
+    hostInfoLevel: "exact",
+    hostInfo: { total_ram_bytes: 17179869184 },
+  });
+  check(
+    "con deteccion exacta se usa la RAM del servidor",
+    Math.abs(local.getServerRamBudgetBytes() - 17179869184 * 0.75) < 1024,
+    `${(local.getServerRamBudgetBytes() / 1e9).toFixed(1)} GB`,
+  );
+
+  // El usuario puede indicar a mano la RAM del servidor (util si esta
+  // remoto y la deteccion no llega).
+  const manual = makeApp({
+    availableModels: [QWEN],
+    hostInfoLevel: "unknown",
+    settings: { serverRamGB: 8 },
+  });
+  check(
+    "el ajuste manual del usuario si se usa (describe el servidor)",
+    manual.getServerRamBudgetBytes() > 0,
+    `${(manual.getServerRamBudgetBytes() / 1e9).toFixed(1)} GB`,
+  );
+
+  check(
+    "el tope de contexto NO usa la RAM del navegador",
+    !src.includes("getLocalRamBudgetBytes();\n  if (!(budget > 0)) return 0;"),
   );
 }
 
