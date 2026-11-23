@@ -244,7 +244,8 @@
     "attachments_title": "జోడించిన ఫైల్‌లు",
     "attachments_context_header": "చాట్‌కు జోడించిన ఫైల్‌లు",
     "attachments_context_footer": "జోడించిన ఫైల్‌ల ముగింపు",
-    "ai_reasoning": "మననం"
+    "ai_reasoning": "మననం",
+    "response_truncated": "⚠️ అసంపూర్ణ సమాధానం: మోడల్ జనరేషన్ పరిమితిని చేరుకుంది"
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",

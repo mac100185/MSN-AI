@@ -244,7 +244,8 @@
     "attachments_title": "添付ファイル",
     "attachments_context_header": "チャットに添付されたファイル",
     "attachments_context_footer": "添付ファイルの終わり",
-    "ai_reasoning": "推論"
+    "ai_reasoning": "推論",
+    "response_truncated": "⚠️ 応答が不完全です：モデルが生成上限に達しました"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

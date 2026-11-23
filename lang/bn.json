@@ -244,7 +244,8 @@
     "attachments_title": "সংযুক্ত ফাইল",
     "attachments_context_header": "চ্যাটে সংযুক্ত ফাইল",
     "attachments_context_footer": "সংযুক্ত ফাইলের শেষ",
-    "ai_reasoning": "যুক্তিবিদ্যা"
+    "ai_reasoning": "যুক্তিবিদ্যা",
+    "response_truncated": "⚠️ অসম্পূর্ণ উত্তর: মডেলটি জেনারেশন সীমা শেষ করে ফেলেছে"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

@@ -244,7 +244,8 @@
     "attachments_title": "Ekli dosyalar",
     "attachments_context_header": "SOHBETE EKLİ DOSYALAR",
     "attachments_context_footer": "EKLİ DOSYALARIN SONU",
-    "ai_reasoning": "Akıl yürütme"
+    "ai_reasoning": "Akıl yürütme",
+    "response_truncated": "⚠️ Eksik yanıt: model üretim sınırına ulaştı"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

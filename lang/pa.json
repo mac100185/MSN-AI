@@ -244,7 +244,8 @@
     "attachments_title": "ਨੱਥੀ ਫਾਈਲਾਂ",
     "attachments_context_header": "ਚੈਟ ਨਾਲ ਨੱਥੀ ਫਾਈਲਾਂ",
     "attachments_context_footer": "ਨੱਥੀ ਫਾਈਲਾਂ ਦਾ ਅੰਤ",
-    "ai_reasoning": "ਤਰਕ"
+    "ai_reasoning": "ਤਰਕ",
+    "response_truncated": "⚠️ ਅਧੂਰਾ ਜਵਾਬ: ਮਾਡਲ ਨੇ ਜਨਰੇਸ਼ਨ ਹੱਦ ਪੂਰੀ ਕਰ ਲਈ"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

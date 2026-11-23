@@ -327,7 +327,8 @@
     "attachments_title": "Прикрепленные файлы",
     "attachments_context_header": "ПРИКРЕПЛЕННЫЕ ФАЙЛЫ К ЧАТУ",
     "attachments_context_footer": "КОНЕЦ ПРИКРЕПЛЕННЫХ ФАЙЛОВ",
-    "ai_reasoning": "Рассуждение"
+    "ai_reasoning": "Рассуждение",
+    "response_truncated": "⚠️ Неполный ответ: модель исчерпала лимит генерации"
   },
   "messages": {
     "status_changed": "Я изменил свой статус на {status}. {message}",

@@ -244,7 +244,8 @@
     "attachments_title": "Tinkisqa willañiqikuna",
     "attachments_context_header": "RIMANAKUYMAN TINKISQA WILLAÑIQIKUNA",
     "attachments_context_footer": "TINKISQA WILLAÑIQIKUNAPA TUKUKUYNIN",
-    "ai_reasoning": "Yuyay"
+    "ai_reasoning": "Yuyay",
+    "response_truncated": "⚠️ Chasqa mana hunt'asqa: modelo llapanman riniytaq hayñ"
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

@@ -244,7 +244,8 @@
     "attachments_title": "الملفات المرفقة",
     "attachments_context_header": "الملفات المرفقة بالمحادثة",
     "attachments_context_footer": "نهاية الملفات المرفقة",
-    "ai_reasoning": "الاستدلال"
+    "ai_reasoning": "الاستدلال",
+    "response_truncated": "⚠️ رد غير مكتمل: استنفد النموذج حد التوليد"
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

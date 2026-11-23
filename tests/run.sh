@@ -53,6 +53,7 @@ if [ "$WATCH" = "1" ]; then
     node "$UNIT/test_fixes_E15.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_despliegues.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E17.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E18.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     sleep 5
   done
 fi
@@ -81,7 +82,7 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/11 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/12 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
@@ -91,36 +92,39 @@ fi
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/11 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/12 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/11 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/12 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/11 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/12 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/11 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/12 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/11 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/12 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/11 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/12 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/11 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/12 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/11 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 9/12 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+run "E18" "$UNIT/test_fixes_E18.js"
+
+echo "▸ 10/12 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-# --- 10. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 10/11 Verificando la migración del prompt de fábrica (hashes)"
+# --- 11. Migracion del prompt de fabrica -----------------------------------
+echo "▸ 11/12 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
-# --- 11. Servidor Ollama real ---------------------------------------------
-echo "▸ 11/11 Prueba contra el servidor Ollama real"
+# --- 12. Servidor Ollama real ---------------------------------------------
+echo "▸ 12/12 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"

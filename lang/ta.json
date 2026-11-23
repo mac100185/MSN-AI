@@ -244,7 +244,8 @@
     "attachments_title": "இணைக்கப்பட்ட கோப்புகள்",
     "attachments_context_header": "அரட்டையில் இணைக்கப்பட்ட கோப்புகள்",
     "attachments_context_footer": "இணைக்கப்பட்ட கோப்புகளின் முடிவு",
-    "ai_reasoning": "சிந்தனை"
+    "ai_reasoning": "சிந்தனை",
+    "response_truncated": "⚠️ முழுமையற்ற பதில்: மாதிரி உருவாக்க வரம்பைத் தாண்டிவிட்டது"
   },
   "messages": {
     "status_changed": "நான் என் நிலையை {status} க்கு மாற்றியுள்ளேன். {message}",

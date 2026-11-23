@@ -243,7 +243,8 @@
     "attachments_title": "File terlampir",
     "attachments_context_header": "FILE TERLAMPIR KE OBROLAN",
     "attachments_context_footer": "AKHIR FILE TERLAMPIR",
-    "ai_reasoning": "Penalaran"
+    "ai_reasoning": "Penalaran",
+    "response_truncated": "⚠️ Jawaban tidak lengkap: model kehabisan batas generasi"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

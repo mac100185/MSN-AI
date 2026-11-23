@@ -244,7 +244,8 @@
     "attachments_title": "संलग्न फायली",
     "attachments_context_header": "चॅटला संलग्न फायली",
     "attachments_context_footer": "संलग्न फायलींचा शेवट",
-    "ai_reasoning": "तर्कशक्ती"
+    "ai_reasoning": "तर्कशक्ती",
+    "response_truncated": "⚠️ अपूर्ण उत्तर: मॉडेलने जनरेशन मर्यादा संपवली"
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

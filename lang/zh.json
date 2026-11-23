@@ -327,7 +327,8 @@
     "attachments_title": "附件",
     "attachments_context_header": "聊天附件",
     "attachments_context_footer": "附件结束",
-    "ai_reasoning": "推理"
+    "ai_reasoning": "推理",
+    "response_truncated": "⚠️ 回答不完整：模型已用尽生成上限"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

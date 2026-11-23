@@ -327,7 +327,8 @@
     "attachments_title": "Fichiers joints",
     "attachments_context_header": "FICHIERS JOINTS AU CHAT",
     "attachments_context_footer": "FIN DES FICHIERS JOINTS",
-    "ai_reasoning": "Raisonnement"
+    "ai_reasoning": "Raisonnement",
+    "response_truncated": "⚠️ Réponse incomplète : le modèle a atteint la limite de génération"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

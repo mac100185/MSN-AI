@@ -244,7 +244,8 @@
     "attachments_title": "첨부 파일",
     "attachments_context_header": "채팅에 첨부된 파일",
     "attachments_context_footer": "첨부 파일 끝",
-    "ai_reasoning": "추론"
+    "ai_reasoning": "추론",
+    "response_truncated": "⚠️ 불완전한 응답: 모델이 생성 한도를 초과했습니다"
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

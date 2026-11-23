@@ -91,6 +91,27 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### ✂️ Un participante de la sala entregaba la respuesta CORTADA a mitad (E18)
+- Cuando un modelo agota el presupuesto de generacion, Ollama responde con
+  `done_reason: "length"`: la respuesta llega **incompleta**, cortada a mitad
+  de frase. La app solo detectaba la respuesta **vacia**, asi que un turno
+  cortado se mostraba como si estuviera completo y el usuario no tenia por
+  que sospechar nada.
+- Medido: `minimax-m3.1-flash:cloud` devolvio `done_reason: "length"` con
+  `eval_count = 8000` (exactamente el `num_predict` pedido) y **28.286
+  caracteres de razonamiento**: se gasto el presupuesto pensando y le falto
+  sitio para terminar. La respuesta se cortaba a mitad de una lista
+  ("8. **Lenguaje, tono y**") y el usuario se quedaba sin respuesta.
+- Ahora:
+  - La sala de expertos **detecta la respuesta cortada** y reintenta: primero
+    con mas presupuesto (si cabe en el tiempo de espera) y, si sigue corta,
+    **sin razonamiento** (todo el presupuesto para la respuesta).
+  - El chat individual con streaming tambien la detecta y reintenta igual.
+  - Si aun asi queda incompleta, el mensaje **lo dice**: se marca con
+    "⚠️ Respuesta incompleta: el modelo agoto el limite de generacion" (en
+    los 22 idiomas), para que el usuario sepa que lo que lee esta a medias y
+    por que.
+
 #### 🐌 El modelo local tardaba 12 minutos en responder, turno tras turno (E17)
 - La app **medía** la velocidad de generacion (tok/s) y la mostraba en las
   estadisticas, pero **no la guardaba**: sin ella no podia saber si el

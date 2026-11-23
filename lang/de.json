@@ -327,7 +327,8 @@
     "attachments_title": "Angehängte Dateien",
     "attachments_context_header": "ANGEHÄNGTE DATEIEN ZUM CHAT",
     "attachments_context_footer": "ENDE DER ANGEHÄNGTEN DATEIEN",
-    "ai_reasoning": "Schlussfolgern"
+    "ai_reasoning": "Schlussfolgern",
+    "response_truncated": "⚠️ Unvollständige Antwort: Das Modell hat das Generierungslimit erreicht"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

@@ -327,7 +327,8 @@
     "attachments_title": "Archivos adjuntos",
     "attachments_context_header": "ARCHIVOS ADJUNTOS AL CHAT",
     "attachments_context_footer": "FIN DE ARCHIVOS ADJUNTOS",
-    "ai_reasoning": "Razonamiento"
+    "ai_reasoning": "Razonamiento",
+    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación"
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

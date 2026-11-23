@@ -3824,14 +3824,18 @@ class MSNAI {
         // respuesta. El razonamiento ya publicado se conserva.
         const sePuedeReintentar =
           error &&
-          error.isEmptyResponse &&
+          (error.isEmptyResponse || error.isTruncatedResponse) &&
           this.isThinkingModel(chat.model) &&
           this.getThinkOption(chat.model) !== false;
 
         if (!sePuedeReintentar) throw error;
 
         console.warn(
-          `⚠️ [SendMessage] ${chat.model} respondió vacío (solo razonamiento). Reintentando sin razonamiento (think=false)`,
+          `⚠️ [SendMessage] ${chat.model} ${
+            error.isTruncatedResponse
+              ? "entregó la respuesta cortada"
+              : "respondió vacío (solo razonamiento)"
+          }. Reintentando sin razonamiento (think=false)`,
         );
         this.noteReasoningDuration(
           chat.model,
@@ -3895,6 +3899,12 @@ class MSNAI {
           }
         } else {
           errorMsg = error.message;
+        }
+
+        // E18: si lo que falla es que la respuesta llego cortada, el aviso
+        // es el de "respuesta incompleta", no un error generico.
+        if (error.isTruncatedResponse) {
+          errorMsg = this.t("chat.response_truncated");
         }
 
         // E15: la respuesta PARCIAL ya se mostro al usuario mientras se
@@ -4277,6 +4287,9 @@ class MSNAI {
     // entero falla con "No se pudo obtener respuesta".
     let accumulatedThinking = ""; // Acumular thinking del modelo para display
     let contentChars = 0; // Caracteres de RESPUESTA (sin contar el razonamiento)
+    // E18: la respuesta llego cortada (el modelo agoto el presupuesto de
+    // generacion). Vive fuera del bucle para poder revisarla al terminar.
+    let respuestaTruncada = false;
 
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
@@ -4603,6 +4616,12 @@ class MSNAI {
               }
               if (json.done) {
                 // Verificar done_reason para detectar truncamiento
+                //
+                // E18: "length" significa que el modelo se agoto el
+                // presupuesto de generacion y la respuesta esta INCOMPLETA
+                // (cortada a mitad de frase). Antes solo se anotaba en la
+                // consola y el usuario veia un texto que empezaba bien y se
+                // cortaba, sin ninguna explicacion.
                 if (json.done_reason) {
                   console.log(`🔵 [Stream] done_reason: ${json.done_reason}`);
                   // done_reason puede ser: "stop", "max_tokens", "length", "eos"
@@ -4614,6 +4633,7 @@ class MSNAI {
                       `⚠️ [Stream] Generación terminée por: ${json.done_reason}`,
                     );
                   }
+                  respuestaTruncada = json.done_reason === "length";
                 }
 
                 // E17: guardar la velocidad medida aunque las estadisticas no
@@ -4746,6 +4766,23 @@ class MSNAI {
         throw emptyError;
       }
 
+      // E18: la respuesta llego CORTA: el modelo se agoto el presupuesto de
+      // generacion (done_reason "length") y la entrega a medias. Se lanza un
+      // error REIDENTIFICABLE, igual que el de respuesta vacia, para que el
+      // llamante pueda reintentar sin razonamiento: sin el, todo el
+      // presupuesto es para la respuesta y el modelo termina de escribirla.
+      if (respuestaTruncada && contentChars > 0) {
+        console.warn(
+          `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación).`,
+        );
+        const truncatedError = new Error(
+          `El modelo ${chat.model} agotó su presupuesto de generación y la respuesta quedó incompleta.`,
+        );
+        truncatedError.isTruncatedResponse = true;
+        truncatedError.model = chat.model;
+        throw truncatedError;
+      }
+
       return fullResponse;
     } catch (error) {
       if (error.name === "AbortError") {
@@ -4766,7 +4803,7 @@ class MSNAI {
 
       // E8: la respuesta vacia (solo razonamiento) es REIDENTIFICABLE: el
       // llamante la reintenta sin razonamiento. Se propaga tal cual.
-      if (error && error.isEmptyResponse) {
+      if (error && (error.isEmptyResponse || error.isTruncatedResponse)) {
         throw error;
       }
 
@@ -12392,10 +12429,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // explicar nada. Cuando se detecta ese caso se reintenta una vez con un
   // presupuesto mayor.
   //
-  // Si aun así sigue vacío, se reintenta SIN razonamiento: es la unica
-  // palanca que ofrece Ollama 0.35 (no admite un presupuesto aparte para el
-  // razonamiento) y garantiza que el usuario recibe la respuesta.
-  if (!String(rawContent).trim() && String(thinking).trim()) {
+  // E18: la respuesta tambien puede llegar CORTA (no vacia) si el modelo
+  // se gastó el presupuesto a mitad de frase. Antes solo se detectaba la
+  // respuesta vacia, asi que un turno cortado se mostraba como si estuviera
+  // completo: el usuario leia un documento que empezaba bien y se cortaba a
+  // mitad de una lista, sin ninguna explicacion.
+  //
+  // Medido: minimax-m3.1-flash:cloud devolvio done_reason "length" con
+  // eval_count = 8000 (exactamente el num_predict) y 28.286 caracteres de
+  // razonamiento: se gastó el presupuesto pensando y le faltó sitio para
+  // terminar la respuesta.
+  const respuestaVacia = !String(rawContent).trim();
+  const respuestaTruncada = data.done_reason === "length";
+
+  if (respuestaVacia || respuestaTruncada) {
     const maxPredict = Math.max(512, effectiveCtx - promptTokens);
     const biggerPredict = Math.min(
       Math.max(safeNumPredict * 3, 2048),
@@ -12412,7 +12459,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
     if (biggerPredict > safeNumPredict && biggerIsFeasible) {
       console.warn(
-        `⚠️ [ExpertRoom] ${model} devolvió respuesta vacía (solo razonamiento). Reintentando con num_predict ${safeNumPredict} -> ${biggerPredict}`,
+        `⚠️ [ExpertRoom] ${model} devolvió una respuesta ${
+          respuestaVacia ? "vacía" : "cortada"
+        }. Reintentando con num_predict ${safeNumPredict} -> ${biggerPredict}`,
       );
       try {
         data = await requestOnce(biggerPredict);
@@ -12426,12 +12475,23 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
 
     // Segundo nivel de proteccion: sin razonamiento, directo a la respuesta.
-    if (!String(rawContent).trim() && thinkOption !== false) {
+    // E18: tambien entra aqui la respuesta CORTA. Es la palanca que mejor
+    // funciona: sin razonamiento todo el presupuesto es para la respuesta,
+    // asi que el modelo termina de escribirla en vez de cortarse a mitad.
+    const sigueVacia = !String(rawContent).trim();
+    const sigueCortada = data.done_reason === "length";
+
+    if ((sigueVacia || sigueCortada) && thinkOption !== false) {
       console.warn(
-        `⚠️ [ExpertRoom] ${model} sigue sin responder. Reintentando sin razonamiento (think=false)`,
+        `⚠️ [ExpertRoom] ${model} ${
+          sigueVacia ? "sigue sin responder" : "sigue con la respuesta cortada"
+        }. Reintentando sin razonamiento (think=false)`,
       );
       try {
-        data = await requestOnce(safeNumPredict, false);
+        // E18: sin razonamiento, todo el presupuesto es para la respuesta,
+        // asi que se puede usar el mayor (si cabe en el tiempo de espera).
+        const sinRazonamiento = biggerIsFeasible ? biggerPredict : safeNumPredict;
+        data = await requestOnce(sinRazonamiento, false);
         thinking = data.message?.thinking || "";
         rawContent = data.message?.content || data.response || "";
       } catch (retryError) {
@@ -12476,6 +12536,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     error.isEmptyResponse = true;
     error.thinking = thinking;
     throw error;
+  }
+
+  // E18: la respuesta sigue cortada aunque se haya reintentado. Se avisa en
+  // el propio mensaje: el usuario tiene que saber que lo que lee esta
+  // incompleto y por que, y no pensar que el modelo termino asi.
+  if (data.done_reason === "length") {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model}: la respuesta sigue cortada por el limite de generacion (num_predict). Se marca como incompleta.`,
+    );
+    return {
+      content: `${finalContent}\n\n[${this.t("chat.response_truncated")}]`,
+      thinking,
+      truncated: true,
+    };
   }
 
   return { content: finalContent, thinking };

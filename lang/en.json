@@ -327,7 +327,8 @@
     "attachments_title": "Attached files",
     "attachments_context_header": "ATTACHED FILES TO CHAT",
     "attachments_context_footer": "END OF ATTACHED FILES",
-    "ai_reasoning": "Reasoning"
+    "ai_reasoning": "Reasoning",
+    "response_truncated": "⚠️ Incomplete response: the model ran out of the generation limit"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

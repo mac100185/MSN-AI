@@ -244,7 +244,8 @@
     "attachments_title": "Wakichata qillqatanaka",
     "attachments_context_header": "ARUSKIPAWIRU WAKICHATA QILLQATANAKA",
     "attachments_context_footer": "WAKICHATA QILLQATANAKAN TUKUYAWI",
-    "ai_reasoning": "Yachay"
+    "ai_reasoning": "Yachay",
+    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

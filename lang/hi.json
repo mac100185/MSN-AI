@@ -244,7 +244,8 @@
     "attachments_title": "संलग्न फ़ाइलें",
     "attachments_context_header": "चैट में संलग्न फ़ाइलें",
     "attachments_context_footer": "संलग्न फ़ाइलों का अंत",
-    "ai_reasoning": "तर्क"
+    "ai_reasoning": "तर्क",
+    "response_truncated": "⚠️ अपूर्ण उत्तर: मॉडल ने जनरेशन सीमा पूरी कर ली"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",
