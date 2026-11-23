@@ -83,7 +83,7 @@ if ($NeedsSignin) {
     Write-Host "[WARN]  No has hecho signin con Ollama o la sesión expiró" -ForegroundColor Yellow
     Write-Host ""
     Write-Host "[MENU] PROCESO DE SIGNIN:" -ForegroundColor Cyan
-    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
     Write-Host ""
     Write-Host "1.  Este script generará un enlace de autenticación" -ForegroundColor White
     Write-Host ""
@@ -98,7 +98,7 @@ if ($NeedsSignin) {
     Write-Host "[WARN]  IMPORTANTE: El signin puede expirar con el tiempo" -ForegroundColor Yellow
     Write-Host "   Si los modelos dejan de funcionar, repite este proceso" -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
     Write-Host ""
 
     $doSignin = Read-Host "¿Deseas hacer signin ahora? (s/N)"
@@ -116,12 +116,12 @@ if ($NeedsSignin) {
 
     Write-Host ""
     Write-Host "[KEY] Iniciando proceso de signin..." -ForegroundColor Cyan
-    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
     Write-Host ""
     Write-Host "[WARN]  IMPORTANTE: Abre el enlace que aparecerá a continuación" -ForegroundColor Yellow
     Write-Host "   en tu navegador para completar el signin" -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
     Write-Host ""
     Start-Sleep -Seconds 3
 
@@ -180,9 +180,9 @@ foreach ($model in $CloudModels) {
 Write-Host ""
 
 # Ask which models to install
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host "[DOWNLOAD] INSTALACIÓN DE MODELOS" -ForegroundColor Cyan
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "¿Qué deseas instalar?" -ForegroundColor White
 Write-Host ""
@@ -205,9 +205,9 @@ switch ($installOption) {
                 Write-Host "[SKIP]  Saltando $model (ya instalado)" -ForegroundColor Yellow
                 Write-Host ""
             } else {
-                Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+                Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
                 Write-Host "[DOWNLOAD] Instalando: $model" -ForegroundColor Cyan
-                Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+                Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
                 Write-Host ""
 
                 docker exec msn-ai-ollama ollama pull $model
@@ -256,9 +256,9 @@ switch ($installOption) {
                     Write-Host ""
                 } else {
                     Write-Host ""
-                    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+                    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
                     Write-Host "[DOWNLOAD] Instalando: $model" -ForegroundColor Cyan
-                    Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+                    Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
                     Write-Host ""
 
                     docker exec msn-ai-ollama ollama pull $model
@@ -301,18 +301,18 @@ switch ($installOption) {
 
 # Show final status
 Write-Host ""
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host "[STATUS] ESTADO FINAL" -ForegroundColor Cyan
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "Modelos instalados:" -ForegroundColor White
 docker exec msn-ai-ollama ollama list
 Write-Host ""
 
 # Verify cloud models can actually be accessed
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host "[INFO] VERIFICACIÓN DE ACCESO A MODELOS CLOUD" -ForegroundColor Cyan
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host ""
 
 $CloudAccessOK = $true
@@ -332,7 +332,7 @@ foreach ($model in $CloudModels) {
 }
 
 Write-Host ""
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 
 if ($CloudAccessOK) {
     Write-Host "[OK] Proceso completado - Todos los modelos funcionando" -ForegroundColor Green
@@ -343,7 +343,7 @@ if ($CloudAccessOK) {
     Write-Host "   docker exec -it msn-ai-ollama ollama signin" -ForegroundColor Cyan
 }
 
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "[INFO] Los modelos cloud ahora están disponibles en MSN-AI" -ForegroundColor Yellow
 Write-Host ""

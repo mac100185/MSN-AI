@@ -8,8 +8,8 @@ Anade las claves del control del razonamiento del modelo a los 22 idiomas:
   settings.model_thinking_off
   settings.model_thinking_description
 """
-import json
 import collections
+import json
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

@@ -76,19 +76,19 @@ function Run-Diagnostic {
         [string]$OutputFile
     )
 
-    Write-Host "▶ $Description" -ForegroundColor Cyan
+    Write-Host "> $Description" -ForegroundColor Cyan
     $outPath = Join-Path $DiagDir $OutputFile
 
     try {
         $output = & $Command 2>&1
         $output | Out-File -FilePath $outPath -Encoding UTF8
         Write-Host "  [OK] Completado: $OutputFile" -ForegroundColor Green
-        Add-Content -Path $DiagLogFile -Value "▶ $Description - Completado"
+        Add-Content -Path $DiagLogFile -Value "> $Description - Completado"
     }
     catch {
         "Error: $_" | Out-File -FilePath $outPath -Encoding UTF8
         Write-Host "  [WARN]  Error ejecutando comando (guardado en $OutputFile)" -ForegroundColor Yellow
-        Add-Content -Path $DiagLogFile -Value "▶ $Description - Error: $_"
+        Add-Content -Path $DiagLogFile -Value "> $Description - Error: $_"
     }
 
     Write-Host ""

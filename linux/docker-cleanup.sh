@@ -53,7 +53,6 @@ fi
 REMOVE_IMAGES=false
 REMOVE_VOLUMES=false
 REMOVE_NETWORKS=false
-FORCE_ALL=false
 INTERACTIVE=true
 NUCLEAR_CLEANUP=false
 
@@ -85,7 +84,9 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --force|-f)
-            FORCE_ALL=true
+            # INTERACTIVE=false es lo que hace que no pida confirmacion.
+            # Antes existia tambien FORCE_ALL, que no se usaba en ninguna
+            # parte (variable muerta).
             INTERACTIVE=false
             shift
             ;;

@@ -10,8 +10,8 @@ Anade las claves nuevas de la deteccion de host / planificacion de RAM a los
   expert_room.server_cap_warning
   expert_room.ram_overflow_warning
 """
-import json
 import collections
+import json
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

@@ -479,7 +479,8 @@ main() {
     echo "⏰ Timeout configurado: ${SETUP_TIMEOUT}s"
 
     # Set timeout for entire process
-    local start_time=$(date +%s)
+    local start_time
+    start_time=$(date +%s)
 
     # Wait for Ollama service with retries
     echo "📡 Estableciendo conexión con Ollama..."
@@ -509,8 +510,10 @@ main() {
     fi
 
     # Check timeout
-    local current_time=$(date +%s)
-    local elapsed=$((current_time - start_time))
+    local current_time
+    current_time=$(date +%s)
+    local elapsed
+    elapsed=$((current_time - start_time))
     if [ $elapsed -ge $SETUP_TIMEOUT ]; then
         echo "⏰ Timeout alcanzado durante la conexión inicial"
         echo "⚠️  Setup de IA cancelado por timeout - MSN-AI continuará sin modelos preinstalados"

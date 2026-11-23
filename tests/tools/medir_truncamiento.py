@@ -6,11 +6,13 @@ El log del navegador (que el usuario copio) y la longitud registrada por la
 app deben coincidir. Si no, la app esta recortando por el camino.
 """
 import re
-import sys
 
 LOG = "tmp_msn/logs.txt"
 
-texto = open(LOG, encoding="utf-8").read()
+# Con gestor de contexto: el fichero se cierra siempre, aunque el script
+# falle despues (ruff SIM115).
+with open(LOG, encoding="utf-8") as fh:
+    texto = fh.read()
 
 # 1) Longitudes que registro la app.
 registro = re.findall(

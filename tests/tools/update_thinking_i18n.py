@@ -7,8 +7,8 @@ los 22 idiomas:
   settings.api_timeout
   settings.api_timeout_description
 """
-import json
 import collections
+import json
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

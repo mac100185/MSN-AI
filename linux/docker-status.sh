@@ -96,7 +96,8 @@ done
 
 # Function to show status
 show_status() {
-    local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+    local timestamp
+    timestamp=$(date '+%Y-%m-%d %H:%M:%S')
 
     if [ "$WATCH_MODE" = true ]; then
         clear
@@ -117,9 +118,12 @@ show_status() {
     fi
 
     # Count containers by status
-    local running_count=$(docker ps --filter "label=com.msnai.service" --format "{{.Status}}" 2>/dev/null | grep -c "Up" || echo "0")
-    local stopped_count=$(docker ps -a --filter "label=com.msnai.service" --format "{{.Status}}" 2>/dev/null | grep -c -v "Up" || echo "0")
-    local total_count=$((running_count + stopped_count))
+    local running_count
+    running_count=$(docker ps --filter "label=com.msnai.service" --format "{{.Status}}" 2>/dev/null | grep -c "Up" || echo "0")
+    local stopped_count
+    stopped_count=$(docker ps -a --filter "label=com.msnai.service" --format "{{.Status}}" 2>/dev/null | grep -c -v "Up" || echo "0")
+    local total_count
+    total_count=$((running_count + stopped_count))
 
     echo "📈 Resumen:"
     echo "   🟢 Ejecutándose: $running_count"
@@ -148,7 +152,8 @@ show_status() {
         echo ""
 
         # Container details
-        local containers=$(docker ps -a --filter "label=com.msnai.service" --format "{{.Names}}" 2>/dev/null)
+        local containers
+        containers=$(docker ps -a --filter "label=com.msnai.service" --format "{{.Names}}" 2>/dev/null)
 
         if [ -n "$containers" ]; then
             while read -r container; do
@@ -156,8 +161,10 @@ show_status() {
                     echo "📦 Contenedor: $container"
 
                     # Status
-                    local status=$(docker inspect "$container" --format "{{.State.Status}}" 2>/dev/null)
-                    local health=$(docker inspect "$container" --format "{{.State.Health.Status}}" 2>/dev/null)
+                    local status
+                    status=$(docker inspect "$container" --format "{{.State.Status}}" 2>/dev/null)
+                    local health
+                    health=$(docker inspect "$container" --format "{{.State.Health.Status}}" 2>/dev/null)
 
                     case $status in
                         running)
@@ -193,17 +200,21 @@ show_status() {
                     fi
 
                     # Ports
-                    local ports=$(docker port "$container" 2>/dev/null | tr '\n' ' ')
+                    local ports
+                    ports=$(docker port "$container" 2>/dev/null | tr '\n' ' ')
                     if [ -n "$ports" ]; then
                         echo "   🌐 Puertos: $ports"
                     fi
 
                     # Resource usage (if running)
                     if [ "$status" = "running" ]; then
-                        local stats=$(docker stats "$container" --no-stream --format "table {{.CPUPerc}}\t{{.MemUsage}}" 2>/dev/null | tail -n +2)
+                        local stats
+                        stats=$(docker stats "$container" --no-stream --format "table {{.CPUPerc}}\t{{.MemUsage}}" 2>/dev/null | tail -n +2)
                         if [ -n "$stats" ]; then
-                            local cpu=$(echo "$stats" | awk '{print $1}')
-                            local memory=$(echo "$stats" | awk '{print $2}')
+                            local cpu
+                            cpu=$(echo "$stats" | awk '{print $1}')
+                            local memory
+                            memory=$(echo "$stats" | awk '{print $2}')
                             echo "   🖥️  CPU: $cpu"
                             echo "   💾 Memoria: $memory"
                         fi
@@ -216,11 +227,13 @@ show_status() {
 
         # Volume information
         echo "💾 Volúmenes MSN-AI:"
-        local volumes=$(docker volume ls --filter "label=com.msnai.volume" --format "{{.Name}}" 2>/dev/null)
+        local volumes
+        volumes=$(docker volume ls --filter "label=com.msnai.volume" --format "{{.Name}}" 2>/dev/null)
         if [ -n "$volumes" ]; then
             while read -r volume; do
                 if [ -n "$volume" ]; then
-                    local size=$(docker system df -v | grep "$volume" | awk '{print $3}' || echo "N/A")
+                    local size
+                    size=$(docker system df -v | grep "$volume" | awk '{print $3}' || echo "N/A")
                     echo "   📁 $volume ($size)"
                 fi
             done <<< "$volumes"
@@ -231,7 +244,8 @@ show_status() {
         # Network information
         echo ""
         echo "🌐 Redes MSN-AI:"
-        local networks=$(docker network ls --filter "label=com.msnai.network" --format "{{.Name}}" 2>/dev/null)
+        local networks
+        networks=$(docker network ls --filter "label=com.msnai.network" --format "{{.Name}}" 2>/dev/null)
         if [ -n "$networks" ]; then
             while read -r network; do
                 if [ -n "$network" ]; then

@@ -1,0 +1,52 @@
+# Configuración de herramientas de calidad del código.
+#
+# El proyecto es principalmente JavaScript (la app web) y PowerShell/Shell
+# (los lanzadores). El único código Python está en tests/tools/, que son
+# scripts de mantenimiento y medición.
+#
+# Ruff se usa para el formateo y el análisis estático del Python. Antes no
+# había ninguna configuración, así que cada editor aplicaba un conjunto de
+# reglas distinto (y aparecían avisos como "Import block is un-sorted").
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+# Reglas activas. Se incluye "I" (isort) porque el orden de los imports es
+# la causa más habitual de avisos en estos scripts.
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle (errores)
+    "W",    # pycodestyle (avisos)
+    "F",    # pyflakes
+    "I",    # isort: orden de los imports
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "UP",   # pyupgrade
+    "EXE",  # ejecutable y shebang
+    "C4",   # comprehensions
+    "PIE",  # misc
+]
+
+ignore = [
+    # Los scripts de medición llaman a Ollama y a la red: cualquier fallo
+    # de una medición concreta no debe abortar el resto. Se capturan a
+    # propósito y se informa en la salida.
+    "BLE001",
+    "S110",
+    # Los scripts imprimen texto con acentos y símbolos: la salida va a una
+    # terminal, no a un fichero de código.
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts de medición: el manejo de excepciones es deliberado.
+"tests/tools/medir_*.py" = ["BLE001", "S110"]
+
+[tool.ruff.lint.isort]
+known-first-party = []
+combine-as-imports = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

@@ -104,6 +104,7 @@ if [ -f "${OLLAMA_ENV_FILE}" ]; then
     echo "🔍 Verificando configuración..."
 
     # Source the config file
+    # shellcheck source=/dev/null
     source "${OLLAMA_ENV_FILE}"
 
     if [ -n "$OLLAMA_API_KEY" ]; then

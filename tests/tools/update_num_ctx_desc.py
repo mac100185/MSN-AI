@@ -1,8 +1,9 @@
+#!/usr/bin/env python3
 """Actualiza la descripcion de num_ctx en los 22 idiomas para explicar
 el modo automatico (0 = contexto real del modelo)."""
+import collections
 import json
 import os
-import collections
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LANG = os.path.join(REPO, "lang")

@@ -7,10 +7,10 @@ Ademas calcula el hash FNV-1a de 64 bits (dos mitades de 32 bits) de los
 prompts por defecto ACTUALES, para que la app pueda migrar al nuevo prompt
 solo cuando el usuario tenia el de fabrica y no uno personalizado.
 """
-import json
-import glob
-import os
 import collections
+import glob
+import json
+import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 

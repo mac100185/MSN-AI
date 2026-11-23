@@ -4,7 +4,6 @@ que usa la sala de expertos (system prompt largo + historial + num_predict
 alto), para decidir la politica de razonamiento y de tiempo de espera.
 """
 import json
-import sys
 import time
 import urllib.request
 

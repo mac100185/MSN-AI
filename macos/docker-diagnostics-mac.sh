@@ -202,10 +202,15 @@ echo "  Intentando extraer logs del daemon..." | tee -a "$DIAG_DIR/diagnostics.l
 
 # Try different locations for Docker daemon logs
 if [ -f "/var/log/docker.log" ]; then
-    sudo tail -n 500 /var/log/docker.log > "$DIAG_DIR/docker_daemon.log" 2>&1 || echo "Sin permisos para leer" > "$DIAG_DIR/docker_daemon.log"
+    # "sudo cmd > fichero" NO funciona como se espera: la redireccion la
+    # hace la shell del usuario, no el proceso con sudo. La forma correcta
+    # es "... | sudo tee".
+    sudo tail -n 500 /var/log/docker.log 2>&1 | sudo tee "$DIAG_DIR/docker_daemon.log" > /dev/null \
+        || echo "Sin permisos para leer" > "$DIAG_DIR/docker_daemon.log"
     echo "  ✅ Logs del daemon extraídos de /var/log/docker.log" | tee -a "$DIAG_DIR/diagnostics.log"
 elif command -v journalctl &> /dev/null; then
-    sudo journalctl -u docker --no-pager -n 500 > "$DIAG_DIR/docker_daemon_journal.log" 2>&1 || echo "Sin permisos para leer journal" > "$DIAG_DIR/docker_daemon_journal.log"
+    sudo journalctl -u docker --no-pager -n 500 2>&1 | sudo tee "$DIAG_DIR/docker_daemon_journal.log" > /dev/null \
+        || echo "Sin permisos para leer journal" > "$DIAG_DIR/docker_daemon_journal.log"
     echo "  ✅ Logs del daemon extraídos de journalctl" | tee -a "$DIAG_DIR/diagnostics.log"
 else
     echo "  ⚠️  No se pudieron extraer logs del daemon" | tee -a "$DIAG_DIR/diagnostics.log"

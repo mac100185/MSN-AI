@@ -52,9 +52,11 @@ fi
 echo ""
 echo "🔍 Verificando estado de contenedores..."
 
-# Check container status
-CONTAINERS_STATUS=$($COMPOSE_CMD -f docker/docker-compose.yml ps --format "json" 2>/dev/null)
-if [ $? -ne 0 ]; then
+# Check container status.
+# Antes se capturaba la salida en una variable que no se usaba (y ademas se
+# volvia a consultar a compose otra vez en cada rama). Ahora solo se comprueba
+# si el comando funciona: cada rama consulta con el formato que necesita.
+if ! $COMPOSE_CMD -f docker/docker-compose.yml ps --format "json" >/dev/null 2>&1; then
     # Fallback for older compose versions
     echo "📊 Estado de contenedores:"
     $COMPOSE_CMD -f docker/docker-compose.yml ps
