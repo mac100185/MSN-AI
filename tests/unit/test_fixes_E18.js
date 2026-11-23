@@ -122,7 +122,9 @@ console.log("\n=== E18: el reintento respeta el tiempo de espera ===\n");
   );
   check(
     "el presupuesto nunca se recorta por debajo de lo pedido sin motivo",
-    src.includes("num_predict: safeNumPredict,"),
+    src.includes("num_predict: firstAttemptNumPredict,") &&
+      src.includes("const safeNumPredict = this.getSafeNumPredict("),
+    "E20: el primer intento se ajusta; los reintentos usan el techo",
   );
 }
 

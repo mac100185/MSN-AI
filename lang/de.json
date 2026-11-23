@@ -130,13 +130,15 @@
     "api_timeout_description": "Maximale Wartezeit auf eine Antwort. Denkende Modelle (qwen3, glm, kimi...) brauchen viel länger und erhalten automatisch das 4-Fache. Erhöhe den Wert, wenn ein langsames Modell abgeschnitten wird.",
     "model_thinking": "Denken des Modells",
     "model_thinking_auto": "Automatisch (empfohlen)",
-    "model_thinking_on": "Immer (Denken wird angezeigt, langsamer)",
+    "model_thinking_on": "Immer (Denkprozess wird sichtbar, langsamer)",
     "model_thinking_off": "Nie (schnellere Antworten)",
-    "model_thinking_description": "Das Denken wird eingeklappt angezeigt. Bei lokalen Modellen, die denken (qwen3.5:4b), verbraucht das Denken das gesamte Budget und laesst die Antwort leer: dort wird es automatisch abgeschaltet. \"Immer\" erzwingen, um es zu lesen, oder \"Nie\" fuer sofortige Antworten.",
+    "model_thinking_description": "Der Denkprozess wird eingeklappt angezeigt. Im Modus «Automatisch» wird er nur angefordert, wenn er in die Wartezeit passt; passt er nicht, wird er abgeschaltet und du informiert. Das Token-Budget wird an das tatsächliche Bedürfnis des Modells angepasst.",
     "send_reasoning": "Denkprozess an das Modell senden",
     "send_reasoning_off": "Nein (empfohlen)",
     "send_reasoning_on": "Ja",
-    "send_reasoning_description": "Der Denkprozess wird dem Nutzer immer angezeigt, aber in den folgenden Turns nicht an das Modell zurückgesendet. Ollama akzeptiert Denken nicht als Eingabe: Es kommt als normaler Text an und das Modell kann seinen Denkprozess nicht fortsetzen, sodass nur Kontext verbraucht wird. Aktiviere dies, wenn das Modell auch seine eigenen Denkprozesse sehen soll."
+    "send_reasoning_description": "Der Denkprozess wird dem Nutzer immer angezeigt, aber in den folgenden Turns nicht an das Modell zurückgesendet. Ollama akzeptiert Denken nicht als Eingabe: Es kommt als normaler Text an und das Modell kann seinen Denkprozess nicht fortsetzen, sodass nur Kontext verbraucht wird. Aktiviere dies, wenn das Modell auch seine eigenen Denkprozesse sehen soll.",
+    "model_thinking_disabled_slow": "{model}: Der Denkprozess wurde abgeschaltet, weil er zu lange dauert. Nutze «Immer», wenn du ihn lesen willst.",
+    "model_thinking_disabled_no_fit": "{model}: Der Denkprozess wurde abgeschaltet, weil er nicht in die Wartezeit passt. Nutze «Immer», wenn du ihn trotzdem willst."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Titel bearbeiten",
     "export_chat": "Chat exportieren",
-    "delete_chat": "Chat löschen"
+    "delete_chat": "Chat löschen",
+    "compact_chat": "Unterhaltung zusammenfassen"
   },
   "edit_title": {
     "title": "Chat-Titel bearbeiten",
@@ -328,7 +331,13 @@
     "attachments_context_header": "ANGEHÄNGTE DATEIEN ZUM CHAT",
     "attachments_context_footer": "ENDE DER ANGEHÄNGTEN DATEIEN",
     "ai_reasoning": "Schlussfolgern",
-    "response_truncated": "⚠️ Unvollständige Antwort: Das Modell hat das Generierungslimit erreicht"
+    "response_truncated": "⚠️ Unvollständige Antwort: Das Modell hat das Generierungslimit erreicht",
+    "compaction_summary": "[Zusammenfassung des früheren Gesprächs]\n{summary}",
+    "compaction_done": "Unterhaltung zusammengefasst: {count} ältere Nachrichten durch eine Zusammenfassung ersetzt.",
+    "compaction_running": "Unterhaltung wird zusammengefasst...",
+    "compaction_failed": "Die Unterhaltung konnte nicht zusammengefasst werden ({reason}). Es wurde nichts geändert.",
+    "compaction_unsupported": "Dieser Ollama-Server kann Unterhaltungen nicht zusammenfassen ({reason}).",
+    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf Deutsch zusammen. Behalte die getroffenen Entscheidungen, die konkreten Daten und die offenen Fragen. Erfinde nichts."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

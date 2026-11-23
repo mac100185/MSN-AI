@@ -129,13 +129,15 @@
     "api_timeout_description": "Waktu tunggu maksimum untuk respons. Model yang berpikir (qwen3, glm, kimi...) jauh lebih lama dan otomatis mendapat kelonggaran 4 kali lipat. Naikkan nilainya jika model lambat terpotong.",
     "model_thinking": "Pemikiran model",
     "model_thinking_auto": "Otomatis (disarankan)",
-    "model_thinking_on": "Selalu (pemikiran ditampilkan, lebih lambat)",
+    "model_thinking_on": "Selalu (penalaran terlihat, lebih lambat)",
     "model_thinking_off": "Tidak pernah (jawaban lebih cepat)",
-    "model_thinking_description": "Pemikiran ditampilkan terlipat. Pada model lokal yang berpikir (qwen3.5:4b), pemikiran menghabiskan seluruh anggaran dan menyisakan jawaban kosong: di sana dimatikan otomatis. Pilih \"Selalu\" untuk membacanya, atau \"Tidak pernah\" untuk jawaban instan.",
+    "model_thinking_description": " Penalaran ditampilkan terlipat. Pada mode «Otomatis», penalaran hanya diminta jika muat dalam waktu tunggu; jika tidak, dinonaktifkan dan Anda diberi tahu. Anggaran token disesuaikan dengan kebutuhan nyata setiap model.",
     "send_reasoning": "Kirim penalaran ke model",
     "send_reasoning_off": "Tidak (disarankan)",
     "send_reasoning_on": "Ya",
-    "send_reasoning_description": "Penalaran selalu ditampilkan kepada Anda, tetapi tidak dikirim kembali ke model pada giliran berikutnya. Ollama tidak menerima penalaran sebagai input: penalaran itu tiba sebagai teks biasa dan model tidak dapat melanjutkan penalarannya, sehingga hanya konteks yang terbuang. Aktifkan jika Anda ingin model melihat penalarannya sendiri juga."
+    "send_reasoning_description": "Penalaran selalu ditampilkan kepada Anda, tetapi tidak dikirim kembali ke model pada giliran berikutnya. Ollama tidak menerima penalaran sebagai input: penalaran itu tiba sebagai teks biasa dan model tidak dapat melanjutkan penalarannya, sehingga hanya konteks yang terbuang. Aktifkan jika Anda ingin model melihat penalarannya sendiri juga.",
+    "model_thinking_disabled_slow": "{model}: penalaran dinonaktifkan karena terlalu lama. Gunakan «Selalu» jika ingin membacanya.",
+    "model_thinking_disabled_no_fit": "{model}: penalaran dinonaktifkan karena tidak muat dalam waktu tunggu. Gunakan «Selalu» jika tetap inginnya."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -182,7 +184,8 @@
   "context_menu": {
     "edit_title": "Edit judul",
     "export_chat": "Ekspor obrolan",
-    "delete_chat": "Hapus obrolan"
+    "delete_chat": "Hapus obrolan",
+    "compact_chat": "Ringkas percakapan"
   },
   "edit_title": {
     "title": "Edit judul obrolan",
@@ -244,7 +247,13 @@
     "attachments_context_header": "FILE TERLAMPIR KE OBROLAN",
     "attachments_context_footer": "AKHIR FILE TERLAMPIR",
     "ai_reasoning": "Penalaran",
-    "response_truncated": "⚠️ Jawaban tidak lengkap: model kehabisan batas generasi"
+    "response_truncated": "⚠️ Jawaban tidak lengkap: model kehabisan batas generasi",
+    "compaction_summary": "[Ringkasan percakapan sebelumnya]\n{summary}",
+    "compaction_done": "Percakapan diringkas: {count} pesan lama diganti dengan ringkasan.",
+    "compaction_running": "Meringkas percakapan...",
+    "compaction_failed": "Percakapan tidak dapat diringkas ({reason}). Tidak ada yang diubah.",
+    "compaction_unsupported": "Server Ollama ini tidak dapat meringkas percakapan ({reason}).",
+    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam bahasa Indonesia. Pertahankan keputusan yang diambil, data konkret, dan pertanyaan yang tertunda. Jangan mengarang."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

@@ -132,11 +132,13 @@
     "model_thinking_auto": "Automatic (recommended)",
     "model_thinking_on": "Always (reasoning is shown, slower)",
     "model_thinking_off": "Never (faster answers)",
-    "model_thinking_description": "Reasoning is shown collapsed. On local models that reason (qwen3.5:4b) the reasoning consumes the whole budget and leaves the answer empty: there it is turned off automatically. Force \"Always\" to read it, or \"Never\" for immediate answers.",
+    "model_thinking_description": "Reasoning is shown collapsed. In «Automatic» mode it is only requested if it fits in the time budget: if it does not, it is turned off and you are told. The token budget is adjusted to what each model actually needs (measured as it goes), so turns are faster. Force «Always» to read the reasoning, or «Never» for immediate answers.",
     "send_reasoning": "Send the reasoning to the model",
     "send_reasoning_off": "No (recommended)",
     "send_reasoning_on": "Yes",
-    "send_reasoning_description": "The reasoning is always shown to you, but it is not sent back to the model in later turns. Ollama does not accept reasoning as input: it arrives as plain text and the model cannot continue its reasoning, so only context is wasted. Turn it on if you want the model to see its own reasoning as well."
+    "send_reasoning_description": "The reasoning is always shown to you, but it is not sent back to the model in later turns. Ollama does not accept reasoning as input: it arrives as plain text and the model cannot continue its reasoning, so only context is wasted. Turn it on if you want the model to see its own reasoning as well.",
+    "model_thinking_disabled_slow": "{model}: reasoning was turned off because it takes too long. Use «Always» if you want to read it.",
+    "model_thinking_disabled_no_fit": "{model}: reasoning was turned off because it does not fit in the time budget. Use «Always» if you want it anyway."
   },
   "export_import": {
     "export_title": "Export Chats",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Edit title",
     "export_chat": "Export chat",
-    "delete_chat": "Delete chat"
+    "delete_chat": "Delete chat",
+    "compact_chat": "Summarize conversation"
   },
   "edit_title": {
     "title": "Edit chat title",
@@ -328,7 +331,13 @@
     "attachments_context_header": "ATTACHED FILES TO CHAT",
     "attachments_context_footer": "END OF ATTACHED FILES",
     "ai_reasoning": "Reasoning",
-    "response_truncated": "⚠️ Incomplete response: the model ran out of the generation limit"
+    "response_truncated": "⚠️ Incomplete response: the model ran out of the generation limit",
+    "compaction_summary": "[Summary of the earlier conversation]\n{summary}",
+    "compaction_done": "Conversation summarized: {count} earlier messages replaced by a summary.",
+    "compaction_running": "Summarizing the conversation...",
+    "compaction_failed": "The conversation could not be summarized ({reason}). Nothing was changed.",
+    "compaction_unsupported": "This Ollama server cannot summarize conversations ({reason}).",
+    "compaction_prompt": "Summarize this conversation faithfully and compactly, in English. Keep the decisions taken, the concrete data and the pending questions. Do not invent anything and do not comment on the summary: write only the summary."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

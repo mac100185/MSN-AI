@@ -129,14 +129,16 @@
     "server_ram_description": "Maypi Ollama purichiq machinepa RAM n. 0 = kikinmanta detectaq (aplikativumanta chaymanta llamk'achisqa serverpata churayta qhawa). Ollama maypi kaqllamanta chayllamanta qillay; maypi wataq llapanmanta. Kaymi chayta riniqta riniqta llamk'achisqa modelokta huk iskaylla qhawanata churayta.",
     "api_timeout_description": "Rutuyariy chullaymanta pachak. Uchuytaq rikuchiqtaq rikuchiq marka (qwen3, glm, kimi...) unay ati allin pachan; paykuna mana tinkisqa 4 chinkaykama chaspin. Chinkayllaq marka mana llapanan chaytaq kaytaq chaytaq chay.",
     "model_thinking": "Rikuchiq yuyaynin",
-    "model_thinking_auto": "Kikinmanta (munasqa)",
-    "model_thinking_on": "Sapanamanta (rikuchiy rikuchisqa, unay rikuchimanta)",
-    "model_thinking_off": "Mana rayku (kuyuy rikuchimanta)",
-    "model_thinking_description": "Rikuchiy nisqchasqa rikuchimanta rikuchisqa. Rikuchiq markakuna (qwen3.5:4b) pi rikuchiy llapan pachata rantinkamaqa, chaymanta rikuchisqa ch'ullak rikuchimanta: chaypi may kikinmanta apagadasqa. Rikuchiyta yachaykunapaq \"Sapanamanta\", utaq kuyuy rikuchimanta rikuchikunapaq \"Mana rayku\" akllay.",
+    "model_thinking_auto": "Kikinray (munaspa)",
+    "model_thinking_on": "Sapa (yuyaynin kaqtaq, ñawqaq)",
+    "model_thinking_off": "Mana rayku (kutawpaq chaskichaq)",
+    "model_thinking_description": "Yuyaynin hunt'asqa rikuchisqa. «Kikinray» ñiqinpi chaskichasqaqaqmi rikuchisqa, chawpi tinkichisqa mana piwasqanchikta chinkachin; mana piwaspas chinkasqa, chaymanta willaykusqan.",
     "send_reasoning": "Kullawman yuyayta apachiy",
     "send_reasoning_off": "Mana (misk'arichisqa)",
     "send_reasoning_on": "Ari",
-    "send_reasoning_description": "Yuyay q'umpta rikuchisqa icha, kanchata mana kullawman apachisqa mana. Ollama mana yuyayta chaskin suyta kullaw chaskichisqa: chayqaq k'umpta hina llamk'uchisqa, chaymanta kullaw mana yuyayninta rurayk'uñchiti, chaypi hina wasa yachayta usanchisqa. Kullawpaq yuyaytapas rikunaykipas chayta churayk'ina."
+    "send_reasoning_description": "Yuyay q'umpta rikuchisqa icha, kanchata mana kullawman apachisqa mana. Ollama mana yuyayta chaskin suyta kullaw chaskichisqa: chayqaq k'umpta hina llamk'uchisqa, chaymanta kullaw mana yuyayninta rurayk'uñchiti, chaypi hina wasa yachayta usanchisqa. Kullawpaq yuyaytapas rikunaykipas chayta churayk'ina.",
+    "model_thinking_disabled_slow": "{model}: yuyaynin takkaykusqa rantinkipas chinkasqa. Yuyayta yuyachunpaq «Sapa» llallawa.",
+    "model_thinking_disabled_no_fit": "{model}: yuyaynin tinkichisqa mana piwasqanchikta chinkasqa. Payllata yuyachunpaq «Sapa» llallawa."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Sutita allichay",
     "export_chat": "Rimanakuyta lluqsichiy",
-    "delete_chat": "Rimanakuyta qichuy"
+    "delete_chat": "Rimanakuyta qichuy",
+    "compact_chat": "Yuyaykunata qsapuy"
   },
   "edit_title": {
     "title": "Rimanakuy sutinta allichay",
@@ -245,7 +248,13 @@
     "attachments_context_header": "RIMANAKUYMAN TINKISQA WILLAÑIQIKUNA",
     "attachments_context_footer": "TINKISQA WILLAÑIQIKUNAPA TUKUKUYNIN",
     "ai_reasoning": "Yuyay",
-    "response_truncated": "⚠️ Chasqa mana hunt'asqa: modelo llapanman riniytaq hayñ"
+    "response_truncated": "⚠️ Chasqa mana hunt'asqa: modelo llapanman riniytaq hayñ",
+    "compaction_summary": "[Yuyaynin ñawpaq qillqa yuyaynin chawpiyman]\n{summary}",
+    "compaction_done": "Yuyay qsapasqa: {count} ñawpaq qillqakuna huk iskaywan rantisqa.",
+    "compaction_running": "Yuyayta qsaqpaykan...",
+    "compaction_failed": "Yuyayta mana qsaqpaykuchu ({reason}). Mana ima pasqanchik.",
+    "compaction_unsupported": "Kay Ollama mana yuyayta qsaqpaykun ({reason}).",
+    "compaction_prompt": "Kay yuyayta chaskipas, chuyaynin llamk'anchikpi qillqasqa. Chaskisqakuna, llapan tukuy qillqakuna chinkasqa, mana imayapas yuyayllamk'achisqa churak hukRAY."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

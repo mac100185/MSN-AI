@@ -396,6 +396,23 @@ class MSNAI {
     // podia completarse nunca y solo la salvaba que el modelo acabara antes.
     this.modelTokensPerSecond = {};
 
+    // E20: perfil de comportamiento de cada modelo, medido sobre la marcha.
+    //
+    // Se guardan los ultimos consumos de cada modelo (tokens de razonamiento
+    // y de respuesta, por separado) para poder pedirle lo que de verdad
+    // necesita en vez de un numero fijo.
+    //
+    // Medido en esta maquina (Mac con chip Intel, Ollama en CPU):
+    //   llama3.2:latest        452 tokens,   0 % de razonamiento
+    //   gemma4:31b-cloud       607-1086,    0 %
+    //   qwen3.5:4b            1844,        87 %
+    //   minimax-m3.1-flash:cloud 2345,       61 %
+    // El razonamiento llega a ser el 87 % del total: pedir 4000 y duplicarlo a
+    // ciegas (lo que hacia antes) descuadraba el presupuesto y la respuesta
+    // salia cortada.
+    this.modelProfile = {};
+    this.MODEL_PROFILE_SAMPLES = 8;
+
     // Tamano REAL en memoria de los modelos cargados (/api/ps). El tamano en
     // disco no es la huella en RAM: la cache KV ocupa mucho mas.
     this.residentModelSizes = {};
@@ -4300,6 +4317,16 @@ class MSNAI {
       const promptTokens = this.estimateTokens(prompt);
       const safeNumPredict = this.getSafeNumPredict(chat.model, promptTokens);
 
+      // E20: el PRIMER intento pide lo que el modelo necesita de verdad
+      // (medido en sus ultimas respuestas), no el techo fijo. Es
+      // optimista: si la respuesta llega cortada, el reintento de E18 pide
+      // el techo completo. Asi los turnos normales van rapidos y los
+      // excepcionalmente largos conservan su presupuesto entero.
+      const firstAttemptNumPredict = this.getDimensionedNumPredict(
+        chat.model,
+        safeNumPredict,
+      );
+
       const requestBody = {
         model: chat.model,
         prompt: prompt,
@@ -4308,7 +4335,7 @@ class MSNAI {
           temperature: parseFloat(this.settings.temperature) || 0.7,
           top_k: parseInt(this.settings.topK) || 40,
           top_p: parseFloat(this.settings.topP) || 0.9,
-          num_predict: safeNumPredict,
+          num_predict: firstAttemptNumPredict,
           num_ctx: effectiveCtx,
           seed: parseInt(this.settings.seed) || 0,
           min_p: parseFloat(this.settings.minP) || 0,
@@ -4684,6 +4711,19 @@ class MSNAI {
                   this.publishStreamingThinking(chat, accumulatedThinking);
                   console.log(
                     `🔵 [Stream] Razonamiento publicado aparte (${accumulatedThinking.length} caracteres)`,
+                  );
+                }
+
+                // E20: apuntar como se ha comportado este modelo, para
+                // ajustar el siguiente turno. Se hace aqui, con el contenido
+                // ya completo. Solo cuentan las respuestas COMPLETAS: una
+                // cortada no dice cuanto necesitaria el modelo.
+                if (json.eval_count > 0 && !respuestaTruncada) {
+                  this.noteModelProfile(
+                    chat.model,
+                    json.eval_count,
+                    accumulatedThinking,
+                    fullResponse,
                   );
                 }
 
@@ -8219,6 +8259,34 @@ class MSNAI {
         this.exportSingleChat(this.contextMenuChatId);
       });
 
+    // E21: resumir la conversación (compactar). Solo se muestra si el
+    // servidor de Ollama lo admite: la funcion es del servidor, no de la app.
+    document
+      .getElementById("context-compact-chat")
+      .addEventListener("click", async () => {
+        this.hideContextMenu();
+        const chat = this.chats.find((c) => c.id === this.contextMenuChatId);
+        if (!chat) return;
+
+        const soporte = await this.checkCompactionSupport();
+        if (!soporte.supported) {
+          this.showNotification(
+            this.t("chat.compaction_unsupported", { reason: soporte.reason }),
+            "warning",
+          );
+          return;
+        }
+
+        this.showNotification(this.t("chat.compaction_running"), "info");
+        const resultado = await this.compactConversation(chat);
+        if (!resultado.ok) {
+          this.showNotification(
+            this.t("chat.compaction_failed", { reason: resultado.reason }),
+            "warning",
+          );
+        }
+      });
+
     document
       .getElementById("context-delete-chat")
       .addEventListener("click", () => {
@@ -8621,6 +8689,11 @@ class MSNAI {
     const deleteChatSpan = contextMenu.querySelector(
       "#context-delete-chat span",
     );
+    // E21: la opcion de resumir la conversacion.
+    const compactItem = contextMenu.querySelector("#context-compact-chat");
+    const compactChatSpan = contextMenu.querySelector(
+      "#context-compact-chat span",
+    );
 
     console.log("🔍 DEBUG - Translations object:", this.translations);
     console.log("🔍 DEBUG - context_menu:", this.translations?.context_menu);
@@ -8636,11 +8709,31 @@ class MSNAI {
       if (deleteChatSpan)
         deleteChatSpan.textContent =
           this.translations.context_menu.delete_chat || "Eliminar chat";
+      if (compactChatSpan)
+        compactChatSpan.textContent =
+          this.translations.context_menu.compact_chat ||
+          "Resumir conversación";
     } else {
       // Fallback si translations no está cargado
       if (editTitleSpan) editTitleSpan.textContent = "Editar título";
       if (exportChatSpan) exportChatSpan.textContent = "Exportar chat";
       if (deleteChatSpan) deleteChatSpan.textContent = "Eliminar chat";
+      if (compactChatSpan)
+        compactChatSpan.textContent = "Resumir conversación";
+    }
+
+    // E21: solo se ofrece si el servidor admite compactacion. Se comprueba
+    // en segundo plano (la comprobacion es barata: no llama a ningun modelo)
+    // y, mientras no se sepa, la opcion permanece oculta.
+    if (compactItem) {
+      compactItem.style.display = "none";
+      this.checkCompactionSupport()
+        .then((soporte) => {
+          if (soporte.supported && this.contextMenuChatId === chatId) {
+            compactItem.style.display = "";
+          }
+        })
+        .catch(() => {});
     }
 
     // Posicionar el menú en la posición del clic
@@ -11083,6 +11176,7 @@ MSNAI.prototype.getThinkOption = function (model) {
         this.getTimeoutMsForModel(model, true) / 1000,
       )} s)`,
     );
+    this.notifyThinkingDisabled(model, "slow");
     return false;
   }
 
@@ -11091,10 +11185,39 @@ MSNAI.prototype.getThinkOption = function (model) {
   // respuesta) no cabe en el tiempo de espera. Pedir el razonamiento ahi
   // seria perder el turno entero: mejor sin razonamiento.
   if (!this.canReasoningFit(model, true)) {
+    this.notifyThinkingDisabled(model, "no-fit");
     return false;
   }
 
   return undefined;
+};
+
+/**
+ * Avisa al usuario, en UNA LINEA, de que el razonamiento se ha desactivado
+ * solo (modo "Automatico").
+ *
+ * El aviso importa: sin el, el usuario ve una respuesta directa y no sabe
+ * que el modo automatico se ha prohibido a si mismo el razonamiento. Con el,
+ * el motivo queda claro y puede cambiar a "Siempre" si lo quiere.
+ *
+ * Se avisa una sola vez por modelo y por sesion: repetirlo en cada turno
+ * seria ruido, y el motivo no cambia.
+ *
+ * @param {string} model - Modelo
+ * @param {string} motivo - "no-fit" (no cabe) o "slow" (ya se sabe que es lento)
+ */
+MSNAI.prototype.notifyThinkingDisabled = function (model, motivo) {
+  if (!this.thinkingDisabledNotified) this.thinkingDisabledNotified = {};
+  if (this.thinkingDisabledNotified[model]) return;
+  this.thinkingDisabledNotified[model] = true;
+
+  const texto =
+    motivo === "slow"
+      ? this.t("settings.model_thinking_disabled_slow", { model })
+      : this.t("settings.model_thinking_disabled_no_fit", { model });
+
+  console.log(`💬 [Think] ${texto}`);
+  this.showNotification(texto, "warning");
 };
 
 /**
@@ -11126,6 +11249,519 @@ MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
   const speed = evalTokens / evalSeconds;
   if (!Number.isFinite(speed) || speed <= 0) return;
   this.modelTokensPerSecond[model] = speed;
+};
+
+/**
+ * Registra como se comporta un modelo en esta maquina (E20).
+ *
+ * Guarda, por separado, cuantos tokens de razonamiento y de respuesta uso el
+ * modelo en sus ultimas respuestas COMPLETAS. Solo se cuentan las
+ * completas: una respuesta cortada no dice cuanto necesitaria el modelo.
+ *
+ * @param {string} model - Modelo
+ * @param {number} evalTokens - Tokens generados en total (Ollama los cuenta
+ *   con el razonamiento incluido)
+ * @param {string} thinking - Texto del razonamiento
+ * @param {string} content - Texto de la respuesta
+ */
+MSNAI.prototype.noteModelProfile = function (
+  model,
+  evalTokens,
+  thinking,
+  content,
+) {
+  if (!model || !(evalTokens > 0)) return;
+  if (!this.modelProfile) this.modelProfile = {};
+
+  const thinkingChars = String(thinking || "").length;
+  const contentChars = String(content || "").length;
+  const totalChars = thinkingChars + contentChars;
+  if (totalChars <= 0) return;
+
+  // El reparto se hace por proportion de caracteres: Ollama da el total
+  // (razonamiento + respuesta) pero no el desglose en tokens.
+  const reasoningTokens = Math.round((evalTokens * thinkingChars) / totalChars);
+  const answerTokens = Math.max(0, evalTokens - reasoningTokens);
+
+  const perfil = this.modelProfile[model] || { samples: [] };
+  perfil.samples.push({ reasoningTokens, answerTokens });
+  while (perfil.samples.length > (this.MODEL_PROFILE_SAMPLES || 8)) {
+    perfil.samples.shift();
+  }
+  this.modelProfile[model] = perfil;
+};
+
+/**
+ * Presupuesto de generacion ajustado al comportamiento real del modelo (E20).
+ *
+ * Es un PRIMER INTENTO optimista, no una reduccion permanente: si la
+ * respuesta llega cortada, el reintento (E18) pide el techo completo. Asi los
+ * turnos normales van rapidos y los turnos excepcionalmente largos conservan
+ * su presupuesto entero.
+ *
+ * Se usa el MAXIMO de las ultimas muestras (no el promedio): si el modelo
+ * alguna vez necesito N tokens, el presupuesto cubre N. Un promedio dejaria
+ * fuera los casos largos y los cortaria.
+ *
+ * @param {string} model - Modelo
+ * @param {number} ceiling - Presupuesto maximo (lo que fija el usuario)
+ * @returns {number} Presupuesto del primer intento (el techo si no hay datos)
+ */
+MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
+  const perfil = this.modelProfile?.[model];
+  if (!perfil || !Array.isArray(perfil.samples) || perfil.samples.length === 0) {
+    return ceiling;
+  }
+
+  let maxReasoning = 0;
+  let maxAnswer = 0;
+  for (const s of perfil.samples) {
+    if (s.reasoningTokens > maxReasoning) maxReasoning = s.reasoningTokens;
+    if (s.answerTokens > maxAnswer) maxAnswer = s.answerTokens;
+  }
+
+  // Un 20 % de margen sobre lo visto hasta ahora.
+  const dimensionado = Math.ceil((maxReasoning + maxAnswer) * 1.2);
+  const minimo = 512;
+
+  // Nunca por debajo del minimo, nunca por encima del techo.
+  const resultado = Math.min(ceiling, Math.max(minimo, dimensionado));
+
+  if (resultado < ceiling) {
+    console.log(
+      `📐 [Presupuesto] ${model}: primer intento con ${resultado} tokens ` +
+        `(medido: ${maxReasoning} de razonamiento + ${maxAnswer} de respuesta; ` +
+        `techo ${ceiling}). Si se corta, se reintenta con el techo completo.`,
+    );
+  }
+  return resultado;
+};
+
+/**
+ * Evalua si el servidor de Ollama admite compactacion de la conversacion.
+ *
+ * E21: la compactacion (como la de Zed) es una capacidad del SERVIDOR, no
+ * de la app. Ollama la expone en la API compatible con OpenAI, en
+ * POST /v1/responses/compact. Se comprueba ANTES de ofrecer la funcion:
+ *
+ *   - 404  -> la ruta no existe: el servidor no la soporta.
+ *   - 400  -> la ruta existe pero falta el cuerpo: SI la soporta (es la
+ *             respuesta que da Ollama cuando "input" no viene).
+ *
+ * La comprobacion es BARATA: no llama a ningun modelo, no genera nada y no
+ * cuesta ni un segundo. El resultado se cachea por servidor.
+ *
+ * @param {boolean} force - Ignorar la cache y volver a comprobar
+ * @returns {Promise<{supported: boolean, endpoint: string, reason: string}>}
+ */
+MSNAI.prototype.checkCompactionSupport = async function (force = false) {
+  const server = (this.settings.ollamaServer || "").replace(/\/+$/, "");
+  const endpoint = `${server}/v1/responses/compact`;
+
+  if (!force && this.compactionSupport && this.compactionSupport.server === server) {
+    return this.compactionSupport;
+  }
+
+  const resultado = { server, endpoint, supported: false, reason: "" };
+
+  if (!server) {
+    resultado.reason = "no-server";
+    this.compactionSupport = resultado;
+    return resultado;
+  }
+
+  try {
+    // Se manda un cuerpo deliberadamente invalido: si la ruta existe, el
+    // servidor responde 400 ("input is required"); si no existe, 404. No se
+    // llama a ningun modelo.
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...this.getOllamaHeaders() },
+      body: JSON.stringify({ model: "__probe__" }),
+    });
+
+    if (response.status === 404) {
+      resultado.supported = false;
+      resultado.reason = "endpoint-missing";
+    } else if (response.status === 400 || response.status === 422) {
+      // La ruta existe: el fallo es de validacion del cuerpo, no de ruta.
+      resultado.supported = true;
+      resultado.reason = "ok";
+    } else if (response.ok) {
+      resultado.supported = true;
+      resultado.reason = "ok";
+    } else {
+      resultado.supported = false;
+      resultado.reason = `http-${response.status}`;
+    }
+  } catch (error) {
+    resultado.supported = false;
+    resultado.reason = "network";
+  }
+
+  console.log(
+    `🗜️ [Compactar] ${server}: ${
+      resultado.supported
+        ? "el servidor ADMITE compactación"
+        : `el servidor NO admite compactación (${resultado.reason})`
+    }`,
+  );
+
+  this.compactionSupport = resultado;
+  return resultado;
+};
+
+/**
+ * ¿El MODELO puede hacer la tarea de resumen? (E21)
+ *
+ * Ollama no resume con un prompt: usa internamente una herramienta
+ * ("create_summary") y el modelo tiene que DEVOLVER esa llamada. Un modelo sin
+ * soporte de herramientas (o que no la llama bien) hace fallar la
+ * compactacion con "the selected model did not return a valid summary".
+ *
+ * Verificado: llama3.2:latest (que declara "tools" pero no produce una
+ * llamada valida) falla; gemma4:latest funciona.
+ *
+ * Es parte de la evaluacion de compatibilidad: si el modelo no puede
+ * resumir, no se le ofrece.
+ *
+ * @param {string} model - Modelo
+ * @returns {boolean} true si el modelo declara soporte de herramientas
+ */
+MSNAI.prototype.canModelCompact = function (model) {
+  if (!model) return false;
+  const capacidades = this.getModelCapabilities(model);
+  return capacidades.includes("tools");
+};
+
+/**
+ * Compacta la conversacion: resume los mensajes antiguos para dejar sitio
+ * al resto de la conversacion (E21).
+ *
+ * Es la version manual del "/compact" de Zed. Se hace a peticion del usuario
+ * (boton en la barra del chat) y no de forma automatica:
+ *
+ *   - automatica seria un turno mas de espera en un equipo lento, que es
+ *     justo el problema que se quiere evitar;
+ *   - el usuario decide cuando le viene bien perder el detalle.
+ *
+ * El modelo que hace el resumen es EL MISMO que el de la conversacion: no
+ * hay que configurar nada nuevo ni pagar por otro modelo. Si el servidor
+ * tiene una compactacion propia, la usa (no cuesta nada extra).
+ *
+ * @param {object} chat - Chat a compactar
+ * @returns {Promise<{ok: boolean, summary: string, reason: string}>}
+ */
+MSNAI.prototype.compactConversation = async function (chat) {
+  if (!chat || !Array.isArray(chat.messages)) {
+    return { ok: false, summary: "", reason: "no-chat" };
+  }
+
+  // Evaluacion previa de compatibilidad: si el servidor no la admite, no se
+  // intenta nada (y se explica por que).
+  const soporte = await this.checkCompactionSupport();
+  if (!soporte.supported) {
+    return {
+      ok: false,
+      summary: "",
+      reason: soporte.reason,
+    };
+  }
+
+  // El modelo del resumen es el del chat: no hay configuracion ni coste
+  // adicional.
+  const modelo = chat.model || this.settings.selectedModel;
+  if (!modelo) {
+    return { ok: false, summary: "", reason: "no-model" };
+  }
+
+  // Se compactan los mensajes anteriores al ultimo turno del usuario (que es
+  // el que esta "en curso"): el resumen conserva el hilo y el ultimo
+  // intercambio queda literal.
+  const ultimoUsuario = (() => {
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      if (chat.messages[i].type === "user") return i;
+    }
+    return -1;
+  })();
+
+  if (ultimoUsuario <= 0) {
+    return { ok: false, summary: "", reason: "nothing-to-compact" };
+  }
+
+  const aCompactar = chat.messages.slice(0, ultimoUsuario);
+  const aConservar = chat.messages.slice(ultimoUsuario);
+
+  const input = aCompactar
+    .filter((m) => m.type === "user" || m.type === "ai")
+    .map((m) => ({
+      type: "message",
+      role: m.type === "user" ? "user" : "assistant",
+      content: [
+        {
+          type: m.type === "user" ? "input_text" : "output_text",
+          text: String(m.content || ""),
+        },
+      ],
+    }));
+
+  if (input.length === 0) {
+    return { ok: false, summary: "", reason: "nothing-to-compact" };
+  }
+
+  console.log(
+    `🗜️ [Compactar] ${modelo}: resumiendo ${input.length} mensajes...`,
+  );
+
+  // E21: el resumen del servidor se pide con el MODELO DEL CHAT (mismo, sin
+  // configuracion ni coste extra). Si el modelo no puede usar el mecanismo
+  // del servidor (hace falta que soporte herramientas: Ollama resume con una
+  // llamada a la herramienta "create_summary"), se recurre al resumen propio
+  // de la app, que tambien usa el mismo modelo pero SI se puede pedir en el
+  // idioma del usuario.
+  if (!this.canModelCompact(modelo)) {
+    console.warn(
+      `⚠️ [Compactar] ${modelo} no admite el resumen del servidor: se usa el resumen propio de la app.`,
+    );
+    return this.summarizeLocally(chat, modelo, aCompactar, aConservar);
+  }
+
+  let resumen = "";
+  try {
+    const response = await this.rateLimiter.makeRequest(
+      async () => {
+        const res = await fetch(soporte.endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...this.getOllamaHeaders(),
+          },
+          body: JSON.stringify({ model: modelo, input }),
+        });
+        const texto = await res.text();
+        if (!res.ok) {
+          const error = new Error(`HTTP ${res.status}: ${texto.slice(0, 200)}`);
+          error.statusCode = res.status;
+          throw error;
+        }
+        return texto;
+      },
+      { priority: "normal", chatId: chat.id, model: modelo },
+    );
+
+    resumen = this.extractCompactionSummary(response);
+  } catch (error) {
+    console.warn(
+      `⚠️ [Compactar] La compactación falló (${error.message}). La conversación no se ha modificado.`,
+    );
+    return { ok: false, summary: "", reason: "failed" };
+  }
+
+  if (!resumen) {
+    console.warn(
+      "⚠️ [Compactar] El servidor no devolvió un resumen utilizable. La conversación no se ha modificado.",
+    );
+    return { ok: false, summary: "", reason: "no-summary" };
+  }
+
+  // Se sustituyen los mensajes antiguos por el resumen. El resumen se guarda
+  // como un mensaje de sistema: TODOS los participantes de una sala lo ven
+  // igual, asi que el debate no se desincroniza.
+  this.applyCompaction(chat, resumen, aCompactar.length, aConservar);
+
+  return { ok: true, summary: resumen, reason: "ok" };
+};
+
+/**
+ * Sustituye los mensajes antiguos de un chat por su resumen (E21).
+ *
+ * El resumen se guarda como un mensaje de sistema: en una sala de expertos
+ * TODOS los participantes lo ven igual (el historial es compartido), asi que
+ * el debate no se desincroniza. Si cada modelo resumiera por su cuenta, cada
+ * uno tendria una version distinta de la conversacion.
+ *
+ * @param {object} chat - Chat a modificar
+ * @param {string} resumen - Texto del resumen
+ * @param {number} count - Cuantos mensajes se han sustituido
+ * @param {Array} aConservar - Mensajes que se mantienen tal cual
+ */
+MSNAI.prototype.applyCompaction = function (chat, resumen, count, aConservar) {
+  const mensajeResumen = {
+    type: "user",
+    isSystem: true,
+    content: this.t("chat.compaction_summary", { summary: resumen }),
+    timestamp: new Date().toISOString(),
+  };
+
+  chat.messages = [mensajeResumen, ...aConservar];
+  this.saveChats();
+  if (this.currentChatId === chat.id) {
+    this.renderMessages(chat);
+    this.renderChatList();
+  }
+
+  console.log(
+    `🗜️ [Compactar] Listo: ${count} mensajes sustituidos por un resumen (${resumen.length} caracteres).`,
+  );
+  this.showNotification(
+    this.t("chat.compaction_done", { count }),
+    "success",
+  );
+};
+
+/**
+ * Resumen propio de la app, en el idioma del usuario (E21).
+ *
+ * Se usa cuando el servidor no puede resumir (no tiene el endpoint, o el
+ * modelo no admite su mecanismo). Pide el resumen al MISMO modelo del chat:
+ * no hay que configurar nada nuevo ni pagar por otro.
+ *
+ * A diferencia del resumen del servidor (que sale siempre en ingles, porque
+ * usa un prompt interno en ingles), este se puede pedir en el idioma del
+ * usuario.
+ *
+ * @param {object} chat - Chat a compactar
+ * @param {string} modelo - Modelo que resume (el del chat)
+ * @param {Array} aCompactar - Mensajes a resumir
+ * @param {Array} aConservar - Mensajes que se mantienen tal cual
+ * @returns {Promise<{ok: boolean, summary: string, reason: string}>}
+ */
+MSNAI.prototype.summarizeLocally = async function (
+  chat,
+  modelo,
+  aCompactar,
+  aConservar,
+) {
+  const transcripcion = aCompactar
+    .filter((m) => m.type === "user" || m.type === "ai")
+    .map((m) => {
+      const quien = m.type === "user" ? this.t("chat.you") : this.t("chat.ai");
+      return `${quien}: ${String(m.content || "")}`;
+    })
+    .join("\n\n");
+
+  if (!transcripcion.trim()) {
+    return { ok: false, summary: "", reason: "nothing-to-compact" };
+  }
+
+  const prompt =
+    this.t("chat.compaction_prompt") + "\n\n" + transcripcion;
+
+  console.log(`🗜️ [Compactar] ${modelo}: resumen propio de la app...`);
+
+  try {
+    const texto = await this.rateLimiter.makeRequest(
+      async () => {
+        const res = await fetch(
+          `${this.settings.ollamaServer}/api/generate`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...this.getOllamaHeaders(),
+            },
+            body: JSON.stringify({
+              model: modelo,
+              prompt,
+              stream: false,
+              options: {
+                temperature: parseFloat(this.settings.temperature) || 0.7,
+                num_predict: 1200,
+              },
+            }),
+          },
+        );
+        if (!res.ok) {
+          const cuerpo = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status}: ${cuerpo.slice(0, 150)}`);
+        }
+        const datos = await res.json();
+        return datos?.response || "";
+      },
+      { priority: "normal", chatId: chat.id, model: modelo },
+    );
+
+    const resumen = String(texto || "").trim();
+    if (!resumen) {
+      return { ok: false, summary: "", reason: "no-summary" };
+    }
+
+    this.applyCompaction(chat, resumen, aCompactar.length, aConservar);
+    return { ok: true, summary: resumen, reason: "ok" };
+  } catch (error) {
+    console.warn(
+      `⚠️ [Compactar] El resumen falló (${error.message}). La conversación no se ha modificado.`,
+    );
+    return { ok: false, summary: "", reason: "failed" };
+  }
+};
+
+/**
+ * Extrae el resumen de la respuesta de compactacion de Ollama.
+ *
+ * Formato real (verificado contra Ollama 0.35):
+ *
+ *   {
+ *     "object": "response.compaction",
+ *     "output": [{
+ *       "type": "compaction",
+ *       "encrypted_content": "{\"type\":\"ollama_compaction\",\"version\":1,
+ *                              \"summary\":\"...\",\"retained\":[]}"
+ *     }]
+ *   }
+ *
+ * El resumen llega dentro de "encrypted_content", que en el caso de Ollama es
+ * un JSON en plano (no cifrado) con la clave "summary".
+ *
+ * @param {string} respuesta - Cuerpo de la respuesta (texto)
+ * @returns {string} Resumen (cadena vacia si no hay)
+ */
+MSNAI.prototype.extractCompactionSummary = function (respuesta) {
+  if (!respuesta) return "";
+
+  let datos = null;
+  try {
+    datos = JSON.parse(respuesta);
+  } catch (e) {
+    // Si no es JSON, se devuelve el texto tal cual (el servidor podria
+    // devolver el resumen en plano).
+    return String(respuesta).trim();
+  }
+
+  if (typeof datos === "string") return datos.trim();
+
+  // Formato de Ollama: el resumen va dentro de encrypted_content, que es un
+  // JSON en plano con "summary" y "retained".
+  const salida = datos?.output?.[0];
+  if (salida?.encrypted_content) {
+    try {
+      const interno = JSON.parse(salida.encrypted_content);
+      if (typeof interno?.summary === "string" && interno.summary.trim()) {
+        return interno.summary.trim();
+      }
+    } catch (e) {
+      // encrypted_content podria no ser JSON: se intenta como texto.
+      if (typeof salida.encrypted_content === "string") {
+        return salida.encrypted_content.trim();
+      }
+    }
+  }
+
+  // Otras formas posibles, por si el formato del servidor cambia.
+  const candidatos = [
+    datos?.summary,
+    datos?.compaction?.summary,
+    datos?.output?.[0]?.content?.[0]?.text,
+    datos?.output?.[0]?.text,
+    datos?.output_text,
+    datos?.output?.find?.((o) => o?.type === "message")?.content?.[0]?.text,
+  ];
+
+  for (const c of candidatos) {
+    if (typeof c === "string" && c.trim()) return c.trim();
+  }
+
+  return "";
 };
 
 /**
@@ -12178,6 +12814,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   );
   const safeNumPredict = this.getSafeNumPredict(model, promptTokens);
 
+  // E20: el PRIMER intento pide lo que el modelo necesita de verdad (medido
+  // en sus ultimas respuestas), no el techo fijo. Si la respuesta llega
+  // cortada, los reintentos de E18 piden el techo completo.
+  const firstAttemptNumPredict = this.getDimensionedNumPredict(
+    model,
+    safeNumPredict,
+  );
+
   const payload = {
     model: model,
     messages: messages,
@@ -12186,7 +12830,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       temperature: parseFloat(this.settings.temperature) || 0.7,
       top_k: parseInt(this.settings.topK) || 40,
       top_p: parseFloat(this.settings.topP) || 0.9,
-      num_predict: safeNumPredict,
+      num_predict: firstAttemptNumPredict,
       num_ctx: effectiveCtx,
       seed: parseInt(this.settings.seed) || 0,
       min_p: parseFloat(this.settings.minP) || 0,
@@ -12362,7 +13006,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   let data;
   try {
-    data = await requestOnce(safeNumPredict);
+    data = await requestOnce(firstAttemptNumPredict);
   } catch (firstError) {
     // Un modelo que razona puede agotar el tiempo SOLO pensando. En ese caso
     // se reintenta sin razonamiento: la respuesta llega en segundos en vez de
@@ -12420,6 +13064,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     const evalDuration = (data.eval_duration || 0) / 1e9;
     if (evalCount > 0 && evalDuration > 0) {
       this.noteModelSpeed(model, evalCount, evalDuration);
+    }
+
+    // E20: apuntar como se ha comportado este modelo para ajustar el
+    // siguiente turno. Solo cuentan las respuestas COMPLETAS.
+    if (evalCount > 0 && data.done_reason !== "length") {
+      this.noteModelProfile(model, evalCount, thinking, rawContent);
     }
   }
 

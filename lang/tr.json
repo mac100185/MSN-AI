@@ -132,11 +132,13 @@
     "model_thinking_auto": "Otomatik (önerilir)",
     "model_thinking_on": "Her zaman (düşünme görünür, daha yavaş)",
     "model_thinking_off": "Hiçbir zaman (daha hızlı yanıtlar)",
-    "model_thinking_description": "Düşünme katlanmış olarak gösterilir. Düşünen yerel modellerde (qwen3.5:4b) düşünme tüm bütçeyi tüketir ve yanıtı boş bırakır: orada otomatik olarak kapatılır. Okumak için \"Her zaman\", hızlı yanıtlar için \"Hiçbir zaman\" seçin.",
+    "model_thinking_description": "Düşünme katlanmış olarak gösterilir. «Otomatik» modda yalnızca bekleme süresine sığdığında istenir; sığmazsa kapatılır ve bildirilir. Token bütçesi her modelin gerçekten ihtiyacına göre ayarlanır.",
     "send_reasoning": "Akıl yürütmeyi modele gönder",
     "send_reasoning_off": "Hayır (önerilir)",
     "send_reasoning_on": "Evet",
-    "send_reasoning_description": "Akıl yürütme size her zaman gösterilir, ancak sonraki turlarda modele geri gönderilmez. Ollama akıl yürütmeyi girdi olarak kabul etmez: düz metin olarak ulaşır ve model kendi akıl yürütmesine devam edemez, böylece yalnızca bağlam harcanır. Modelin kendi akıl yürütmesini de görmesini istiyorsanız açın."
+    "send_reasoning_description": "Akıl yürütme size her zaman gösterilir, ancak sonraki turlarda modele geri gönderilmez. Ollama akıl yürütmeyi girdi olarak kabul etmez: düz metin olarak ulaşır ve model kendi akıl yürütmesine devam edemez, böylece yalnızca bağlam harcanır. Modelin kendi akıl yürütmesini de görmesini istiyorsanız açın.",
+    "model_thinking_disabled_slow": "{model}: düşünme çok uzun sürdüğü için kapatıldı. Okumak için «Her zaman» seçin.",
+    "model_thinking_disabled_no_fit": "{model}: düşünme bekleme süresine sığmadığı için kapatıldı. Yine de istiyorsanız «Her zaman» seçin."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Başlığı düzenle",
     "export_chat": "Sohbeti dışa aktar",
-    "delete_chat": "Sohbeti sil"
+    "delete_chat": "Sohbeti sil",
+    "compact_chat": "Sohbeti özetle"
   },
   "edit_title": {
     "title": "Sohbet başlığını düzenle",
@@ -245,7 +248,13 @@
     "attachments_context_header": "SOHBETE EKLİ DOSYALAR",
     "attachments_context_footer": "EKLİ DOSYALARIN SONU",
     "ai_reasoning": "Akıl yürütme",
-    "response_truncated": "⚠️ Eksik yanıt: model üretim sınırına ulaştı"
+    "response_truncated": "⚠️ Eksik yanıt: model üretim sınırına ulaştı",
+    "compaction_summary": "[Önceki sohbetin özeti]\n{summary}",
+    "compaction_done": "Sohbet özetlendi: {count} eski mesaj özetle değiştirildi.",
+    "compaction_running": "Sohbet özetleniyor...",
+    "compaction_failed": "Sohbet özetlenemedi ({reason}). Hiçbir şey değiştirilmedi.",
+    "compaction_unsupported": "Bu Ollama sunucusu sohbetleri özetleyemiyor ({reason}).",
+    "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde Türkçe özetle. Alınan kararları, somut verileri ve bekleyen soruları koru. Hiçbir şey uydurma."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

@@ -13,6 +13,22 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🗜️ Resumir la conversación (compactación, como el "/compact" de Zed)
+- Nueva acción en el menú contextual del chat: **"Resumir conversación"**. Sustituye los mensajes antiguos por un resumen, dejando sitio para seguir conversando.
+- **Es manual, no automático**, y por un motivo concreto: en un equipo lento, compactar sería un turno más de espera, que es justo el problema que se quiere evitar. El usuario decide cuándo le viene bien perder el detalle.
+- **Evaluación previa de compatibilidad**, antes de ofrecer nada:
+  - El **servidor** de Ollama tiene que admitir el endpoint de compactación (`POST /v1/responses/compact`). La comprobación es **barata**: no llama a ningún modelo, solo distingue un 404 (no existe) de un 400 (existe). El resultado se cachea por servidor.
+  - El **modelo** tiene que admitir el mecanismo del servidor: Ollama resume con una llamada a la herramienta interna `create_summary`, así que un modelo sin soporte de herramientas falla. Medido: `llama3.2:latest` falla; `gemma4:latest` funciona.
+- **El resumen lo hace el MISMO modelo del chat**: no hay que configurar nada nuevo ni pagar por otro modelo. Si el modelo no puede usar el mecanismo del servidor, se recurre al resumen propio de la app, que también usa ese mismo modelo y sí se puede pedir en el idioma del usuario.
+- El resumen se guarda **una vez** en el historial, como mensaje de sistema: en una sala de expertos **todos los participantes lo ven igual**, así que el debate no se desincroniza (si cada modelo resumiera por su cuenta, cada uno tendría una versión distinta de la conversación).
+- Si el resumen falla, **la conversación no se modifica**.
+
+#### 📐 El presupuesto de tokens se ajusta al comportamiento real de cada modelo
+- La app **mide** lo que cada modelo necesita de verdad (tokens de razonamiento y de respuesta, por separado) y se lo pide en el primer intento, en vez de un número fijo a ciegas.
+- Medido en esta máquina: el razonamiento llega a ser el **87 %** del total (`qwen3.5:4b`), y el código anterior duplicaba el presupuesto a ciegas (`4000 × 2`) suponiendo "razonamiento ≈ respuesta". Esa suposición era la causa de las respuestas cortadas.
+- **Es un primer intento optimista, no una reducción permanente**: si la respuesta llega cortada, el reintento (E18) pide el techo completo del usuario. Los turnos normales van más rápido y los excepcionalmente largos conservan su presupuesto entero.
+- Solo cuentan las respuestas **completas**: una respuesta cortada no dice cuánto necesitaría el modelo.
+
 #### 🧪 La batería de pruebas pasa a formar parte del proyecto
 - Los tests estaban en `tmp_msn/`, que está en `.gitignore`: se habrían perdido y **nadie más podría ejecutarlos**. Ahora viven en `tests/`, versionados.
 - **Punto de entrada único**: `bash tests/run.sh` (rápido, sin dependencias), con `--live` (contra Ollama real), `--e2e` (navegador) y `--e2e-all` (E2E lentas incluidas).
@@ -90,6 +106,10 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - Nuevo campo en Ajustes → Avanzado (`settings.server_ram`): 0 = detección automática. Solo hace falta rellenarlo cuando Ollama está en **otro equipo**.
 
 ### 🔧 Corregido
+
+#### 💬 El modo "Automático" del razonamiento avisaba al usuario solo por consola
+- Cuando el modo automático desactiva el razonamiento por su cuenta (porque no cabe en el tiempo de espera, o porque el modelo ya ha demostrado que es lento), el usuario se encontraba con una respuesta directa **sin explicación de por qué**.
+- Ahora se avisa **en una línea**, con el motivo, y solo una vez por modelo: no se repite en cada turno porque el motivo no cambia. El aviso indica que se puede forzar con «Siempre».
 
 #### 🖥️ Con Ollama en OTRO servidor, la app recortaba su contexto con la RAM equivocada (E19)
 - El tope de contexto por RAM (E17) usaba el presupuesto de RAM general, que

@@ -87,6 +87,10 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Cerrar chat** - Cierra vista sin eliminar (con confirmación)
 - **Eliminar chat** - Elimina permanentemente (con modal)
 - **Imprimir chat** - Versión imprimible con estilos.
+- **Resumir conversación** - Sustituye los mensajes antiguos por un resumen para dejar sitio al resto de la conversación (como el `/compact` de Zed). Solo aparece si el servidor de Ollama lo admite.
+
+### 🤖 Inteligencia Artificial
+- **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se lo pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
 
 ### 📁 Gestión de Archivos
 - **Subir archivos TXT** - Carga archivos de texto directamente.

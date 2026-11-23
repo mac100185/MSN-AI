@@ -406,8 +406,10 @@ console.log("\n=== E17: no se recorta el presupuesto de generacion ===\n");
     "num_predict es un techo, no una reserva",
   );
   check(
-    "el codigo de la app sigue enviando num_predict sin modificar",
-    src.includes("num_predict: safeNumPredict,"),
+    "el presupuesto que se envia sale del techo del usuario, no de un recorte",
+    src.includes("const safeNumPredict = this.getSafeNumPredict(") &&
+      src.includes("num_predict: firstAttemptNumPredict,"),
+    "E20: el primer intento se ajusta, el reintento usa el techo",
   );
 }
 

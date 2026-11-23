@@ -132,11 +132,13 @@
     "model_thinking_auto": "Automático (recomendado)",
     "model_thinking_on": "Siempre (se ve el razonamiento, más lento)",
     "model_thinking_off": "Nunca (respuestas más rápidas)",
-    "model_thinking_description": "El razonamiento se muestra plegado. En los modelos locales que razonan (qwen3.5:4b) el razonamiento consume todo el presupuesto y deja la respuesta vacía: ahí se desactiva solo. Fuerza \"Siempre\" para leerlo, o \"Nunca\" para respuestas inmediatas.",
+    "model_thinking_description": "El razonamiento se muestra plegado. En modo «Automático» se pide solo si cabe en el tiempo de espera: si no cabe, se desactiva y te avisa. El presupuesto de tokens se ajusta a lo que cada modelo necesita de verdad (medido sobre la marcha), así que los turnos van más rápido. Fuerza «Siempre» para leer el razonamiento, o «Nunca» para respuestas inmediatas.",
     "send_reasoning": "Enviar el razonamiento al modelo",
     "send_reasoning_off": "No (recomendado)",
     "send_reasoning_on": "Sí",
-    "send_reasoning_description": "El razonamiento se te muestra siempre, pero no se le reenvía al modelo en los turnos siguientes. Ollama no admite el razonamiento como entrada: llega como texto plano y el modelo no puede continuar su razonamiento, así que solo se gasta contexto. Actívalo si quieres que el modelo vea también sus propios razonamientos."
+    "send_reasoning_description": "El razonamiento se te muestra siempre, pero no se le reenvía al modelo en los turnos siguientes. Ollama no admite el razonamiento como entrada: llega como texto plano y el modelo no puede continuar su razonamiento, así que solo se gasta contexto. Actívalo si quieres que el modelo vea también sus propios razonamientos.",
+    "model_thinking_disabled_slow": "{model}: se desactivó el razonamiento porque tarda demasiado. Usa «Siempre» si lo quieres leer.",
+    "model_thinking_disabled_no_fit": "{model}: se desactivó el razonamiento porque no cabe en el tiempo de espera. Usa «Siempre» si lo quieres igualmente."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Editar título",
     "export_chat": "Exportar chat",
-    "delete_chat": "Eliminar chat"
+    "delete_chat": "Eliminar chat",
+    "compact_chat": "Resumir conversación"
   },
   "edit_title": {
     "title": "Editar título del chat",
@@ -328,7 +331,13 @@
     "attachments_context_header": "ARCHIVOS ADJUNTOS AL CHAT",
     "attachments_context_footer": "FIN DE ARCHIVOS ADJUNTOS",
     "ai_reasoning": "Razonamiento",
-    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación"
+    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación",
+    "compaction_summary": "[Resumen de la conversación anterior]\n{summary}",
+    "compaction_done": "Conversación resumida: {count} mensajes antiguos sustituidos por un resumen.",
+    "compaction_running": "Resumiendo la conversación...",
+    "compaction_failed": "No se pudo resumir la conversación ({reason}). No se ha modificado nada.",
+    "compaction_unsupported": "Este servidor de Ollama no admite resumir la conversación ({reason}).",
+    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada y no comentes el resumen: escribe solo el resumen."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

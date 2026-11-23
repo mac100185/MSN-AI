@@ -130,13 +130,15 @@
     "api_timeout_description": "أقصى انتظار للرد. نماذج التفكير (qwen3، glm، kimi...) تستغرق وقتًا أطول بكثير وتحصل تلقائيًا على 4 أضعاف المهلة. ارفع القيمة إذا قُطع نموذج بطيء.",
     "model_thinking": "استدلال النموذج",
     "model_thinking_auto": "تلقائي (موصى به)",
-    "model_thinking_on": "دائمًا (يظهر الاستدلال وأبطأ)",
-    "model_thinking_off": "أبدًا (ردود أسرع)",
-    "model_thinking_description": "يُعرض الاستدلال مطويًا. في النماذج المحلية التي تستدل (qwen3.5:4b) يستهلك الاستدلال كامل الحصة ويترك الرد فارغًا: هناك يُعطَّل تلقائيًا. اختر «دائمًا» لقراءته أو «أبدًا» للردود الفورية.",
+    "model_thinking_on": "دائمًا (يُعرض التفكير، أبطأ)",
+    "model_thinking_off": "أبدًا (إجابات أسرع)",
+    "model_thinking_description": "يُعرض التفكير مطويًا. في وضع «تلقائي» يُطلب فقط إذا كان يناسب وقت الانتظار، وإذا لم يناسب فسيُعطَّل وسيُخبرك التطبيق. El presupuesto de tokens se ajusta a lo que cada modelo necesita de verdad.",
     "send_reasoning": "إرسال الاستدلال إلى النموذج",
     "send_reasoning_off": "لا (موصى به)",
     "send_reasoning_on": "نعم",
-    "send_reasoning_description": "يُعرض الاستدلال على المستخدم دائمًا، لكنه لا يُعاد إرساله إلى النموذج في الأدوار التالية. لا يدعم Ollama الاستدلال كمدخل: إعادة إرساله تصل كنص عادي ولا يستطيع النموذج متابعة استدلاله، لذا يُستهلك السياق دون فائدة. فعّله إذا أردت أن يرى النموذج استدلالاته السابقة."
+    "send_reasoning_description": "يُعرض الاستدلال على المستخدم دائمًا، لكنه لا يُعاد إرساله إلى النموذج في الأدوار التالية. لا يدعم Ollama الاستدلال كمدخل: إعادة إرساله تصل كنص عادي ولا يستطيع النموذج متابعة استدلاله، لذا يُستهلك السياق دون فائدة. فعّله إذا أردت أن يرى النموذج استدلالاته السابقة.",
+    "model_thinking_disabled_slow": "{model}: se desactivó el razonamiento porque tarda demasiado. Usa «دائمًا» si lo quieres leer.",
+    "model_thinking_disabled_no_fit": "{model}: se desactivó el razonamiento porque no cabe en el tiempo de espera. Usa «دائمًا» si lo quieres igualmente."
   },
   "export_import": {
     "export_title": "تصدير المحادثات",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "تحرير العنوان",
     "export_chat": "تصدير المحادثة",
-    "delete_chat": "حذف المحادثة"
+    "delete_chat": "حذف المحادثة",
+    "compact_chat": "تلخيص المحادثة"
   },
   "edit_title": {
     "title": "تحرير عنوان المحادثة",
@@ -245,7 +248,13 @@
     "attachments_context_header": "الملفات المرفقة بالمحادثة",
     "attachments_context_footer": "نهاية الملفات المرفقة",
     "ai_reasoning": "الاستدلال",
-    "response_truncated": "⚠️ رد غير مكتمل: استنفد النموذج حد التوليد"
+    "response_truncated": "⚠️ رد غير مكتمل: استنفد النموذج حد التوليد",
+    "compaction_summary": "[ملخص المحادثة السابقة]\n{summary}",
+    "compaction_done": "تم تلخيص المحادثة: استُبدل {count} من الرسائل السابقة بملخص.",
+    "compaction_running": "جارٍ تلخيص المحادثة...",
+    "compaction_failed": "تعذّر تلخيص المحادثة ({reason}). لم يتغيّر شيء.",
+    "compaction_unsupported": "خادم Ollama هذا لا يدعم تلخيص المحادثات ({reason}).",
+    "compaction_prompt": "لخّص هذه المحادثة بإخلاص ودقة وباختصار، بالعربية. احتفظ بالقرارات المتخذة والبيانات المحددة والأسئلة المعلّقة. لا تخترع أي شيء ولا تعلّق على الملخص."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

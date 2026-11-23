@@ -130,13 +130,15 @@
     "api_timeout_description": "응답 대기 최대 시간. 추론 모델(qwen3, glm, kimi 등)은 훨씬 오래 걸려 자동으로 4배의 여유를 받습니다. 느린 모델이 잘리면 이 값을 늘리세요.",
     "model_thinking": "모델 사고",
     "model_thinking_auto": "자동 (권장)",
-    "model_thinking_on": "항상 (사고가 표시되어 느려집니다)",
-    "model_thinking_off": "안 함 (더 빠른 응답)",
-    "model_thinking_description": "사고는 접힌 상태로 표시됩니다. 사고하는 로컬 모델(qwen3.5:4b)에서는 사고가 예산을 모두 사용해 응답이 비어 있어 자동으로 꺼집니다. 사고를 읽으려면 \"항상\", 즉시 답을 원하면 \"안 함\"을 선택하세요.",
+    "model_thinking_on": "항상 (추론이 보이지만 느려짐)",
+    "model_thinking_off": "사용 안 함 (더 빠른 답변)",
+    "model_thinking_description": "추론은 접어서 표시됩니다. 「자동」 모드에서는 대기 시간에 들어갈 때만 추론을 요청하고, 들어가지 않으면 자동으로 끄고 알려줍니다. 토큰 예산은 각 모델이 실제로 필요로 하는 양에 맞춰 조정됩니다.",
     "send_reasoning": "추론을 모델에 보내기",
     "send_reasoning_off": "아니오 (권장)",
     "send_reasoning_on": "예",
-    "send_reasoning_description": "추론은 항상 사용자에게 표시되지만, 다음 턴에서 모델로 다시 전달되지는 않습니다. Ollama는 추론을 입력으로 받지 않으므로 일반 텍스트로 전달되어 모델이 추론을 이어갈 수 없고, 컨텍스트만 낭비됩니다. 모델이 자신의 추론도 보게 하려면 켜세요."
+    "send_reasoning_description": "추론은 항상 사용자에게 표시되지만, 다음 턴에서 모델로 다시 전달되지는 않습니다. Ollama는 추론을 입력으로 받지 않으므로 일반 텍스트로 전달되어 모델이 추론을 이어갈 수 없고, 컨텍스트만 낭비됩니다. 모델이 자신의 추론도 보게 하려면 켜세요.",
+    "model_thinking_disabled_slow": "{model}: 추론이 너무 오래 걸려 꺼졌습니다. 읽으려면 「항상」을 선택하세요.",
+    "model_thinking_disabled_no_fit": "{model}: 추론이 대기 시간에 들어가지 않아 꺼졌습니다. 그래도 쓰려면 「항상」을 선택하세요."
   },
   "export_import": {
     "export_title": "대화 내보내기",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "제목 편집",
     "export_chat": "대화 내보내기",
-    "delete_chat": "대화 삭제"
+    "delete_chat": "대화 삭제",
+    "compact_chat": "대화 요약하기"
   },
   "edit_title": {
     "title": "대화 제목 편집",
@@ -245,7 +248,13 @@
     "attachments_context_header": "채팅에 첨부된 파일",
     "attachments_context_footer": "첨부 파일 끝",
     "ai_reasoning": "추론",
-    "response_truncated": "⚠️ 불완전한 응답: 모델이 생성 한도를 초과했습니다"
+    "response_truncated": "⚠️ 불완전한 응답: 모델이 생성 한도를 초과했습니다",
+    "compaction_summary": "[이전 대화 요약]\n{summary}",
+    "compaction_done": "대화를 요약했습니다: 이전 메시지 {count}개를 요약으로 대체했습니다.",
+    "compaction_running": "대화를 요약하는 중...",
+    "compaction_failed": "대화를 요약할 수 없습니다 ({reason}). 변경된 것은 없습니다.",
+    "compaction_unsupported": "이 Ollama 서버는 대화 요약을 지원하지 않습니다 ({reason}).",
+    "compaction_prompt": "이 대화를 충실하고 간결하게 요약해 주세요. 내린 결정, 구체적인 데이터, 미해결 질문을 유지하세요. 없는 내용을 만들어 내지 마세요."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

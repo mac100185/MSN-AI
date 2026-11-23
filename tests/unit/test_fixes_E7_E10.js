@@ -168,6 +168,11 @@ const methods = [
   "getModelMemoryBytes",
   "getEstimatedTokensPerSecond",
   "canReasoningFit",
+  // E20: presupuesto ajustado al comportamiento medido del modelo.
+  "getDimensionedNumPredict",
+  "noteModelProfile",
+  // E20: aviso de una linea cuando el modo automatico desactiva el razonamiento.
+  "notifyThinkingDisabled",
 ];
 
 // Constantes de la planificacion de RAM (vienen en el prototipo).

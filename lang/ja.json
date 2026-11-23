@@ -130,13 +130,15 @@
     "api_timeout_description": "応答を待つ最大時間。推論モデル（qwen3、glm、kimi など）は時間のかかるため、自動的に 4 倍の余裕が与えられます。遅いモデルが切断されるときはこの値を上げてください。",
     "model_thinking": "モデルの推論",
     "model_thinking_auto": "自動（推奨）",
-    "model_thinking_on": "常に（推論を表示、遅くなります）",
-    "model_thinking_off": "なし（応答が速くなります）",
-    "model_thinking_description": "推論は折りたたんで表示されます。推論するローカルモデル（qwen3.5:4b）では推論が予算を使い切って応答が空になるため、そこでは自動的に無効になります。推論を読みたい場合は「常に」、即答したい場合は「なし」を選んでください。",
+    "model_thinking_on": "常に表示（推論が見えます。遅くなります）",
+    "model_thinking_off": "なし（すぐに回答します）",
+    "model_thinking_description": "推論は折りたたんで表示されます。「自動」モードでは待機時間に収まる場合のみ推論を依頼し、収まらない場合は自動的に無効にして通知します。トークン予算は各モデルが実際に必要とする量に合わせて調整されます。",
     "send_reasoning": "推論をモデルに送信する",
     "send_reasoning_off": "いいえ（推奨）",
     "send_reasoning_on": "はい",
-    "send_reasoning_description": "推論は常にあなたに表示されますが、次のターンでモデルに送り返されることはありません。Ollama は推論を入力として受け付けません。通常のテキストとして届くため、モデルは推論を継続できず、コンテキストだけが無駄になります。モデルにも自分の推論を見せてほしい場合は有効にしてください。"
+    "send_reasoning_description": "推論は常にあなたに表示されますが、次のターンでモデルに送り返されることはありません。Ollama は推論を入力として受け付けません。通常のテキストとして届くため、モデルは推論を継続できず、コンテキストだけが無駄になります。モデルにも自分の推論を見せてほしい場合は有効にしてください。",
+    "model_thinking_disabled_slow": "{model}：推論に時間がかかりすぎるため無効にしました。読むには「常に表示」を選んでください。",
+    "model_thinking_disabled_no_fit": "{model}：推論が待機時間に収まらないため無効にしました。それでも使うには「常に表示」を選んでください。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "タイトルを編集",
     "export_chat": "チャットをエクスポート",
-    "delete_chat": "チャットを削除"
+    "delete_chat": "チャットを削除",
+    "compact_chat": "会話を要約する"
   },
   "edit_title": {
     "title": "チャットタイトルを編集",
@@ -245,7 +248,13 @@
     "attachments_context_header": "チャットに添付されたファイル",
     "attachments_context_footer": "添付ファイルの終わり",
     "ai_reasoning": "推論",
-    "response_truncated": "⚠️ 応答が不完全です：モデルが生成上限に達しました"
+    "response_truncated": "⚠️ 応答が不完全です：モデルが生成上限に達しました",
+    "compaction_summary": "[これまでの会話の要約]\n{summary}",
+    "compaction_done": "会話を要約しました: 古い {count} 件のメッセージを要約に置き換えました。",
+    "compaction_running": "会話を要約しています...",
+    "compaction_failed": "会話を要約できませんでした ({reason})。何も変更していません。",
+    "compaction_unsupported": "この Ollama サーバーは会話の要約に対応していません ({reason})。",
+    "compaction_prompt": "この会話を忠実かつ簡潔に要約してください。行われた決定、具体的なデータ、未解決の質問を残してください。捏造はしないでください。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

@@ -130,13 +130,15 @@
     "api_timeout_description": "Espera máxima por uma resposta. Modelos que raciocinam (qwen3, glm, kimi...) demoram muito mais e recebem automaticamente uma margem 4 vezes maior. Aumente se um modelo lento for cortado.",
     "model_thinking": "Raciocínio do modelo",
     "model_thinking_auto": "Automático (recomendado)",
-    "model_thinking_on": "Sempre (o raciocínio é mostrado, mais lento)",
+    "model_thinking_on": "Sempre (o raciocínio aparece, mais lento)",
     "model_thinking_off": "Nunca (respostas mais rápidas)",
-    "model_thinking_description": "O raciocínio é mostrado recolhido. Em modelos locais que raciocinam (qwen3.5:4b) o raciocínio consome todo o orçamento e deixa a resposta vazia: ali é desligado automaticamente. Force \"Sempre\" para o ler, ou \"Nunca\" para respostas imediatas.",
+    "model_thinking_description": "O raciocínio aparece recolhido. No modo «Automático» só é pedido se couber no tempo de espera; se não couber, é desligado e é avisado. O orçamento de tokens ajusta-se ao que cada modelo realmente precisa.",
     "send_reasoning": "Enviar o raciocínio ao modelo",
     "send_reasoning_off": "Não (recomendado)",
     "send_reasoning_on": "Sim",
-    "send_reasoning_description": "O raciocínio é sempre mostrado a você, mas não é reenviado ao modelo nas rodadas seguintes. O Ollama não aceita raciocínio como entrada: ele chega como texto simples e o modelo não consegue continuar o próprio raciocínio, gastando apenas contexto. Ative se quiser que o modelo veja também os seus raciocínios."
+    "send_reasoning_description": "O raciocínio é sempre mostrado a você, mas não é reenviado ao modelo nas rodadas seguintes. O Ollama não aceita raciocínio como entrada: ele chega como texto simples e o modelo não consegue continuar o próprio raciocínio, gastando apenas contexto. Ative se quiser que o modelo veja também os seus raciocínios.",
+    "model_thinking_disabled_slow": "{model}: o raciocínio foi desligado porque demora muito. Use «Sempre» se o quiser ler.",
+    "model_thinking_disabled_no_fit": "{model}: o raciocínio foi desligado porque não cabe no tempo de espera. Use «Sempre» se o quiser na mesma."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Editar título",
     "export_chat": "Exportar chat",
-    "delete_chat": "Eliminar chat"
+    "delete_chat": "Eliminar chat",
+    "compact_chat": "Resumir conversa"
   },
   "edit_title": {
     "title": "Editar título do chat",
@@ -328,7 +331,13 @@
     "attachments_context_header": "ARQUIVOS ANEXADOS AO CHAT",
     "attachments_context_footer": "FIM DOS ARQUIVOS ANEXADOS",
     "ai_reasoning": "Raciocínio",
-    "response_truncated": "⚠️ Resposta incompleta: o modelo esgotou o limite de geração"
+    "response_truncated": "⚠️ Resposta incompleta: o modelo esgotou o limite de geração",
+    "compaction_summary": "[Resumo da conversa anterior]\n{summary}",
+    "compaction_done": "Conversa resumida: {count} mensagens antigas substituídas por um resumo.",
+    "compaction_running": "Resumindo a conversa...",
+    "compaction_failed": "Não foi possível resumir a conversa ({reason}). Nada foi alterado.",
+    "compaction_unsupported": "Este servidor do Ollama não admite resumir conversas ({reason}).",
+    "compaction_prompt": "Resuma esta conversa de forma fiel e compacta, em português. Preserve as decisões tomadas, os dados concretos e as perguntas pendentes. Não invente nada."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

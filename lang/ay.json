@@ -129,14 +129,16 @@
     "server_ram_description": "May imayna Ollama ruwirana. 0 = kikinmanta detectaq (aplikachiw uta servidorstu qhaway). Ollama maypi samañchat qhawas tinki katu; maypi aru manta qillata. Chaymanta aru inti may jaqk'a qhawaychata qillan.",
     "api_timeout_description": "Chimpay paskaspika pachak. Yachaytaq markaq (qwen3, glm, kimi...) unay pachan; kaykunaqa kikin chinkayta wichq'ata. Chinkayllaq marka mana allichiychu chaytaq kaytaq chaytaq chay.",
     "model_thinking": "Markan s nukha",
-    "model_thinking_auto": "Qullaw rimaykama (misk'arichisqa)",
-    "model_thinking_on": "Wiñapiki (nukha rikuchisqa, unay rikuchisqa)",
-    "model_thinking_off": "Mana raykullchu (kullaw achakusqa rikuchiy)",
-    "model_thinking_description": "Nukha q'umpta rikuchisqa. Ullanpina markakunapi (qwen3.5:4b) nukha llapan yachayta apichisqa, chaymanta rikuchiy ch'ullak rikuchisqa: chaypi kikinmanta apagadasqa. Nukhat ari yachaytaq \"Wiñapiki\", utaq kullaw rikuchiytaq \"Mana raykullchu\" akllay.",
+    "model_thinking_auto": "Automático (recomendado)",
+    "model_thinking_on": "Siempre (se ve el razonamiento, más lento)",
+    "model_thinking_off": "Nunca (respuestas más rápidas)",
+    "model_thinking_description": "El razonamiento se muestra plegado. En modo «Automático» se pide solo si cabe en el tiempo de espera: si no cabe, se desactiva y te avisa. El presupuesto de tokens se ajusta a lo que cada modelo necesita de verdad.",
     "send_reasoning": "Kachayta kullawman apachiy",
     "send_reasoning_off": "Mana (misk'arichisqa)",
     "send_reasoning_on": "Ari",
-    "send_reasoning_description": "Kachay q'umptas rikuchisqa icha, kanchata mana kullawman apachisqa. Ollama mana kachayta chaskin suyta kullaw chaskichisqa: apachiy chiqap k'umpta hina llamk'uchisqa, chaymanta kullaw mana puritiyta chayllamk'usuñchiti. Chayta yachayta chink'ata sapaqk'ullayta churayk'ina."
+    "send_reasoning_description": "Kachay q'umptas rikuchisqa icha, kanchata mana kullawman apachisqa. Ollama mana kachayta chaskin suyta kullaw chaskichisqa: apachiy chiqap k'umpta hina llamk'uchisqa, chaymanta kullaw mana puritiyta chayllamk'usuñchiti. Chayta yachayta chink'ata sapaqk'ullayta churayk'ina.",
+    "model_thinking_disabled_slow": "{model}: se desactivó el razonamiento porque tarda demasiado. Usa «Siempre» si lo quieres leer.",
+    "model_thinking_disabled_no_fit": "{model}: se desactivó el razonamiento porque no cabe en el tiempo de espera. Usa «Siempre» si lo quieres igualmente."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Sutimpa mayjt'ayaña",
     "export_chat": "Aruskipawi mistsuña",
-    "delete_chat": "Aruskipawi chhaqtayaña"
+    "delete_chat": "Aruskipawi chhaqtayaña",
+    "compact_chat": "Resumir la conversación"
   },
   "edit_title": {
     "title": "Aruskipawi sutimpa mayjt'ayaña",
@@ -245,7 +248,13 @@
     "attachments_context_header": "ARUSKIPAWIRU WAKICHATA QILLQATANAKA",
     "attachments_context_footer": "WAKICHATA QILLQATANAKAN TUKUYAWI",
     "ai_reasoning": "Yachay",
-    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación"
+    "response_truncated": "⚠️ Respuesta incompleta: el modelo agotó el límite de generación",
+    "compaction_summary": "[Resumen de la conversación anterior]\n{summary}",
+    "compaction_done": "Conversación resumida: {count} mensajes antiguos sustituidos por un resumen.",
+    "compaction_running": "Resumiendo la conversación...",
+    "compaction_failed": "No se pudo resumir la conversación ({reason}). No se modificó nada.",
+    "compaction_unsupported": "Este servidor de Ollama no admite resumir conversaciones ({reason}).",
+    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

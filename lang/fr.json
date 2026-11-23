@@ -130,13 +130,15 @@
     "api_timeout_description": "Attente maximale pour une réponse. Les modèles qui raisonnent (qwen3, glm, kimi...) prennent beaucoup plus de temps et reçoivent automatiquement 4 fois plus de marge. Augmentez cette valeur si un modèle lent est interrompu.",
     "model_thinking": "Raisonnement du modèle",
     "model_thinking_auto": "Automatique (recommandé)",
-    "model_thinking_on": "Toujours (le raisonnement est affiché, plus lent)",
+    "model_thinking_on": "Toujours (le raisonnement est visible, plus lent)",
     "model_thinking_off": "Jamais (réponses plus rapides)",
-    "model_thinking_description": "Le raisonnement est affiché replié. Sur les modèles locaux qui raisonnent (qwen3.5:4b), le raisonnement consomme tout le budget et laisse la réponse vide : il y est désactivé automatiquement. Forcez « Toujours » pour le lire, ou « Jamais » pour des réponses immédiates.",
+    "model_thinking_description": "Le raisonnement est affiché replié. En mode «Automatique», il n'est demandé que s'il tient dans le temps d'attente ; sinon il est désactivé et vous êtes prévenu. Le budget de tokens s'ajuste au besoin réel de chaque modèle.",
     "send_reasoning": "Envoyer le raisonnement au modèle",
     "send_reasoning_off": "Non (recommandé)",
     "send_reasoning_on": "Oui",
-    "send_reasoning_description": "Le raisonnement vous est toujours affiché, mais il n'est pas renvoyé au modèle lors des tours suivants. Ollama n'accepte pas le raisonnement en entrée : il arrive comme du texte ordinaire et le modèle ne peut pas poursuivre son raisonnement, seul le contexte est gaspillé. Activez-le si vous voulez que le modèle voie aussi ses propres raisonnements."
+    "send_reasoning_description": "Le raisonnement vous est toujours affiché, mais il n'est pas renvoyé au modèle lors des tours suivants. Ollama n'accepte pas le raisonnement en entrée : il arrive comme du texte ordinaire et le modèle ne peut pas poursuivre son raisonnement, seul le contexte est gaspillé. Activez-le si vous voulez que le modèle voie aussi ses propres raisonnements.",
+    "model_thinking_disabled_slow": "{model} : le raisonnement a été désactivé car il prend trop de temps. Utilisez «Toujours» pour le lire.",
+    "model_thinking_disabled_no_fit": "{model} : le raisonnement a été désactivé car il ne tient pas dans le temps d'attente. Utilisez «Toujours» si vous le voulez quand même."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Modifier le titre",
     "export_chat": "Exporter le chat",
-    "delete_chat": "Supprimer le chat"
+    "delete_chat": "Supprimer le chat",
+    "compact_chat": "Résumer la conversation"
   },
   "edit_title": {
     "title": "Modifier le titre du chat",
@@ -328,7 +331,13 @@
     "attachments_context_header": "FICHIERS JOINTS AU CHAT",
     "attachments_context_footer": "FIN DES FICHIERS JOINTS",
     "ai_reasoning": "Raisonnement",
-    "response_truncated": "⚠️ Réponse incomplète : le modèle a atteint la limite de génération"
+    "response_truncated": "⚠️ Réponse incomplète : le modèle a atteint la limite de génération",
+    "compaction_summary": "[Résumé de la conversation précédente]\n{summary}",
+    "compaction_done": "Conversation résumée : {count} anciens messages remplacés par un résumé.",
+    "compaction_running": "Résumé de la conversation...",
+    "compaction_failed": "Impossible de résumer la conversation ({reason}). Rien n'a été modifié.",
+    "compaction_unsupported": "Ce serveur Ollama ne sait pas résumer les conversations ({reason}).",
+    "compaction_prompt": "Résume fidèlement et de façon compacte cette conversation, en français. Conserve les décisions prises, les données concrètes et les questions en attente. N'invente rien."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

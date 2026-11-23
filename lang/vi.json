@@ -130,13 +130,15 @@
     "api_timeout_description": "Thời gian chờ tối đa cho một phản hồi. Các mô hình có khả năng suy luận (qwen3, glm, kimi...) mất nhiều thời gian hơn nên tự động nhận thêm gấp 4 lần thời gian chờ. Hãy tăng giá trị này nếu một mô hình chậm bị cắt.",
     "model_thinking": "Suy luận của mô hình",
     "model_thinking_auto": "Tự động (khuyến nghị)",
-    "model_thinking_on": "Luôn luôn (hiển thị suy luận, chậm hơn)",
+    "model_thinking_on": "Luôn luôn (thấy phần suy luận, chậm hơn)",
     "model_thinking_off": "Không bao giờ (trả lời nhanh hơn)",
-    "model_thinking_description": "Suy luận được hiển thị ở dạng thu gọn. Với các mô hình cục bộ có suy luận (qwen3.5:4b), suy luận dùng hết ngân sách và để lại câu trả lời trống: ở đó nó được tắt tự động. Hãy chọn \"Luôn luôn\" để đọc suy luận, hoặc \"Không bao giờ\" để có câu trả lời ngay lập tức.",
+    "model_thinking_description": "Phần suy luận hiển thị ở dạng thu gọn. Ở chế độ «Tự động», nó chỉ được yêu cầu nếu vừa với thời gian chờ; nếu không vừa thì tắt đi và thông báo cho bạn. Ngân sách token được điều chỉnh theo đúng nhu cầu thực tế của từng mô hình.",
     "send_reasoning": "Gửi suy luận cho mô hình",
     "send_reasoning_off": "Không (khuyến nghị)",
     "send_reasoning_on": "Có",
-    "send_reasoning_description": "Suy luận luôn được hiển thị với bạn, nhưng không được gửi lại cho mô hình ở các lượt sau. Ollama không chấp nhận suy luận làm đầu vào: nó đến dưới dạng văn bản thuần và mô hình không thể tiếp tục suy luận của mình, nên chỉ lãng phí ngữ cảnh. Bật nếu bạn muốn mô hình cũng thấy suy luận của chính nó."
+    "send_reasoning_description": "Suy luận luôn được hiển thị với bạn, nhưng không được gửi lại cho mô hình ở các lượt sau. Ollama không chấp nhận suy luận làm đầu vào: nó đến dưới dạng văn bản thuần và mô hình không thể tiếp tục suy luận của mình, nên chỉ lãng phí ngữ cảnh. Bật nếu bạn muốn mô hình cũng thấy suy luận của chính nó.",
+    "model_thinking_disabled_slow": "{model}: đã tắt phần suy luận vì mất quá nhiều thời gian. Dùng «Luôn luôn» nếu bạn muốn đọc.",
+    "model_thinking_disabled_no_fit": "{model}: đã tắt phần suy luận vì không vừa thời gian chờ. Dùng «Luôn luôn» nếu vẫn muốn dùng."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -183,7 +185,8 @@
   "context_menu": {
     "edit_title": "Chỉnh sửa tiêu đề",
     "export_chat": "Xuất trò chuyện",
-    "delete_chat": "Xóa trò chuyện"
+    "delete_chat": "Xóa trò chuyện",
+    "compact_chat": "Tóm tắt cuộc trò chuyện"
   },
   "edit_title": {
     "title": "Chỉnh sửa tiêu đề trò chuyện",
@@ -245,7 +248,13 @@
     "attachments_context_header": "TỆP ĐÍNH KÈM VÀO CUỘC TRÒ CHUYỆN",
     "attachments_context_footer": "KẾT THÚC TỆP ĐÍNH KÈM",
     "ai_reasoning": "Suy luận",
-    "response_truncated": "⚠️ Câu trả lời không đầy đủ: mô hình đã hết giới hạn sinh"
+    "response_truncated": "⚠️ Câu trả lời không đầy đủ: mô hình đã hết giới hạn sinh",
+    "compaction_summary": "[Tóm tắt cuộc trò chuyện trước]\n{summary}",
+    "compaction_done": "Đã tóm tắt cuộc trò chuyện: {count} tin nhắn cũ được thay bằng một bản tóm tắt.",
+    "compaction_running": "Đang tóm tắt cuộc trò chuyện...",
+    "compaction_failed": "Không thể tóm tắt cuộc trò chuyện ({reason}). Không có gì thay đổi.",
+    "compaction_unsupported": "Máy chủ Ollama này không hỗ trợ tóm tắt cuộc trò chuyện ({reason}).",
+    "compaction_prompt": "Tóm tắt cuộc trò chuyện này một cách trung thành và gọn, bằng tiếng Việt. Giữ lại các quyết định đã đưa ra, dữ liệu cụ thể và các câu hỏi còn bỏ ngỏ. Không bịa thêm."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
