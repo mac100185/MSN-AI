@@ -100,7 +100,8 @@ configure_env_file() {
 OLLAMA_API_KEY=${api_key}
 
 # MSN-AI Configuration
-MSN_AI_VERSION=2.1.0
+MSN_AI_VERSION=$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
 MSN_AI_PORT=8000
 COMPOSE_PROJECT_NAME=msn-ai
 DOCKER_BUILDKIT=1

@@ -1,10 +1,20 @@
 ﻿# MSN-AI - Universal Start Script Wrapper for Windows
-# Version: 2.1.0
 # Author: Alan Mac-Arthur García Díaz
 # License: GNU General Public License v3.0
 # Description: Redirects to appropriate Windows start script
+#
+# La version se lee del fichero VERSION (fuente unica de verdad).
 
-Write-Host "[START] MSN-AI v2.1.0 - Windows Launcher" -ForegroundColor Cyan
+$MSN_AI_VERSION = $null
+$versionFile = Join-Path $PSScriptRoot "VERSION"
+if (Test-Path $versionFile) {
+    $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
+                        Select-Object -First 1)
+}
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.0.4" }
+$MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
+
+Write-Host "[START] MSN-AI v$MSN_AI_VERSION - Windows Launcher" -ForegroundColor Cyan
 Write-Host "======================================" -ForegroundColor Cyan
 Write-Host "[INFO] Desarrollado por: Alan Mac-Arthur García Díaz" -ForegroundColor White
 Write-Host "[LICENSE] Licencia: GPL-3.0" -ForegroundColor White

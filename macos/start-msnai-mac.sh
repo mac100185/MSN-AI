@@ -1,20 +1,25 @@
 #!/bin/bash
 # start-msnai-mac.sh - Script de inicio para MSN-AI en macOS
-# Versión: 1.0.0
 # Autor: Alan Mac-Arthur García Díaz
 # Email: alan.mac.arthur.garcia.diaz@gmail.com
 # Licencia: GNU General Public License v3.0
 # Descripción: Inicia MSN-AI con verificaciones automáticas en macOS
-
-echo "🚀 MSN-AI v1.0.0 - Iniciando aplicación..."
-echo "============================================"
-echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
-echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
-echo "============================================"
+#
+# La version se lee del fichero VERSION (raiz del proyecto): fuente unica de
+# verdad para todos los lanzadores.
 
 # Detect and change to project root directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+
+echo "🚀 MSN-AI v$MSN_AI_VERSION - Iniciando aplicación..."
+echo "============================================"
+echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
+echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
+echo "============================================"
 
 echo "🔍 Detectando directorio del proyecto..."
 echo "   Script ubicado en: $SCRIPT_DIR"
@@ -180,26 +185,20 @@ detect_browser() {
     # Si hay múltiples navegadores, usar el navegador por defecto del sistema
     if [ $FOUND_BROWSERS -gt 1 ]; then
         echo "✅ Múltiples navegadores detectados. Usando navegador por defecto del sistema"
-        BROWSER="open"
         BROWSER_NAME="Default"
     elif [ -d "/Applications/Google Chrome.app" ]; then
-        BROWSER="open -a 'Google Chrome'"
         BROWSER_NAME="Chrome"
         echo "✅ Navegador detectado: Chrome"
     elif [ -d "/Applications/Microsoft Edge.app" ]; then
-        BROWSER="open -a 'Microsoft Edge'"
         BROWSER_NAME="Edge"
         echo "✅ Navegador detectado: Edge"
     elif [ -d "/Applications/Firefox.app" ]; then
-        BROWSER="open -a Firefox"
         BROWSER_NAME="Firefox"
         echo "✅ Navegador detectado: Firefox"
     elif [ -d "/Applications/Safari.app" ]; then
-        BROWSER="open -a Safari"
         BROWSER_NAME="Safari"
         echo "✅ Navegador detectado: Safari"
     else
-        BROWSER="open"
         BROWSER_NAME="Default"
         echo "✅ Usando navegador por defecto del sistema"
     fi
@@ -230,39 +229,42 @@ start_server() {
         "http://localhost:11434" \
         "$PROJECT_ROOT/host-info.json" 2>/dev/null || true
 
-    # Intentar Python 3 primero, luego Python 2
+    # Servidor web: Python 3 -> Node.js (incluido en el repo, sin
+    # dependencias) -> Python 2 (obsoleto).
+    #
+    # Antes, sin Python, el script intentaba `brew install python3` (descarga
+    # de red, lenta) y, si fallaba, caia al "modo directo" (file://), donde la
+    # app no funciona bien: sin IndexedDB, sin host-info.json y con las
+    # peticiones a Ollama bloqueadas por CORS. Node.js viene ya en macOS, asi
+    # que ahora es la segunda opción y no hace falta instalar nada.
     if command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."
         python3 -m http.server $PORT &
         SERVER_PID=$!
         SERVER_CMD="python3"
+    elif command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
+        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
+        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" &
+        SERVER_PID=$!
+        SERVER_CMD="node"
     elif command -v python &> /dev/null; then
         echo "🐍 Usando Python 2..."
         python -m SimpleHTTPServer $PORT &
         SERVER_PID=$!
         SERVER_CMD="python"
     else
-        echo "⚠️  No se encontró Python. Instalando con Homebrew si está disponible..."
-
-        if command -v brew &> /dev/null; then
-            echo "📦 Instalando Python 3 con Homebrew..."
-            brew install python3
-            if [ $? -eq 0 ]; then
-                python3 -m http.server $PORT &
-                SERVER_PID=$!
-                SERVER_CMD="python3"
-            else
-                echo "❌ Error instalando Python"
-                return 2
-            fi
-        else
-            echo "⚠️ Sin Python ni Homebrew. Modo directo..."
-            return 2
-        fi
+        echo "❌ No se encontró Python ni Node.js"
+        echo ""
+        echo "💡 Instala uno de los dos:"
+        echo "   - Python 3:  brew install python3   (o: xcode-select --install)"
+        echo "   - Node.js:   https://nodejs.org"
+        echo ""
+        echo "   Alternativamente, usa la edicion Docker, que no requiere nada de esto."
+        return 2
     fi
 
     if [ $? -eq 0 ]; then
-        echo "✅ Servidor iniciado (PID: $SERVER_PID)"
+        echo "✅ Servidor iniciado (PID: $SERVER_PID, $SERVER_CMD)"
         echo "🔗 URL: http://localhost:$PORT"
 
         # Esperar a que el servidor esté listo
@@ -348,9 +350,14 @@ cleanup() {
         echo "⚠️ Limpiando servidores Python restantes..."
         pkill -f "python.*http.server" 2>/dev/null
     fi
+    # El servidor puede ser Node (tools/server.mjs): se limpia tambien.
+    if pgrep -f "tools/server.mjs" >/dev/null 2>&1; then
+        echo "⚠️ Limpiando servidores Node restantes..."
+        pkill -f "tools/server.mjs" 2>/dev/null
+    fi
 
     echo "✅ Limpieza completada exitosamente"
-    echo "👋 ¡Gracias por usar MSN-AI v1.0.0!"
+    echo "👋 ¡Gracias por usar MSN-AI v$MSN_AI_VERSION!"
     echo "📧 Reporta problemas a: alan.mac.arthur.garcia.diaz@gmail.com"
     exit 0
 }
@@ -401,7 +408,7 @@ case $METHOD in
             open_app "http://localhost:$PORT"
 
             echo ""
-            echo "🎉 ¡MSN-AI v1.0.0 está ejecutándose!"
+            echo "🎉 ¡MSN-AI v$MSN_AI_VERSION está ejecutándose!"
             echo "============================================"
             echo "📱 URL: http://localhost:$PORT/msn-ai.html"
             echo "🔧 Ollama: $([ $OLLAMA_OK -eq 0 ] && echo "✅ Funcionando" || echo "⚠️ No disponible")"
@@ -441,7 +448,7 @@ case $METHOD in
         open_app ""
 
         echo ""
-        echo "🎉 ¡MSN-AI v1.0.0 abierto!"
+        echo "🎉 ¡MSN-AI v$MSN_AI_VERSION abierto!"
         echo "============================================"
         echo "⚠️  Modo archivo directo (funcionalidad limitada)"
         echo "🔧 Ollama: $([ $OLLAMA_OK -eq 0 ] && echo "✅ Funcionando" || echo "⚠️ No disponible")"
@@ -474,6 +481,6 @@ case $METHOD in
 esac
 
 echo ""
-echo "🏁 MSN-AI v1.0.0 - Script completado"
+echo "🏁 MSN-AI v$MSN_AI_VERSION - Script completado"
 echo "📧 ¿Problemas? Contacta: alan.mac.arthur.garcia.diaz@gmail.com"
 echo "⚖️ Software libre bajo GPL-3.0"

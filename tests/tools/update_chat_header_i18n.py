@@ -10,8 +10,8 @@ Con esto la cabecera del chat individual indica el modelo con el que se
 converso (antes salia vacio y habia que anotarlo a mano en el archivo
 exportado) y la de la sala indica los participantes.
 """
-import json
 import collections
+import json
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

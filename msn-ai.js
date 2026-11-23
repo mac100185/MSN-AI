@@ -11190,6 +11190,31 @@ MSNAI.prototype.noteCpuInference = function (enCpu) {
   if (this.serverRunsOnCpu === true) return;
 
   this.serverRunsOnCpu = true;
+
+  // En macOS, Ollama SOLO usa la GPU en los Mac con Apple Silicon: su
+  // backend de Metal no funciona en los Mac con chip Intel, aunque tengan
+  // una GPU discreta con Metal 3. No es una mala configuracion que se pueda
+  // arreglar: es un limite de Ollama en macOS. El aviso dice una cosa u otra
+  // segun el caso, para no mandar a un Mac Intel a "revisar la instalacion"
+  // cuando no hay nada que revisar.
+  const esMacIntel =
+    this.hostInfo?.os === "Darwin" &&
+    String(this.hostInfo?.arch || "").toLowerCase().startsWith("x86_64");
+
+  if (esMacIntel) {
+    console.warn(
+      "⚠️ [Ollama] El servidor ejecuta los modelos locales en la CPU. " +
+        "Este equipo es un Mac con chip Intel: Ollama solo usa la GPU en los " +
+        "Mac con Apple Silicon, asi que aqui no hay nada que reconfigurar. " +
+        "Los modelos locales iran entre 5 y 20 veces mas lentos de lo normal.",
+    );
+    this.showNotification(
+      "⚠️ Mac con chip Intel: Ollama no puede usar la GPU (solo en Apple Silicon). Los modelos locales iran muy lentos: usa modelos :cloud o modelos pequenos.",
+      "warning",
+    );
+    return;
+  }
+
   console.warn(
     "⚠️ [Ollama] El servidor parece ejecutar los modelos locales en la CPU (no usa la GPU). " +
       "Van entre 5 y 20 veces mas lentos de lo normal: por eso se agota el tiempo de espera " +

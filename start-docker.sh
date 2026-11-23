@@ -1,11 +1,19 @@
 #!/bin/bash
 # MSN-AI - Universal Docker Start Script Wrapper
-# Version: 2.1.0
 # Author: Alan Mac-Arthur García Díaz
 # License: GNU General Public License v3.0
 # Description: Detects OS and redirects to appropriate docker start script
+#
+# La version se lee del fichero VERSION (fuente unica de verdad).
 
-echo "🐳 MSN-AI v2.1.0 - Docker Universal Launcher"
+# Directorio del propio script: permite ejecutarlo desde cualquier sitio.
+SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+[ -z "$SCRIPT_DIR" ] && SCRIPT_DIR="."
+
+MSN_AI_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+
+echo "🐳 MSN-AI v$MSN_AI_VERSION - Docker Universal Launcher"
 echo "=============================================="
 echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
 echo "⚖️ Licencia: GPL-3.0"
@@ -21,9 +29,9 @@ case "$OS_TYPE" in
         echo "📂 Redirigiendo a: linux/start-msnai-docker.sh"
         echo ""
 
-        if [ -f "linux/start-msnai-docker.sh" ]; then
-            chmod +x linux/start-msnai-docker.sh
-            exec bash linux/start-msnai-docker.sh "$@"
+        if [ -f "$SCRIPT_DIR/linux/start-msnai-docker.sh" ]; then
+            chmod +x "$SCRIPT_DIR/linux/start-msnai-docker.sh"
+            exec bash "$SCRIPT_DIR/linux/start-msnai-docker.sh" "$@"
         else
             echo "❌ Error: No se encuentra linux/start-msnai-docker.sh"
             exit 1
@@ -35,9 +43,9 @@ case "$OS_TYPE" in
         echo "📂 Redirigiendo a: macos/start-msnai-docker-mac.sh"
         echo ""
 
-        if [ -f "macos/start-msnai-docker-mac.sh" ]; then
-            chmod +x macos/start-msnai-docker-mac.sh
-            exec bash macos/start-msnai-docker-mac.sh "$@"
+        if [ -f "$SCRIPT_DIR/macos/start-msnai-docker-mac.sh" ]; then
+            chmod +x "$SCRIPT_DIR/macos/start-msnai-docker-mac.sh"
+            exec bash "$SCRIPT_DIR/macos/start-msnai-docker-mac.sh" "$@"
         else
             echo "❌ Error: No se encuentra macos/start-msnai-docker-mac.sh"
             exit 1

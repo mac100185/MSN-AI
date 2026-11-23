@@ -41,8 +41,23 @@
 #
 # ============================================
 
+# Detect and change to project root directory
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ProjectRoot = Split-Path -Parent $ScriptDir
+
+# La version se lee del fichero VERSION (raiz del proyecto): fuente unica de
+# verdad para todos los lanzadores.
+$MSN_AI_VERSION = $null
+$versionFile = Join-Path $ProjectRoot "VERSION"
+if (Test-Path $versionFile) {
+    $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
+                        Select-Object -First 1)
+}
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.0.4" }
+$MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
+
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "     MSN-AI v1.0.0 - Docker Edition" -ForegroundColor Green
+Write-Host "     MSN-AI v$MSN_AI_VERSION - Docker Edition" -ForegroundColor Green
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Desarrollado por: Alan Mac-Arthur Garcia Diaz" -ForegroundColor Green
@@ -52,10 +67,6 @@ Write-Host "GitHub: https://github.com/mac100185/MSN-AI" -ForegroundColor Cyan
 Write-Host "Modo: Docker Container" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
-
-# Detect and change to project root directory
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ProjectRoot = Split-Path -Parent $ScriptDir
 
 Write-Host "[INFO] Detectando directorio del proyecto..." -ForegroundColor Cyan
 Write-Host "   Script ubicado en: $ScriptDir" -ForegroundColor Gray
@@ -262,7 +273,7 @@ function Set-Environment {
     # Create .env file for Docker Compose
     $envContent = @"
 # MSN-AI Docker Environment Configuration
-MSN_AI_VERSION=1.0.0
+MSN_AI_VERSION=$MSN_AI_VERSION
 MSN_AI_PORT=8000
 COMPOSE_PROJECT_NAME=msn-ai
 DOCKER_BUILDKIT=1
@@ -420,7 +431,7 @@ function Stop-Containers {
     }
 
     Write-Host "Limpieza completada" -ForegroundColor Green
-    Write-Host "Gracias por usar MSN-AI v1.0.0!" -ForegroundColor Cyan
+    Write-Host "Gracias por usar MSN-AI v$MSN_AI_VERSION!" -ForegroundColor Cyan
 }
 
 # Register exit handler
@@ -486,7 +497,7 @@ if ($continue -eq "s" -or $continue -eq "S") {
 
     Write-Host ""
     Write-Host "============================================" -ForegroundColor Cyan
-    Write-Host "     MSN-AI v1.0.0 Docker - Ejecutandose!" -ForegroundColor Green
+    Write-Host "     MSN-AI v$MSN_AI_VERSION Docker - Ejecutandose!" -ForegroundColor Green
     Write-Host "============================================" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "URL: $url" -ForegroundColor Yellow
@@ -527,9 +538,9 @@ Write-Host "     Script completado" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "Problemas? alan.mac.arthur.garcia.diaz@gmail.com" -ForegroundColor Yellow
 Write-Host ""
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host "[CLOUD]  MODELOS CLOUD DISPONIBLES" -ForegroundColor Cyan
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "Los siguientes modelos cloud requieren autenticación:" -ForegroundColor White
 Write-Host "  [PACKAGE] qwen3-vl:235b-cloud" -ForegroundColor Gray
@@ -553,7 +564,7 @@ Write-Host "   Si los modelos dejan de funcionar, repite el signin:" -Foreground
 Write-Host "   docker exec -it msn-ai-ollama ollama signin" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "[INFO] Los modelos locales ya están instalados y funcionando" -ForegroundColor Yellow
-Write-Host "=========================================================================================================================================================━━" -ForegroundColor DarkGray
+Write-Host "===========================================================================================================================================================" -ForegroundColor DarkGray
 Write-Host "Licencia: GPL-3.0" -ForegroundColor Green
 Write-Host "GitHub: https://github.com/mac100185/MSN-AI" -ForegroundColor Cyan
 Write-Host ""

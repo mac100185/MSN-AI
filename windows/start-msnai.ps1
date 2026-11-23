@@ -40,8 +40,23 @@
 #
 # ============================================
 
+# Detect and change to project root directory
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ProjectRoot = Split-Path -Parent $ScriptDir
+
+# La version se lee del fichero VERSION (raiz del proyecto): fuente unica de
+# verdad para todos los lanzadores.
+$MSN_AI_VERSION = $null
+$versionFile = Join-Path $ProjectRoot "VERSION"
+if (Test-Path $versionFile) {
+    $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
+                        Select-Object -First 1)
+}
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.0.4" }
+$MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
+
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "     MSN-AI v1.0.0 - Iniciando aplicacion" -ForegroundColor Green
+Write-Host "     MSN-AI v$MSN_AI_VERSION - Iniciando aplicacion" -ForegroundColor Green
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Desarrollado por: Alan Mac-Arthur Garcia Diaz" -ForegroundColor Green
@@ -50,10 +65,6 @@ Write-Host "Email: alan.mac.arthur.garcia.diaz@gmail.com" -ForegroundColor Yello
 Write-Host "GitHub: https://github.com/mac100185/MSN-AI" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
-
-# Detect and change to project root directory
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ProjectRoot = Split-Path -Parent $ScriptDir
 
 Write-Host "[INFO] Detectando directorio del proyecto..." -ForegroundColor Cyan
 Write-Host "   Script ubicado en: $ScriptDir" -ForegroundColor Gray
@@ -387,6 +398,15 @@ function Start-WebServer {
         $pythonCmd = "py"
     }
 
+    # Alternativa sin Python: Node.js con el servidor incluido en el repositorio
+    # (tools/server.mjs). No necesita instalar nada ni tener conexion, y Node
+    # viene de forma nativa en Windows 10/11 y en macOS.
+    $nodeCmd = $null
+    $nodeServer = Join-Path $ProjectRoot "tools\server.mjs"
+    if (-not $pythonCmd -and (Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path $nodeServer)) {
+        $nodeCmd = "node"
+    }
+
     if ($pythonCmd) {
         try {
             Write-Host "Usando $pythonCmd para el servidor HTTP..." -ForegroundColor Green
@@ -429,16 +449,40 @@ function Start-WebServer {
             return $false
         }
     }
+    elseif ($nodeCmd) {
+        try {
+            Write-Host "Usando Node.js para el servidor HTTP (servidor incluido en el proyecto)..." -ForegroundColor Green
+            $script:ServerProcess = Start-Process -FilePath $nodeCmd -ArgumentList "$nodeServer","$script:ServerPort","$ProjectRoot" -PassThru -WindowStyle Hidden
+
+            Write-Host "Esperando a que el servidor se inicie..." -ForegroundColor Yellow
+            Start-Sleep -Seconds 3
+
+            if ($null -ne $script:ServerProcess -and -not $script:ServerProcess.HasExited) {
+                $script:ServerUrl = "http://localhost:$script:ServerPort"
+                Write-Host "Servidor HTTP iniciado correctamente" -ForegroundColor Green
+                return $true
+            }
+            else {
+                Write-Host "El servidor se detuvo inesperadamente" -ForegroundColor Red
+                return $false
+            }
+        }
+        catch {
+            Write-Host "Error iniciando servidor Node.js: $_" -ForegroundColor Red
+            return $false
+        }
+    }
     else {
         Write-Host ""
-        Write-Host "Python no esta instalado" -ForegroundColor Red
+        Write-Host "No se encontro Python ni Node.js" -ForegroundColor Red
         Write-Host ""
-        Write-Host "Necesitas Python para usar el modo servidor (recomendado)" -ForegroundColor Yellow
+        Write-Host "Necesitas uno de los dos para usar el modo servidor (recomendado)" -ForegroundColor Yellow
         Write-Host ""
         Write-Host "Opciones:" -ForegroundColor Cyan
         Write-Host "  1. Instala Python desde: https://www.python.org/downloads/" -ForegroundColor White
         Write-Host "     Durante la instalacion, marca: 'Add Python to PATH'" -ForegroundColor White
-        Write-Host "  2. O usa el modo archivo directo (opcion 2 del menu)" -ForegroundColor White
+        Write-Host "  2. Instala Node.js desde: https://nodejs.org (viene incluido en Windows 10/11)" -ForegroundColor White
+        Write-Host "  3. O usa el modo archivo directo (opcion 2 del menu)" -ForegroundColor White
         Write-Host ""
         return $false
     }
@@ -499,7 +543,7 @@ function Stop-Services {
 
     Write-Host "Limpieza completada" -ForegroundColor Green
     Write-Host ""
-    Write-Host "Gracias por usar MSN-AI v1.0.0!" -ForegroundColor Cyan
+    Write-Host "Gracias por usar MSN-AI v$MSN_AI_VERSION!" -ForegroundColor Cyan
     Write-Host "Reporta problemas en: https://github.com/mac100185/MSN-AI/issues" -ForegroundColor Yellow
 }
 
@@ -567,7 +611,7 @@ switch ($method) {
 
             Write-Host ""
             Write-Host "============================================" -ForegroundColor Cyan
-            Write-Host "     MSN-AI v1.0.0 esta ejecutandose!" -ForegroundColor Green
+            Write-Host "     MSN-AI v$MSN_AI_VERSION esta ejecutandose!" -ForegroundColor Green
             Write-Host "============================================" -ForegroundColor Cyan
             Write-Host ""
             Write-Host "URL: $fullUrl" -ForegroundColor Yellow
@@ -637,7 +681,7 @@ switch ($method) {
 
         Write-Host ""
         Write-Host "============================================" -ForegroundColor Cyan
-        Write-Host "     MSN-AI v1.0.0 - Modo archivo directo" -ForegroundColor Green
+        Write-Host "     MSN-AI v$MSN_AI_VERSION - Modo archivo directo" -ForegroundColor Green
         Write-Host "============================================" -ForegroundColor Cyan
         Write-Host ""
         Write-Host "ADVERTENCIA: Modo archivo directo" -ForegroundColor Yellow

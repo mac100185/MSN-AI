@@ -1,5 +1,4 @@
 # MSN-AI - Docker Image
-# Version: 1.0.0
 # Author: Alan Mac-Arthur García Díaz
 # License: GNU General Public License v3.0
 # Description: Complete MSN-AI environment with intelligent hardware detection
@@ -8,14 +7,14 @@ FROM python:3.11-slim
 
 # Metadata
 LABEL maintainer="alan.mac.arthur.garcia.diaz@gmail.com"
-LABEL version="1.0.0"
+LABEL version="3.0.4"
 LABEL description="MSN-AI - Windows Live Messenger with Local AI"
 LABEL license="GPL-3.0"
 
 # Environment variables
 ENV PYTHONUNBUFFERED=1
 ENV DEBIAN_FRONTEND=noninteractive
-ENV MSN_AI_VERSION=1.0.0
+ENV MSN_AI_VERSION=3.0.4
 ENV MSN_AI_PORT=8000
 ENV OLLAMA_HOST=ollama:11434
 
@@ -41,7 +40,17 @@ COPY --chown=msnai:msnai . .
 
 # Set executable permissions for scripts
 RUN chmod +x /app/*.sh 2>/dev/null || true && \
-    chmod +x /app/docker/*.sh 2>/dev/null || true
+    chmod +x /app/docker/*.sh 2>/dev/null || true && \
+    chmod +x /app/tools/*.mjs 2>/dev/null || true
+
+# El entrypoint publica host-info.json DIRECTAMENTE en /app (es lo que la app
+# descarga del mismo origen). WORKDIR crea /app como root:root y
+# "COPY --chown" solo cambia la pertenencia de lo copiado, no la del
+# directorio destino: sin esto, el usuario msnai no podia escribir ahi y el
+# fichero no se generaba nunca (con el fallo silencioso, porque el
+# entrypoint descarta la salida de error). La planificacion de RAM se
+# degradaba sin avisar.
+RUN chown msnai:msnai /app
 
 # Create directories for data persistence
 RUN mkdir -p /app/data/chats /app/data/logs /app/data/config \
@@ -52,11 +61,11 @@ COPY --chown=msnai:msnai docker/scripts/ /app/docker/scripts/
 RUN chmod +x /app/docker/scripts/*.sh && \
     chown -R msnai:msnai /app/docker
 
-# Install Node.js as backup web server (lightweight alternative)
-RUN curl -fsSL https://deb.nodesource.com/setup_18.x | bash - \
-    && apt-get install -y nodejs \
-    && npm install -g http-server \
-    && rm -rf /var/lib/apt/lists/*
+# Node.js ya viene en macOS y Windows de forma nativa, y en Linux es
+# habitual. Se usa tools/server.mjs (incluido en la imagen) como servidor
+# alternativo, sin dependencias externas: antes se instalaba http-server de
+# npm, lo que anadia una descarga de red y un paquete global al contenedor
+# sin apenas usarse (la imagen ya trae Python).
 
 # Health check script
 COPY --chown=msnai:msnai docker/healthcheck.sh /app/healthcheck.sh

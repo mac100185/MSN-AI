@@ -6,7 +6,7 @@
 # License: GNU General Public License v3.0
 # Description: Docker-based startup for MSN-AI on macOS with intelligent setup
 
-echo "🐳 MSN-AI v1.0.0 - Docker Edition (macOS)"
+echo "🐳 MSN-AI v$MSN_AI_VERSION - Docker Edition (macOS)"
 echo "=========================================="
 echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
 echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
@@ -18,6 +18,10 @@ echo "=================================="
 # Detect and change to project root directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# La version se lee del fichero VERSION (fuente unica de verdad).
+MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
 
 echo "🔍 Detectando directorio del proyecto..."
 echo "   Script ubicado en: $SCRIPT_DIR"
@@ -82,7 +86,8 @@ check_disk_space() {
         docker_dir="$HOME/Library/Containers/com.docker.docker/Data"
     fi
 
-    local available_gb=$(df -g "$docker_dir" | awk 'NR==2 {print $4}')
+    local available_gb
+    available_gb=$(df -g "$docker_dir" | awk 'NR==2 {print $4}')
     local required_gb=5  # Minimum 5GB required for Ollama and MSN-AI images
 
     echo "   Espacio disponible: ${available_gb}GB"
@@ -118,6 +123,11 @@ check_disk_space() {
 }
 
 # Function to check Docker installation
+# shellcheck disable=SC2120
+# SC2120 (falso positivo): ni check_docker ni check_disk_space usan "$1"/"$2".
+# Los unicos usos de "$1" estan al final del script ("case \"$1\" in") y
+# dentro de main, que se llama con "$@". ShellCheck atribuye el parametro
+# posicional del nivel superior a la ultima funcion del fichero.
 check_docker() {
     echo "🔍 Verificando Docker..."
 
@@ -367,7 +377,7 @@ setup_environment() {
     # Create .env file for Docker Compose
     cat > .env << EOF
 # MSN-AI Docker Environment Configuration
-MSN_AI_VERSION=1.0.0
+MSN_AI_VERSION=$MSN_AI_VERSION
 MSN_AI_PORT=8000
 COMPOSE_PROJECT_NAME=msn-ai
 DOCKER_BUILDKIT=1
@@ -514,7 +524,7 @@ cleanup() {
     echo "🧹 Deteniendo contenedores MSN-AI..."
     docker-compose -f docker/docker-compose.yml down
     echo "✅ Contenedores detenidos correctamente"
-    echo "👋 ¡Gracias por usar MSN-AI v1.0.0 en macOS!"
+    echo "👋 ¡Gracias por usar MSN-AI v$MSN_AI_VERSION en macOS!"
     exit 0
 }
 
@@ -544,7 +554,9 @@ main() {
     wait_for_services
 
     # Open application (if not --no-browser flag)
-    if [ "$1" != "--no-browser" ]; then
+    # "${1:-}" en vez de "$1": main se llama con "$@", pero asi no depende de
+    # que siempre le llegue un argumento.
+    if [ "${1:-}" != "--no-browser" ]; then
         open_application
     fi
 
@@ -552,7 +564,7 @@ main() {
     show_status
 
     # Keep script running for signal handling
-    if [ "$1" = "--daemon" ]; then
+    if [ "${1:-}" = "--daemon" ]; then
         echo "🔄 Modo daemon activado. Presiona Ctrl+C para detener."
         while true; do
             sleep 1

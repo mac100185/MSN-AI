@@ -1,5 +1,5 @@
-# ==============================================================================
-# MSN-AI — Deteccion de datos del host donde se ejecuta Ollama (Windows)
+﻿# ==============================================================================
+# MSN-AI - Deteccion de datos del host donde se ejecuta Ollama (Windows)
 # ==============================================================================
 # El navegador NO puede leer la RAM del servidor de Ollama, y la API de Ollama
 # no la expone. Este script se ejecuta en la maquina del SERVIDOR (lo invoca
@@ -75,6 +75,7 @@ function Json-OrNull($Value) {
 $info = [ordered]@{
     schema                = 1
     os                    = "Windows"
+    arch                  = $env:PROCESSOR_ARCHITECTURE
     ollama_server         = $OllamaUrl
     total_ram_bytes       = $totalRam
     available_ram_bytes   = $availRam
@@ -88,8 +89,14 @@ $info = [ordered]@{
 
 $json = $info | ConvertTo-Json -Depth 4
 try {
-    $json | Out-File -FilePath $Output -Encoding utf8
-    Write-Host "   ✅ Datos del host detectados -> $Output" -ForegroundColor Green
+    # Se escribe con File.WriteAllText y UTF-8 SIN BOM en vez de con
+    # Out-File: en Windows PowerShell 5.1, "Out-File -Encoding utf8" anade un
+    # BOM al principio del fichero y aplica un ancho de linea que puede
+    # recortar el JSON. Un JSON con BOM o truncado no lo parsea la app y la
+    # deteccion del host se pierde en silencio.
+    $utf8SinBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Output, $json, $utf8SinBom)
+    Write-Host "   [OK] Datos del host detectados -> $Output" -ForegroundColor Green
 } catch {
-    Write-Host "   ⚠️  No se pudo generar host-info.json (se usará la detección por navegador)" -ForegroundColor Yellow
+    Write-Host "   [!] No se pudo generar host-info.json (se usara la deteccion por navegador)" -ForegroundColor Yellow
 }

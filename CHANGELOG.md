@@ -91,6 +91,123 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🪟 Los scripts de Windows no dibujaban bien en la consola
+- Los `.ps1` usaban **emojis y símbolos** que la consola de Windows heredada
+  (CP437/CP850) no puede representar: salían como caracteres rotos.
+  Ahora usan marcas ASCII (`[OK]`, `[!]`, `>`).
+- `windows/host_info.ps1` era el **único `.ps1` sin BOM**: Windows PowerShell
+  5.1 lee un `.ps1` sin BOM como ANSI (CP1252), así que sus acentos y el
+  em dash salían como `detecciÃ³n`. Todos los `.ps1` tienen ahora BOM, que
+  es lo que garantiza que se lean como UTF-8.
+- `host_info.ps1` escribía el JSON con `Out-File -Encoding utf8`, que en
+  Windows PowerShell 5.1 **añade un BOM** (y aplica un ancho de línea que
+  puede recortar el JSON). Ahora usa `File.WriteAllText` con UTF-8 sin BOM.
+
+#### 🐍 Herramientas Python: imports desordenados y sin configuración
+- Los scripts de `tests/tools/` tenian el bloque de imports **sin ordenar**
+  (aviso `I001` de ruff: "Import block is un-sorted"). Ahora estan ordenados
+  y se elimino tambien un `import sys` que no se usaba.
+- **No habia ninguna configuracion de ruff** en el proyecto, asi que cada
+  editor aplicaba un conjunto de reglas distinto (y por eso aparecian avisos
+  que en un editor si y en otro no). Se anade `pyproject.toml` con la
+  configuracion usada.
+- Los scripts con shebang **no eran ejecutables**: ahora tienen permiso de
+  ejecucion.
+- `medir_truncamiento.py` abria el log sin gestor de contexto (el fichero se
+  quedaba abierto).
+
+#### 🐚 Segundo pase de revisión de despliegues (ShellCheck)
+- 🔴 `docker/docker-entrypoint.sh` mostraba **siempre el código de salida 0**
+  en caso de error: `echo "Código de salida: $?"` leía el estado del `echo`
+  anterior, no el de `main`. Ahora se captura el código real y se propaga con
+  `exit $rc`.
+- 🔴 `sudo tail ... > fichero` (4 sitios en los scripts de diagnóstico) **no
+  hace lo que parece**: la redirección la hace la shell del usuario, no el
+  proceso con `sudo`. Corregido a `... | sudo tee`.
+- 🔴 `linux/start-msnai.sh` ignoraba el parámetro `file_path` de `open_app` y
+  abría siempre `$(pwd)/msn-ai.html` escrito a mano.
+- 🟡 `macos/start-msnai-mac.sh` asignaba una variable `BROWSER` **que no se
+  leía nunca** (y cuyos valores contenían espacios y comillas: si se hubiera
+  usado sin comillas, habría roto).
+- 🟡 20 declaraciones `local X=$(cmd)` **enmascaraban el código de salida**
+  del comando (`local` siempre devuelve 0).
+- 🟡 `linux/docker-cleanup.sh` tenía `FORCE_ALL` como variable muerta.
+- Resultado: **0 avisos de ShellCheck** en todos los scripts de despliegue
+  (antes 29).
+
+#### 🖥️ El aviso de "Ollama va en la CPU" era engañoso en los Mac con chip Intel
+- Decía "revisa que Ollama detecte la GPU", pero **en macOS Ollama solo usa
+  la GPU en los Apple Silicon**: su backend de Metal no funciona en los Mac
+  con chip Intel, aunque tengan una GPU discreta con Metal 3. No hay nada que
+  reconfigurar.
+- Ahora `host-info.json` publica también la **arquitectura** del host y la
+  app da el consejo correcto según el caso: en un Mac Intel dice que es un
+  límite de Ollama en macOS y recomienda usar modelos `:cloud` o pequeños; en
+  el resto de plataformas mantiene el aviso de revisar la instalación.
+
+#### 📦 Los despliegues: revisión completa (Docker, Linux, Windows, macOS)
+
+Se revisaron los cuatro destinos de despliegue y se corrigieron los defectos
+encontrados.
+
+**Versiones incoherentes (el defecto más visible)**
+- Los lanzadores imprimían **tres versiones distintas**: `v2.1.0` (los wrappers
+  universales), `v1.0.0` (los lanzadores por sistema operativo) y `1.0.0` (la
+  imagen de Docker). La app real está en **3.0.4**. El usuario veía "v2.1.0" y
+  acto seguido "v1.0.0" en la misma consola.
+- Ahora hay una **fuente única de verdad**: el fichero `VERSION` en la raíz.
+  Los 16 scripts de Linux, macOS, Windows y Docker lo leen de ahí.
+
+**Docker**
+- 🔴 **`.dockerignore` no excluía `tmp_msn/`**: los **77 MB de los
+  instaladores originales de MSN Messenger** (binarios proprietary de
+  Microsoft) se horneaban en la imagen. Además de inflar la imagen, Eso
+  redistribuye material de terceros en una imagen pública.
+- 🔴 **`/app` seguía siendo de `root:root`**: `WORKDIR` lo crea como root y
+  `COPY --chown` solo cambia la pertenencia de lo copiado, no la del
+  directorio destino. El entrypoint publica `host-info.json` justo ahí, así
+  que **nunca se generaba** y la planificación de RAM se degradaba en
+  silencio (el fallo se descartaba con `2>/dev/null`).
+- Se elimina la instalación de Node.js + `http-server` de npm (una descarga de
+  red y un paquete global) y se usa el servidor del propio proyecto.
+- El límite de memoria del contenedor de Ollama es configurable
+  (`OLLAMA_MEMORY_LIMIT`, 4G por defecto). Antes estaba fijo y se quedaba
+  corto con modelos grandes. El detector de RAM lo lee del compose, así que
+  había que arreglar también el patrón de extracción (no confundía la
+  variable de entorno con el valor).
+
+**Linux / macOS / Windows**
+- 🔴 **`start.sh` usaba rutas relativas**: ejecutado desde otro directorio
+  fallaba con "No se encuentra linux/start-msnai.sh". Ahora resuelve la ruta
+  del propio script (como ya hacían `start.ps1` y los lanzadores por SO).
+- 🔴 **`host_info.sh` exigía Python para escribir el fichero**: sin Python (o
+  Node) `host-info.json` **no se generaba nunca** y el fallo era silencioso.
+- 🟡 **macOS no tenía alternativa a Python**: sin Python, el lanzador
+  intentaba `brew install python3` (descarga de red) y, si fallaba, caía al
+  "modo directo" (`file://`), donde la app no funciona bien. Ahora usa
+  `tools/server.mjs`, un servidor estático en Node.js **sin dependencias**
+  (Node viene de serie en macOS y Windows).
+- 🟡 El fallback de Linux era `npx http-server`, que **descarga un paquete de
+  npm en cada uso**: necesitaba red y fallaba sin conexión. Sustituido por el
+  servidor del proyecto.
+- 🟡 `host_info.sh` ahora **escapa** los valores al serializar el JSON: una
+  URL con comillas producía un JSON inválido y la app descartaba todos los
+  datos.
+- 🟡 En Windows, `host-info.json` se escribía con `Out-File -Encoding utf8`,
+  que en Windows PowerShell 5.1 **añade un BOM**. Ahora se escribe con
+  UTF-8 sin BOM.
+
+**Documentación**
+- 🔴 **Faltaba lo más importante para macOS**: que **Ollama solo usa la GPU
+  en los Mac con Apple Silicon**. Su backend de Metal no funciona en los Mac
+  con chip Intel, aunque tengan una GPU discreta con Metal 3. En un Intel, todo
+  va por CPU: **5–20 veces más lento** (medido: 3,2 tok/s frente a ~60).
+  Es la causa del "el modelo no responde" que reportan los usuarios de Intel.
+- Se corrigen los **datos estadísticos** del README, que estaban
+  desactualizados (líneas de código, scripts, assets y claves de traducción).
+- Se documentan el nuevo `VERSION`, el servidor en Node.js y el límite de
+  memoria de Docker.
+
 #### 📄 La cabecera de la exportación y de la impresión no indicaba el modelo (E15)
 - En el **chat individual** la cabecera no decía con qué modelo se estaba conversando: al exportar a `.txt` había que **anotar el modelo a mano**, y al imprimir salía **"Modelos: —"**.
 - Ahora la cabecera se construye con un único helper (`getChatHeaderInfo`), el mismo para exportar e imprimir, así que no pueden desincronizarse:

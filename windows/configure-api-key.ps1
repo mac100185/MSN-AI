@@ -16,6 +16,17 @@ Write-Host ""
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Split-Path -Parent $ScriptDir
 
+# La version se lee del fichero VERSION (raiz del proyecto): fuente unica de
+# verdad para todos los lanzadores.
+$MSN_AI_VERSION = $null
+$versionFile = Join-Path $ProjectRoot "VERSION"
+if (Test-Path $versionFile) {
+    $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
+                        Select-Object -First 1)
+}
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.0.4" }
+$MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
+
 Write-Host "[INFO] Detectando directorio del proyecto..." -ForegroundColor Cyan
 Write-Host "   Script ubicado en: $ScriptDir" -ForegroundColor Gray
 Write-Host "   Directorio raíz: $ProjectRoot" -ForegroundColor Gray
@@ -107,7 +118,7 @@ function Configure-EnvFile {
 OLLAMA_API_KEY=$ApiKey
 
 # MSN-AI Configuration
-MSN_AI_VERSION=2.1.0
+MSN_AI_VERSION=$MSN_AI_VERSION
 MSN_AI_PORT=8000
 COMPOSE_PROJECT_NAME=msn-ai
 DOCKER_BUILDKIT=1
@@ -121,7 +132,7 @@ DOCKER_BUILDKIT=1
 function Configure-Docker {
     Write-Host ""
     Write-Host "[DOCKER] Configuración Docker" -ForegroundColor Cyan
-    Write-Host "===============================================================━" -ForegroundColor Cyan
+    Write-Host "================================================================" -ForegroundColor Cyan
 
     # Check if Docker is running
     try {
@@ -172,7 +183,7 @@ function Configure-Docker {
 function Test-ApiKey {
     Write-Host ""
     Write-Host "[TEST] Prueba de Conectividad" -ForegroundColor Cyan
-    Write-Host "===============================================================━━" -ForegroundColor Cyan
+    Write-Host "=================================================================" -ForegroundColor Cyan
 
     # Check if Ollama is accessible
     try {
@@ -214,7 +225,7 @@ function Main {
         switch ($option) {
             "1" {
                 Write-Host "[KEY] Configuración de API Key" -ForegroundColor Cyan
-                Write-Host "========================================================================━" -ForegroundColor Cyan
+                Write-Host "=========================================================================" -ForegroundColor Cyan
                 Write-Host ""
                 Write-Host "[INFO] Información sobre modelos cloud:" -ForegroundColor Yellow
                 Write-Host "   Los siguientes modelos requieren API Key:" -ForegroundColor White
@@ -262,7 +273,7 @@ function Main {
 
             "3" {
                 Write-Host "[DELETE]  Eliminar API Key" -ForegroundColor Yellow
-                Write-Host "======================================================━" -ForegroundColor Yellow
+                Write-Host "=======================================================" -ForegroundColor Yellow
                 Write-Host ""
                 $confirm = Read-Host "¿Estás seguro de eliminar la API Key? (s/N)"
 

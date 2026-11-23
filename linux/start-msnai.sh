@@ -1,20 +1,25 @@
 #!/bin/bash
 # Script de inicio rápido para MSN-AI
-# Versión: 1.0.0
 # Autor: Alan Mac-Arthur García Díaz
 # Email: alan.mac.arthur.garcia.diaz@gmail.com
 # Licencia: GNU General Public License v3.0
 # Descripción: Inicia MSN-AI con verificaciones automáticas
-
-echo "🚀 MSN-AI v1.0.0 - Iniciando aplicación..."
-echo "============================================"
-echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
-echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
-echo "============================================"
+#
+# La version se lee del fichero VERSION (raiz del proyecto): fuente unica de
+# verdad para todos los lanzadores.
 
 # Detect and change to project root directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+
+echo "🚀 MSN-AI v$MSN_AI_VERSION - Iniciando aplicación..."
+echo "============================================"
+echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
+echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
+echo "============================================"
 
 echo "🔍 Detectando directorio del proyecto..."
 echo "   Script ubicado en: $SCRIPT_DIR"
@@ -241,33 +246,40 @@ start_server() {
         "http://localhost:11434" \
         "$PROJECT_ROOT/host-info.json" 2>/dev/null || true
 
-    # Intentar Python 3 primero, luego Python 2, luego Node.js
+    # Servidor web: Python 3 -> Node.js (incluido en el repo, sin
+    # dependencias ni red) -> Python 2 (obsoleto).
+    #
+    # Antes el fallback era `npx http-server`, que descarga un paquete de npm
+    # en cada uso: necesita conexion y falla sin ella. Node.js ya trae el
+    # servidor en tools/server.mjs, asi que no hay nada que instalar.
     if command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."
         python3 -m http.server $PORT &
         SERVER_PID=$!
         SERVER_CMD="python3"
+    elif command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
+        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
+        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" &
+        SERVER_PID=$!
+        SERVER_CMD="node"
     elif command -v python &> /dev/null; then
         echo "🐍 Usando Python 2..."
         python -m SimpleHTTPServer $PORT &
         SERVER_PID=$!
         SERVER_CMD="python"
-    elif command -v node &> /dev/null && command -v npx &> /dev/null; then
-        echo "📗 Usando Node.js..."
-        npx http-server -p $PORT &
-        SERVER_PID=$!
-        SERVER_CMD="node"
     else
-        echo "⚠️  No se encontró servidor web disponible"
-        echo "   Instalando python3-http-server simple..."
-
-        # Crear servidor simple en bash (último recurso)
-        echo "🔧 Modo directo (sin servidor)"
+        echo "❌ No se encontró servidor web disponible"
+        echo ""
+        echo "💡 Instala uno de los dos:"
+        echo "   - Python 3:  sudo apt install python3   (o: dnf install python3)"
+        echo "   - Node.js:   https://nodejs.org"
+        echo ""
+        echo "   Alternativamente, usa la edicion Docker, que no requiere nada de esto."
         return 2
     fi
 
     if [ $? -eq 0 ]; then
-        echo "✅ Servidor iniciado (PID: $SERVER_PID)"
+        echo "✅ Servidor iniciado (PID: $SERVER_PID, $SERVER_CMD)"
         echo "🔗 URL: http://localhost:$PORT"
 
         # Esperar a que el servidor esté listo
@@ -313,27 +325,32 @@ open_app() {
             esac
         fi
     else
-        # Abrir archivo directamente
+        # Abrir archivo directamente.
+        # Se usa el $file_path recibido: antes se ignoraba y se abria siempre
+        # "$(pwd)/msn-ai.html" escrito a mano, asi que el parametro no
+        # servia para nada (y abria el archivo equivocado si se llamaba con
+        # otra ruta).
+        local file_url="file://$file_path"
         if [ "$BROWSER" = "xdg-open" ] || [ "$BROWSER" = "open" ] || [ "$BROWSER" = "start" ]; then
             # Usar navegador por defecto del sistema
-            $BROWSER "file://$(pwd)/msn-ai.html" &
+            $BROWSER "$file_url" &
         else
             # Usar navegador específico detectado
             case $BROWSER in
                 "firefox")
-                    firefox "file://$(pwd)/msn-ai.html" &
+                    firefox "$file_url" &
                     ;;
                 "microsoft-edge"|"microsoft-edge-stable")
-                    $BROWSER --new-window --allow-file-access-from-files "file://$(pwd)/msn-ai.html" &
+                    $BROWSER --new-window --allow-file-access-from-files "$file_url" &
                     ;;
                 "google-chrome"|"google-chrome-stable")
-                    $BROWSER --new-window --allow-file-access-from-files "file://$(pwd)/msn-ai.html" &
+                    $BROWSER --new-window --allow-file-access-from-files "$file_url" &
                     ;;
                 "chromium-browser")
-                    chromium-browser --new-window --allow-file-access-from-files "file://$(pwd)/msn-ai.html" &
+                    chromium-browser --new-window --allow-file-access-from-files "$file_url" &
                     ;;
                 *)
-                    $BROWSER "file://$(pwd)/msn-ai.html" &
+                    $BROWSER "$file_url" &
                     ;;
             esac
         fi
@@ -376,9 +393,14 @@ cleanup() {
         echo "⚠️ Limpiando servidores Python restantes..."
         pkill -f "python.*http.server" 2>/dev/null
     fi
+    # El servidor puede ser Node (tools/server.mjs): se limpia tambien.
+    if pgrep -f "tools/server.mjs" >/dev/null 2>&1; then
+        echo "⚠️ Limpiando servidores Node restantes..."
+        pkill -f "tools/server.mjs" 2>/dev/null
+    fi
 
     echo "✅ Limpieza completada exitosamente"
-    echo "👋 ¡Gracias por usar MSN-AI v1.0.0!"
+    echo "👋 ¡Gracias por usar MSN-AI v$MSN_AI_VERSION!"
     echo "📧 Reporta problemas a: alan.mac.arthur.garcia.diaz@gmail.com"
     exit 0
 }
@@ -429,7 +451,7 @@ case $METHOD in
             open_app "http://localhost:$PORT" ""
 
             echo ""
-            echo "🎉 ¡MSN-AI v1.0.0 está ejecutándose!"
+            echo "🎉 ¡MSN-AI v$MSN_AI_VERSION está ejecutándose!"
             echo "============================================"
             echo "📱 URL: http://localhost:$PORT/msn-ai.html"
             echo "🔧 Ollama: $([ $OLLAMA_OK -eq 0 ] && echo "✅ Funcionando" || echo "⚠️ No disponible")"
@@ -469,7 +491,7 @@ case $METHOD in
         open_app "" "$(pwd)/msn-ai.html"
 
         echo ""
-        echo "🎉 ¡MSN-AI v1.0.0 abierto!"
+        echo "🎉 ¡MSN-AI v$MSN_AI_VERSION abierto!"
         echo "============================================"
         echo "⚠️  Modo archivo directo (funcionalidad limitada)"
         echo "🔧 Ollama: $([ $OLLAMA_OK -eq 0 ] && echo "✅ Funcionando" || echo "⚠️ No disponible")"
@@ -502,6 +524,6 @@ case $METHOD in
 esac
 
 echo ""
-echo "🏁 MSN-AI v1.0.0 - Script completado"
+echo "🏁 MSN-AI v$MSN_AI_VERSION - Script completado"
 echo "📧 ¿Problemas? Contacta: alan.mac.arthur.garcia.diaz@gmail.com"
 echo "⚖️ Software libre bajo GPL-3.0"

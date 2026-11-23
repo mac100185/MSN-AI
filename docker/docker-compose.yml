@@ -1,8 +1,9 @@
 # MSN-AI - Docker Compose Configuration
-# Version: 1.0.0
 # Author: Alan Mac-Arthur García Díaz
 # License: GNU General Public License v3.0
 # Description: Complete MSN-AI stack with Ollama AI service
+#
+# La version se toma del fichero VERSION de la raiz del repositorio.
 
 services:
   # MSN-AI Web Application
@@ -14,7 +15,7 @@ services:
     ports:
       - "${MSN_AI_PORT:-8000}:8000"
     environment:
-      - MSN_AI_VERSION=2.1.0
+      - MSN_AI_VERSION=${MSN_AI_VERSION:-3.0.4}
       - OLLAMA_HOST=ollama:11434
       - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
       - MSN_AI_PORT=8000
@@ -47,7 +48,7 @@ services:
       start_period: 60s
     labels:
       - "com.msnai.service=web"
-      - "com.msnai.version=2.1.0"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.0.4}"
       - "com.msnai.author=alan.mac.arthur.garcia.diaz@gmail.com"
 
   # Ollama AI Service
@@ -70,7 +71,12 @@ services:
     deploy:
       resources:
         limits:
-          memory: 4G
+          # Presupuesto de memoria del contenedor de Ollama. Configurable: con
+          # modelos grandes el valor por defecto (4G) se queda corto y Ollama
+          # mata el proceso al cargar el modelo. Este limite es el que
+          # detecta host_info.sh y el que usa la app para calcular cuantos
+          # modelos locales caben en paralelo.
+          memory: ${OLLAMA_MEMORY_LIMIT:-4G}
         reservations:
           memory: 512M
     healthcheck:
@@ -85,7 +91,7 @@ services:
       start_period: 180s
     labels:
       - "com.msnai.service=ai"
-      - "com.msnai.version=2.1.0"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.0.4}"
     # GPU support (uncomment if you have NVIDIA GPU)
     # deploy:
     #   resources:
@@ -126,7 +132,7 @@ services:
           memory: 256M
     labels:
       - "com.msnai.service=setup"
-      - "com.msnai.version=2.1.0"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.0.4}"
 
 # Networks
 networks:

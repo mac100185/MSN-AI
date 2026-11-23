@@ -203,6 +203,17 @@ cd ../macos
 ./docker-install-cloud-models-mac.sh
 ```
 
+**Memoria disponible para Ollama (opcional):**
+
+El contenedor de Ollama tiene un límite de memoria de 4 GB por defecto. Si
+trabajas con modelos grandes, ajústalo (la app usa este valor para calcular
+cuántos modelos locales puede cargar en paralelo):
+
+```bash
+# Ejemplo: 16 GB para Ollama
+OLLAMA_MEMORY_LIMIT=16G ./start-docker.sh --auto
+```
+
 #### 🪟 Windows (PowerShell)
 ```powershell
 git clone https://github.com/mac100185/MSN-AI.git
@@ -352,24 +363,67 @@ Get-Process -Name "python" | Where-Object {$_.CommandLine -like "*http.server*"}
 
 **Linux:**
 - Ubuntu 18.04+, Debian 10+, Fedora 32+ o compatible
-- Python 3.6+ (generalmente preinstalado)
+- **Python 3** o **Node.js 18+** (uno de los dos; se usa como servidor web local)
 - Ollama instalado
 
 **Windows:**
 - Windows 10/11 (64-bit)
 - PowerShell 5.1+
-- Python 3.6+ (opcional)
+- **Python 3** o **Node.js 18+** (uno de los dos; se usa como servidor web local)
 - Ollama instalado
+
+> 💡 Los scripts de Windows (`windows/*.ps1`) se guardan en **UTF-8 con BOM**,
+> que es lo que hace que Windows PowerShell 5.1 los lea correctamente (sin
+> BOM los lee como ANSI y los acentos se ven rotos). Además solo usan
+> caracteres que la consola de Windows puede dibujar, así que se leen bien
+> tanto en la consola clásica como en Windows Terminal.
 
 **macOS:**
 - macOS 10.14+ (Mojave o superior)
-- Python 3.6+ (incluido en el sistema)
+- **Python 3** (`xcode-select --install` lo instala) **o Node.js 18+**
 - Ollama instalado
+
+> 💡 El servidor web local puede ser Python o Node.js. El proyecto incluye
+> `tools/server.mjs`, un servidor estático **sin dependencias** que no necesita
+> instalar nada ni tener conexión a internet. Si no hay ninguno de los dos, el
+> lanzador lo indica con el comando exacto para instalarlo.
 
 ### 🌐 Común para Ambas Ediciones
 - **Navegador**: Chrome 80+, Firefox 75+, Safari 14+, Edge 80+
 - **JavaScript** habilitado
 - **localStorage** disponible
+
+### ⚡ Aceleración por GPU:Apple Silicon en macOS
+
+> 🔴 **Esto es lo primero que hay que comprobar si los modelos locales van
+> muy lentos.** En macOS, **Ollama solo usa la GPU en los Mac con Apple
+> Silicon** (M1/M2/M3/M4). Su backend de Metal **no funciona en los Mac con
+> chip Intel**, aunque el equipo tenga una GPU discreta con Metal 3 (por
+> ejemplo, un AMD Radeon Pro).
+>
+> **En un Mac con chip Intel, Ollama trabaja siempre en CPU.** La diferencia
+> medida es de **5 a 20 veces**: un modelo de 4B pasa de ~60 tok/s a ~3 tok/s.
+> Con esa velocidad, un modelo que razona puede tardar **minutos** en
+> responder y agotar el tiempo de espera (la app lo avisa con un aviso
+> explícito).
+>
+> Cómo saber en cuál de los dos casos estás:
+>
+> ```bash
+> # Si esto devuelve "arm64", tienes Apple Silicon (GPU acelerada).
+> # Si devuelve "x86_64", tienes un Mac con chip Intel (solo CPU).
+> uname -m
+>
+> # Y esto muestra si Ollama ha detectado alguna GPU:
+> #   "inference compute" id=cpu   -> SIN GPU (esperado en Intel)
+> #   "inference compute" id=GPU   -> con GPU
+> tail -n 50 ~/.ollama/logs/server.log | grep "inference compute"
+> ```
+>
+> En un Mac con chip Intel, las opciones son:
+> 1. **Usar modelos cloud** (`:cloud`), que no dependen de tu hardware.
+> 2. **Usar modelos pequeños** (≤ 4B) y aceptar la lentitud.
+> 3. **Migrar a un equipo con Apple Silicon** (o a Docker con GPU NVIDIA).
 
 ### 🤖 Modelos de IA Recomendados
 
@@ -566,6 +620,15 @@ chmod +x *.sh
 ./create-desktop-shortcut-mac.sh
 ```
 
+> ⚠️ **Comprueba tu arquitectura antes**: `uname -m`. Si devuelve `arm64`
+> tienes Apple Silicon y Ollama usará la GPU. Si devuelve `x86_64`, tienes un
+> Mac con chip Intel y **Ollama solo podrá usar la CPU** (5–20 veces más
+> lento). Ver [Aceleración por GPU](#️-aceleración-por-gpuapple-silicon-en-macos).
+>
+> 💡 No hace falta instalar Python: el proyecto incluye `tools/server.mjs`, un
+> servidor web en Node.js sin dependencias. Si tienes Node.js (viene de serie
+> en macOS), se usará automáticamente.
+
 ---
 
 ## 🧠 Comandos de Ollama para Gestionar Modelos
@@ -624,10 +687,17 @@ ollama signout                         # Cerrar sesión
 | Sistema       | Instalación típica                              | Acceso al CLI                     | Notas                                                                 |
 |---------------|--------------------------------------------------|-----------------------------------|-----------------------------------------------------------------------|
 | **Linux**     | `curl -fsSL https://ollama.com/install.sh \| sh` | Disponible en `$PATH`             | Requiere `systemd` o inicio manual del daemon (`ollama serve`).      |
-| **macOS**     | Descargar desde [ollama.com](https://ollama.com) | Disponible en terminal            | Se ejecuta como app en segundo plano; CLI integrado automáticamente. |
+| **macOS**     | Descargar desde [ollama.com](https://ollama.com) | Disponible en terminal            | Se ejecuta como app en segundo plano; CLI integrado automáticamente. **La GPU solo se usa en Apple Silicon** (ver [Aceleración por GPU](#️-aceleración-por-gpuapple-silicon-en-macos)). |
 | **Windows**   | Descargar desde [ollama.com](https://ollama.com) | Disponible en PowerShell o CMD    | Requiere Windows 10/11 (64-bit); servicio en segundo plano.         |
 
 > 💡 **Importante**: En **Windows y macOS**, el comando `ollama` está disponible en la terminal una vez instalado y en ejecución.
+
+> 💡 **Memoria y modelos en paralelo**: la app calcula cuántos modelos locales
+> puede cargar a la vez leyendo la RAM **real** de la máquina donde corre
+> Ollama. Los lanzadores publican esos datos en `host-info.json`; si no está
+> disponible, la app degrada a la detección del navegador (que es aproximada).
+> En Docker, el presupuesto es el límite de memoria del contenedor de Ollama
+> (`OLLAMA_MEMORY_LIMIT`, 4G por defecto).
 
 ---
 
@@ -897,9 +967,11 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 
 ```
 MSN-AI/
-├── 📄 msn-ai.html              # HTML (827 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (6,882 líneas) - Lógica
-├── 📄 msn-ai.js                # CSS (1,666 líneas) - Estilos
+├── 📄 msn-ai.html              # HTML (1.126 líneas) - Estructura
+├── 📄 msn-ai.js                # JavaScript (13.431 líneas) - Lógica
+├── 📄 styles.css               # CSS (1.816 líneas) - Estilos
+├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
+├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
 ├── 📄 start.ps1                # Wrapper universal (Windows)
 ├── 📄 start-docker.sh          # Lanzador Docker (Linux/macOS)
@@ -909,6 +981,10 @@ MSN-AI/
 ├── 📄 LICENSE                  # Licencia GPL-3.0
 ├── 📄 .gitignore               # Archivos ignorados por Git
 ├── 📄 .dockerignore            # Archivos ignorados por Docker
+├── 📄 pyproject.toml            # Configuración de ruff (Python)
+│
+├── 📁 tools/                   # Utilidades sin dependencias
+│   └── server.mjs              # Servidor web estático en Node.js (sin npm)
 │
 ├── 📁 lang/                    # Sistema multiidioma (22 idiomas)
 │   ├── es.json, en.json, de.json, fr.json
@@ -918,7 +994,7 @@ MSN-AI/
 │   ├── ta.json, te.json, mr.json, pa.json
 │   └── qu.json, ay.json
 │
-├── 📁 assets/                  # Recursos multimedia (102 archivos)
+├── 📁 assets/                  # Recursos multimedia (107 archivos)
 │   ├── sounds/                 # 5 archivos WAV originales
 │   ├── background/             # Fondos de ventanas
 │   ├── chat-window/            # Elementos de chat
@@ -1006,29 +1082,29 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **12,759 líneas totales** de código frontend
-  - HTML: 939 líneas
-  - JavaScript: 10,054 líneas
-  - CSS: 1,766 líneas
+- **16.373 líneas totales** de código frontend
+  - HTML: 1.126 líneas
+  - JavaScript: 13.431 líneas
+  - CSS: 1.816 líneas
 
 ### Scripts
-- **40 scripts** de automatización total
-  - 32 scripts Shell (.sh) para Linux/macOS
-  - 10 scripts PowerShell (.ps1) para Windows
+- **45 scripts** de automatización total
+  - 34 scripts Shell (.sh) para Linux/macOS
+  - 11 scripts PowerShell (.ps1) para Windows
   - Scripts de instalación, actualización, limpieza y gestión
 
 ### Internacionalización
-- **22 idiomas** completamente traducidos (100% cobertura)
+- **22 idiomas** completamente traducidos (100 % cobertura)
 - **22 archivos JSON** de traducción
-- **458+ claves** de traducción por idioma
+- **431 claves** de traducción por idioma (455 contando los grupos)
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
-- **8 nuevas claves** agregadas en v3.0.3 para traducciones completas
+- **11 claves** agregadas en v3.0.4 para traducciones completas
 
 ### Recursos Multimedia
-- **102 archivos** en carpeta assets/
+- **107 archivos** en carpeta assets/
   - 5 sonidos WAV originales de MSN
-  - 97 imágenes (iconos, fondos, capturas)
+  - 102 imágenes (iconos, fondos, capturas)
 
 ### Funcionalidades
 - **590+ funciones y métodos** en total (90+ métodos principales en clase MSNAI)
@@ -1095,6 +1171,42 @@ MSN-AI/
 - ⚡ `perf:` Mejoras de rendimiento
 - ✅ `test:` Añadir o modificar tests
 - 🔧 `chore:` Tareas de mantenimiento
+
+### 🏷️ Versionado
+
+La versión vive en el fichero **`VERSION`** de la raíz del repositorio y es la
+**fuente única de verdad**: todos los lanzadores (Linux, macOS, Windows, Docker)
+la leen de ahí, así que nunca pueden desincronizarse entre sí.
+
+Al publicar una versión nueva:
+
+```bash
+echo "3.1.0" > VERSION
+```
+
+y se actualiza la cabecera correspondiente del `CHANGELOG.md`.
+
+### 🔍 Calidad del código
+
+El proyecto usa tres analizadores, todos con configuración en el repositorio
+para que el resultado no dependa del editor:
+
+```bash
+# JavaScript: sintaxis y pruebas
+node --check msn-ai.js
+bash tests/run.sh
+
+# Shell (lanzadores y scripts de despliegue)
+shellcheck -S warning $(find . -name "*.sh" -not -path "./tmp_msn/*")
+
+# Python (scripts de mantenimiento en tests/tools/)
+ruff check tests/tools/
+ruff format --check tests/tools/
+```
+
+> 💡 La configuración de **ruff** está en `pyproject.toml`. Sin ella, cada
+> editor aplicaba un conjunto de reglas distinto y aparecían avisos (como
+> "Import block is un-sorted") que en un editor sí y en otro no.
 
 ### 🐛 Reportar Bugs
 

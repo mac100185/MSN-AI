@@ -16,7 +16,11 @@ elif [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "cygwin" ]] || [[ "$OSTYPE" ==
     OS_TYPE="Windows"
 fi
 
-echo "🧪 MSN-AI v1.0.0 - Test de componentes"
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+
+echo "🧪 MSN-AI v$MSN_AI_VERSION - Test de componentes"
 echo "======================================="
 echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
 echo "⚖️ Licencia: GPL-3.0 | 🔗 alan.mac.arthur.garcia.diaz@gmail.com"
@@ -293,7 +297,7 @@ echo "• Revisa README-MSNAI.md para documentación técnica completa"
 echo "• SIEMPRE detén con Ctrl+C, nunca fuerces el cierre"
 
 echo ""
-echo "🏁 MSN-AI v1.0.0 - Test completado"
+echo "🏁 MSN-AI v$MSN_AI_VERSION - Test completado"
 echo "📧 Soporte: alan.mac.arthur.garcia.diaz@gmail.com"
 echo "⚖️ Software libre bajo GPL-3.0"
 

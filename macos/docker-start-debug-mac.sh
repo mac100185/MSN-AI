@@ -6,7 +6,7 @@
 # License: GNU General Public License v3.0
 # Description: Start MSN-AI Docker with full debug logging and verbose output
 
-echo "🔍 MSN-AI v2.1.0 - Docker Debug Mode"
+echo "🔍 MSN-AI v$MSN_AI_VERSION - Docker Debug Mode"
 echo "===================================="
 echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
 echo "⚖️ Licencia: GPL-3.0"
@@ -17,6 +17,10 @@ echo ""
 # Detect and change to project root directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# La version se lee del fichero VERSION (fuente unica de verdad).
+MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
 
 echo "🔍 Detectando directorio del proyecto..."
 echo "   Script ubicado en: $SCRIPT_DIR"
@@ -55,7 +59,8 @@ echo ""
 
 # Function to log with timestamp
 log_debug() {
-    local message="[$(date '+%Y-%m-%d %H:%M:%S')] $1"
+    local message
+    message="[$(date '+%Y-%m-%d %H:%M:%S')] $1"
     echo "$message" | tee -a "$DEBUG_LOG_FILE"
 }
 

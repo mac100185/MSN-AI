@@ -13,17 +13,23 @@ if [ "${DEBUG:-0}" = "1" ]; then
     set -x
 fi
 
-echo "🐳 MSN-AI v1.0.0 - Docker Container Starting..."
+# Environment variables with defaults
+MSN_AI_PORT=${MSN_AI_PORT:-8000}
+OLLAMA_HOST=${OLLAMA_HOST:-ollama:11434}
+# La version llega desde el compose (que la toma del fichero VERSION). Si no
+# llega, se lee el propio fichero, que tambien esta en la imagen.
+MSN_AI_VERSION=${MSN_AI_VERSION:-}
+if [ -z "$MSN_AI_VERSION" ] && [ -f /app/VERSION ]; then
+    MSN_AI_VERSION="$(head -1 /app/VERSION | tr -d ' \r\n')"
+fi
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+
+echo "🐳 MSN-AI v$MSN_AI_VERSION - Docker Container Starting..."
 echo "============================================="
 echo "📧 Desarrollado por: Alan Mac-Arthur García Díaz"
 echo "⚖️ Licencia: GPL-3.0"
 echo "🐳 Modo: Docker Container"
 echo "============================================="
-
-# Environment variables with defaults
-MSN_AI_PORT=${MSN_AI_PORT:-8000}
-OLLAMA_HOST=${OLLAMA_HOST:-ollama:11434}
-MSN_AI_VERSION=${MSN_AI_VERSION:-1.0.0}
 
 # Function to wait for Ollama service
 wait_for_ollama() {
@@ -166,26 +172,35 @@ start_web_server() {
         OLLAMA_RAM_LIMIT=""
         if [ -f "/app/docker/docker-compose.yml" ]; then
             # Extrae el limite "memory:" del servicio ollama.
+            #
+            # El valor puede ser una expresion de variable de entorno
+            # ("${OLLAMA_MEMORY_LIMIT:-4G}"), asi que no se puede filtrar
+            # todo lo que no sea digito o letra: hay que quedarse con el
+            # PRIMER grupo numero+unidad de la linea.
             OLLAMA_RAM_LIMIT=$(awk '
                 /^  ollama:/ { in_ollama=1; next }
                 /^  [a-zA-Z]/ { in_ollama=0 }
                 in_ollama && /memory:/ {
-                    gsub(/[^0-9KMGkMgG]/, "", $0)
-                    print $0
+                    if (match($0, /[0-9]+[KMGTkmgt]?[bB]?/)) {
+                        print substr($0, RSTART, RLENGTH);
+                    }
                     exit
                 }
             ' /app/docker/docker-compose.yml 2>/dev/null)
         fi
         if [ -n "$OLLAMA_RAM_LIMIT" ]; then
-            # Convierte "4G" / "512M" / "1048576K" a bytes.
+            # Convierte "4G" / "512M" / "1048576K" / "8GB" a bytes.
             case "$OLLAMA_RAM_LIMIT" in
-                *G) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%G} * 1024 * 1024 * 1024 )) ;;
-                *M) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%M} * 1024 * 1024 )) ;;
-                *K) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%K} * 1024 )) ;;
-                *)  HOST_INFO_TOTAL_RAM=$OLLAMA_RAM_LIMIT ;;
+                *GB|*gb) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Gg][Bb]} * 1024 * 1024 * 1024 )) ;;
+                *MB|*mb) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Mm][Bb]} * 1024 * 1024 )) ;;
+                *KB|*kb) HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Kk][Bb]} * 1024 )) ;;
+                *G|*g)  HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Gg]} * 1024 * 1024 * 1024 )) ;;
+                *M|*m)  HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Mm]} * 1024 * 1024 )) ;;
+                *K|*k)  HOST_INFO_TOTAL_RAM=$(( ${OLLAMA_RAM_LIMIT%[Kk]} * 1024 )) ;;
+                *)      HOST_INFO_TOTAL_RAM=$OLLAMA_RAM_LIMIT ;;
             esac
             export HOST_INFO_TOTAL_RAM
-            echo "   ℹ️  Limite de memoria del contenedor de Ollama: $OLLAMA_RAM_LIMIT"
+            echo "   ℹ️  Limite de memoria del contenedor de Ollama: $OLLAMA_RAM_LIMIT ($HOST_INFO_TOTAL_RAM bytes)"
         fi
         bash /app/host_info.sh "http://${OLLAMA_HOST}" /app/host-info.json 2>/dev/null || true
     fi
@@ -199,13 +214,14 @@ start_web_server() {
         echo "🐍 Usando Python HTTP Server"
         echo "   Comando: python -m http.server $MSN_AI_PORT --bind 0.0.0.0"
         exec python -m http.server "$MSN_AI_PORT" --bind 0.0.0.0
-    elif command -v http-server >/dev/null 2>&1; then
+    elif command -v node >/dev/null 2>&1 && [ -f /app/tools/server.mjs ]; then
+        # Servidor Node.js incluido en la imagen (sin dependencias, sin red).
         echo "📗 Usando Node.js HTTP Server"
-        echo "   Comando: http-server -p $MSN_AI_PORT -a 0.0.0.0 --cors"
-        exec http-server -p "$MSN_AI_PORT" -a 0.0.0.0 --cors
+        echo "   Comando: node /app/tools/server.mjs $MSN_AI_PORT /app"
+        exec node /app/tools/server.mjs "$MSN_AI_PORT" /app
     else
         echo "❌ No se encontró servidor web disponible"
-        echo "   Servidores buscados: python3, python, http-server"
+        echo "   Servidores buscados: python3, python, node"
         exit 1
     fi
 }
@@ -309,15 +325,22 @@ echo "🚀 Ejecutando función principal..."
 echo ""
 
 # Run main function with error handling
-if ! main "$@"; then
+#
+# El codigo de salida se captura INMEDIATAMENTE: si se usara "$?" dentro
+# del "if ! main ...", se estaria leyendo el estado del "echo" anterior
+# (siempre 0) y el diagnostico no diria nada. Ademas se propaga con
+# "exit $rc" en lugar de "exit 1", que perdia el codigo real.
+main "$@"
+rc=$?
+if [ "$rc" -ne 0 ]; then
     echo ""
     echo "❌ Error en la función principal"
-    echo "   Código de salida: $?"
+    echo "   Código de salida: $rc"
     echo ""
     echo "💡 Soluciones sugeridas:"
     echo "   1. Verifica los logs: docker logs msn-ai-app"
     echo "   2. Revisa recursos del sistema: docker stats"
     echo "   3. Ejecuta diagnóstico: bash linux/docker-diagnostics.sh"
     echo ""
-    exit 1
+    exit $rc
 fi

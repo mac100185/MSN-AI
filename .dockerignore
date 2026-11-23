@@ -103,6 +103,12 @@ backup/
 *.sublime-workspace
 *.code-workspace
 
+# Material de ingenieria inversa de terceros (instaladores originales de MSN
+# Messenger, sus extracciones y el analisis). NO debe entrar en la imagen:
+# son ~77 MB de binarios proprietary de Microsoft y no son parte de la app.
+tmp_msn/
+_rea/
+
 # Runtime configuration that should not be in container
 config.local.*
 settings.local.*

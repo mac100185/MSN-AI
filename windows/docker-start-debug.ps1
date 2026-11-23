@@ -1,21 +1,30 @@
 ﻿# Docker Debug Mode Startup Script for MSN-AI - Windows
-# Version: 1.0.0
 # Author: Alan Mac-Arthur García Díaz
 # Email: alan.mac.arthur.garcia.diaz@gmail.com
 # License: GNU General Public License v3.0
 # Description: Start MSN-AI Docker with full debug logging and verbose output
 
-Write-Host "[INFO] MSN-AI v2.1.0 - Docker Debug Mode" -ForegroundColor Cyan
+# Detect and change to project root directory
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ProjectRoot = Split-Path -Parent $ScriptDir
+
+# La version se lee del fichero VERSION (raiz del proyecto).
+$MSN_AI_VERSION = $null
+$versionFile = Join-Path $ProjectRoot "VERSION"
+if (Test-Path $versionFile) {
+    $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
+                        Select-Object -First 1)
+}
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.0.4" }
+$MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
+
+Write-Host "[INFO] MSN-AI v$MSN_AI_VERSION - Docker Debug Mode" -ForegroundColor Cyan
 Write-Host "====================================" -ForegroundColor Cyan
 Write-Host "[EMAIL] Desarrollado por: Alan Mac-Arthur García Díaz" -ForegroundColor Green
 Write-Host "[LICENSE] Licencia: GPL-3.0" -ForegroundColor Yellow
 Write-Host "[DEBUG] Modo: DEBUG COMPLETO" -ForegroundColor Red
 Write-Host "====================================" -ForegroundColor Cyan
 Write-Host ""
-
-# Detect and change to project root directory
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ProjectRoot = Split-Path -Parent $ScriptDir
 
 Write-Host "[INFO] Detectando directorio del proyecto..." -ForegroundColor Cyan
 Write-Host "   Script ubicado en: $ScriptDir" -ForegroundColor Gray

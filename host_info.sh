@@ -128,14 +128,22 @@ OLLAMA_VER=$(curl -s --max-time 2 "$OLLAMA_URL/api/version" 2>/dev/null | sed -n
 # --- Serializacion ----------------------------------------------------------
 # "null" = la variable no esta definida y Ollama usa su valor por defecto.
 json_or_null() {
-    if [ -z "$1" ]; then echo "null"; else echo "\"$1\""; fi
+    if [ -z "$1" ]; then echo "null"; else echo "\"$(json_escape "$1")\""; fi
+}
+
+# Escapa los caracteres que romperian el JSON (comillas y barras).
+# Sin esto, un valor con comillas (por ejemplo, una URL mal formada)
+# produciria un JSON invalido y la app descartaria todos los datos.
+json_escape() {
+    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
 CONTENT=$(cat <<JSON
 {
   "schema": 1,
   "os": "$(uname -s)",
-  "ollama_server": "$OLLAMA_URL",
+  "arch": "$(uname -m)",
+  "ollama_server": "$(json_escape "$OLLAMA_URL")",
   "total_ram_bytes": $TOTAL_RAM,
   "available_ram_bytes": $AVAIL_RAM,
   "cpu_cores": $CORES,
@@ -149,10 +157,21 @@ JSON
 )
 
 if echo "$CONTENT" | python3 -c "import json,sys; json.load(sys.stdin)" 2>/dev/null ||
-   echo "$CONTENT" | python -c "import json,sys; json.load(sys.stdin)" 2>/dev/null; then
+   echo "$CONTENT" | python -c "import json,sys; json.load(sys.stdin)" 2>/dev/null ||
+   echo "$CONTENT" | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))" 2>/dev/null; then
     printf '%s\n' "$CONTENT" > "$OUTPUT"
     echo "   ✅ Datos del host detectados -> $OUTPUT"
 else
-    echo "   ⚠️  No se pudo generar host-info.json (se usará la detección por navegador)"
-    exit 0
+    # Sin Python ni Node no se puede VALIDAR el JSON, pero el contenido es
+    # generado por este script (no viene de fuera), asi que se escribe
+    # igualmente: la app lo valida en el navegador y, si algo no cuadra,
+    # degrada sola a la deteccion por navegador.
+    #
+    # Antes, sin Python, el fichero NO se escribia nunca y el fallo era
+    # silencioso: la planificacion de RAM se degradaba sin avisar.
+    printf '%s\n' "$CONTENT" > "$OUTPUT" 2>/dev/null && \
+        echo "   ✅ Datos del host detectados -> $OUTPUT (sin validador JSON)" || {
+        echo "   ⚠️  No se pudo generar host-info.json (se usará la detección por navegador)"
+        exit 0
+    }
 fi
