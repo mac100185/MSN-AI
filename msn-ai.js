@@ -384,6 +384,18 @@ class MSNAI {
     // tiempo de carga en RAM con datos reales en vez de con una heuristica.
     this.modelFirstCallMs = {};
 
+    // E17: velocidad de generacion medida por modelo (tokens/segundo).
+    //
+    // Ollama devuelve eval_count y eval_duration en la respuesta final. El
+    // valor ya se mostraba en las estadisticas, pero no se guardaba: sin el
+    // no hay forma de saber si el presupuesto de generacion que se pide cabe
+    // en el tiempo de espera. Medido en esta maquina (Mac con chip Intel,
+    // Ollama en CPU): llama3.2 8,5 tok/s, gemma4 4,9-5,0 tok/s y qwen3.5:4b
+    // 3,7-5,6 tok/s. Con num_predict = 8000 eso son 24-36 minutos de
+    // generacion pedida, con un tiempo de espera de 720 s: la peticion no
+    // podia completarse nunca y solo la salvaba que el modelo acabara antes.
+    this.modelTokensPerSecond = {};
+
     // Tamano REAL en memoria de los modelos cargados (/api/ps). El tamano en
     // disco no es la huella en RAM: la cache KV ocupa mucho mas.
     this.residentModelSizes = {};
@@ -4440,6 +4452,9 @@ class MSNAI {
         Array.from(this.respondingChats),
       );
       const streamStartTime = performance.now();
+      // E17: marca de reloj de pared del turno, para medir cuanto tardo el
+      // razonamiento (performance.now() es relativo al inicio de la pagina).
+      const streamStartWall = Date.now();
       let chunkCount = 0;
       let tokenCount = 0;
       let lastLogTime = streamStartTime;
@@ -4485,6 +4500,20 @@ class MSNAI {
             console.log(
               `✅ [Stream] Streaming completado en ${totalTime.toFixed(2)}ms - ${chunkCount} chunks, ${tokenCount} tokens`,
             );
+
+            // E17: registrar cuanto tardo este turno. El chat individual NO
+            // lo hacia (solo las salas de expertos), asi que la app nunca
+            // aprendia que el razonamiento de un modelo era demasiado lento
+            // y lo repetia en cada turno. Medido: qwen3.5:4b tardo 693 s de
+            // los 720 s disponibles y la app seguia pidiéndole razonamiento
+            // una y otra vez.
+            if (accumulatedThinking.trim()) {
+              this.noteReasoningDuration(
+                chat.model,
+                Date.now() - streamStartWall,
+                false,
+              );
+            }
             break;
           }
 
@@ -4585,6 +4614,18 @@ class MSNAI {
                       `⚠️ [Stream] Generación terminée por: ${json.done_reason}`,
                     );
                   }
+                }
+
+                // E17: guardar la velocidad medida aunque las estadisticas no
+                // se muestren. Sin ella la app no puede saber si el
+                // presupuesto de generacion que pide cabe en el tiempo de
+                // espera (ver canReasoningFit).
+                if (json.eval_count > 0 && json.eval_duration > 0) {
+                  this.noteModelSpeed(
+                    chat.model,
+                    json.eval_count,
+                    json.eval_duration / 1e9,
+                  );
                 }
 
                 // Mostrar métricas si está habilitado
@@ -11008,6 +11049,14 @@ MSNAI.prototype.getThinkOption = function (model) {
     return false;
   }
 
+  // E17: prediccion. Con la velocidad del modelo ya medida se puede saber
+  // ANTES de enviar la peticion que el presupuesto completo (razonamiento +
+  // respuesta) no cabe en el tiempo de espera. Pedir el razonamiento ahi
+  // seria perder el turno entero: mejor sin razonamiento.
+  if (!this.canReasoningFit(model, true)) {
+    return false;
+  }
+
   return undefined;
 };
 
@@ -11021,6 +11070,93 @@ MSNAI.prototype.getThinkOption = function (model) {
  */
 MSNAI.prototype.isReasoningTooSlow = function (model) {
   return !!(this.modelReasoningTooSlow && this.modelReasoningTooSlow[model]);
+};
+
+/**
+ * Registra la velocidad de generacion medida de un modelo (E17).
+ *
+ * Ollama devuelve eval_count (tokens generados) y eval_duration (ns que
+ * tardo) en la respuesta final. Sin esta medicion la app no puede saber si
+ * el presupuesto de generacion que pide cabe en el tiempo de espera.
+ *
+ * @param {string} model - Modelo medido
+ * @param {number} evalTokens - Tokens generados
+ * @param {number} evalSeconds - Segundos de evaluacion
+ */
+MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
+  if (!model || !(evalTokens > 0) || !(evalSeconds > 0)) return;
+  if (!this.modelTokensPerSecond) this.modelTokensPerSecond = {};
+  const speed = evalTokens / evalSeconds;
+  if (!Number.isFinite(speed) || speed <= 0) return;
+  this.modelTokensPerSecond[model] = speed;
+};
+
+/**
+ * Velocidad de generacion estimada para un modelo (E17).
+ *
+ * Prioridad:
+ *  1. La medida en este equipo (la mas fiable).
+ *  2. Una estimacion segun donde corre el servidor. Con Ollama en CPU un
+ *     modelo local va entre 3 y 10 tok/s (medido); con GPU, entre 40 y 100.
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Tokens por segundo (0 si no se puede estimar)
+ */
+MSNAI.prototype.getEstimatedTokensPerSecond = function (model) {
+  const medido = this.modelTokensPerSecond?.[model];
+  if (medido > 0) return medido;
+
+  // Sin medicion solo se puede afinar cuando se sabe que el servidor va
+  // por CPU: en una GPU la estimacion seria demasiado pesimista y recortaria
+  // respuestas que caben de sobra.
+  if (this.serverRunsOnCpu && this.isLocalModel(model)) {
+    return 4;
+  }
+  return 0;
+};
+
+/**
+ * ¿Caben el razonamiento y la respuesta en el tiempo de espera? (E17)
+ *
+ * num_predict es un TECHO, no una reserva: Ollama se detiene en cuanto el
+ * modelo acaba (fin de generacion). Por eso un presupuesto generoso no
+ * cuesta nada en el caso normal, y recortarlo solo serviria para truncar
+ * respuestas buenas (medido: qwen3.5:4b uso 2473 de los 8000 tokens
+ * pedidos y la respuesta llego completa).
+ *
+ * Lo que si es un problema es que el modelo gaste ese techo entero
+ * razonando: entonces la respuesta se queda sin sitio y la peticion la corta
+ * el tiempo de espera. Con la velocidad medida se puede PREDECIRlo:
+ *
+ *   tiempoNecesario = num_predict / velocidad
+ *
+ * Si ese tiempo supera el tiempo de espera, pedir razonamiento es
+ * Condenado: no cabe nunca. Ahi se desactiva el razonamiento ANTES de
+ * enviar la peticion, en vez de esperar a que un turno entero se pierda.
+ *
+ * @param {string} model - Modelo
+ * @param {boolean} thinkEnabled - Si se pide razonamiento
+ * @returns {boolean} true si el razonamiento cabe con margen
+ */
+MSNAI.prototype.canReasoningFit = function (model, thinkEnabled = true) {
+  if (!thinkEnabled) return true;
+
+  const speed = this.getEstimatedTokensPerSecond(model);
+  if (!(speed > 0)) return true; // sin datos: no se decide nada
+
+  const numPredict = this.getSafeNumPredict(model);
+  const timeoutMs = this.getTimeoutMsForModel(model, true);
+  const tiempoNecesario = (numPredict / speed) * 1000;
+
+  if (tiempoNecesario <= timeoutMs) return true;
+
+  console.warn(
+    `⚠️ [Think] ${model}: el presupuesto de ${numPredict} tokens son ` +
+      `${Math.round(tiempoNecesario / 1000)} s a ${speed.toFixed(1)} tok/s y ` +
+      `el tiempo de espera es de ${Math.round(timeoutMs / 1000)} s: el ` +
+      `razonamiento no cabe. Se pedira sin razonamiento.`,
+  );
+  return false;
 };
 
 /**
@@ -11042,12 +11178,24 @@ MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
   // usuario lo percibía como un comportamiento incoherente).
   const budget = this.getTimeoutMsForModel(model, true);
 
-  if (timedOut || ms > budget) {
+  // E17: se marca como lento tambien cuando el razonamiento se come una
+  // parte GRANDE del presupuesto, no solo cuando lo supera.
+  //
+  // Antes solo se marcaba con "ms > budget", asi que un modelo que tardaba
+  // 693 s con un tiempo de espera de 720 s (el 96 %) NUNCA se marcaba:
+  // cada turno repetia los casi 12 minutos de espera, para siempre.
+  // Medido: qwen3.5:4b tardo 693,66 s de los 720 s disponibles.
+  //
+  // El margen (70 %) deja sitio para la respuesta: si el razonamiento se
+  // come casi todo el tiempo, la respuesta no tiene donde pasar.
+  const UMBRAL_FRACCION = 0.7;
+
+  if (timedOut || ms > budget || ms > budget * UMBRAL_FRACCION) {
     if (!this.modelReasoningTooSlow[model]) {
       console.warn(
-        `⚠️ [Think] ${model}: su razonamiento no cabe en el presupuesto (${Math.round(
+        `⚠️ [Think] ${model}: su razonamiento no deja sitio para la respuesta (${Math.round(
           ms / 1000,
-        )} s > ${Math.round(budget / 1000)} s). Se pedira sin razonamiento.`,
+        )} s de ${Math.round(budget / 1000)} s disponibles). Se pedira sin razonamiento.`,
       );
     }
     this.modelReasoningTooSlow[model] = true;
@@ -12227,6 +12375,17 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     this.noteReasoningDuration(model, Date.now() - desde, false);
   }
 
+  // E17: la respuesta sin streaming tambien trae eval_count y
+  // eval_duration: se guarda la velocidad para poder predecir si el
+  // razonamiento cabe en el tiempo de espera.
+  {
+    const evalCount = data.eval_count || 0;
+    const evalDuration = (data.eval_duration || 0) / 1e9;
+    if (evalCount > 0 && evalDuration > 0) {
+      this.noteModelSpeed(model, evalCount, evalDuration);
+    }
+  }
+
   // E8: el razonamiento y la respuesta comparten el MISMO presupuesto
   // `num_predict`. Si el modelo se lo gasta todo pensando, la respuesta llega
   // VACÍA (done_reason "length") y la sala muestra un turno en blanco sin
@@ -12242,7 +12401,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       Math.max(safeNumPredict * 3, 2048),
       maxPredict,
     );
-    if (biggerPredict > safeNumPredict) {
+    // E17: solo se reintenta con MAS presupuesto si ese presupuesto sigue
+    // cabiendo en el tiempo de espera. Con un modelo lento (Ollama en CPU) pedir
+    // mas tokens solo garantiza el corte por tiempo de espera: es mejor ir
+    // directos al reintento sin razonamiento, que cabe en el presupuesto.
+    const biggerIsFeasible =
+      this.getEstimatedTokensPerSecond(model) <= 0 ||
+      (biggerPredict / this.getEstimatedTokensPerSecond(model)) * 1000 <=
+        this.getTimeoutMsForModel(model, true);
+
+    if (biggerPredict > safeNumPredict && biggerIsFeasible) {
       console.warn(
         `⚠️ [ExpertRoom] ${model} devolvió respuesta vacía (solo razonamiento). Reintentando con num_predict ${safeNumPredict} -> ${biggerPredict}`,
       );
@@ -12341,12 +12509,71 @@ MSNAI.prototype.getEffectiveContextSize = function (model) {
   );
   const declared = modelInfo?.details?.context_length;
 
+  let ctx;
   if (!declared || declared <= 0) {
     // Modelo desconocido: usar un valor prudente.
-    return minCtx;
+    ctx = minCtx;
+  } else {
+    ctx = Math.max(minCtx, Math.min(declared, maxCtx));
   }
 
-  return Math.max(minCtx, Math.min(declared, maxCtx));
+  // E17: en un equipo con poca RAM, un contexto de 32k tokens no cabe
+  // (la cache KV crece con el contexto) y ademas en CPU hace cada token
+  // mucho mas lento. Se limita a lo que la RAM disponible puede sostener.
+  //
+  // Solo aplica a modelos LOCALES y NUNCA sube el contexto: el ajuste
+  // manual del usuario tiene prioridad y, sin datos de RAM, no se toca nada.
+  if (this.isLocalModel(model)) {
+    const cap = this.getLocalContextCap(model);
+    if (cap > 0 && cap < ctx) {
+      ctx = Math.max(minCtx, cap);
+    }
+  }
+
+  return ctx;
+};
+
+/**
+ * Contexto maximo que la RAM del host puede sostener para un modelo local
+ * (E17).
+ *
+ * La cache KV del modelo crece de forma lineal con el contexto: un modelo de
+ * 4B necesita del orden de 140 KB por token, asi que 32768 tokens son unos
+ * 4,5 GB solo de cache. En un equipo con 8 GB eso no cabe y el sistema
+ * acaba intercambiando paginas (que en CPU es mortalmente lento).
+ *
+ * La estimacion por token sale del numero de parametros que declara Ollama
+ * (~0,033 MB por cada billon de parametros, medido con Llama/Qwen/Gemma:
+ * 3B -> 112 KB/token, 4B -> 144 KB/token, 8B -> 278 KB/token).
+ *
+ * @param {string} model - Modelo local
+ * @returns {number} Tokens de contexto (0 si no hay datos de RAM)
+ */
+MSNAI.prototype.getLocalContextCap = function (model) {
+  const budget = this.getLocalRamBudgetBytes();
+  if (!(budget > 0)) return 0;
+
+  const modelInfo = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+
+  // Parametros del modelo ("4.2B" -> 4.2).
+  const paramsText = String(modelInfo?.details?.parameter_size || "");
+  const paramsB = parseFloat(paramsText.replace(/[^0-9.]/g, "")) || 0;
+
+  // Cache KV por token: 0,033 MB por billon de parametros (K y V en fp16).
+  const bytesPerToken = Math.max(0.05e6, 0.033e6 * (paramsB || 4));
+
+  // El peso del modelo ya esta en memoria: descuentalo del presupuesto.
+  const pesoModelo = this.getModelMemoryBytes(model);
+
+  // Margen para el sistema operativo, el navegador y el propio Ollama.
+  const margen = Math.floor(2e9);
+
+  const disponible = budget - pesoModelo - margen;
+  if (!(disponible > 0)) return 0;
+
+  return Math.floor(disponible / bytesPerToken);
 };;
 
 /**

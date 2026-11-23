@@ -105,11 +105,20 @@ await waitFor(
 ).catch(() => {});
 // El reintento sin razonamiento (E8) puede tardar: esperar a que la
 // respuesta llegue.
+//
+// Importante: hay que esperar a que la app TERMINE de responder, no solo a
+// que haya texto. Si se mide mientras la respuesta aun se esta transmitiendo
+// se puede medir un fragmento (medido: 90 caracteres de 929) y la prueba
+// falla porreason de una carrera, no por un fallo real. La app mantiene
+// "respondingChats" mientras el turno esta vivo.
 await waitFor(
   cdp,
   `(() => {
+    const a = window.msnai;
     const m = document.querySelector('#messages-area .message:last-child .message-content');
-    return !!m && m.textContent.trim().length > 40;
+    const hayTexto = !!m && m.textContent.trim().length > 40;
+    const sigueRespondiendo = !!(a.respondingChats && a.respondingChats.size > 0);
+    return hayTexto && !sigueRespondiendo;
   })()`,
   180000,
   "respuesta",

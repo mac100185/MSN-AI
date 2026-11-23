@@ -161,6 +161,12 @@ const methods = [
   "shouldWarnSlowRead",
   // E14: retireModel persiste la lista de modelos retirados.
   "saveRetiredModels",
+  // E17: tope de contexto por RAM y prediccion del razonamiento.
+  "getLocalContextCap",
+  "getLocalRamBudgetBytes",
+  "getModelMemoryBytes",
+  "getEstimatedTokensPerSecond",
+  "canReasoningFit",
 ];
 
 // Constantes de la planificacion de RAM (vienen en el prototipo).

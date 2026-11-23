@@ -91,6 +91,50 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🐌 El modelo local tardaba 12 minutos en responder, turno tras turno (E17)
+- La app **medía** la velocidad de generacion (tok/s) y la mostraba en las
+  estadisticas, pero **no la guardaba**: sin ella no podia saber si el
+  presupuesto de generacion que pedia cabia en el tiempo de espera.
+- Medido en este equipo (Mac con chip Intel, Ollama en CPU):
+  `llama3.2` 8,5 tok/s, `gemma4` 4,9-5,0 tok/s, `qwen3.5:4b` 3,7-5,6 tok/s.
+  Con `num_predict = 8000` eso son **24-36 minutos de generacion pedida**
+  con un tiempo de espera de 720 s: la peticion no podia completarse nunca y
+  solo la salvaba que el modelo acabara antes.
+- El **chat individual no registraba** cuanto tardaba el razonamiento (solo
+  lo hacian las salas de expertos), asi que la app nunca aprendia que un
+  modelo era lento y se lo volvia a pedir en cada turno.
+- Un modelo que tardaba **693 s de los 720 s disponibles** (el 96 %) no se
+  marcaba nunca como lento: solo se marcaba al *superar* el presupuesto.
+- Ahora:
+  - La velocidad medida se guarda por modelo y se usa para **predecir** si el
+    razonamiento cabe antes de enviar la peticion. Si no cabe, se pide sin
+    razonamiento en vez de perder el turno entero.
+  - El chat individual registra el tiempo del turno, y un razonamiento que se
+    come mas del 70 % del presupuesto marca el modelo como lento.
+  - El reintento de las salas con mas presupuesto solo se hace si ese
+    presupuesto sigue cabiendo en el tiempo de espera.
+- **El presupuesto `num_predict` NO se recorta**: es un techo, no una reserva
+  (Ollama se detiene al acabar el modelo), y recortarlo truncaba respuestas
+  que hasta ahora llegaban completas.
+
+#### 📐 El contexto (num_ctx) se pedia siempre a 32768, sin mirar la RAM
+- La app ya sabia la RAM real del equipo (`host-info.json`) pero
+  `getEffectiveContextSize` no la usaba: pedia 32768 tokens de contexto
+  siempre, aunque la cache KV de ese modelo no cupiera.
+- Ahora, en los modelos **locales**, el contexto se limita a lo que la RAM
+  disponible puede sostener (la estimacion por token sale de los parametros
+  que declara Ollama: ~0,033 MB por cada billon). Nunca sube el contexto, el
+  ajuste manual del usuario manda y nunca baja del minimo configurado.
+
+#### 🧪 Una prueba end-to-end era inestable (medía la respuesta a medias)
+- La prueba "la respuesta llega COMPLETA" esperaba solo a que hubiera más de
+  40 caracteres, así que podía medir la respuesta **mientras se transmitía**:
+  en una ejecución midió 90 caracteres de 929 y falló sin que hubiera ningún
+  fallo real.
+- Ahora espera a que la app termine de responder (`respondingChats` vacío)
+  antes de medir. Además, la medición pasó de 90 a más de 5000 caracteres:
+  antes no verificaba realmente que la respuesta completa llegara.
+
 #### 🪟 Los scripts de Windows no dibujaban bien en la consola
 - Los `.ps1` usaban **emojis y símbolos** que la consola de Windows heredada
   (CP437/CP850) no puede representar: salían como caracteres rotos.

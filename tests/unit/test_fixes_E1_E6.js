@@ -50,7 +50,10 @@ function extractMethod(name) {
 
 const methods = ["getEffectiveContextSize", "getSafeNumPredict", "estimateTokens",
   "stripModelPrefix", "normalizeModelName", "isSameModelName", "levenshtein",
-  "getModelCapabilities", "isThinkingModel"];
+  "getModelCapabilities", "isThinkingModel",
+  // E17: getEffectiveContextSize consulta el tope de contexto por RAM.
+  "getLocalContextCap", "getLocalRamBudgetBytes", "getModelMemoryBytes",
+  "getEstimatedTokensPerSecond", "canReasoningFit"];
 const code = methods.map(extractMethod).join("\n\n");
 function MSNAI() {}
 // eslint-disable-next-line no-new-func
@@ -67,6 +70,13 @@ function makeApp(settings = {}, models = []) {
     },
     availableModels: models,
     t: (k) => (k === "chat.ai_thinking" ? "IA está pensando..." : k),
+    // E17: getEffectiveContextSize solo aplica el tope por RAM a los modelos
+    // LOCALES. En estas pruebas todos los modelos se consideran cloud.
+    isLocalModel: () => false,
+    serverRunsOnCpu: false,
+    modelTokensPerSecond: {},
+    hostInfoLevel: "unknown",
+    hostInfo: null,
   };
   // Enlazar los metodos reales extraidos del fichero.
   for (const name of methods) {

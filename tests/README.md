@@ -44,6 +44,7 @@ tests/
     test_fixes_E11_E14.js      historial sin errores, zumbido en blanco, monitor, retiro persistente
     test_fixes_E15.js          cabecera con el modelo (exportar/imprimir), respuesta parcial
     test_despliegues.js        auditoría de Docker, Linux, Windows y macOS
+    test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -75,11 +76,12 @@ tests/
 | `test_fixes_E11_E14.js` | Historial sin errores, zumbido en blanco, monitor, retiro persistente | 29 |
 | `test_fixes_E15.js` | Cabecera con el modelo (exportar/imprimir), respuesta parcial, i18n | 21 |
 | `test_despliegues.js` | Auditoría de despliegues: versión única, Docker, permisos, servidor | 52 |
+| `test_fixes_E17.js` | Velocidad de generación, presupuesto de tokens, contexto por RAM | 26 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, migración | ~33 |
 
-Total de comprobaciones automáticas: **más de 310**.
+Total de comprobaciones automáticas: **más de 335**.
 
 ---
 
