@@ -337,7 +337,10 @@
     "compaction_running": "Summarizing the conversation...",
     "compaction_failed": "The conversation could not be summarized ({reason}). Nothing was changed.",
     "compaction_unsupported": "This Ollama server cannot summarize conversations ({reason}).",
-    "compaction_prompt": "Summarize this conversation faithfully and compactly, in English. Keep the decisions taken, the concrete data and the pending questions. Do not invent anything and do not comment on the summary: write only the summary."
+    "compaction_prompt": "Summarize this conversation faithfully and compactly, in English. Keep the decisions taken, the concrete data and the pending questions. Do not invent anything and do not comment on the summary: write only the summary.",
+    "compaction_marker": "Conversation summarized ({count} messages)",
+    "compaction_show_summary": "Show the summary",
+    "queue_wait": "{count} request(s) queued: waiting for the previous one to finish."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

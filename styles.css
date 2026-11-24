@@ -1814,3 +1814,83 @@ a {
     max-height: 320px;
     overflow-y: auto;
 }
+
+/* ==========================================================================
+   Marcador de compactacion (E22).
+
+   Cuando el usuario pide resumir la conversacion, los mensajes antiguos se
+   sustituyen por un resumen. Ese cambio tiene que DEJARSE VER: sin un
+   marcador, el usuario ve la conversacion mas corta y no entiende que ha
+   pasado. Es el equivalente al punto "/compact" de Zed.
+
+   El marcador es una linea divisoria centrada con el icono y el numero de
+   mensajes sustituidos. El resumen en si queda plegado (puede ser largo) y
+   se despliega al pulsarlo.
+*/
+.compaction-marker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0;
+    padding: 2px 0;
+    font-size: 7.5pt;
+    color: #7a6a3a;
+    user-select: none;
+}
+
+.compaction-marker::before,
+.compaction-marker::after {
+    content: "";
+    flex: 1 1 auto;
+    border-top: 1px solid #e0d5b8;
+}
+
+.compaction-marker-label {
+    white-space: nowrap;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.compaction-marker-label:hover {
+    color: #5f5230;
+}
+
+.compaction-summary {
+    margin: 0 0 8px 0;
+    padding: 4px 8px;
+    border: 1px solid #d8c9a3;
+    border-radius: 4px;
+    background: #fdfaf1;
+    font-size: 8pt;
+    color: #5a5240;
+}
+
+.compaction-summary > summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #8a7a4a;
+    list-style-position: inside;
+    user-select: none;
+}
+
+.compaction-summary > summary:hover {
+    color: #6b5c30;
+}
+
+.compaction-summary:not([open]) .compaction-summary-body {
+    display: none;
+}
+
+.compaction-summary-body {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dotted #e0d5b8;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: "Courier New", monospace;
+    font-size: 7pt;
+    line-height: 1.45;
+    color: #6b6250;
+    max-height: 320px;
+    overflow-y: auto;
+}

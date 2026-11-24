@@ -337,7 +337,10 @@
     "compaction_running": "Résumé de la conversation...",
     "compaction_failed": "Impossible de résumer la conversation ({reason}). Rien n'a été modifié.",
     "compaction_unsupported": "Ce serveur Ollama ne sait pas résumer les conversations ({reason}).",
-    "compaction_prompt": "Résume fidèlement et de façon compacte cette conversation, en français. Conserve les décisions prises, les données concrètes et les questions en attente. N'invente rien."
+    "compaction_prompt": "Résume fidèlement et de façon compacte cette conversation, en français. Conserve les décisions prises, les données concrètes et les questions en attente. N'invente rien.",
+    "compaction_marker": "Conversation résumée ({count} messages)",
+    "compaction_show_summary": "Afficher le résumé",
+    "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

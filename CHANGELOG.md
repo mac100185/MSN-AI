@@ -107,6 +107,41 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### ⏱️ Los turnos locales se agotaban SIEMPRE (el tiempo de espera era mathematicsamente insuficiente)
+- **Este era el motivo de que "algunos modelos no respondieran"**. El tiempo de espera era un número fijo (720 s para un modelo que razona) mientras se pedía un presupuesto que, a la velocidad real del modelo, **no cabía nunca**.
+- Medido en esta máquina (Mac con chip Intel, Ollama 0.35 en CPU): `qwen3.5:4b` va a **3,7 tok/s**. Pedir 8000 tokens son **2162 s de trabajo** en 720 s de espera: la petición no podía completarse ni por casualidad. En el HAR de las pruebas, `gemma4:latest` y `qwen3.5:4b` agotan **exactamente** los 720 s y `llama3.2:latest` los 360 s: no era que tardaran, es que se les cortaba.
+- **Ahora el tiempo de espera se calcula para el trabajo que se le pide al modelo**: con la velocidad ya medida, la espera es `presupuesto ÷ velocidad`, con un margen del 25 %. Se mantiene un mínimo (el de siempre) y un tope máximo de 45 minutos, para que la espera nunca sea un bloqueo infinito.
+- Verificado en vivo: un turno de `llama3.2:latest` que antes se cortaba a los 360 s **devuelve la respuesta completa** (4566 caracteres).
+- La predicción de "el razonamiento cabe" (E17) pasa a compararse con el **presupuesto real de la petición** y no con el techo: antes se desactivaba el razonamiento usando el techo (8000 tokens) cuando el turno real pedía mucho menos.
+
+#### 🧊 La app se quedaba colgada y los modelos locales iban en paralelo (la detección de CPU se borraba sola)
+- La detección de CPU se perdía **cada vez que `/api/ps` devolvía la lista vacía** (el caso normal entre turnos, o justo después de que Ollama descargase los modelos). "No hay modelos cargados" se confundía con "el servidor usa la GPU".
+- Con la detección perdida, la app volvía a servir **varios modelos locales en paralelo** en una máquina con Ollama en CPU: los tres modelos medidos bajaron a **0,86 tok/s cada uno** (frente a 4,9 tok/s de uno en uno), la RAM no daba, el sistema empezaba a intercambiar páginas y la pantalla se bloqueaba.
+- Ahora la detección tiene **tres estados** (CPU confirmada / GPU confirmada / *no se sabe*) y **es pegajosa**: solo se descarta cuando se ve un modelo con VRAM.
+- Además, en macOS con **chip Intel** se sabe que Ollama va por CPU **sin necesidad de `/api/ps`**: su backend de Metal no funciona ahí. Es un dato del hardware, no una medición, así que está disponible desde el primer turno (antes había que esperar a que un modelo estuviera cargado).
+- El límite de "un modelo local a la vez" es ahora **global**: antes solo se aplicaba dentro de las salas de expertos, y los chats individuales compartían carril con ellas.
+
+#### 🧠 Las mediciones de los modelos se perdían al recargar la página
+- La velocidad medida y el perfil de consumo de cada modelo vivían **solo en memoria**. Cada recarga (y el usuario recarga mucho: cambia de modelo, abre la consola, prueba otra cosa) empezaba de cero, sin saber lo que ya se había medido.
+- El ciclo era visible: pedir 8000 tokens → agotarse → recargar → volver a pedir 8000 tokens.
+- Ahora las mediciones (velocidad, perfil de consumo, modelos que ya han resultado lentos) **se guardan en `localStorage`** y sobreviven a la recarga.
+
+#### 🗜️ La compactación: comprobación correcta, resumen en el idioma del usuario y marca visible
+- **La comprobación de compatibilidad era demasiado optimista**: daba "compactación admitida" con **cualquier** HTTP 400. Ahora se mira **el cuerpo de la respuesta**: si el servidor se queja de que falta el `input` (o del `model`), la ruta existe y la compactación está admitida; cualquier otro 400 se trata como "no se sabe" y **no se ofrece una función que va a fallar**.
+- **El resumen del servidor salía siempre en inglés**: su prompt interno es inglés, así que una conversación 100 % en español se resumía en inglés (verificado en vivo: *"The user asked for an explanation of synthetic DNA storage..."*). Ese resumen se ve en el chat y lo leen todos los participantes de la sala. Ahora se detecta y se rehace con el resumen propio de la app, que se pide en el idioma del usuario (y usa **el mismo modelo**).
+- **No había ninguna marca visible de que se hubiera resumido**: el usuario veía el chat más corto y sin explicación. Ahora aparece un **punto divisorio** (🗜️ "Conversación resumida · N mensajes"), con el resumen **plegado** debajo, como el "/compact" de Zed. La exportación a `.txt` incluye la misma marca con los límites del resumen.
+
+#### ⏳ La cola no avisaba y la app parecía congelada
+- Cuando una petición tiene que esperar a que terminen otras, no se decía nada: el usuario veía la app quieta y sin explicación. Medido: una cola de **11 peticiones pendientes**.
+- Ahora se avisa ("hay N petición(es) en cola: esperando a que termine la anterior"), para que quede claro que la app **sigue trabajando**.
+
+#### 🧪 Verificado
+
+##### 📊 La batería de pruebas crece con las correcciones
+- Nuevo grupo `tests/unit/test_fixes_E22.js` (**38 comprobaciones**): tiempo de espera adapted al trabajo pedido, detección de CPU que no se borra sola, límite de un modelo local a la vez, persistencia de las mediciones, comprobación de la compactación, idioma del resumen, marca visual y aviso de cola.
+- Nueva prueba end-to-end `tests/e2e/verify_compaction_marker.mjs`: comprueba en un navegador real que el marcador se pinta, dice cuántos mensajes se sustituieron, nace plegado, se despliega al pulsarlo, inserta el texto **sin interpretarlo como HTML** y no se duplica al re-renderizar.
+- Batería completa: **438 comprobaciones** en 12 grupos, todas en verde.
+
 #### 💬 El modo "Automático" del razonamiento avisaba al usuario solo por consola
 - Cuando el modo automático desactiva el razonamiento por su cuenta (porque no cabe en el tiempo de espera, o porque el modelo ya ha demostrado que es lento), el usuario se encontraba con una respuesta directa **sin explicación de por qué**.
 - Ahora se avisa **en una línea**, con el motivo, y solo una vez por modelo: no se repite en cada turno porque el motivo no cambia. El aviso indica que se puede forzar con «Siempre».

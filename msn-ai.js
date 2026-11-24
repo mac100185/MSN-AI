@@ -256,6 +256,10 @@ class MSNAI {
   ];
 
   constructor() {
+    // E22: las mediciones de los modelos se cargan ANTES de usarse (están
+    // inicializadas mas abajo, a partir de este objeto).
+    this.modelMeasurements = this.loadModelMeasurements();
+
     this.chats = [];
     this.currentChatId = null;
     this.isConnected = false;
@@ -382,7 +386,7 @@ class MSNAI {
 
     // Cronometraje de la primera peticion a cada modelo: sirve para estimar el
     // tiempo de carga en RAM con datos reales en vez de con una heuristica.
-    this.modelFirstCallMs = {};
+    this.modelFirstCallMs = this.modelMeasurements.firstCallMs;
 
     // E17: velocidad de generacion medida por modelo (tokens/segundo).
     //
@@ -394,7 +398,8 @@ class MSNAI {
     // 3,7-5,6 tok/s. Con num_predict = 8000 eso son 24-36 minutos de
     // generacion pedida, con un tiempo de espera de 720 s: la peticion no
     // podia completarse nunca y solo la salvaba que el modelo acabara antes.
-    this.modelTokensPerSecond = {};
+    //
+    // E22: el valor se recarga de localStorage (no se pierde al recargar).
 
     // E20: perfil de comportamiento de cada modelo, medido sobre la marcha.
     //
@@ -410,8 +415,28 @@ class MSNAI {
     // El razonamiento llega a ser el 87 % del total: pedir 4000 y duplicarlo a
     // ciegas (lo que hacia antes) descuadraba el presupuesto y la respuesta
     // salia cortada.
-    this.modelProfile = {};
+    //
+    // E22: las mediciones se recargan de localStorage (ver
+    // loadModelMeasurements): recargar la pagina no borra lo aprendido.
+    this.modelTokensPerSecond = this.modelMeasurements.tokensPerSecond;
+    this.modelProfile = this.modelMeasurements.profile;
+    this.modelReasoningTooSlow = this.modelMeasurements.reasoningTooSlow;
+    this.modelFirstCallMs = this.modelMeasurements.firstCallMs;
     this.MODEL_PROFILE_SAMPLES = 8;
+
+    // E22: las mediciones NO se pierden al recargar la pagina.
+    //
+    // Antes vivian solo en memoria. Cada recarga (y el usuario recarga mucho:
+    // cambia de modelo, abre la consola, prueba otra cosa) empezaba de cero:
+    // sin velocidad medida, sin perfil de consumo y sin saber que un modelo
+    // ya habia agotado el tiempo de espera. El resultado era el ciclo
+    // "vuelvo a pedir 8000 tokens -> vuelve a agotarse -> vuelvo a pedir
+    // 8000 tokens", que es exactamente lo que se vio en las pruebas.
+    //
+    // Se guardan en localStorage: son unos pocos numeros por modelo y
+    // ahorran minutos de espera reales.
+    // (Los valores concretos se asignan mas arriba, desde
+    // this.modelMeasurements.)
 
     // Tamano REAL en memoria de los modelos cargados (/api/ps). El tamano en
     // disco no es la huella en RAM: la cache KV ocupa mucho mas.
@@ -3427,6 +3452,21 @@ class MSNAI {
 
     const content = chat.messages
       .map((m) => {
+        // E22: un mensaje de compactacion se exporta como un punto
+        // divisorio, igual que en el chat. Asi se ve QUE se resumio y
+        // CUANTOS mensajes se sustituyeron, y el texto del resumen queda
+        // entre limites claros.
+        if (m.isCompaction) {
+          const count = Number(m.compactionCount) || 0;
+          const resumen = String(m.compactionSummary || "").trim();
+          return (
+            `\n${"-".repeat(50)}\n` +
+            `🗜️ ${this.t("chat.compaction_marker", { count })}\n` +
+            `${"-".repeat(50)}\n` +
+            (resumen ? `[Resumen]\n${resumen}\n[/Resumen]\n` : "")
+          );
+        }
+
         // E15: cada respuesta se atribuye a su modelo, tambien en el chat
         // individual (igual que en las salas): asi se sabe quien contesto
         // que. Si el mensaje no lo guarda (chats antiguos), se usa el del
@@ -4196,6 +4236,12 @@ class MSNAI {
     this.abortControllers[chatId] = new AbortController();
     this.respondingChats.add(chatId);
 
+    // E22: si el servidor ejecuta en CPU, el carril local se limita a una
+    // peticion a la vez. Se comprueba aqui porque este es el camino del chat
+    // individual, que no pasa por applyLocalConcurrency (esa solo se llama
+    // desde las salas de expertos).
+    this.applyCpuLocalConcurrency();
+
     // Actualizar UI para mostrar indicador visual en el título del chat
     this.updateChatTitleRespondingState(chatId, true);
 
@@ -4369,9 +4415,12 @@ class MSNAI {
       }
 
       // Control del razonamiento del modelo (ver getThinkOption).
+      //
+      // E22: se le pasa el presupuesto REAL de la peticion para que la
+      // decision se tome sobre los tokens que de verdad se van a pedir.
       const thinkOption =
         thinkOverride === undefined
-          ? this.getThinkOption(chat.model)
+          ? this.getThinkOption(chat.model, firstAttemptNumPredict)
           : thinkOverride;
       if (thinkOption !== undefined) {
         requestBody.think = thinkOption;
@@ -4386,7 +4435,11 @@ class MSNAI {
       const response = await this.rateLimiter.makeRequest(
         async () => {
           timeoutSignal = AbortSignal.timeout(
-            this.getTimeoutMsForModel(chat.model, thinkOption !== false),
+            this.getTimeoutMsForModel(
+              chat.model,
+              thinkOption !== false,
+              firstAttemptNumPredict,
+            ),
           );
           const combinedSignal = AbortSignal.any([
             this.abortControllers[chatId].signal,
@@ -5936,6 +5989,19 @@ class MSNAI {
       sender = `${this.t("chat.ai")} (${message.model})`;
     }
 
+    // E22: un mensaje de compactacion se pinta como un punto divisorio con
+    // el numero de mensajes sustituidos (el equivalente al "/compact" de
+    // Zed), no como un mensaje mas del chat.
+    if (message.isCompaction) {
+      const marcador = this.buildCompactionMarker(message);
+      if (marcador) {
+        messageElement.classList.add("message-compaction");
+        messageElement.appendChild(marcador);
+        messagesArea.appendChild(messageElement);
+        return;
+      }
+    }
+
     // Añadir indicador visual para mensajes de sistema
     const systemIndicator = message.isSystem
       ? `<span style="color: #999; font-size: 7pt; margin-left: 5px;">(${this.t("chat.system")})</span>`
@@ -6213,6 +6279,19 @@ class MSNAI {
       // Para salas de expertos, mostrar el nombre del modelo
       if (chat.isExpertRoom && message.type === "ai" && message.model) {
         sender = `${this.t("chat.ai")} (${message.model})`;
+      }
+
+      // E22: un mensaje de compactacion se pinta como un punto divisorio con
+      // el numero de mensajes sustituidos (el equivalente al "/compact" de
+      // Zed), no como un mensaje mas del chat.
+      if (message.isCompaction) {
+        const marcador = this.buildCompactionMarker(message);
+        if (marcador) {
+          messageElement.classList.add("message-compaction");
+          messageElement.appendChild(marcador);
+          messagesArea.appendChild(messageElement);
+          return;
+        }
       }
 
       // Añadir indicador visual para mensajes de sistema
@@ -8913,6 +8992,21 @@ class MSNAI {
       cloudLaneConcurrency: 3, // Modelos cloud: hasta 3 en vuelo
     });
 
+    // E22: avisar al usuario cuando una peticion tiene que esperar a que
+    // terminen otras. En un servidor con Ollama en CPU la espera puede ser de
+    // minutos, y sin el aviso el usuario creia que la app se habia colgado.
+    this.rateLimiter.onQueueWait = (info) => {
+      const modelo = info.model ? ` (${info.model})` : "";
+      console.log(
+        `⏳ [Cola] ${info.waiting} petición(es) esperando en el carril ` +
+          `"${info.laneKey}"${modelo}: ${info.active} en vuelo.`,
+      );
+      this.showNotification(
+        this.t("chat.queue_wait", { count: info.waiting }),
+        "info",
+      );
+    };
+
     // Inicializar IndexedDB para archivos adjuntos
     await this.initAttachmentsDB();
 
@@ -8965,6 +9059,15 @@ class MSNAI {
     // RAM depende de la huella real y no del tamano en disco.
     await this.refreshResidentModelSizes();
 
+    // E22: si ya se sabe que el servidor va por CPU (hardware known o
+    // medido), el carril local se limita a una peticion a la vez ANTES de
+    // que salga la primera peticion. Antes el limite solo se aplicaba dentro
+    // de las salas de expertos, y ademas dependia de que un modelo local
+    // estuviera CARGADO para poder detectarlo: en el primer turno, con la
+    // lista de /api/ps vacia, se lanzaban varios modelos en paralelo y el
+    // equipo se quedaba sin RAM.
+    this.applyCpuLocalConcurrency();
+
     // Actualizar la UI con el estado correcto después de cargar idiomas
     this.updateStatusDisplay(this.currentStatus, true);
 
@@ -9008,6 +9111,63 @@ class MSNAI {
     return connected;
   }
 }
+
+// =================== MEDICIONES PERSISTENTES (E22) ===================
+// Las mediciones de los modelos (velocidad, perfil de consumo, modelos que
+// ya han resultado lentos) se guardan en localStorage: recargar la pagina no
+// debe hacer que la app olvide lo que ya aprendio de cada modelo.
+//
+// Se definen como metodos del prototipo (y no como metodos de clase) para que
+// las pruebas unitarias puedan extraerlos del fichero con la misma expresion
+// regular que usan para el resto de metodos.
+
+/**
+ * Carga las mediciones de los modelos guardadas en disco (E22).
+ *
+ * @returns {object} {tokensPerSecond, profile, reasoningTooSlow, firstCallMs}
+ */
+MSNAI.prototype.loadModelMeasurements = function () {
+  const vacio = {
+    tokensPerSecond: {},
+    profile: {},
+    reasoningTooSlow: {},
+    firstCallMs: {},
+  };
+  try {
+    const crudo = localStorage.getItem("msnai-model-measurements");
+    if (!crudo) return vacio;
+    const datos = JSON.parse(crudo);
+    if (!datos || typeof datos !== "object") return vacio;
+    return {
+      tokensPerSecond: datos.tokensPerSecond || {},
+      profile: datos.profile || {},
+      reasoningTooSlow: datos.reasoningTooSlow || {},
+      firstCallMs: datos.firstCallMs || {},
+    };
+  } catch (e) {
+    return vacio;
+  }
+};
+
+/**
+ * Guarda las mediciones de los modelos (E22).
+ */
+MSNAI.prototype.saveModelMeasurements = function () {
+  try {
+    localStorage.setItem(
+      "msnai-model-measurements",
+      JSON.stringify({
+        tokensPerSecond: this.modelTokensPerSecond || {},
+        profile: this.modelProfile || {},
+        reasoningTooSlow: this.modelReasoningTooSlow || {},
+        firstCallMs: this.modelFirstCallMs || {},
+      }),
+    );
+  } catch (e) {
+    // localStorage puede estar lleno o bloqueado: no es critico.
+  }
+};
+
 // Inicialización
 // =================== INICIALIZACIÓN ===================
 document.addEventListener("DOMContentLoaded", () => {
@@ -11157,7 +11317,7 @@ MSNAI.prototype.isThinkingModel = function (model) {
  * cualquier modelo al que se le pida razonamiento y no lo tiene. Medido con
  * llama3.2:latest, que declara ['completion','tools'].
  */
-MSNAI.prototype.getThinkOption = function (model) {
+MSNAI.prototype.getThinkOption = function (model, numPredict) {
   const mode = this.settings.modelThinking || "auto";
   if (mode === "on") {
     // Pedir razonamiento a un modelo que no razona es un error del servidor.
@@ -11173,7 +11333,7 @@ MSNAI.prototype.getThinkOption = function (model) {
   if (this.isReasoningTooSlow(model)) {
     console.log(
       `🧠 [Think] ${model}: el razonamiento se desactiva automaticamente (tarda mas que el presupuesto de ${Math.round(
-        this.getTimeoutMsForModel(model, true) / 1000,
+        this.getTimeoutMsForModel(model, true, numPredict) / 1000,
       )} s)`,
     );
     this.notifyThinkingDisabled(model, "slow");
@@ -11184,7 +11344,7 @@ MSNAI.prototype.getThinkOption = function (model) {
   // ANTES de enviar la peticion que el presupuesto completo (razonamiento +
   // respuesta) no cabe en el tiempo de espera. Pedir el razonamiento ahi
   // seria perder el turno entero: mejor sin razonamiento.
-  if (!this.canReasoningFit(model, true)) {
+  if (!this.canReasoningFit(model, true, numPredict)) {
     this.notifyThinkingDisabled(model, "no-fit");
     return false;
   }
@@ -11249,6 +11409,13 @@ MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
   const speed = evalTokens / evalSeconds;
   if (!Number.isFinite(speed) || speed <= 0) return;
   this.modelTokensPerSecond[model] = speed;
+  // E22: la medicion se persiste: recargar la pagina no debe hacer
+  // olvidar lo que ya se ha medido de este modelo.
+  // La llamada es defensiva: este metodo tambien se extrae aislado en las
+  // pruebas unitarias, donde el metodo de guardado no esta definido.
+  if (typeof this.saveModelMeasurements === "function") {
+    this.saveModelMeasurements();
+  }
 };
 
 /**
@@ -11289,6 +11456,12 @@ MSNAI.prototype.noteModelProfile = function (
     perfil.samples.shift();
   }
   this.modelProfile[model] = perfil;
+  // E22: el perfil se persiste (ver loadModelMeasurements).
+  // La llamada es defensiva: este metodo tambien se extrae aislado en las
+  // pruebas unitarias, donde el metodo de guardado no esta definido.
+  if (typeof this.saveModelMeasurements === "function") {
+    this.saveModelMeasurements();
+  }
 };
 
 /**
@@ -11374,6 +11547,17 @@ MSNAI.prototype.checkCompactionSupport = async function (force = false) {
     // Se manda un cuerpo deliberadamente invalido: si la ruta existe, el
     // servidor responde 400 ("input is required"); si no existe, 404. No se
     // llama a ningun modelo.
+    //
+    // E22: un 400 NO demuestra por si solo que la ruta existe. Un servidor
+    // que no la tiene tambien puede contestar 400 (por ejemplo, si rechaza
+    // el cuerpo antes deeven llegar a la ruta). Antes, eso se tomaba como
+    // "compactacion admitida" y el usuario accedia a una funcion que luego
+    // fallaba.
+    //
+    // Por eso se mira el CUERPO de la respuesta: si el servidor se queja de
+    // que falta "input" (o de "model"), esta cometiendo el error de
+    // validacion de la RUTA: la ruta existe y la compactacion esta
+    // admitida. Cualquier otro 400 significa que no se puede saber.
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...this.getOllamaHeaders() },
@@ -11384,9 +11568,19 @@ MSNAI.prototype.checkCompactionSupport = async function (force = false) {
       resultado.supported = false;
       resultado.reason = "endpoint-missing";
     } else if (response.status === 400 || response.status === 422) {
-      // La ruta existe: el fallo es de validacion del cuerpo, no de ruta.
-      resultado.supported = true;
-      resultado.reason = "ok";
+      // Hay que distinguir "la ruta existe y mi cuerpo era invalido" de
+      // "la ruta no existe y el servidor rechazo la peticion".
+      const cuerpo = await response.text().catch(() => "");
+      const hablaDeInput = /input|required|model/i.test(cuerpo);
+      if (hablaDeInput) {
+        resultado.supported = true;
+        resultado.reason = "ok";
+      } else {
+        // 400 sin pista: no se puede confirmar. Se trata como no admitido
+        // para no ofrecer una funcion que va a fallar.
+        resultado.supported = false;
+        resultado.reason = "ambiguous-400";
+      }
     } else if (response.ok) {
       resultado.supported = true;
       resultado.reason = "ok";
@@ -11564,9 +11758,22 @@ MSNAI.prototype.compactConversation = async function (chat) {
     return { ok: false, summary: "", reason: "no-summary" };
   }
 
+  // E22: la compactacion del servidor usa un prompt interno en ingles, asi que
+  // el resumen sale en ingles aunque la conversacion sea en español. Ese
+  // resumen se muestra en el chat y lo leen todos los participantes: si esta
+  // en otro idioma, se rehace con el resumen propio de la app, que se puede
+  // pedir en el idioma del usuario (y usa el MISMO modelo, asi que no cuesta
+  // nada mas).
+  if (this.looksLikeEnglish(resumen) && this.currentLanguage !== "en") {
+    console.warn(
+      "⚠️ [Compactar] El resumen del servidor viene en inglés: se rehace en el idioma de la conversación.",
+    );
+    return this.summarizeLocally(chat, modelo, aCompactar, aConservar);
+  }
+
   // Se sustituyen los mensajes antiguos por el resumen. El resumen se guarda
-  // como un mensaje de sistema: TODOS los participantes de una sala lo ven
-  // igual, asi que el debate no se desincroniza.
+  // como un mensaje de sistema: TODOS los participantes lo ven igual, asi que
+  // el debate no se desincroniza.
   this.applyCompaction(chat, resumen, aCompactar.length, aConservar);
 
   return { ok: true, summary: resumen, reason: "ok" };
@@ -11589,6 +11796,13 @@ MSNAI.prototype.applyCompaction = function (chat, resumen, count, aConservar) {
   const mensajeResumen = {
     type: "user",
     isSystem: true,
+    // E22: marca de compactacion. Sin ella, el usuario ve la conversacion
+    // mas corta y no entiende que ha pasado. El mensaje se pinta como un
+    // punto divisorio (como el "/compact" de Zed) con el numero de mensajes
+    // sustituidos, y el resumen queda plegado.
+    isCompaction: true,
+    compactionCount: count,
+    compactionSummary: resumen,
     content: this.t("chat.compaction_summary", { summary: resumen }),
     timestamp: new Date().toISOString(),
   };
@@ -11607,6 +11821,58 @@ MSNAI.prototype.applyCompaction = function (chat, resumen, count, aConservar) {
     this.t("chat.compaction_done", { count }),
     "success",
   );
+};
+
+/**
+ * Construye el marcador visual de compactacion (E22).
+ *
+ * Es el equivalente al punto "/compact" de Zed: una linea divisoria con el
+ * icono y el numero de mensajes que se han sustituido. El resumen en si
+ * queda plegado en un <details> (puede ocupar mucho) y se despliega al
+ * pulsarlo.
+ *
+ * El texto del resumen se inserta con textContent, nunca como HTML: es
+ * texto generado por el modelo y no debe interpretarse.
+ *
+ * @param {object} message - Mensaje de compactacion
+ * @returns {HTMLElement|null} Elemento del marcador
+ */
+MSNAI.prototype.buildCompactionMarker = function (message) {
+  if (!message) return null;
+  const resumen = String(message.compactionSummary || "").trim();
+  if (!resumen) return null;
+
+  const contenedor = document.createElement("div");
+  contenedor.className = "compaction-marker";
+
+  const etiqueta = document.createElement("span");
+  etiqueta.className = "compaction-marker-label";
+  const count = Number(message.compactionCount) || 0;
+  etiqueta.textContent = `🗜️ ${this.t("chat.compaction_marker", { count })}`;
+  contenedor.appendChild(etiqueta);
+
+  // El resumen plegado va aparte del marcador: asi la linea divisoria queda
+  // limpia y el texto largo no empuja el resto del chat.
+  const details = document.createElement("details");
+  details.className = "compaction-summary";
+  const summary = document.createElement("summary");
+  summary.textContent = this.t("chat.compaction_show_summary");
+  details.appendChild(summary);
+
+  const body = document.createElement("div");
+  body.className = "compaction-summary-body";
+  body.textContent = resumen;
+  details.appendChild(body);
+
+  // Al desplegar el resumen se abre el bloque; al plegarlo, se cierra.
+  etiqueta.addEventListener("click", () => {
+    details.open = !details.open;
+  });
+
+  const contenedorCompleto = document.createElement("div");
+  contenedorCompleto.appendChild(contenedor);
+  contenedorCompleto.appendChild(details);
+  return contenedorCompleto;
 };
 
 /**
@@ -11765,6 +12031,59 @@ MSNAI.prototype.extractCompactionSummary = function (respuesta) {
 };
 
 /**
+ * ¿El resumen parece estar en INGLÉS? (E22)
+ *
+ * La compactacion del servidor de Ollama usa un prompt interno en ingles, asi
+ * que el resumen que devuelve sale SIEMPRE en ingles, aunque la conversacion
+ * sea en español. Medido: con una conversacion 100 % en español, el servidor
+ * devolvio "The user asked for an explanation of how to use synthetic DNA
+ * storage...".
+ *
+ * Ese resumen se mete en el historial como mensaje de sistema: el usuario lo
+ * ve en el chat (con el marcador de compactación) y los modelos lo leen como
+ * parte de la conversación. Un resumen en el idioma equivocado se nota.
+ *
+ * Se comprueba con una heuristica sencilla: palabras funcionales inglesas
+ * muy frecuentes ("the", "and", "of", "to", "is", ...) frente a las
+ * castellanas ("el", "la", "de", "que", "es", ...). Es una aproximacion, pero
+ * suficiente para distinguir los dos casos: un resumen en español tiene
+ * articulos y preposiciones propias.
+ *
+ * @param {string} texto - Texto a analizar
+ * @returns {boolean} true si parece ingles
+ */
+MSNAI.prototype.looksLikeEnglish = function (texto) {
+  const t = String(texto || "").toLowerCase();
+  if (t.length < 40) return false;
+
+  const palabras = t.match(/[a-záéíóúñü]+/g) || [];
+  if (palabras.length < 12) return false;
+
+  const en = new Set([
+    "the", "and", "of", "to", "in", "that", "is", "was", "for", "with",
+    "this", "it", "as", "user", "assistant", "conversation", "asked",
+    "explanation", "about", "they", "their", "have", "from", "which",
+  ]);
+  const es = new Set([
+    "el", "la", "los", "las", "de", "del", "que", "es", "son", "en", "un",
+    "una", "y", "o", "por", "para", "con", "se", "su", "sus", "al", "lo",
+    "como", "este", "esta", "esto", "usuario", "conversacion", "explicacion",
+    "sobre", "entre", "tiene", "hizo",
+  ]);
+
+  let nEn = 0;
+  let nEs = 0;
+  for (const p of palabras) {
+    if (en.has(p)) nEn++;
+    if (es.has(p)) nEs++;
+  }
+
+  // Se exige una ventaja clara: un texto en español puede contener palabras
+  // inglesas sueltas (nombres propios, terminologia) y al reves.
+  return nEn > nEs * 2 && nEn >= 3;
+};
+
+/**
  * Velocidad de generacion estimada para un modelo (E17).
  *
  * Prioridad:
@@ -11782,10 +12101,46 @@ MSNAI.prototype.getEstimatedTokensPerSecond = function (model) {
   // Sin medicion solo se puede afinar cuando se sabe que el servidor va
   // por CPU: en una GPU la estimacion seria demasiado pesimista y recortaria
   // respuestas que caben de sobra.
-  if (this.serverRunsOnCpu && this.isLocalModel(model)) {
+  if (this.serverIsKnownToRunOnCpu() && this.isLocalModel(model)) {
     return 4;
   }
   return 0;
+};
+
+/**
+ * ¿El servidor de Ollama va seguro por CPU? (E22)
+ *
+ * Hay dos senales, y se usan las dos:
+ *
+ *  1. La medida directa (/api/ps): un modelo cargado con size_vram = 0 esta
+ *     en la CPU. Es concluyente, pero solo se puede observar cuando hay un
+ *     modelo CARGADO: entre turnos, o justo despues de que Ollama descargase
+ *     los modelos, la lista viene vacia y no dice nada.
+ *
+ *  2. El hardware (host-info.json): en macOS, Ollama SOLO usa la GPU en los
+ *     Mac con Apple Silicon. En un Mac con chip Intel el backend de Metal no
+ *     funciona, aunque tenga una GPU discreta con Metal 3. Eso no es una
+ *     mala configuracion que se pueda arreglar: es un limite de Ollama en
+ *     macOS, asi que se puede dar por sentado desde el principio, sin esperar
+ *     a que haya un modelo cargado.
+ *
+ * La senal del hardware es la que evita el arranque en falso: sin ella, la
+ * app no lo sabria hasta que un modelo local estuviera CARGADO, y durante
+ * ese primer turno ya podria haber lanzado varios modelos en paralelo (que
+ * es justo lo que bloquea el equipo).
+ *
+ * @returns {boolean} true si se sabe que el servidor va por CPU
+ */
+MSNAI.prototype.serverIsKnownToRunOnCpu = function () {
+  if (this.serverRunsOnCpu) return true;
+
+  // macOS + Intel: Ollama no puede usar la GPU en ese hardware.
+  const esMacIntel =
+    this.hostInfo?.os === "Darwin" &&
+    String(this.hostInfo?.arch || "").toLowerCase().startsWith("x86_64");
+  if (esMacIntel) return true;
+
+  return false;
 };
 
 /**
@@ -11809,22 +12164,45 @@ MSNAI.prototype.getEstimatedTokensPerSecond = function (model) {
  *
  * @param {string} model - Modelo
  * @param {boolean} thinkEnabled - Si se pide razonamiento
+ * @param {number} [numPredict] - Tokens que se van a pedir de verdad
  * @returns {boolean} true si el razonamiento cabe con margen
  */
-MSNAI.prototype.canReasoningFit = function (model, thinkEnabled = true) {
+MSNAI.prototype.canReasoningFit = function (
+  model,
+  thinkEnabled = true,
+  numPredict,
+) {
   if (!thinkEnabled) return true;
 
   const speed = this.getEstimatedTokensPerSecond(model);
   if (!(speed > 0)) return true; // sin datos: no se decide nada
 
-  const numPredict = this.getSafeNumPredict(model);
-  const timeoutMs = this.getTimeoutMsForModel(model, true);
-  const tiempoNecesario = (numPredict / speed) * 1000;
+  // E22: el presupuesto que se comprueba es el que REALMENTE se va a pedir
+  // (el dimensionado, no el techo). Antes se usaba el techo (8000 tokens para
+  // un modelo que razona) y el razonamiento se desactivaba siempre, aunque el
+  // turno real pidiese 3000: el aviso de consola decia "8000 tokens son 2000
+  // s" cuando en realidad se iban a pedir 3000.
+  //
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias, donde getDimensionedNumPredict no esta definido.
+  let budget = numPredict;
+  if (!(budget > 0)) {
+    budget =
+      typeof this.getDimensionedNumPredict === "function"
+        ? this.getDimensionedNumPredict(model, this.getSafeNumPredict(model))
+        : this.getSafeNumPredict(model);
+  }
+  const timeoutMs = this.getTimeoutMsForModel(model, true, budget);
+  const tiempoNecesario = (budget / speed) * 1000;
 
   if (tiempoNecesario <= timeoutMs) return true;
 
+  // Solo queda un caso: el modelo es TAN lento que ni con el tope maximo de
+  // espera cabe el turno completo. Ahi el razonamiento se desactiva para que
+  // la respuesta (que es lo que el usuario quiere leer) tenga todo el
+  // presupuesto.
   console.warn(
-    `⚠️ [Think] ${model}: el presupuesto de ${numPredict} tokens son ` +
+    `⚠️ [Think] ${model}: el presupuesto de ${budget} tokens son ` +
       `${Math.round(tiempoNecesario / 1000)} s a ${speed.toFixed(1)} tok/s y ` +
       `el tiempo de espera es de ${Math.round(timeoutMs / 1000)} s: el ` +
       `razonamiento no cabe. Se pedira sin razonamiento.`,
@@ -11902,17 +12280,57 @@ MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
  * El margen NO se multiplica en cadena: un modelo local que ademas razona
  * recibe el maximo de los dos (x4), no x8.
  *
+ * E22: con la VELOCIDAD MEDIDA del modelo, el tiempo de espera se calcula
+ * para que la peticion que se va a hacer QUEPA. Antes el limite era fijo
+ * (720 s para un modelo que razona) mientras se pedian 8000 tokens: a
+ * 4 tok/s eso son 2000 s, de modo que la peticion NUNCA podia completarse y
+ * siempre terminaba en timeout. Medido en las pruebas: gemma4:latest y
+ * qwen3.5:4b agotaron exactamente los 720 s, y llama3.2 los 360 s.
+ *
+ * Ahora, si se sabe a que velocidad va el modelo, el tiempo de espera se
+ * ajusta al trabajo que realmente se le pide (presupuesto x velocidad), con
+ * un margen del 25 % y con los topes minimo y maximo de siempre.
+ *
  * @param {string} model - Modelo consultado
  * @param {boolean|undefined} thinkEnabled - Si esta activo el razonamiento
+ * @param {number} [numPredict] - Tokens que se van a pedir
  * @returns {number} Milisegundos
  */
-MSNAI.prototype.getTimeoutMsForModel = function (model, thinkEnabled) {
+MSNAI.prototype.getTimeoutMsForModel = function (
+  model,
+  thinkEnabled,
+  numPredict,
+) {
   const base = parseInt(this.settings.apiTimeout) || 180000;
   const razona =
     thinkEnabled === false ? false : this.isThinkingModel(model);
-  if (razona) return base * 4;
-  if (this.isLocalModel(model)) return base * 2;
-  return base;
+
+  // Limites de siempre: minimo segun el tipo de modelo, y un tope maximo
+  // para que una espera no se convierta en un bloqueo infinito.
+  const MINIMO = razona ? base * 4 : this.isLocalModel(model) ? base * 2 : base;
+  const MAXIMO = 45 * 60 * 1000;
+
+  const velocidad = this.getEstimatedTokensPerSecond(model);
+  if (!(velocidad > 0) || !(numPredict > 0)) {
+    return Math.min(MINIMO, MAXIMO);
+  }
+
+  // Tiempo que le va a costar al modelo lo que se le pide, con un margen
+  // del 25 % (el modelo no va siempre a su velocidad maxima, y la carga en
+  // RAM del modelo tambien cuenta).
+  const necesario = (numPredict / velocidad) * 1000 * 1.25;
+  const presupuesto = Math.max(MINIMO, Math.min(necesario, MAXIMO));
+
+  if (presupuesto > MINIMO) {
+    console.log(
+      `⏱️ [Timeout] ${model}: ${numPredict} tokens a ${velocidad.toFixed(1)} tok/s ` +
+        `son ${Math.round(necesario / 1000)} s. Se espera ${Math.round(
+          presupuesto / 1000,
+        )} s (antes ${Math.round(MINIMO / 1000)} s).`,
+    );
+  }
+
+  return presupuesto;
 };
 
 /**
@@ -11971,21 +12389,35 @@ MSNAI.prototype.refreshResidentModelSizes = async function () {
     if (!res.ok) return result;
 
     const data = await res.json();
-    let enCpu = false;
+    // E22: se distinguen tres estados: "hay un modelo en la CPU" (true),
+    // "hay un modelo en la GPU" (false) y "no hay ningun modelo local
+    // cargado, asi que no se sabe" (null). Antes, el tercero se treatable
+    // como false y BORRABA la deteccion de CPU.
+    let enCpu = null;
     for (const m of data.models || []) {
       const name = m.name || m.model;
-      if (name && typeof m.size === "number" && m.size > 0) {
+      if (!name) continue;
+      if (typeof m.size === "number" && m.size > 0) {
         result[name] = m.size;
       }
       // size_vram = 0 significa que el modelo NO esta en la GPU: Ollama lo
       // esta ejecutando en la CPU. Medido en esta maquina: con la GPU
       // descartada, un 4B va a 3,2 tok/s en lugar de a 40, y un turno de
       // 1650 caracteres tarda 171 s (por eso se agotaba el tiempo de espera).
-      if (name && m.size_vram === 0) enCpu = true;
+      if (m.size_vram === 0) {
+        enCpu = true;
+      } else if (m.size_vram > 0) {
+        // Hay un modelo que SI esta en la GPU: el servidor no es solo CPU.
+        enCpu = false;
+      }
     }
     this.residentModelSizes = result;
     this.residentSizesFetchedAt = Date.now();
     this.noteCpuInference(enCpu);
+    // E22: en cuanto se sabe que el servidor va por CPU, el carril local se
+    // limita a uno. Es un limite GLOBAL: los chats individuales comparten
+    // carril con las salas, asi que el bloqueo se formaba en los dos sitios.
+    this.applyCpuLocalConcurrency();
   } catch (e) {
     // /api/ps no existe en algunos proveedores cloud: se sigue con el
     // tamano en disco como aproximacion.
@@ -12004,10 +12436,39 @@ MSNAI.prototype.refreshResidentModelSizes = async function () {
  * La deteccion es por /api/ps (size_vram = 0). Se avisa una sola vez.
  */
 MSNAI.prototype.noteCpuInference = function (enCpu) {
+  // E22: el valor puede ser TRUE (CPU confirmada), FALSE (GPU confirmada) o
+  // NULL (no se sabe: no hay ningun modelo local cargado).
+  //
+  // Antes, "no se sabe" se confundia con "usa GPU": cada vez que /api/ps
+  // devolvia la lista VACIA (el caso normal entre turnos, o justo despues de
+  // que Ollama descargase los modelos) la deteccion de CPU se BORRABA. Con la
+  // deteccion perdida, la app dejaba servir varios modelos locales en
+  // paralelo: en una maquina con Ollama en CPU eso es pedirle a la RAM lo que
+  // no tiene, el sistema empieza a intercambiar paginas y la app se queda
+  // colgada. Medido: 3 modelos locales en paralelo a 0,86 tok/s cada uno
+  // (frente a 4,9 tok/s de uno en uno).
+  //
+  // La deteccion de CPU es PEGAJOSA: una vez confirmada, se mantiene. Solo se
+  // descarta si se VE que hay un modelo en la GPU (size_vram > 0).
+  if (enCpu === null || enCpu === undefined) {
+    // No hay informacion nueva: no se cambia nada.
+    return;
+  }
+
   if (!enCpu) {
+    // Hay un modelo cargado CON VRAM: el servidor usa la GPU.
+    // Salvo que el hardware diga lo contrario (Mac Intel: Ollama no puede
+    // usar la GPU ahi, aunque se vea VRAM en la lista).
+    if (
+      this.hostInfo?.os === "Darwin" &&
+      String(this.hostInfo?.arch || "").toLowerCase().startsWith("x86_64")
+    ) {
+      return;
+    }
     this.serverRunsOnCpu = false;
     return;
   }
+
   if (this.serverRunsOnCpu === true) return;
 
   this.serverRunsOnCpu = true;
@@ -12526,7 +12987,7 @@ MSNAI.prototype.applyLocalConcurrency = function (models) {
   // cada uno va mas lento (medido: con 2 locales en paralelo, uno tardaba
   // 171 s y el otro se quedaba sin presupuesto de tiempo). En CPU, de uno en
   // uno.
-  if (this.serverRunsOnCpu && wanted > 1) {
+  if (this.serverIsKnownToRunOnCpu() && wanted > 1) {
     console.log(
       "🧠 [ExpertRoom] El servidor ejecuta en CPU: los modelos locales se sirven de uno en uno (en paralelo cada uno va mas lento)",
     );
@@ -12547,6 +13008,41 @@ MSNAI.prototype.applyLocalConcurrency = function (models) {
     );
   }
   return plan;
+};
+
+/**
+ * Limita el carril local a UNO cuando el servidor ejecuta en CPU (E22).
+ *
+ * Este limite es GLOBAL, no solo de las salas de expertos. El carril local
+ * lo comparten los chats individuales y las salas: antes, abrir una sala con
+ * tres modelos locales subia la concurrencia del carril para TODOS, y los
+ * chats individualesemannaban en paralelo con ella.
+ *
+ * Medido en las pruebas: con gemma4:latest, qwen3.5:4b y llama3.2:latest
+ * generados a la vez en un Mac con Ollama en CPU, cada uno bajaba a 0,86
+ * tok/s (frente a 4,9 tok/s de uno en uno), los tres agotaban su tiempo de
+ * espera a la vez y la app se quedaba colgada. Con uno en uno, cada uno
+ * responde en su tiempo y con su contenido completo.
+ *
+ * La deteccion de CPU es PEGAJOSA (ver noteCpuInference), asi que este limite
+ * no se pierde cuando Ollama descarga los modelos entre turnos.
+ *
+ * @returns {number} Concurrencia local aplicada
+ */
+MSNAI.prototype.applyCpuLocalConcurrency = function () {
+  if (!this.rateLimiter) return 0;
+  if (!this.serverIsKnownToRunOnCpu()) return 0;
+
+  if (this.rateLimiter.localLaneConcurrency > 1) {
+    console.log(
+      "🧠 [CPU] El servidor ejecuta en CPU: el carril local se limita a una " +
+        "petición de modelo local a la vez (en paralelo la RAM no da y cada " +
+        "modelo va mucho mas lento).",
+    );
+  }
+
+  this.rateLimiter.setLocalConcurrency(1);
+  return 1;
 };
 
 /**
@@ -12845,7 +13341,10 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // Control del razonamiento del modelo. Ver getThinkOption(): en modo
   // automatico el razonamiento se ACTIVA (si el modelo no cabe en el
   // presupuesto de tiempo, se desactiva solo para ese modelo).
-  const thinkOption = this.getThinkOption(model);
+  //
+  // E22: se le pasa el presupuesto REAL de la peticion para que la decision
+  // se tome sobre los tokens que de verdad se van a pedir.
+  const thinkOption = this.getThinkOption(model, firstAttemptNumPredict);
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
   }
@@ -12919,7 +13418,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         // El reloj del tiempo de espera arranca aqui: cuando la peticion
         // sale de la cola y empieza a ejecutarse de verdad.
         timeoutSignal = AbortSignal.timeout(
-          this.getTimeoutMsForModel(model, think !== false),
+          this.getTimeoutMsForModel(model, think !== false, numPredict),
         );
         const combinedSignal = AbortSignal.any([
           abortController.signal,
@@ -13909,6 +14408,20 @@ class OllamaRateLimiter {
       console.log(
         `📋 [RateLimiter] Solicitud agregada a cola (prioridad: ${priority}, carril: ${laneKey}, cola: ${this.requestQueue.length})`,
       );
+
+      // E22: avisar cuando la peticion tiene que ESPERAR a que terminen
+      // otras. Sin este aviso, el usuario ve la app "colgada" sin motivo:
+      // en un servidor con Ollama en CPU, una peticion puede esperar varios
+      // minutos detras de otra (medido: cola de 11 peticiones pendientes).
+      // El aviso explica que la app sigue trabajando y cuanto se espera.
+      if (typeof this.onQueueWait === "function" && lane.activeRequests > 0) {
+        this.onQueueWait({
+          laneKey,
+          model: options.model,
+          waiting: this.requestQueue.length,
+          active: lane.activeRequests,
+        });
+      }
 
       // Registrar el abortador para poder cancelar la petición si el chat se aborta
       // ANTES de que salga de la cola (evita peticiones fantasma: bug F).

@@ -253,7 +253,10 @@
     "compaction_running": "Meringkas percakapan...",
     "compaction_failed": "Percakapan tidak dapat diringkas ({reason}). Tidak ada yang diubah.",
     "compaction_unsupported": "Server Ollama ini tidak dapat meringkas percakapan ({reason}).",
-    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam bahasa Indonesia. Pertahankan keputusan yang diambil, data konkret, dan pertanyaan yang tertunda. Jangan mengarang."
+    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam bahasa Indonesia. Pertahankan keputusan yang diambil, data konkret, dan pertanyaan yang tertunda. Jangan mengarang.",
+    "compaction_marker": "Percakapan diringkas ({count} pesan)",
+    "compaction_show_summary": "Lihat ringkasan",
+    "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

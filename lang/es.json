@@ -337,7 +337,10 @@
     "compaction_running": "Resumiendo la conversación...",
     "compaction_failed": "No se pudo resumir la conversación ({reason}). No se ha modificado nada.",
     "compaction_unsupported": "Este servidor de Ollama no admite resumir la conversación ({reason}).",
-    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada y no comentes el resumen: escribe solo el resumen."
+    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada y no comentes el resumen: escribe solo el resumen.",
+    "compaction_marker": "Conversación resumida ({count} mensajes)",
+    "compaction_show_summary": "Ver el resumen",
+    "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

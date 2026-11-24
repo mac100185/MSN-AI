@@ -97,6 +97,9 @@ function extractMethod(name) {
 const METODOS = [
   "noteModelSpeed",
   "getEstimatedTokensPerSecond",
+  // E22: la deteccion de CPU no se borra sola (tres estados: true, false y
+  // null = "no se sabe"), asi que hace falta su metodo auxiliar.
+  "serverIsKnownToRunOnCpu",
   "canReasoningFit",
   "getLocalContextCap",
   "getServerRamBudgetBytes",
@@ -193,17 +196,39 @@ console.log("\n=== E17: se guarda la velocidad medida ===\n");
 console.log("\n=== E17: se predice si el razonamiento cabe ===\n");
 {
   // Caso real del log: 8000 tokens a 3,7 tok/s = 2162 s, con 720 s.
+  //
+  // E22: el tiempo de espera ya no es fijo, sino que se ajusta al trabajo que
+  // se le pide al modelo. Con el limite fijo de 720 s, la peticion NUNCA
+  // podia completarse (2162 s de trabajo en 720 s de espera) y TODOS los
+  // turnos locales terminaban en timeout. Medido: gemma4:latest y qwen3.5:4b
+  // agotaron exactamente los 720 s, y llama3.2 los 360 s.
   const app = makeApp({ availableModels: [QWEN] });
   app.noteModelSpeed("qwen3.5:4b", 2473, 670.56);
+
+  // Sin saber cuanto se va a pedir, se mantiene el minimo de siempre.
   const timeout = app.getTimeoutMsForModel("qwen3.5:4b", true);
   check(
-    "el tiempo de espera de un modelo local que razona es de 720 s",
+    "el tiempo de espera minimo de un modelo local que razona es de 720 s",
     timeout === 720000,
     `${timeout / 1000} s`,
   );
+
+  // Con el presupuesto real, el tiempo de espera se amplia para que la
+  // peticion QUEPA: si no, el timeout esta condemningo a fallar.
+  const timeoutReal = app.getTimeoutMsForModel("qwen3.5:4b", true, 8000);
   check(
-    "con 8000 tokens a 3,7 tok/s NO cabe: se dice que no",
-    app.canReasoningFit("qwen3.5:4b", true) === false,
+    "con 8000 tokens a 3,7 tok/s el tiempo de espera se amplia",
+    timeoutReal > 720000,
+    `${Math.round(timeoutReal / 1000)} s`,
+  );
+  check(
+    "y da tiempo suficiente para terminar la peticion",
+    timeoutReal >= (8000 / 3.7) * 1000,
+    `${Math.round(timeoutReal / 1000)} s para 2162 s de trabajo`,
+  );
+  check(
+    "con el presupuesto real el razonamiento SI cabe (ya no se condemna)",
+    app.canReasoningFit("qwen3.5:4b", true, 8000) === true,
   );
   check(
     "pero si no se pide razonamiento, siempre cabe",
@@ -279,7 +304,7 @@ console.log("\n=== E17: el chat individual registra el razonamiento ===\n");
   );
   check(
     "getThinkOption consulta la prediccion",
-    src.includes("if (!this.canReasoningFit(model, true)) {"),
+    /if \(!this\.canReasoningFit\(model, true(, numPredict)?\)\) \{/.test(src),
   );
 }
 

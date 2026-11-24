@@ -254,7 +254,10 @@
     "compaction_running": "Sohbet özetleniyor...",
     "compaction_failed": "Sohbet özetlenemedi ({reason}). Hiçbir şey değiştirilmedi.",
     "compaction_unsupported": "Bu Ollama sunucusu sohbetleri özetleyemiyor ({reason}).",
-    "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde Türkçe özetle. Alınan kararları, somut verileri ve bekleyen soruları koru. Hiçbir şey uydurma."
+    "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde Türkçe özetle. Alınan kararları, somut verileri ve bekleyen soruları koru. Hiçbir şey uydurma.",
+    "compaction_marker": "Sohbet özetlendi ({count} mesaj)",
+    "compaction_show_summary": "Özeti göster",
+    "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

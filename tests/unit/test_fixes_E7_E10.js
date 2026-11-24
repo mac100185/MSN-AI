@@ -167,6 +167,9 @@ const methods = [
   "getServerRamBudgetBytes",
   "getModelMemoryBytes",
   "getEstimatedTokensPerSecond",
+  // E22: la deteccion de CPU no se borra sola (hay tres estados: true, false
+  // y null = "no se sabe"), asi que hace falta su metodo auxiliar.
+  "serverIsKnownToRunOnCpu",
   "canReasoningFit",
   // E20: presupuesto ajustado al comportamiento medido del modelo.
   "getDimensionedNumPredict",

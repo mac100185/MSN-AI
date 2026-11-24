@@ -254,7 +254,10 @@
     "compaction_running": "Yuyayta qsaqpaykan...",
     "compaction_failed": "Yuyayta mana qsaqpaykuchu ({reason}). Mana ima pasqanchik.",
     "compaction_unsupported": "Kay Ollama mana yuyayta qsaqpaykun ({reason}).",
-    "compaction_prompt": "Kay yuyayta chaskipas, chuyaynin llamk'anchikpi qillqasqa. Chaskisqakuna, llapan tukuy qillqakuna chinkasqa, mana imayapas yuyayllamk'achisqa churak hukRAY."
+    "compaction_prompt": "Kay yuyayta chaskipas, chuyaynin llamk'anchikpi qillqasqa. Chaskisqakuna, llapan tukuy qillqakuna chinkasqa, mana imayapas yuyayllamk'achisqa churak hukRAY.",
+    "compaction_marker": "Yuyay qsapasqa ({count} kllay)",
+    "compaction_show_summary": "Yuyayta rikuy",
+    "queue_wait": "{count} suyariyachisqa ñaqarin: qayna suyariyachisqa tukuykamaq rikuchkanki."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

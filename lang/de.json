@@ -337,7 +337,10 @@
     "compaction_running": "Unterhaltung wird zusammengefasst...",
     "compaction_failed": "Die Unterhaltung konnte nicht zusammengefasst werden ({reason}). Es wurde nichts geändert.",
     "compaction_unsupported": "Dieser Ollama-Server kann Unterhaltungen nicht zusammenfassen ({reason}).",
-    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf Deutsch zusammen. Behalte die getroffenen Entscheidungen, die konkreten Daten und die offenen Fragen. Erfinde nichts."
+    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf Deutsch zusammen. Behalte die getroffenen Entscheidungen, die konkreten Daten und die offenen Fragen. Erfinde nichts.",
+    "compaction_marker": "Unterhaltung zusammengefasst ({count} Nachrichten)",
+    "compaction_show_summary": "Zusammenfassung anzeigen",
+    "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

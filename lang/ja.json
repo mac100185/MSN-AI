@@ -254,7 +254,10 @@
     "compaction_running": "会話を要約しています...",
     "compaction_failed": "会話を要約できませんでした ({reason})。何も変更していません。",
     "compaction_unsupported": "この Ollama サーバーは会話の要約に対応していません ({reason})。",
-    "compaction_prompt": "この会話を忠実かつ簡潔に要約してください。行われた決定、具体的なデータ、未解決の質問を残してください。捏造はしないでください。"
+    "compaction_prompt": "この会話を忠実かつ簡潔に要約してください。行われた決定、具体的なデータ、未解決の質問を残してください。捏造はしないでください。",
+    "compaction_marker": "会話を要約しました（{count} 件のメッセージ）",
+    "compaction_show_summary": "要約を表示",
+    "queue_wait": "{count} 件が待機中です。前のリクエストの完了を待っています。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

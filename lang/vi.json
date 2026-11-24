@@ -254,7 +254,10 @@
     "compaction_running": "Đang tóm tắt cuộc trò chuyện...",
     "compaction_failed": "Không thể tóm tắt cuộc trò chuyện ({reason}). Không có gì thay đổi.",
     "compaction_unsupported": "Máy chủ Ollama này không hỗ trợ tóm tắt cuộc trò chuyện ({reason}).",
-    "compaction_prompt": "Tóm tắt cuộc trò chuyện này một cách trung thành và gọn, bằng tiếng Việt. Giữ lại các quyết định đã đưa ra, dữ liệu cụ thể và các câu hỏi còn bỏ ngỏ. Không bịa thêm."
+    "compaction_prompt": "Tóm tắt cuộc trò chuyện này một cách trung thành và gọn, bằng tiếng Việt. Giữ lại các quyết định đã đưa ra, dữ liệu cụ thể và các câu hỏi còn bỏ ngỏ. Không bịa thêm.",
+    "compaction_marker": "Đã tóm tắt cuộc trò chuyện ({count} tin nhắn)",
+    "compaction_show_summary": "Xem bản tóm tắt",
+    "queue_wait": "{count} yêu cầu đang xếp hàng: chờ yêu cầu trước hoàn tất."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
