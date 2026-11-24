@@ -28,6 +28,10 @@ bash tests/run.sh --watch
 
 Salida esperada: `✅ TODAS LAS PRUEBAS PASAN` y código de salida `0`.
 
+> **Si lanzas una E2E suelta y falla con `timeout esperando: carga`**, no es la
+> app: falta el servidor de pruebas. Ver
+> [Las E2E necesitan la app servida](#las-e2e-necesitan-la-app-servida).
+
 ---
 
 ## Estructura
@@ -97,9 +101,9 @@ tests/
 | `test_fixes_E26.js` | RAM mínima, reparto justo del contexto, bloqueo de salas inviables | 34 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, migración | ~70 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración | ~90 |
 
-Total de comprobaciones automáticas: **más de 500**.
+Total de comprobaciones automáticas: **más de 580**.
 
 ---
 
@@ -136,15 +140,61 @@ El helper busca, por orden: `CHROME_PATH`, el Chromium de Playwright
 ```bash
 node tests/unit/test_rate_limiter.js
 node tests/unit/test_fixes_E7_E10.js
-node tests/e2e/verify_vivo_y_export.mjs
 ```
 
-Las E2E necesitan la app servida. El runner la levanta por su cuenta; si se
-ejecutan a mano:
+### Las E2E necesitan la app servida
+
+⚠️ **Una E2E no arranca el servidor de pruebas por su cuenta**: espera a que la
+app esté servida en `E2E_BASE_URL` y, si no lo está, **falla con un error que no
+dice nada del servidor**:
+
+```
+Error: timeout esperando: carga
+    at waitFor (.../tests/e2e/helper_cdp.mjs:235:9)
+```
+
+Ese `timeout esperando: carga` **no significa que la app esté rota**: significa
+que no había nadie sirviéndola. Es el fallo más desconcertante de la batería,
+porque parece un error de la aplicación.
+
+El runner (`tests/run.sh --e2e`) ya lo hace bien: levanta
+`tests/e2e/servidor.mjs`, exporta `E2E_PORT` y `E2E_BASE_URL`, y ejecuta las
+E2E **en secuencia** (comparten el puerto del Chrome DevTools Protocol, así que
+en paralelo se pisan).
+
+Si se ejecutan **a mano**, hay que arrancar el servidor primero:
 
 ```bash
+# 1. Servidor de la app (déjalo en primer plano o con &)
 node tests/e2e/servidor.mjs &
+
+# 2. La E2E que quieras
 node tests/e2e/verify_chat_thinking.mjs
+node tests/e2e/verify_sala_ram.mjs
+```
+
+Y hay que fijar las variables de entorno, si no el script busca el puerto por
+defecto (8097) que puede no ser el del servidor arrancado:
+
+```bash
+export E2E_PORT=8097
+export E2E_BASE_URL="http://127.0.0.1:8097"
+export CHROME_PATH="$HOME/Library/Caches/ms-playwright/chromium-1248/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+node tests/e2e/verify_sala_ram.mjs
+```
+
+Si el puerto se queda ocupado de una ejecución anterior:
+
+```bash
+lsof -ti:8097 | xargs kill -9
+lsof -ti:9333 | xargs kill -9
+```
+
+**Comprueba de que el servidor responde** antes de culpar a la app:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8097/msn-ai.html
+# 200 = todo bien
 ```
 
 ---
@@ -197,6 +247,11 @@ Ninguno de estos daba error visible:
 | `locales` reasignado | `const` reasignada: el chat individual lanzaba una excepción al ajustar el carril local |
 | LaTeX sin renderizar | Las fórmulas se veían en crudo (`$\rightarrow$`) en las salas de expertos |
 | Sondeo en la cola de generaciones | 23 peticiones esperando detrás de un `GET /api/tags` que no genera nada |
+| Presupuesto con otro contexto que el enviado | La sala pedía 8.000 tokens con un `num_ctx` de 6.298: HTTP 400 y el modelo no contestaba nunca |
+| Adjunto enviado dos veces | El PDF de 9 páginas iba en el mensaje **y** desde IndexedDB: el contexto se doblaba |
+| Relojes mezclados al medir el razonamiento | `Date.now() - performance.now()` daba ~1,8 billones de ms: el modelo quedaba marcado "lento" para siempre y dejaba de razonar |
+| Contexto repartido a partes iguales | Añadir un modelo grande **reducía** el contexto de los pequeños |
+| Sala creada sin avisar de la RAM | El usuario descubría que el documento se le recortaba a la mitad al leer la respuesta |
 
 ---
 
@@ -214,3 +269,17 @@ ficheros la tienen (las pruebas E1-E6 lo verifican).
 Las mediciones (`tests/tools/medir_*.py`) documentan el comportamiento real
 de los modelos en esta máquina: sirven de referencia para decidir los valores
 por defecto (tiempo de espera, presupuesto de RAM, factor de RAM por disco).
+
+---
+
+## Si algo falla: qué significa cada error
+
+| Síntoma | Causa | Qué hacer |
+|---|---|---|
+| `timeout esperando: carga` | **No hay servidor de pruebas levantado.** La E2E no arranca el servidor por su cuenta | Arrancar `node tests/e2e/servidor.mjs &` y exportar `E2E_BASE_URL` (ver [Las E2E necesitan la app servida](#las-e2e-necesitan-la-app-servida)) |
+| `ReferenceError: MSNAI is not defined` | Un método nuevo se usó en el código pero no se añadió a la lista `methods` del fichero de pruebas | Añadir el nombre del método a `METODOS` en el test correspondiente |
+| `TypeError: this.<metodo> is not a function` | Ídem: el método se extrajo pero se llamó sin comprobación defensiva | O bien añadirlo a `METODOS`, ollamar al método de forma defensiva (`typeof this.x === "function" ? … : …`) |
+| `ReferenceError: OllamaRateLimiter is not defined` | Falta extraer la clase `OllamaRateLimiter` en el `new Function` | Usar el patrón de `test_fixes_E23.js`: `extractRateLimiterClass()` + `new Function("MSNAI", …)` |
+| `SyntaxError` en `msn-ai.js` | Se rompió la sintaxis al editar | `node --check msn-ai.js` lo detecta al instante |
+| `EADDRINUSE` / puerto ocupado | Quedó un servidor o un Chrome de una ejecución anterior | `lsof -ti:8097 \| xargs kill -9` y `lsof -ti:9333 \| xargs kill -9` |
+| La E2E pasa sola y falla en la suite (o al revés) | Las E2E comparten el puerto del CDP: **nunca en paralelo** | El runner ya las ejecuta en secuencia; si se lanzan a mano, una detrás de otra |
