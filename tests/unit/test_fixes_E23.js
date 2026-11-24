@@ -651,5 +651,51 @@ console.log("\n=== E23: el carril local admite el paralelismo que cabe ===\n");
   );
 }
 
+console.log("\n=== E23: el CSS no deja avisos de compatibilidad ===\n");
+{
+  const css = fs.readFileSync(path.join(REPO, "styles.css"), "utf8");
+
+  // Propiedades que se usan con prefijo de proveedor y tienen equivalente
+  // estándar. Si falta el equivalente, los validadores de CSS avisan
+  // ("Also define the standard property ... for compatibility").
+  const CON_EQUIVALENTE = [
+    "line-clamp",
+    "box-sizing",
+    "appearance",
+    "text-size-adjust",
+    "user-select",
+    "backdrop-filter",
+    "background-clip",
+    "mask-image",
+    "hyphens",
+    "writing-mode",
+    "text-orientation",
+  ];
+
+  const bloques = css.match(/[^{}]+\{[^{}]*\}/g) || [];
+  const faltantes = [];
+  for (const bloque of bloques) {
+    for (const prop of CON_EQUIVALENTE) {
+      if (!new RegExp(`-webkit-${prop}\\s*:`, "i").test(bloque)) continue;
+      // El equivalente estandar no puede ser el propio prefijo.
+      if (!new RegExp(`(^|[;{\\s])${prop}\\s*:`, "im").test(bloque)) {
+        faltantes.push(
+          `${prop} en "${bloque.split("{")[0].trim().slice(0, 60)}"`,
+        );
+      }
+    }
+  }
+
+  check(
+    "ninguna propiedad con prefijo se queda sin su equivalente estándar",
+    faltantes.length === 0,
+    faltantes.join(" | "),
+  );
+  check(
+    "el recorte de la descripción de las tarjetas usa la propiedad estándar",
+    /-webkit-line-clamp:\s*2;[^}]*line-clamp:\s*2;/s.test(css),
+  );
+}
+
 console.log(`\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas`);
 process.exit(failed > 0 ? 1 : 0);
