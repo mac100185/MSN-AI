@@ -466,7 +466,7 @@
     "ocr_failed": "❌ OCR could not extract text from the PDF. The document may have very low-quality images."
   },
   "expert_room": {
-    "title": "New Expert Room",
+    "title": "Context available per participant:",
     "description": "Select the AI models that will participate in the expert room:",
     "room_name": "Room Name",
     "room_name_placeholder": "Expert Room",
@@ -495,7 +495,13 @@
     "system_prompt_placeholder": "Instructions for this room's participants...",
     "system_prompt_description": "Instructions sent to every model in this room. Leave it empty to use the general prompt from Settings. Variables: {{MODEL_NAME}} (participant name) and {{PARTICIPANT_LIST}} (participants).",
     "use_general_prompt": "Use the general prompt",
-    "error_context_overflow": "📄 {model}: the content sent is longer than its context. Try with fewer files or a model with more context."
+    "error_context_overflow": "📄 {model}: the content sent is longer than its context. Try with fewer files or a model with more context.",
+    "context_report_title": "Context available per participant:",
+    "context_report_warning": "🔴 {model} only gets {context} tokens: a long document will be trimmed to {percent}%. Add a lighter participant or use a model with more context.",
+    "minimum_ram": "Minimum RAM for this room: <b>{ram}</b> (models {weights} + context memory). Available: {available}.",
+    "minimum_ram_short": "⚠️ This room needs <b>{needed}</b> of RAM and only {available} are available.",
+    "blocked_ram_weights": "⛔ The local models of this room take up {size} of RAM and only {available} are available. They do not fit: remove a participant or use smaller models.",
+    "blocked_ram_context": "⛔ The local models of this room need {size} of RAM (models and context memory) and only {available} are available. They do not fit: remove a participant or use smaller models."
   },
   "chat_header": {
     "model": "Model",

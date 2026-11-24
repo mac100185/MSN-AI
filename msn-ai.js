@@ -11346,6 +11346,19 @@ MSNAI.prototype.createExpertRoom = function () {
     return;
   }
 
+  // E26 (Capa 3): no se crea una sala que no puede funcionar.
+  //
+  // Si los modelos locales seleccionados no caben en la RAM de la maquina
+  // que ejecuta Ollama, la sala no va a servir: se avisa y se cancela. El
+  // boton ya esta desactivado en el modal, pero se comprueba aqui tambien
+  // porque el estado puede haber cambiado (o el boton puede haberse pulsado
+  // antes de actualizarse el resumen).
+  const bloqueo = this.getRoomBlockingReason(selectedModels);
+  if (bloqueo) {
+    this.showNotification(bloqueo, "error");
+    return;
+  }
+
   // Crear el chat grupal
   const chatId = "room-" + Date.now();
   const newRoom = {
@@ -14552,6 +14565,8 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
   if (localModels.length === 0) {
     el.style.display = "none";
     el.innerHTML = "";
+    // Sin locales no hay restriccion de RAM: se avisa al crear.
+    this.setExpertRoomCreationBlocked(false, "");
     return;
   }
 
@@ -14606,8 +14621,249 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
     );
   }
 
+  // E26 (Capa 1): el contexto que le toca a cada participante y si le llega.
+  //
+  // Este es el dato que decide si el debate va a funcionar: con un modelo
+  // local el contexto se reparte entre los participantes de la RAM, y un
+  // documento largo se recorta. El usuario tiene que saberlo ANTES de crear
+  // la sala, no descubrirlo cuando el modelo responde sobre la mitad.
+  const contexto = this.getRoomContextReport(selected);
+  if (contexto) {
+    lines.push("");
+    lines.push(
+      this.t("expert_room.context_report_title", {
+        count: contexto.participantes.length,
+      }),
+    );
+    for (const p of contexto.participantes) {
+      const estado =
+        p.nivel === "ok"
+          ? "✅"
+          : p.nivel === "justo"
+            ? "⚠️"
+            : "🔴";
+      lines.push(
+        `  ${estado} <b>${p.model}</b> — ${p.contexto.toLocaleString()} tokens` +
+          (p.observado > 0
+            ? ` <span style="opacity:.7">(usa ~${p.observado.toLocaleString()})</span>`
+            : ""),
+      );
+    }
+    if (contexto.aviso) {
+      lines.push(`  ${contexto.aviso}`);
+    }
+  }
+
+  // E26 (Capa 3): la RAM minima que necesita la maquina para esta sala.
+  //
+  // Solo tiene sentido cuando los modelos se ejecutan en ESTA maquina: si
+  // Ollama esta en otro equipo, la RAM que importa es la de ese equipo, y
+  // esta cifra no diria nada.
+  const minimo = this.getRoomMinimumRam(selected);
+  if (minimo.known && this.isRamOfThisMachineKnown()) {
+    lines.push("");
+    lines.push(
+      this.t("expert_room.minimum_ram", {
+        ram: this.formatBytes(minimo.totalBytes),
+        weights: this.formatBytes(minimo.weightsBytes),
+        available: this.formatBytes(this.getServerRamBudgetBytes()),
+      }),
+    );
+
+    if (minimo.totalBytes > this.getServerRamBudgetBytes()) {
+      lines.push(
+        this.t("expert_room.minimum_ram_short", {
+          needed: this.formatBytes(minimo.totalBytes),
+          available: this.formatBytes(this.getServerRamBudgetBytes()),
+        }),
+      );
+    }
+  }
+
+  // E26 (Capa 3): impedir crear una sala que no puede funcionar.
+  const bloqueo = this.getRoomBlockingReason(selected);
+  this.setExpertRoomCreationBlocked(!!bloqueo, bloqueo || "");
+
   el.innerHTML = lines.map((l) => `<div>${l}</div>`).join("");
   el.style.display = "block";
+};
+
+/**
+ * ¿Se conoce la RAM de la maquina que EJECUTA Ollama? (E26)
+ *
+ * Solo cuando el servidor de Ollama es esta misma maquina (el lanzador
+ * publica su host-info.json) o cuando el usuario lo ha indicado a mano. Si
+ * Ollama esta en otro equipo, la RAM de aqui no dice nada de la de alla.
+ *
+ * @returns {boolean} true si la RAM es de esta maquina y se conoce
+ */
+MSNAI.prototype.isRamOfThisMachineKnown = function () {
+  const manual = parseFloat(this.settings.serverRamGB);
+  if (manual > 0) return true;
+  return this.hostInfoLevel === "exact" && !!this.hostInfo?.total_ram_bytes;
+};
+
+/**
+ * Informe del contexto que le toca a cada participante de una sala (E26).
+ *
+ * @param {string[]} models - Modelos de la sala
+ * @returns {object} {participantes: [{model, contexto, observado, nivel}], aviso}
+ */
+MSNAI.prototype.getRoomContextReport = function (models) {
+  const participantes = [];
+  const locales = (models || []).filter((m) => this.isLocalModel(m));
+  if (locales.length === 0) return null;
+
+  // El reparto se hace con la MISMA logica que se usara en la sala.
+  const ctx = this.getEffectiveContextSize(locales[0], models);
+  const reparto =
+    typeof this.getContextFairShare === "function"
+      ? this.getContextFairShare(
+          locales,
+          this.getLocalContextCapBytes(locales, models),
+        )
+      : null;
+
+  for (const m of locales) {
+    const contexto = reparto?.[m] ?? ctx;
+    const observado =
+      typeof this.getModelObservedTokens === "function"
+        ? this.getModelObservedTokens(m)
+        : 0;
+
+    // Nivel: cuanta cabecera de documento cabe con comodidad.
+    // Se toma como referencia un documento de 9 paginas (~7000 tokens), que es
+    // el caso que motivo los problemas.
+    const nivel =
+      contexto >= 12000 ? "ok" : contexto >= 7000 ? "justo" : "bajo";
+
+    participantes.push({ model: m, contexto, observado, nivel });
+  }
+
+  // El aviso: cuanto de un documento largo llega a cada participante.
+  const bajo = participantes.filter((p) => p.nivel !== "ok");
+  let aviso = "";
+  if (bajo.length > 0) {
+    const peor = bajo.reduce((a, b) => (b.contexto < a.contexto ? b : a));
+    const pct = Math.round((peor.contexto / 7000) * 100);
+    aviso = this.t("expert_room.context_report_warning", {
+      model: peor.model,
+      context: peor.contexto.toLocaleString(),
+      percent: Math.max(0, pct),
+    });
+  }
+
+  return { participantes, aviso };
+};
+
+/**
+ * Bytes de RAM disponibles para la cache KV de un conjunto de modelos (E26).
+ *
+ * @param {string[]} locales - Modelos locales
+ * @param {string[]} siblings - Todos los modelos de la sala
+ * @returns {number} Bytes
+ */
+MSNAI.prototype.getLocalContextCapBytes = function (locales, siblings) {
+  const budget = this.getServerRamBudgetBytes();
+  if (!(budget > 0)) return 0;
+
+  let pesos = 0;
+  for (const m of locales || []) {
+    pesos +=
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || this.getModelMemoryBytes(m);
+  }
+
+  const margen = Math.floor(0.5e9);
+  return Math.max(0, budget - pesos - margen);
+};
+
+/**
+ * Motivo por el que NO se debe crear la sala, si lo hay (E26, Capa 3).
+ *
+ * Solo bloquea cuando el problema es REAL y comprobable:
+ *
+ *  - Si los pesos de los modelos locales, mas la cache KV que necesitan,
+ *    NO caben en la RAM disponible, la sala no puede funcionar: se bloquea.
+ *  - Si solo caben por turnos (uno a uno), la sala funciona pero lenta:
+ *    se avisa, no se bloquea.
+ *  - Si la RAM de esta maquina no es la del servidor de Ollama, no se dice
+ *    nada: no hay dato fiable.
+ *
+ * @param {string[]} models - Modelos de la sala
+ * @returns {string} Motivo (vacio si se puede crear)
+ */
+MSNAI.prototype.getRoomBlockingReason = function (models) {
+  const locales = (models || []).filter((m) => this.isLocalModel(m));
+  if (locales.length === 0) return "";
+
+  // Sin informacion de RAM no se restringe nada.
+  if (!this.isRamOfThisMachineKnown()) return "";
+  if (!(this.getServerRamBudgetBytes() > 0)) return "";
+
+  const disponible = this.getServerRamBudgetBytes();
+
+  // Los pesos, si o si: son la parte que no se puede comprimir.
+  let pesos = 0;
+  for (const m of locales) {
+    pesos +=
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || this.getModelMemoryBytes(m);
+  }
+
+  const margen = Math.floor(0.5e9);
+  if (pesos + margen > disponible) {
+    return this.t("expert_room.blocked_ram_weights", {
+      size: this.formatBytes(pesos),
+      available: this.formatBytes(disponible),
+    });
+  }
+
+  // Con los pesos dentro, la cache KV se puede ajustar (el contexto baja).
+  // Solo es imposible si ni con el contexto minimo caben todos a la vez.
+  const minimo = 4096;
+  let kvMinima = 0;
+  for (const m of locales) {
+    const bpt =
+      typeof this.getBytesPerToken === "function"
+        ? this.getBytesPerToken(m)
+        : 0.05e6 * 4;
+    kvMinima += minimo * bpt;
+  }
+
+  if (pesos + kvMinima + margen > disponible) {
+    return this.t("expert_room.blocked_ram_context", {
+      size: this.formatBytes(pesos + kvMinima),
+      available: this.formatBytes(disponible),
+    });
+  }
+
+  return "";
+};
+
+/**
+ * Activa o desactiva el boton de crear la sala (E26, Capa 3).
+ *
+ * @param {boolean} bloqueado - Si la creacion esta bloqueada
+ * @param {string} motivo - Motivo del bloqueo
+ */
+MSNAI.prototype.setExpertRoomCreationBlocked = function (bloqueado, motivo) {
+  const boton = document.getElementById("create-expert-room-btn");
+  const aviso = document.getElementById("expert-room-blocked-warning");
+  if (!boton) return;
+
+  boton.disabled = !!bloqueado;
+  boton.style.opacity = bloqueado ? "0.5" : "";
+  boton.style.cursor = bloqueado ? "not-allowed" : "";
+
+  if (aviso) {
+    aviso.style.display = bloqueado ? "block" : "none";
+    // El icono de bloqueo lo lleva el propio texto (para que se traduzca con
+    // el resto del mensaje).
+    aviso.innerHTML = bloqueado ? `<div>${motivo}</div>` : "";
+  }
 };
 
 /**
@@ -15606,8 +15862,8 @@ MSNAI.prototype.getLocalContextCap = function (model, siblings) {
   if (lista.length === 0) lista.push(model);
 
   // E23: el peso de los modelos ya esta en memoria: se descuenta del presupuesto.
-  // Las llamadas son defensivas porque este metodo tambien se extrae aislado
-  // en las pruebas unitarias.
+  // Las llamadas son defensivas porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias.
   let pesos = 0;
   let bytesPorTokenTotal = 0;
   for (const m of lista) {
@@ -15629,7 +15885,218 @@ MSNAI.prototype.getLocalContextCap = function (model, siblings) {
   const disponible = budget - pesos - margen;
   if (!(disponible > 0)) return 0;
 
-  return Math.floor(disponible / bytesPorTokenTotal);
+  // E26: el contexto NO se reparte a partes iguales: se reparte segun lo que
+  // cada modelo necesita de verdad.
+  //
+  // Antes todos los participantes de la sala recibian el mismo numero de
+  // tokens (el mas pequeno que cupiera para todos). Con un 0.8B y un 4B en la
+  // misma sala, el pequeño recibia contexto de sobra y el grande se quedaba
+  // corto: anadir un modelo grande REDUCIA el contexto de los demas.
+  //
+  // Ahora cada modelo recibe lo que necesita, y el reparto se hace sobre la
+  // cache KV (que es lo que crece con el contexto), no sobre los pesos (que
+  // se cargan si o si).
+  const reparto = this.getContextFairShare(lista, disponible);
+
+  return Math.floor(reparto[model] ?? reparto.__resto__ ?? 0);
+};
+
+/**
+ * Reparto justo del contexto de RAM entre los modelos de una sala (E26).
+ *
+ * Cada modelo recibe el contexto que necesita de verdad:
+ *
+ *  - lo que ha demostrado necesitar (sus respuestas medidas), con margen, o
+ *  - el contexto que declara el modelo, si no hay datos, o
+ *  - el minimo de trabajo (4096 tokens) si tampoco eso se conoce.
+ *
+ * El presupuesto de cache KV se reparte entre ellos SEGUN SU COSTE (bytes por
+ * token): un 4B (144 KB/token) consume mas por token que un 0.8B (50 KB/token),
+ * asi que recibe proporcionalmente mas contexto.
+ *
+ * El resultado se ajusta para que la suma de las caches no supere el
+ * presupuesto disponible.
+ *
+ * @param {string[]} lista - Modelos locales que comparten RAM
+ * @param {number} disponible - Bytes de RAM para la cache KV
+ * @returns {object} Mapa {modelo: tokens} mas "__resto__" con el sobrante
+ */
+MSNAI.prototype.getContextFairShare = function (lista, disponible) {
+  const salida = {};
+  if (!Array.isArray(lista) || lista.length === 0) return salida;
+
+  const minimo = 4096;
+  const maximo = parseInt(this.settings.maxContextSize) || 32768;
+
+  // 1) Contexto que cada modelo necesita de verdad.
+  const necesidad = new Map();
+  for (const m of lista) {
+    let tokens = 0;
+
+    // Lo que el modelo ha demostrado necesitar (E20/E23 lo miden ya).
+    const observado =
+      typeof this.getModelObservedTokens === "function"
+        ? this.getModelObservedTokens(m)
+        : 0;
+    if (observado > 0) {
+      // El margen cubre el historial compartido y el system prompt.
+      tokens = Math.ceil(observado * 2.5);
+    }
+
+    // Si no hay datos, el contexto que declara el modelo.
+    if (!(tokens > 0)) {
+      const info = (this.availableModels || []).find(
+        (x) => x.name === m || x.model === m,
+      );
+      const declarado = info?.details?.context_length;
+      if (declarado > 0) {
+        tokens = Math.min(maximo, Math.max(minimo, declarado));
+      }
+    }
+
+    necesidad.set(m, Math.max(minimo, Math.min(maximo, tokens || minimo)));
+  }
+
+  // 2) Coste de la cache KV de cada uno, por token.
+  const coste = new Map();
+  for (const m of lista) {
+    coste.set(
+      m,
+      typeof this.getBytesPerToken === "function"
+        ? this.getBytesPerToken(m)
+        : 0.05e6 * 4,
+    );
+  }
+
+  const reparto = new Map();
+
+  // 3) Si la demanda cabe entera, cada modelo recibe lo que necesita.
+  //
+  // Este es el caso normal y el que hay que respetar: un modelo que ha
+  // demostrado responder en 900 tokens no necesita 32k de contexto, y
+  // reservarle mas solo le roba RAM a los demas.
+  let demanda = 0;
+  for (const m of lista) {
+    demanda += necesidad.get(m) * coste.get(m);
+  }
+
+  if (demanda <= disponible) {
+    for (const m of lista) {
+      reparto.set(m, necesidad.get(m));
+      salida[m] = necesidad.get(m);
+    }
+    return salida;
+  }
+
+  // 4) No cabe entera. Se reparte el presupuesto en BYTES: cada modelo recibe
+  //    los bytes que le tocan y de ahi se derivan sus tokens.
+  //
+  //    Los bytes se reparten PROPORCIONAL A LA NECESIDAD (no al coste): lo que
+  //    se reparte es lo que cada uno PIDE. Escalar por el coste daba un
+  //    resultado absurdo (el 0.8B acaparaba 11k tokens y el 4B se quedaba en
+  //    el minimo, que es justo al que lo necesita).
+  //
+  //    Y se reparten DESPUES de poner el suelo minimo a todos, para que
+  //    ninguno se quede sin poder trabajar.
+  let sueloTotal = 0;
+  for (const m of lista) sueloTotal += minimo * coste.get(m);
+
+  if (sueloTotal > disponible) {
+    // No caben ni con el minimo: se concede a los que mas lo necesitan,
+    // ordenados por necesidad, hasta agotar el presupuesto.
+    const orden = [...necesidad.entries()].sort((a, b) => b[1] - a[1]);
+    let restante = disponible;
+    for (const [m] of orden) {
+      const costeSuelo = minimo * coste.get(m);
+      if (costeSuelo <= restante) {
+        reparto.set(m, minimo);
+        restante -= costeSuelo;
+      } else {
+        reparto.set(m, 0);
+      }
+    }
+    for (const [m, tokens] of reparto.entries()) salida[m] = tokens;
+    return salida;
+  }
+
+  // 5) El suelo cabe para todos. Se parte el presupuesto restante entre
+  //    ellos SEGUN SU NECESIDAD (no segun su coste): un modelo que pide
+  //    32k recibe 32k/3 del sobrante, y uno que pide 4k, 4k/3.
+  let restante = disponible - sueloTotal;
+  for (const m of lista) reparto.set(m, minimo);
+
+  let necesidadTotal = 0;
+  for (const m of lista) necesidadTotal += necesidad.get(m);
+
+  if (necesidadTotal > 0 && restante > 0) {
+    for (const m of lista) {
+      const peso = necesidad.get(m) / necesidadTotal;
+      const bytes = restante * peso;
+      reparto.set(m, reparto.get(m) + Math.floor(bytes / coste.get(m)));
+    }
+  }
+
+  for (const [m, tokens] of reparto.entries()) {
+    salida[m] = Math.max(0, Math.min(maximo, tokens));
+  }
+  return salida;
+};
+
+/**
+ * RAM minima que la maquina necesita para servir una sala de expertos (E26).
+ *
+ * Es la cifra que el usuario necesita para saber si su equipo vale: la suma
+ * de los pesos de los modelos (que se cargan si o si) mas la cache KV que
+ * cada uno necesita con su contexto mas el margen del sistema.
+ *
+ * @param {string[]} models - Modelos de la sala
+ * @returns {object} {totalBytes, weightsBytes, kvBytes, marginBytes, known}
+ */
+MSNAI.prototype.getRoomMinimumRam = function (models) {
+  const resultado = {
+    totalBytes: 0,
+    weightsBytes: 0,
+    kvBytes: 0,
+    marginBytes: Math.floor(0.5e9),
+    known: false,
+  };
+
+  const locales = (models || []).filter((m) => this.isLocalModel(m));
+  if (locales.length === 0) return resultado;
+
+  let pesos = 0;
+  for (const m of locales) {
+    pesos +=
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || this.getModelMemoryBytes(m);
+  }
+
+  // La cache KV depende del contexto que se Asigne a cada modelo, que a su
+  // vez depende de la RAM disponible: es un sistema de ecuaciones. Se resuelve
+  // con el contexto que el modelo declara (el caso habitual) y, si no lo
+  // declara, con el minimo de trabajo.
+  const minimo = 4096;
+  const maximo = parseInt(this.settings.maxContextSize) || 32768;
+  let kv = 0;
+  for (const m of locales) {
+    const info = (this.availableModels || []).find(
+      (x) => x.name === m || x.model === m,
+    );
+    const declarado = info?.details?.context_length;
+    const tokens = declarado > 0 ? Math.min(maximo, Math.max(minimo, declarado)) : minimo;
+    const bpt =
+      typeof this.getBytesPerToken === "function"
+        ? this.getBytesPerToken(m)
+        : 0.05e6 * 4;
+    kv += tokens * bpt;
+  }
+
+  resultado.weightsBytes = pesos;
+  resultado.kvBytes = kv;
+  resultado.totalBytes = pesos + kv + resultado.marginBytes;
+  resultado.known = pesos > 0;
+  return resultado;
 };;
 
 /**

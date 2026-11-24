@@ -119,6 +119,15 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🏠 Las salas de expertos avisan de la RAM y del contexto ANTES de crearse (E26)
+- **El problema**: con modelos locales, el contexto se reparte entre los participantes de la RAM. Una sala con tres modelos pequenos daba 6298 tokens a cada uno y otra con dos medianos solo 4096: un documento de 9 paginas (~7.000 tokens) no cabia, se recortaba a la mitad, y **el usuario no se enteraba**. Anadir un modelo grande REDUCIA el contexto de los demas.
+- **Capa 1 - Avisar**: el modal de nueva sala muestra el **contexto que le toca a cada participante** (con su nivel), cuanto de un documento largo le llegara, y la **RAM minima** que necesita la maquina (modelos + memoria de contexto + margen del sistema).
+- **Capa 2 - Repartir justo**: el contexto ya no se reparte a partes iguales. Cada modelo recibe lo que **necesita de verdad** (sus respuestas medidas, o el contexto que declara), repartido en proportion a esa necesidad. Medido: el 0.8B (que gasta 50 KB/token) recibe 8.057 tokens y el 4B (132 KB/token) 5.596, en vez de que el pequeño acaparase 11k y el grande se quedase en el minimo.
+- **Capa 3 - Restringir**: no se puede crear una sala cuyos modelos locales no caben en la RAM de la maquina (ni siquiera con el contexto minimo). El boton de crear se desactiva y se explica por que. **Solo aplica a modelos locales servidos en esta maquina**: una sala solo de cloud, o un servidor de Ollama remoto, no se restringen nunca (no hay dato fiable).
+- **Capa 4 - Contexto adaptativo**: el contexto de cada modelo se ajusta a lo que ha demostrado necesitar, en vez de reservarle su maximo declarado. Un modelo que responde en 900 tokens no reserva 32k, y esa RAM se queda para los demas.
+- El mensaje de bloqueo es util y esta traducido a los 22 idiomas.
+- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E26.js` (34 comprobaciones) y la prueba de navegador `tests/e2e/verify_sala_ram.mjs`.
+
 #### 🏢 Las salas de expertos locales volvian a fallar (contexto, adjuntos y presupuesto)
 - **Sintoma**: en una sala con modelos LOCALES las respuestas eran cortas, incompletas o directamente inexistentes, mientras que los chats individuales con los mismos modelos funcionaban con normalidad. Las dos salas del usuario fallaron de forma distinta, y la sala en la nube funcionaba.
 - **Causa 1 — el presupuesto se calculaba con un contexto distinto del que se enviaba**: el `num_predict` se calculaba con el contexto del modelo solo (32k) pero el `num_ctx` enviado era el recortado por RAM (4-6k en una sala con varios locales). El HAR lo muestra: `num_predict=8000` con `num_ctx=6298`. Resultado: **HTTP 400 "the prompt is longer than the context length"** y el modelo no contestaba nunca.

@@ -461,7 +461,7 @@
     "ocr_failed": "❌ OCR tidak dapat mengekstrak teks dari PDF. Dokumen mungkin memiliki gambar berkualitas sangat rendah."
   },
   "expert_room": {
-    "title": "Ruang Ahli Baru",
+    "title": "Konteks yang tersedia per peserta:",
     "description": "Pilih model AI yang akan berpartisipasi dalam ruang ahli:",
     "room_name": "Nama Ruangan",
     "room_name_placeholder": "Ruang Ahli",
@@ -489,7 +489,13 @@
     "system_prompt_placeholder": "Instruksi untuk peserta ruangan ini...",
     "system_prompt_description": "Instruksi yang dikirim ke setiap model di ruangan ini. Biarkan kosong untuk memakai prompt umum dari Pengaturan. Variabel: {{MODEL_NAME}} (nama peserta) dan {{PARTICIPANT_LIST}} (peserta).",
     "use_general_prompt": "Gunakan prompt umum",
-    "error_context_overflow": "📄 {model}: konten yang dikirim lebih panjang dari konteksnya. Coba dengan lebih sedikit file atau model dengan konteks lebih besar."
+    "error_context_overflow": "📄 {model}: konten yang dikirim lebih panjang dari konteksnya. Coba dengan lebih sedikit file atau model dengan konteks lebih besar.",
+    "context_report_title": "Konteks yang tersedia per peserta:",
+    "context_report_warning": "🔴 {model} hanya mendapat {context} token: dokumen panjang akan dipotong menjadi {percent} %. Tambahkan peserta yang lebih ringan atau gunakan model dengan konteks lebih besar.",
+    "minimum_ram": "RAM minimum untuk ruang ini: <b>{ram}</b> (model {weights} + memori konteks). Tersedia: {available}.",
+    "minimum_ram_short": "⚠️ Ruang ini membutuhkan <b>{needed}</b> RAM dan hanya {available} yang tersedia.",
+    "blocked_ram_weights": "Model lokal di ruang ini menempati {size} RAM dan hanya {available} yang tersedia. Tidak muat: hapus satu peserta atau gunakan model yang lebih kecil.",
+    "blocked_ram_context": "Model lokal di ruang ini membutuhkan {size} RAM (model dan memori konteks) dan hanya {available} yang tersedia. Tidak muat: hapus satu peserta atau gunakan model yang lebih kecil."
   },
   "chat_header": {
     "model": "Model",

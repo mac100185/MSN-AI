@@ -466,7 +466,7 @@
     "ocr_failed": "❌ El OCR no pudo extraer texto del PDF. El documento puede tener imágenes de muy baja calidad."
   },
   "expert_room": {
-    "title": "Nueva Sala de Expertos",
+    "title": "Contexto disponible por participante:",
     "description": "Selecciona los modelos de IA que participarán en la sala de expertos:",
     "room_name": "Nombre de la Sala",
     "room_name_placeholder": "Sala de Expertos",
@@ -495,7 +495,13 @@
     "system_prompt_placeholder": "Instrucciones para los participantes de esta sala...",
     "system_prompt_description": "Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
     "use_general_prompt": "Usar el prompt general",
-    "error_context_overflow": "📄 {model}: el contenido enviado es más largo que su contexto. Prueba con menos archivos o un modelo con más contexto."
+    "error_context_overflow": "📄 {model}: el contenido enviado es más largo que su contexto. Prueba con menos archivos o un modelo con más contexto.",
+    "context_report_title": "Contexto disponible por participante:",
+    "context_report_warning": "🔴 {model} solo recibe {context} tokens: un documento largo se le recortará al {percent} %. Añade un participante más ligero o usa un modelo con más contexto.",
+    "minimum_ram": "RAM mínima para esta sala: <b>{ram}</b> (modelos {weights} + memoria de contexto). Disponible: {available}.",
+    "minimum_ram_short": "⚠️ Esta sala necesita <b>{needed}</b> de RAM y solo hay {available} disponibles.",
+    "blocked_ram_weights": "⛔ Los modelos locales de esta sala ocupan {size} de RAM y solo hay {available} disponibles. No caben: quita algún participante o usa modelos más pequeños.",
+    "blocked_ram_context": "⛔ Los modelos locales de esta sala necesitan {size} de RAM (modelos y memoria de contexto) y solo hay {available} disponibles. No caben: quita algún participante o usa modelos más pequeños."
   },
   "chat_header": {
     "model": "Modelo",

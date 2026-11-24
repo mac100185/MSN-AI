@@ -462,7 +462,7 @@
     "ocr_failed": "❌ L'OCR n'a pas pu extraire le texte du PDF. Le document peut contenir des images de très mauvaise qualité."
   },
   "expert_room": {
-    "title": "Nouvelle Salle d'Experts",
+    "title": "Contexte disponible par participant :",
     "description": "Sélectionnez les modèles d'IA qui participeront à la salle d'experts:",
     "room_name": "Nom de la Salle",
     "room_name_placeholder": "Salle d'Experts",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Instructions pour les participants de cette salle...",
     "system_prompt_description": "Instructions envoyées à chaque modèle de cette salle. Laissez vide pour utiliser le prompt général des Paramètres. Variables : {{MODEL_NAME}} (nom du participant) et {{PARTICIPANT_LIST}} (participants).",
     "use_general_prompt": "Utiliser le prompt général",
-    "error_context_overflow": "📄 {model} : le contenu envoyé dépasse son contexte. Essayez avec moins de fichiers ou un modèle avec plus de contexte."
+    "error_context_overflow": "📄 {model} : le contenu envoyé dépasse son contexte. Essayez avec moins de fichiers ou un modèle avec plus de contexte.",
+    "context_report_title": "Contexte disponible par participant :",
+    "context_report_warning": "🔴 {model} ne reçoit que {context} tokens : un long document sera réduit à {percent} %. Ajoute un participant plus léger ou utilise un modèle avec plus de contexte.",
+    "minimum_ram": "RAM minimale pour cette salle : <b>{ram}</b> (modèles {weights} + mémoire de contexte). Disponible : {available}.",
+    "minimum_ram_short": "⚠️ Cette salle a besoin de <b>{needed}</b> de RAM et il n'y a que {available} de disponibles.",
+    "blocked_ram_weights": "Les modèles locaux de cette salle occupent {size} RAM et il n'y a que {available} de disponibles. Ils ne tiennent pas : retire un participant ou utilise des modèles plus petits.",
+    "blocked_ram_context": "Les modèles locaux de cette salle ont besoin de {size} RAM (modèles et mémoire de contexte) et il n'y a que {available} de disponibles. Ils ne tiennent pas : retire un participant ou utilise des modèles plus petits."
   },
   "chat_header": {
     "model": "Modèle",

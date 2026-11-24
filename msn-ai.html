@@ -1131,6 +1131,10 @@
                 </div>
                 <!-- Resumen de memoria: cuantos modelos locales caben en paralelo -->
                 <div id="expert-room-memory-summary" style="margin: 8px 0; padding: 8px; border: 1px solid #c7d9f0; border-radius: 4px; background: #f2f7fd; font-size: 8pt; color: #234; display: none;"></div>
+                <!-- E26: aviso de sala inviable por RAM (Capa 3). Se muestra y
+                     el boton de crear se desactiva cuando los modelos locales
+                     seleccionados no caben en la memoria de la maquina. -->
+                <div id="expert-room-blocked-warning" style="margin: 8px 0; padding: 8px; border: 1px solid #e0b4b4; border-radius: 4px; background: #fdf2f2; font-size: 8pt; color: #8b2e2e; display: none;"></div>
                 <div style="margin-top: 15px;">
                     <label for="room-title-input" style="display: block; margin-bottom: 5px; font-weight: bold;">
                         <span data-i18n="expert_room.room_name">Nombre de la Sala:</span>

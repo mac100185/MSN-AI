@@ -462,7 +462,7 @@
     "ocr_failed": "❌ OCR janiwa PDF-manta qillqata mistuñakiti. Qillqataxa walpuru jan suma uñnaqat uñakipatanakaniwa."
   },
   "expert_room": {
-    "title": "Machaq Yatiqirinaka Uta",
+    "title": "K'usu irqam sutinaka:",
     "description": "Yatiqirinaka utan chikachasïña AI uñstayirinaka ajlliñamawa:",
     "room_name": "Utajj Sutipa",
     "room_name_placeholder": "Yatiqirinaka Uta",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Instrucciones para los participantes de esta sala...",
     "system_prompt_description": "Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
     "use_general_prompt": "Usa el prompt general",
-    "error_context_overflow": "📄 {model}: ima kullaññata apu mayapacha, kullakiraykipas mayata chinkasqa. Qillata yana llapanakama hinawan hina llapanakama hina utaq llamk'achasqa m'aqina qhaway."
+    "error_context_overflow": "📄 {model}: ima kullaññata apu mayapacha, kullakiraykipas mayata chinkasqa. Qillata yana llapanakama hinawan hina llapanakama hina utaq llamk'achasqa m'aqina qhaway.",
+    "context_report_title": "K'usu irqam sutinaka:",
+    "context_report_warning": "🔴 {model} awki {context} tokens-taq sutink anchorsa: un documento largo q'ara {percent} %-ta rikuchasqa. Maski participante llami'yuta yachanchu q'ama modela q'ama utqunkapa usar-markanchu.",
+    "minimum_ram": "K'ana sala RAM mínima: <b>{ram}</b> (modelo {weights} + k'usu suti memory). Qama: {available}.",
+    "minimum_ram_short": "⚠️ K'ana sara <b>{needed}</b> RAM-ta nisqan, chayllapaq {available} llam qam qan.",
+    "blocked_ram_weights": "K'ana sara modelo local {size} RAM-ta rantinkawa, qam qan {available}. Mana tinkichu: participants mana hukmanta uchuy-ta utqunkapa mana qamanchu.",
+    "blocked_ram_context": "K'ana sara modelo local {size} RAM-ta (modelo y k'usu suti memory) nisqan, qam qan {available}. Mana tinkichu: participants mana hukmanta uchuy-ta utqunkapa mana qamanchu."
   },
   "chat_header": {
     "model": "Modelo",

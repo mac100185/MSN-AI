@@ -466,7 +466,7 @@
     "ocr_failed": "❌ OCR이 PDF에서 텍스트를 추출할 수 없습니다. 문서에 매우 낮은 품질의 이미지가 포함되어 있을 수 있습니다."
   },
   "expert_room": {
-    "title": "새 전문가 방",
+    "title": "참가자별 사용 가능한 컨텍스트:",
     "description": "전문가 방에 참여할 AI 모델을 선택하세요:",
     "room_name": "방 이름",
     "room_name_placeholder": "전문가 방",
@@ -494,7 +494,13 @@
     "system_prompt_placeholder": "이 방의 참가자에게 보낼 지시...",
     "system_prompt_description": "이 방의 모든 모델에게 전송되는 지시입니다. 비워 두면 설정의 일반 프롬프트를 사용합니다. 변수: {{MODEL_NAME}}(참가자 이름), {{PARTICIPANT_LIST}}(참가자 목록).",
     "use_general_prompt": "일반 프롬프트 사용",
-    "error_context_overflow": "📄 {model}: 전송된 내용이 컨텍스트보다 깁니다. 파일을 줄이거나 컨텍스트가 더 큰 모델을 사용해 보세요."
+    "error_context_overflow": "📄 {model}: 전송된 내용이 컨텍스트보다 깁니다. 파일을 줄이거나 컨텍스트가 더 큰 모델을 사용해 보세요.",
+    "context_report_title": "참가자별 사용 가능한 컨텍스트:",
+    "context_report_warning": "🔴 {model}은(는) {context} 토큰만 받을 수 있습니다: 긴 문서는 {percent} %로 잘립니다. 더 가벼운 참가자를 추가하거나 컨텍스트가 더 큰 모델을 사용하세요.",
+    "minimum_ram": "이 방에 필요한 최소 RAM: <b>{ram}</b> (모델 {weights} + 컨텍스트 메모리). 사용 가능: {available}.",
+    "minimum_ram_short": "⚠️ 이 방에는 <b>{needed}</b>의 RAM이 필요하지만 {available}만 사용할 수 있습니다.",
+    "blocked_ram_weights": "이 방의 로컬 모델은 {size} RAM을(를) 차지하지만 {available}만 사용할 수 있습니다. 들어가지 않습니다: 참가자를 줄이거나 더 작은 모델을 사용하세요.",
+    "blocked_ram_context": "이 방의 로컬 모델에는 {size} RAM(모델과 컨텍스트 메모리)이 필요하지만 {available}만 사용할 수 있습니다. 들어가지 않습니다: 참가자를 줄이거나 더 작은 모델을 사용하세요."
   },
   "chat_header": {
     "model": "모델",

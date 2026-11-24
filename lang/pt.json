@@ -466,7 +466,7 @@
     "ocr_failed": "❌ O OCR não conseguiu extrair texto do PDF. O documento pode ter imagens de qualidade muito baixa."
   },
   "expert_room": {
-    "title": "Nova Sala de Especialistas",
+    "title": "Contexto disponível por participante:",
     "description": "Selecione os modelos de IA que participarão da sala de especialistas:",
     "room_name": "Nome da Sala",
     "room_name_placeholder": "Sala de Especialistas",
@@ -494,7 +494,13 @@
     "system_prompt_placeholder": "Instruções para os participantes desta sala...",
     "system_prompt_description": "Instruções enviadas a cada modelo desta sala. Deixe vazio para usar o prompt geral das Definições. Variáveis: {{MODEL_NAME}} (nome do participante) e {{PARTICIPANT_LIST}} (participantes).",
     "use_general_prompt": "Usar o prompt geral",
-    "error_context_overflow": "📄 {model}: o conteúdo enviado é maior que o seu contexto. Tente com menos arquivos ou um modelo com mais contexto."
+    "error_context_overflow": "📄 {model}: o conteúdo enviado é maior que o seu contexto. Tente com menos arquivos ou um modelo com mais contexto.",
+    "context_report_title": "Contexto disponível por participante:",
+    "context_report_warning": "🔴 {model} recebe apenas {context} tokens: um documento longo será reduzido a {percent} %. Adicione um participante mais leve ou use um modelo com mais contexto.",
+    "minimum_ram": "RAM mínima para esta sala: <b>{ram}</b> (modelos {weights} + memória de contexto). Disponível: {available}.",
+    "minimum_ram_short": "⚠️ Esta sala precisa de <b>{needed}</b> de RAM e só há {available} disponíveis.",
+    "blocked_ram_weights": "Os modelos locais desta sala ocupam {size} RAM e só há {available} disponíveis. Não cabem: remova um participante ou use modelos menores.",
+    "blocked_ram_context": "Os modelos locais desta sala precisam de {size} RAM (modelos e memória de contexto) e só há {available} disponíveis. Não cabem: remova um participante ou use modelos menores."
   },
   "chat_header": {
     "model": "Modelo",

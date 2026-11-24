@@ -466,7 +466,7 @@
     "ocr_failed": "❌ OCRがPDFからテキストを抽出できませんでした。文書には非常に低品質の画像が含まれている可能性があります。"
   },
   "expert_room": {
-    "title": "新しいエキスパートルーム",
+    "title": "参加者ごとの利用可能なコンテキスト:",
     "description": "エキスパートルームに参加するAIモデルを選択してください：",
     "room_name": "ルーム名",
     "room_name_placeholder": "エキスパートルーム",
@@ -494,7 +494,13 @@
     "system_prompt_placeholder": "このルームの参加者への指示...",
     "system_prompt_description": "このルームのすべてのモデルに送信される指示です。空欄にすると設定の一般的なプロンプトが使われます。変数：{{MODEL_NAME}}（参加者名）、{{PARTICIPANT_LIST}}（参加者一覧）。",
     "use_general_prompt": "一般的なプロンプトを使う",
-    "error_context_overflow": "📄 {model}：送信された内容がコンテキストを超えています。ファイル数を減らすか、より大きなコンテキストを持つモデルをお試しください。"
+    "error_context_overflow": "📄 {model}：送信された内容がコンテキストを超えています。ファイル数を減らすか、より大きなコンテキストを持つモデルをお試しください。",
+    "context_report_title": "参加者ごとの利用可能なコンテキスト:",
+    "context_report_warning": "🔴 {model} は {context} トークンしか受け取れません: 長い文書は {percent} % まで切り詰められます。軽い参加者を追加するか、コンテキストの多いモデルを使ってください。",
+    "minimum_ram": "このルームに必要な最小RAM: <b>{ram}</b>（モデル {weights} + コンテキストメモリ）。利用可能: {available}。",
+    "minimum_ram_short": "⚠️ このルームには <b>{needed}</b> のRAMが必要ですが、利用できるのは {available} だけです。",
+    "blocked_ram_weights": "このルームのローカルモデルは {size} RAM を占めますが、利用できるのは {available} だけです。収まりません: 参加者を外すか、より小さなモデルを使ってください。",
+    "blocked_ram_context": "このルームのローカルモデルには {size} RAM（モデルとコンテキストメモリ）が必要ですが、利用できるのは {available} だけです。収まりません: 参加者を外すか、より小さなモデルを使ってください。"
   },
   "chat_header": {
     "model": "モデル",

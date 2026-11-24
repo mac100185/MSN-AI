@@ -462,7 +462,7 @@
     "ocr_failed": "❌ OCR, PDF'den metin çıkaramadı. Belge çok düşük kaliteli görüntüler içerebilir."
   },
   "expert_room": {
-    "title": "Yeni Uzman Odası",
+    "title": "Katılımcı başına kullanılabilir bağlam:",
     "description": "Uzman odasına katılacak AI modellerini seçin:",
     "room_name": "Oda Adı",
     "room_name_placeholder": "Uzman Odası",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Bu odadaki katılımcılara yönerge...",
     "system_prompt_description": "Bu odadaki her modele gönderilen yönergeler. Boş bırakırsanız Ayarlar'daki genel istem kullanılır. Değişkenler: {{MODEL_NAME}} (katılımcı adı) ve {{PARTICIPANT_LIST}} (katılımcılar).",
     "use_general_prompt": "Genel istemi kullan",
-    "error_context_overflow": "📄 {model}: gönderilen içerik bağlamından uzun. Daha az dosyayla veya daha geniş bağlama sahip bir modelle dene."
+    "error_context_overflow": "📄 {model}: gönderilen içerik bağlamından uzun. Daha az dosyayla veya daha geniş bağlama sahip bir modelle dene.",
+    "context_report_title": "Katılımcı başına kullanılabilir bağlam:",
+    "context_report_warning": "🔴 {model} yalnızca {context} jeton alabilir: uzun bir belge {percent} %'e kırpılır. Daha hafif bir katılımcı ekle veya daha geniş bağlama sahip bir model kullan.",
+    "minimum_ram": "Bu oda için en az RAM: <b>{ram}</b> (modeller {weights} + bağlam belleği). Mevcut: {available}.",
+    "minimum_ram_short": "⚠️ Bu oda <b>{needed}</b> RAM gerektiriyor, ancak yalnızca {available} mevcut.",
+    "blocked_ram_weights": "Bu odadaki yerel modeller {size} RAM yer kaplıyor, ancak yalnızca {available} mevcut. Sığmıyor: bir katılımcıyı kaldır veya daha küçük modeller kullan.",
+    "blocked_ram_context": "Bu odadaki yerel modeller {size} RAM (modeller ve bağlam belleği) gerektiriyor, ancak yalnızca {available} mevcut. Sığmıyor: bir katılımcıyı kaldır veya daha küçük modeller kullan."
   },
   "chat_header": {
     "model": "Model",

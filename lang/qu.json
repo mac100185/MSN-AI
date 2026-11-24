@@ -462,7 +462,7 @@
     "delete_all_success": "Tukuy promptkuna qichurisqa"
   },
   "expert_room": {
-    "title": "Musuq Yachaqkunapa Wasiy",
+    "title": "Kikin ñawpaqchkan willaynin willayninmi:",
     "description": "Yachaqkunapa wasipi yanapanqa AI rikuchiykunata akllay:",
     "room_name": "Wasiypaq Suti",
     "room_name_placeholder": "Yachaqkunapa Wasiy",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Kamachiykunapa uyariyninpa... hinaspa",
     "system_prompt_description": "Kaymanta yachaymanta apamusqa willaykuna. Ch'ullasqa churanchataqa Ajustespi kikinray promptnata apanki. Chinkuna: {{MODEL_NAME}} (ruwakunapa sutin) chhay {{PARTICIPANT_LIST}} (ruwakuna).",
     "use_general_prompt": "Kikinray promptta apanki",
-    "error_context_overflow": "📄 {model}: imayna kichaskapas rinkin llapanakama hap'imuyka. Llapanakama pisillaqmi llamk'achasqapas hatun llapanankapas hinawan hina churayku."
+    "error_context_overflow": "📄 {model}: imayna kichaskapas rinkin llapanakama hap'imuyka. Llapanakama pisillaqmi llamk'achasqapas hatun llapanankapas hinawan hina churayku.",
+    "context_report_title": "Kikin ñawpaqchkan willaynin willayninmi:",
+    "context_report_warning": "🔴 {model} manaraq {context} tokens-taqmi chaskin: hatun qillqa {percent} %-manama qillupasqkunam. Pisiyachun llapanakapas yachachunapas qillunkapas hinawan hina llamk'achasqa m'aqina qhaway.",
+    "minimum_ram": "Kay kamara RAM pisi minimum: <b>{ram}</b> (modelo {weights} + kikin willaynin wiñaynin). Qama: {available}.",
+    "minimum_ram_short": "⚠️ Kay kamara <b>{needed}</b> RAM nisqan, chayllapaq {available} llam qam qan.",
+    "blocked_ram_weights": "Kay kamara llaqtanchiq modelo {size} RAM-ta rantinkawa, qam qan {available}. Mana tinkichu: llapanakapas mana hukmanta uchuy-ta utqunkapa mana qamanchu.",
+    "blocked_ram_context": "Kay kamara llaqtanchiq modelo {size} RAM-ta (modelo y kikin willaynin wiñaynin) nisqan, qam qan {available}. Mana tinkichu: llapanakapas mana hukmanta uchuy-ta utqunkapa mana qamanchu."
   },
   "chat_header": {
     "model": "Modelo",

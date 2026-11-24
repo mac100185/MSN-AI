@@ -51,6 +51,7 @@ tests/
     test_fixes_E23.js          matemáticas, respuestas cortadas y carril local
     test_fixes_E24.js          system prompt propio de cada sala de expertos
     test_fixes_E25.js          contexto, adjuntos y presupuesto de las salas
+    test_fixes_E26.js          RAM minima, reparto justo del contexto y bloqueo de salas
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -64,6 +65,7 @@ tests/
     verify_cpu_y_cola.mjs           detección de CPU y presupuesto en la cola
     verify_matematicas.mjs         renderizado de las fórmulas LaTeX
     verify_prompt_sala.mjs          system prompt propio de cada sala (E24)
+    verify_sala_ram.mjs             RAM, contexto y bloqueo de salas (E26)
     verify_recorte_cards.mjs        recorte de la descripción de las tarjetas
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
@@ -92,6 +94,7 @@ tests/
 | `test_fixes_E23.js` | Matemáticas LaTeX, respuestas cortadas, RAM y carril local | 51 |
 | `test_fixes_E24.js` | System prompt propio de cada sala, viaje en exportar/importar | 20 |
 | `test_fixes_E25.js` | Contexto real de la sala, adjuntos duplicados, reloj del razonamiento, tope por tiempo | 42 |
+| `test_fixes_E26.js` | RAM mínima, reparto justo del contexto, bloqueo de salas inviables | 34 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, migración | ~70 |

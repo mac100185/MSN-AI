@@ -118,6 +118,9 @@ const METODOS = [
   "isThinkingModel",
   // E23: RAM y carril local.
   "getLocalContextCap",
+  // E26: el contexto se reparte de forma justa entre los participantes.
+  "getContextFairShare",
+  "getModelObservedTokens",
   "getServerRamBudgetBytes",
   "getLocalRamBudgetBytes",
   "getRamBudgetFromHostInfo",

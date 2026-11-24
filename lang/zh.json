@@ -466,7 +466,7 @@
     "ocr_failed": "❌ OCR无法从PDF中提取文本。该文档可能包含质量非常低的图像。"
   },
   "expert_room": {
-    "title": "新专家室",
+    "title": "每位参与者可用的上下文:",
     "description": "选择将参与专家室的AI模型：",
     "room_name": "房间名称",
     "room_name_placeholder": "专家室",
@@ -494,7 +494,13 @@
     "system_prompt_placeholder": "给本房间参与者的指令……",
     "system_prompt_description": "发送给本房间每个模型的指令。留空则使用设置中的通用提示词。变量：{{MODEL_NAME}}（参与者名称）和 {{PARTICIPANT_LIST}}（参与者列表）。",
     "use_general_prompt": "使用通用提示词",
-    "error_context_overflow": "📄 {model}：发送的内容超出其上下文。请尝试减少文件数量或使用上下文更大的模型。"
+    "error_context_overflow": "📄 {model}：发送的内容超出其上下文。请尝试减少文件数量或使用上下文更大的模型。",
+    "context_report_title": "每位参与者可用的上下文:",
+    "context_report_warning": "🔴 {model} 只能得到 {context} 个 token：长文档会被截取到 {percent} %。请添加一个更轻量的参与者，或使用上下文更大的模型。",
+    "minimum_ram": "本房间所需最小内存：<b>{ram}</b>（模型 {weights} + 上下文内存）。可用：{available}。",
+    "minimum_ram_short": "⚠️ 本房间需要 <b>{needed}</b> 内存，但只有 {available} 可用。",
+    "blocked_ram_weights": "本房间的本地模型占用 {size} RAM，而只有 {available} 可用。无法容纳：请移除一位参与者，或使用更小的模型。",
+    "blocked_ram_context": "本房间的本地模型需要 {size} RAM（模型加上下文内存），而只有 {available} 可用。无法容纳：请移除一位参与者，或使用更小的模型。"
   },
   "chat_header": {
     "model": "模型",

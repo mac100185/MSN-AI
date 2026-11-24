@@ -462,7 +462,7 @@
     "ocr_failed": "❌ OCR không thể trích xuất văn bản từ PDF. Tài liệu có thể có hình ảnh chất lượng rất thấp."
   },
   "expert_room": {
-    "title": "Phòng Chuyên Gia Mới",
+    "title": "Ngữ cảnh sẵn có cho từng người tham gia:",
     "description": "Chọn các mô hình AI sẽ tham gia phòng chuyên gia:",
     "room_name": "Tên Phòng",
     "room_name_placeholder": "Phòng Chuyên Gia",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Hướng dẫn cho các thành viên của phòng này...",
     "system_prompt_description": "Hướng dẫn được gửi tới mọi mô hình trong phòng này. Để trống để dùng prompt chung trong Cài đặt. Biến: {{MODEL_NAME}} (tên thành viên) và {{PARTICIPANT_LIST}} (các thành viên).",
     "use_general_prompt": "Dùng prompt chung",
-    "error_context_overflow": "📄 {model}: nội dung được gửi dài hơn ngữ cảnh của nó. Hãy thử với ít tệp hơn hoặc một mô hình có ngữ cảnh lớn hơn."
+    "error_context_overflow": "📄 {model}: nội dung được gửi dài hơn ngữ cảnh của nó. Hãy thử với ít tệp hơn hoặc một mô hình có ngữ cảnh lớn hơn.",
+    "context_report_title": "Ngữ cảnh sẵn có cho từng người tham gia:",
+    "context_report_warning": "🔴 {model} chỉ nhận được {context} token: tài liệu dài sẽ bị cắt còn {percent} %. Hãy thêm một người tham gia nhẹ hơn hoặc dùng mô hình có ngữ cảnh lớn hơn.",
+    "minimum_ram": "RAM tối thiểu cho phòng này: <b>{ram}</b> (mô hình {weights} + bộ nhớ ngữ cảnh). Có sẵn: {available}.",
+    "minimum_ram_short": "⚠️ Phòng này cần <b>{needed}</b> RAM nhưng chỉ có {available} khả dụng.",
+    "blocked_ram_weights": "Các mô hình cục bộ của phòng này chiếm {size} RAM mà chỉ có {available} khả dụng. Không vừa: bỏ bớt một người tham gia hoặc dùng mô hình nhỏ hơn.",
+    "blocked_ram_context": "Các mô hình cục bộ của phòng này cần {size} RAM (mô hình và bộ nhớ ngữ cảnh) mà chỉ có {available} khả dụng. Không vừa: bỏ bớt một người tham gia hoặc dùng mô hình nhỏ hơn."
   },
   "chat_header": {
     "model": "Mô hình",

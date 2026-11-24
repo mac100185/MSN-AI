@@ -79,6 +79,7 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Modelos de Razonamiento** 🧠 - Soporte para modelos con capacidad de reasoning (deepseek-r1, qwen3, gpt-oss)
 - **Fórmulas en LaTeX** ➗ - Las matemáticas (`$...$` y `$$...$$`) se renderizan en el chat y en la impresión: `$\rightarrow$` se ve como `→`. Sin dependencias externas y sin tocar el código ni los precios en dólares.
 - **Planificación de memoria real** 🧮 - La app mide la RAM **libre** del equipo que ejecuta Ollama y calcula cuántos modelos locales caben a la vez y con cuánto contexto, para que la memoria no se intercambie con el disco (el equipo va 10 veces más rápido así).
+- **RAM y contexto de las salas, antes de crearlas** 📊 - Al elegir los participantes de una sala, la app te dice **cuánto contexto le toca a cada uno** (y si le llega un documento largo), **cuánta RAM mínima necesita la máquina** y **te impide crear una sala** que no cabría en la memoria. El contexto se reparte de forma justa: cada modelo recibe lo que necesita de verdad, no la mitad, y añadir uno grande ya no castiga a los pequeños. Solo se aplica a modelos locales servidos en esta misma máquina: las salas solo en cloud, o con Ollama en otro equipo, no se restringen.
 - **Paralelismo local medido** 📊 - En un servidor con GPU los modelos locales se sirven en paralelo; si van por CPU, de uno en uno (en paralelo cada uno va 10 veces más lento). La app lo **mide** y avisa, y se puede forzar desde Ajustes.
 - **API Key para Modelos Cloud** 🔐 - Autenticación segura para modelos Ollama Cloud
 
@@ -726,10 +727,15 @@ ollama signout                         # Cerrar sesión
 1. Clic en botón **"🏢"** (Nueva Sala de Expertos) en la lista de contactos
 2. Ingresa nombre personalizado para la sala
 3. Selecciona 2 o más modelos de IA que participarán
-4. Clic en "Crear Sala"
-5. Escribe tu consulta - cada modelo responderá secuencialmente
-6. Las respuestas aparecen etiquetadas: "IA (nombre-del-modelo)"
-7. Perfecto para comparar respuestas o consultar opiniones múltiples
+4. **Revisa el panel de memoria**: te dice cuántos modelos caben a la vez, cuánto
+   contexto le toca a cada participante, si un documento largo les llegara entero, y
+   cuánta RAM mínima necesita la máquina. Si la sala no cabe, el botón **"Crear Sala"**
+   queda desactivado y te explica por qué.
+5. Ajusta el **system prompt** de la sala si el tema lo pide (arranca con el general)
+6. Clic en "Crear Sala"
+7. Escribe tu consulta - cada modelo responderá secuencialmente
+8. Las respuestas aparecen etiquetadas: "IA (nombre-del-modelo)"
+9. Perfecto para comparar respuestas o consultar opiniones múltiples
 
 **Características de salas de expertos:**
 - Icono 🏢 diferenciador en la lista
@@ -739,6 +745,9 @@ ollama signout                         # Cerrar sesión
 - Manejo individual de errores por modelo
 - Botón ⏹️ detiene todas las respuestas pendientes
 - Exportación incluye info de participantes
+- **Contexto repartido de forma justa**: con modelos locales la RAM es el límite, y el
+  contexto no se reparte a partes iguales sino según lo que cada modelo necesita. Por eso
+  la app te avisa de cuánto le toca a cada uno y no te deja crear una sala inviable
 
 **Buscar:**
 - Barra superior: busca por nombre en todos los chats

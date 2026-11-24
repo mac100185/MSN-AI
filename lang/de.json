@@ -462,7 +462,7 @@
     "ocr_failed": "❌ OCR konnte keinen Text aus der PDF extrahieren. Das Dokument könnte Bilder von sehr schlechter Qualität enthalten."
   },
   "expert_room": {
-    "title": "Neuer Expertenraum",
+    "title": "Verfügbarer Kontext pro Teilnehmer:",
     "description": "Wählen Sie die KI-Modelle aus, die im Expertenraum teilnehmen werden:",
     "room_name": "Raumname",
     "room_name_placeholder": "Expertenraum",
@@ -490,7 +490,13 @@
     "system_prompt_placeholder": "Anweisungen für die Teilnehmer dieses Raums...",
     "system_prompt_description": "Anweisungen, die an jedes Modell in diesem Raum gesendet werden. Leer lassen, um den allgemeinen Prompt aus den Einstellungen zu verwenden. Variablen: {{MODEL_NAME}} (Name des Teilnehmers) und {{PARTICIPANT_LIST}} (Teilnehmer).",
     "use_general_prompt": "Allgemeinen Prompt verwenden",
-    "error_context_overflow": "📄 {model}: Der gesendete Inhalt ist länger als sein Kontext. Versuche es mit weniger Dateien oder einem Modell mit mehr Kontext."
+    "error_context_overflow": "📄 {model}: Der gesendete Inhalt ist länger als sein Kontext. Versuche es mit weniger Dateien oder einem Modell mit mehr Kontext.",
+    "context_report_title": "Verfügbarer Kontext pro Teilnehmer:",
+    "context_report_warning": "🔴 {model} bekommt nur {context} Tokens: ein langes Dokument wird auf {percent} % gekürzt. Füge einen leichteren Teilnehmer hinzu oder nutze ein Modell mit mehr Kontext.",
+    "minimum_ram": "Mindest-RAM für diesen Raum: <b>{ram}</b> (Modelle {weights} + Kontextspeicher). Verfügbar: {available}.",
+    "minimum_ram_short": "⚠️ Dieser Raum braucht <b>{needed}</b> RAM, verfügbar sind nur {available}.",
+    "blocked_ram_weights": "Die lokalen Modelle dieses Raums belegen {size} RAM, verfügbar sind nur {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle.",
+    "blocked_ram_context": "Die lokalen Modelle dieses Raums brauchen {size} RAM (Modelle und Kontextspeicher), verfügbar sind nur {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle."
   },
   "chat_header": {
     "model": "Modell",
