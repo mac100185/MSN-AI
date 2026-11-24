@@ -168,6 +168,18 @@ if [ "$RUN_E2E" = "1" ]; then
 
   PUERTO_E2E="${E2E_PORT:-8097}"
   SERVIDOR_PID=""
+
+  # Si el script se interrumpe (Ctrl+C) o termina con error, el servidor de
+  # pruebas se cierra igualmente: si se queda huerfano sigue escuchando en el
+  # puerto 8097 y ocupa RAM (63 MB) sin que nadie lo use.
+  cleanup_server() {
+    if [ -n "$SERVIDOR_PID" ] && kill -0 "$SERVIDOR_PID" 2>/dev/null; then
+      kill "$SERVIDOR_PID" 2>/dev/null
+      wait "$SERVIDOR_PID" 2>/dev/null
+    fi
+  }
+  trap cleanup_server EXIT INT TERM
+
   node "$E2E/servidor.mjs" > /tmp/msnai-tests-servidor.log 2>&1 &
   SERVIDOR_PID=$!
   sleep 1

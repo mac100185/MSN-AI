@@ -197,6 +197,21 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8097/msn-ai.html
 # 200 = todo bien
 ```
 
+### El servidor se cierra solo
+
+El runner levanta `tests/e2e/servidor.mjs` y lo cierra al terminar, **también
+si se interrumpe** (`Ctrl+C`): hay un `trap` que lo mata al salir. Un
+servidor de pruebas huerfano se queda escuchando en el 8097 y ocupa ~63 MB de
+RAM sin que nadie lo use, así que si crees que la memoria sube después de
+las pruebas, esto es lo primero que hay que mirar:
+
+```bash
+lsof -ti:8097 | xargs kill -9
+```
+
+Para lo mismo al terminar a mano, `Ctrl+C` en la terminal del servidor es
+suficiente; si se quedó en segundo plano, el `kill` de arriba.
+
 ---
 
 ## Cómo se escriben las pruebas
