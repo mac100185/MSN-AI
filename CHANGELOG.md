@@ -13,6 +13,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### ➗ Las matemáticas se renderizan en el chat
+- Las formulas en LaTeX (`$...$` y `$$...$$`) **ya no se ven en crudo**: `$\rightarrow$` se muestra como `→`. Antes marked v12 las dejaba tal cual, y el proyecto no usaba KaTeX ni MathJax.
+- Renderizador propio, **sin dependencias nuevas**: cubre simbolos, griegas, flechas, operadores, fracciones, raices, sub y superindices, y deja el texto tal cual cuando no entiende algo (el usuario ve siempre lo que escribio el modelo).
+- El codigo **no se toca**: un `$` dentro de un ejemplo es texto, no una formula. Tampoco se confunden los precios (`$100 y $200`).
+- El render afecta al chat, a la **impresion** (que clona el DOM ya renderizado) y a la vista previa.
+- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E23.js` y la prueba de navegador `tests/e2e/verify_matematicas.mjs`.
+
+#### ⚙️ Ajuste de "modelos locales en paralelo" (22 idiomas)
+- Nuevo ajuste en Ajustes: **Automatic** (recomendado) / **Siempre** (si caben en la RAM) / **Nunca** (de uno en uno).
+- Por defecto decide la app, con datos: si el servidor de Ollama va por **GPU**, se sirven en paralelo los que caben en la RAM; si va por **CPU**, de uno en uno.
+- Y la app **mide**: si un modelo se comprueba mas lento con otros en paralelo, lo anota y deja de abrir el carril (el aviso sale en consola y en la interfaz).
+
 #### 🗜️ Resumir la conversación (compactación, como el "/compact" de Zed)
 - Nueva acción en el menú contextual del chat: **"Resumir conversación"**. Sustituye los mensajes antiguos por un resumen, dejando sitio para seguir conversando.
 - **Es manual, no automático**, y por un motivo concreto: en un equipo lento, compactar sería un turno más de espera, que es justo el problema que se quiere evitar. El usuario decide cuándo le viene bien perder el detalle.
@@ -106,6 +118,30 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - Nuevo campo en Ajustes → Avanzado (`settings.server_ram`): 0 = detección automática. Solo hace falta rellenarlo cuando Ollama está en **otro equipo**.
 
 ### 🔧 Corregido
+
+#### 🧠 La sala de expertos locales iba lentísima: el contexto no cabía en la RAM
+- **La causa no era la serialización, era la memoria.** La app pedia `num_ctx = 32768` a cada modelo local: la cache KV no cabe en la RAM del equipo y el sistema **intercambia paginas**. Medido en esta maquina con tres modelos locales:
+  - con `num_ctx = 32768`: resident **7,91 GB** con solo 7,85 GB libres -> swap -> **0,7 tok/s** cada uno;
+  - con `num_ctx = 4096`: resident **4,15 GB** -> sin swap -> **5,5-7 tok/s** cada uno.
+  - Es decir, **10 veces mas lento** por culpa del contexto, no del carril.
+- **El presupuesto de RAM se calcula con la RAM LIBRE** (`available_ram_bytes` de `host-info.json`), no solo con la total: nunca se planifica cargar mas de lo que hay libre.
+- **El contexto se reparte entre los modelos locales que van a estar cargados a la vez**, no se calcula para uno solo y se multiplica por tres.
+- **El tamaño de los parametros se lee bien**: `"752.39M"` (millones) se contaba como 752 **billones**, y su cache KV se calculaba 1000 veces mas grande de lo que es (el contexto se recortaba a lo imposible).
+- **El plan de residencia y el tope de contexto usan la misma cuenta** (peso + cache KV minima), asi que ya no se contradicen: dos modelos que si caben ya no se descartan.
+
+#### ✂️ Las respuestas se cortaban SIEMPRE en el primer intento (y se pagaba dos veces)
+- Medido en el HAR de las pruebas: `num_predict 8000` -> respuesta cortada, y a continuacion `num_predict 24000` -> respuesta completa. **La peticion se hacia DOS veces en cada ronda**.
+- Ahora, cuando una respuesta llega cortada, **el presupuesto con el que se corto se guarda como suelo del modelo**: el siguiente turno empieza pidiendo al menos eso, y el techo crece con lo que el modelo ha demostrado necesitar.
+- El reintento pide ese techo aprendido, en vez de un multiplo a ciegas.
+
+#### 🏁 El sondeo de la lista de modelos competia con las generaciones
+- `GET /api/tags` se encolaba en el mismo carril local que las generaciones: con la cola llena, las peticiones de los modelos esperaban detras de un sondeo que no genera nada (se llegaron a ver 23 peticiones esperando).
+- Ahora el sondeo va **fuera de la cola**.
+
+#### 📐 El paralelismo local se decide con datos, no con suposiciones
+- Se mantiene el criterio de **servir de uno en uno en CPU**, pero con la medicion que lo respalda: en esta maquina, tres modelos locales en paralelo tardan **363 s frente a 93 s** en serie (cada uno va 10 veces mas lento: el cuello de botella es la CPU, no la RAM).
+- Con **GPU** si se abre el carril con los modelos que caben en la RAM.
+- El usuario puede forzarlo con el nuevo ajuste, y la app **mide y avisa** si el paralelismo le hace dano al modelo.
 
 #### ⏱️ Los turnos locales se agotaban SIEMPRE (el tiempo de espera era mathematicsamente insuficiente)
 - **Este era el motivo de que "algunos modelos no respondieran"**. El tiempo de espera era un número fijo (720 s para un modelo que razona) mientras se pedía un presupuesto que, a la velocidad real del modelo, **no cabía nunca**.

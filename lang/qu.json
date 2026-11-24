@@ -138,7 +138,12 @@
     "send_reasoning_on": "Ari",
     "send_reasoning_description": "Yuyay q'umpta rikuchisqa icha, kanchata mana kullawman apachisqa mana. Ollama mana yuyayta chaskin suyta kullaw chaskichisqa: chayqaq k'umpta hina llamk'uchisqa, chaymanta kullaw mana yuyayninta rurayk'uñchiti, chaypi hina wasa yachayta usanchisqa. Kullawpaq yuyaytapas rikunaykipas chayta churayk'ina.",
     "model_thinking_disabled_slow": "{model}: yuyaynin takkaykusqa rantinkipas chinkasqa. Yuyayta yuyachunpaq «Sapa» llallawa.",
-    "model_thinking_disabled_no_fit": "{model}: yuyaynin tinkichisqa mana piwasqanchikta chinkasqa. Payllata yuyachunpaq «Sapa» llallawa."
+    "model_thinking_disabled_no_fit": "{model}: yuyaynin tinkichisqa mana piwasqanchikta chinkasqa. Payllata yuyachunpaq «Sapa» llallawa.",
+    "parallel_local_models": "Yuyaynin yachay localmi kikinray",
+    "parallel_local_models_auto": "Kikinray (munaspa)",
+    "parallel_local_models_always": "Chaymanta (RAM nispiyman piyasqa)",
+    "parallel_local_models_never": "Pisapas (huk huk)",
+    "parallel_local_models_description": "Ollama GPU nispiyman rimachkan, achka yachay local kutin served aswanmi. CPU nispiyman kikinray rimoqllan, sapa yachay unay mas tardanchisqa: apu midisqa kanmi."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",

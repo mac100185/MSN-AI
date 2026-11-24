@@ -108,7 +108,7 @@ check(
   "",
 );
 
-// ---- 2) La concurrencia local se limita a 1 en CPU ------------------------
+// ---- 2) La concurrencia local la decide la RAM, no la CPU ----------------
 const concurrencia = JSON.parse(
   await cdp.evaluate(`(() => {
     const a = window.msnai;
@@ -116,14 +116,20 @@ const concurrencia = JSON.parse(
     return JSON.stringify({
       lane: a.rateLimiter.localLaneConcurrency,
       maxParallelDelPlan: plan.maxParallel,
+      porRAM: a.getLocalParallelTarget(['qwen3.5:4b', 'llama3.2:latest']),
     });
   })()`),
 );
 console.log("   ", JSON.stringify(concurrencia));
 check(
-  "en CPU los modelos locales se sirven de uno en uno",
-  concurrencia.lane === 1,
-  `carril local: ${concurrencia.lane}`,
+  "el carril local admite el paralelismo que cabe en la RAM",
+  concurrencia.lane === concurrencia.porRAM && concurrencia.lane >= 1,
+  `carril local: ${concurrencia.lane} (por RAM: ${concurrencia.porRAM})`,
+);
+check(
+  "y nunca se fuerzan mas de los que el plan de RAM permite",
+  concurrencia.lane <= concurrencia.maxParallelDelPlan,
+  `carril: ${concurrencia.lane}, plan: ${concurrencia.maxParallelDelPlan}`,
 );
 
 // ---- 3) El presupuesto no se consume en la cola --------------------------

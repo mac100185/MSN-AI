@@ -138,7 +138,12 @@
     "send_reasoning_on": "是",
     "send_reasoning_description": "推理过程始终会显示给你，但不会在后续轮次中回传给模型。Ollama 不接受推理作为输入：它会以纯文本形式送达，模型无法在此基础上继续推理，只会白白消耗上下文。如果希望模型也能看到自己的推理过程，请开启。",
     "model_thinking_disabled_slow": "{model}：思考过程耗时太长，已自动关闭。想阅读请选择「始终」。",
-    "model_thinking_disabled_no_fit": "{model}：思考过程放不进等待时间，已自动关闭。仍想使用请选择「始终」。"
+    "model_thinking_disabled_no_fit": "{model}：思考过程放不进等待时间，已自动关闭。仍想使用请选择「始终」。",
+    "parallel_local_models": "本地模型并行",
+    "parallel_local_models_auto": "自动（推荐）",
+    "parallel_local_models_always": "总是（内存足够时）",
+    "parallel_local_models_never": "从不（一次一个）",
+    "parallel_local_models_description": "当 Ollama 使用 GPU 时，同时服务多个本地模型会更快。在 CPU 上并行运行时，每个模型都会慢很多：应用会测量并提醒你。"
   },
   "export_import": {
     "export_title": "导出聊天",

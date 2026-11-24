@@ -1894,3 +1894,73 @@ a {
     max-height: 320px;
     overflow-y: auto;
 }
+
+/* --- Matematicas (E23) ---------------------------------------------------- */
+/* Las formulas ($...$ y $$...$$) se renderizan en el chat, en la impresion y
+   en la vista previa. Se usa la tipografia clasica de las matematicas para
+   que las variables se distingan del texto normal. */
+.math-inline {
+    font-family: "Times New Roman", Times, serif;
+    font-style: italic;
+}
+
+.math-display {
+    display: block;
+    text-align: center;
+    margin: 10px 0;
+    font-family: "Times New Roman", Times, serif;
+    font-style: italic;
+}
+
+/* Los rotulos (\text{...}) y las funciones (sin, log) van rectos. */
+.math-text,
+.math-textrm,
+.math-fn {
+    font-style: normal;
+}
+
+.math-frac {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    text-align: center;
+    font-size: 0.92em;
+    margin: 0 0.15em;
+}
+
+.math-frac .math-num {
+    border-bottom: 1px solid currentColor;
+    padding: 0 0.2em;
+}
+
+.math-frac .math-den {
+    padding: 0 0.2em;
+}
+
+.math-binom {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    text-align: center;
+    font-size: 0.9em;
+    margin: 0 0.15em;
+}
+
+.math-binom .math-num,
+.math-binom .math-den {
+    padding: 0 0.2em;
+}
+
+.math-sqrt .math-radic {
+    font-style: normal;
+}
+
+.math-sqrt .math-body {
+    border-top: 1px solid currentColor;
+    padding: 0 0.15em;
+}
+
+.math-sqrt .math-index {
+    font-size: 0.7em;
+    vertical-align: super;
+}

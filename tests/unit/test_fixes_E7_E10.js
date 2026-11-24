@@ -176,6 +176,17 @@ const methods = [
   "noteModelProfile",
   // E20: aviso de una linea cuando el modo automatico desactiva el razonamiento.
   "notifyThinkingDisabled",
+  // E23: techo de presupuesto por intento, suelo aprendido de los cortes y
+  // reparto de la RAM entre los modelos locales de la sala.
+  "getBudgetCeiling",
+  "getModelBudgetFloor",
+  "getModelObservedTokens",
+  "getRamBudgetFromHostInfo",
+  "getBytesPerToken",
+  "getModelParameterBillions",
+  "noteLocalRequestDispatch",
+  "getLocalModelWeightBytes",
+  "getLocalParallelTarget",
 ];
 
 // Constantes de la planificacion de RAM (vienen en el prototipo).

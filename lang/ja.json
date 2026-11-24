@@ -138,7 +138,12 @@
     "send_reasoning_on": "はい",
     "send_reasoning_description": "推論は常にあなたに表示されますが、次のターンでモデルに送り返されることはありません。Ollama は推論を入力として受け付けません。通常のテキストとして届くため、モデルは推論を継続できず、コンテキストだけが無駄になります。モデルにも自分の推論を見せてほしい場合は有効にしてください。",
     "model_thinking_disabled_slow": "{model}：推論に時間がかかりすぎるため無効にしました。読むには「常に表示」を選んでください。",
-    "model_thinking_disabled_no_fit": "{model}：推論が待機時間に収まらないため無効にしました。それでも使うには「常に表示」を選んでください。"
+    "model_thinking_disabled_no_fit": "{model}：推論が待機時間に収まらないため無効にしました。それでも使うには「常に表示」を選んでください。",
+    "parallel_local_models": "ローカルモデルの並列実行",
+    "parallel_local_models_auto": "自動（推奨）",
+    "parallel_local_models_always": "常に（RAM に収まる場合）",
+    "parallel_local_models_never": "しない（1 つずつ）",
+    "parallel_local_models_description": "Ollama が GPU を使う場合、複数のローカルモデルを同時に処理する方が速くなります。CPU の場合は並行にすると各モデルが大幅に遅くなるため、アプリが測定して通知します。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",

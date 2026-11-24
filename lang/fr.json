@@ -138,7 +138,12 @@
     "send_reasoning_on": "Oui",
     "send_reasoning_description": "Le raisonnement vous est toujours affiché, mais il n'est pas renvoyé au modèle lors des tours suivants. Ollama n'accepte pas le raisonnement en entrée : il arrive comme du texte ordinaire et le modèle ne peut pas poursuivre son raisonnement, seul le contexte est gaspillé. Activez-le si vous voulez que le modèle voie aussi ses propres raisonnements.",
     "model_thinking_disabled_slow": "{model} : le raisonnement a été désactivé car il prend trop de temps. Utilisez «Toujours» pour le lire.",
-    "model_thinking_disabled_no_fit": "{model} : le raisonnement a été désactivé car il ne tient pas dans le temps d'attente. Utilisez «Toujours» si vous le voulez quand même."
+    "model_thinking_disabled_no_fit": "{model} : le raisonnement a été désactivé car il ne tient pas dans le temps d'attente. Utilisez «Toujours» si vous le voulez quand même.",
+    "parallel_local_models": "Modèles locaux en parallèle",
+    "parallel_local_models_auto": "Automatique (recommandé)",
+    "parallel_local_models_always": "Toujours (si la RAM le permet)",
+    "parallel_local_models_never": "Jamais (un par un)",
+    "parallel_local_models_description": "Avec Ollama sur un GPU, servir plusieurs modèles locaux à la fois est plus rapide. Sur CPU, en parallèle chaque modèle est bien plus lent : l'application le mesure et vous avertit."
   },
   "export_import": {
     "export_title": "Exporter les Chats",

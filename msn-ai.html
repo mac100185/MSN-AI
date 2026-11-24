@@ -377,6 +377,21 @@
                         </p>
                     </div>
 
+                    <!-- MODELOS LOCALES EN PARALELO (E23) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.parallel_local_models">Modelos locales en paralelo</span>:
+                        </label>
+                        <select id="parallel-local-models-select" style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; font-family: Tahoma;">
+                            <option value="auto" data-i18n="settings.parallel_local_models_auto">Automático (recomendado)</option>
+                            <option value="always" data-i18n="settings.parallel_local_models_always">Siempre (si caben en la RAM)</option>
+                            <option value="never" data-i18n="settings.parallel_local_models_never">Nunca (de uno en uno)</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.parallel_local_models_description">Con Ollama en GPU, servir varios modelos locales a la vez es más rápido. Si va por CPU, en paralelo cada modelo va mucho más lento: la app lo mide y avisa.</span>
+                        </p>
+                    </div>
+
                     <!-- TIEMPO DE ESPERA POR RESPUESTA -->
                     <div style="margin-bottom: 15px;">
                         <label style="display: block; margin-bottom: 6px; font-weight: bold;">

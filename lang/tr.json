@@ -138,7 +138,12 @@
     "send_reasoning_on": "Evet",
     "send_reasoning_description": "Akıl yürütme size her zaman gösterilir, ancak sonraki turlarda modele geri gönderilmez. Ollama akıl yürütmeyi girdi olarak kabul etmez: düz metin olarak ulaşır ve model kendi akıl yürütmesine devam edemez, böylece yalnızca bağlam harcanır. Modelin kendi akıl yürütmesini de görmesini istiyorsanız açın.",
     "model_thinking_disabled_slow": "{model}: düşünme çok uzun sürdüğü için kapatıldı. Okumak için «Her zaman» seçin.",
-    "model_thinking_disabled_no_fit": "{model}: düşünme bekleme süresine sığmadığı için kapatıldı. Yine de istiyorsanız «Her zaman» seçin."
+    "model_thinking_disabled_no_fit": "{model}: düşünme bekleme süresine sığmadığı için kapatıldı. Yine de istiyorsanız «Her zaman» seçin.",
+    "parallel_local_models": "Yerel modelleri paralel",
+    "parallel_local_models_auto": "Otomatik (önerilir)",
+    "parallel_local_models_always": "Her zaman (RAM'e sığıyorsa)",
+    "parallel_local_models_never": "Hiçbir zaman (tek tek)",
+    "parallel_local_models_description": "Ollama GPU'daysa birden fazla yerel modeli aynı anda sunmak daha hızlıdır. CPU'da paralel çalıştırıldığında her model çok yavaşlar: uygulama bunu ölçer ve uyarır."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",

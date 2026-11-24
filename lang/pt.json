@@ -138,7 +138,12 @@
     "send_reasoning_on": "Sim",
     "send_reasoning_description": "O raciocínio é sempre mostrado a você, mas não é reenviado ao modelo nas rodadas seguintes. O Ollama não aceita raciocínio como entrada: ele chega como texto simples e o modelo não consegue continuar o próprio raciocínio, gastando apenas contexto. Ative se quiser que o modelo veja também os seus raciocínios.",
     "model_thinking_disabled_slow": "{model}: o raciocínio foi desligado porque demora muito. Use «Sempre» se o quiser ler.",
-    "model_thinking_disabled_no_fit": "{model}: o raciocínio foi desligado porque não cabe no tempo de espera. Use «Sempre» se o quiser na mesma."
+    "model_thinking_disabled_no_fit": "{model}: o raciocínio foi desligado porque não cabe no tempo de espera. Use «Sempre» se o quiser na mesma.",
+    "parallel_local_models": "Modelos locais em paralelo",
+    "parallel_local_models_auto": "Automático (recomendado)",
+    "parallel_local_models_always": "Sempre (se couberem na RAM)",
+    "parallel_local_models_never": "Nunca (um de cada vez)",
+    "parallel_local_models_description": "Com o Ollama na GPU, servir vários modelos locais ao mesmo tempo é mais rápido. Na CPU, em paralelo cada modelo fica muito mais lento: o aplicativo mede e avisa."
   },
   "export_import": {
     "export_title": "Exportar Chats",

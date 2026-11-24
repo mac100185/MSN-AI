@@ -138,7 +138,12 @@
     "send_reasoning_on": "Yes",
     "send_reasoning_description": "The reasoning is always shown to you, but it is not sent back to the model in later turns. Ollama does not accept reasoning as input: it arrives as plain text and the model cannot continue its reasoning, so only context is wasted. Turn it on if you want the model to see its own reasoning as well.",
     "model_thinking_disabled_slow": "{model}: reasoning was turned off because it takes too long. Use «Always» if you want to read it.",
-    "model_thinking_disabled_no_fit": "{model}: reasoning was turned off because it does not fit in the time budget. Use «Always» if you want it anyway."
+    "model_thinking_disabled_no_fit": "{model}: reasoning was turned off because it does not fit in the time budget. Use «Always» if you want it anyway.",
+    "parallel_local_models": "Local models in parallel",
+    "parallel_local_models_auto": "Automatic (recommended)",
+    "parallel_local_models_always": "Always (if they fit in RAM)",
+    "parallel_local_models_never": "Never (one at a time)",
+    "parallel_local_models_description": "With Ollama on a GPU, serving several local models at once is faster. On CPU, running them in parallel makes each model much slower: the app measures it and warns."
   },
   "export_import": {
     "export_title": "Export Chats",

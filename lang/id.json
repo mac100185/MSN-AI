@@ -137,7 +137,12 @@
     "send_reasoning_on": "Ya",
     "send_reasoning_description": "Penalaran selalu ditampilkan kepada Anda, tetapi tidak dikirim kembali ke model pada giliran berikutnya. Ollama tidak menerima penalaran sebagai input: penalaran itu tiba sebagai teks biasa dan model tidak dapat melanjutkan penalarannya, sehingga hanya konteks yang terbuang. Aktifkan jika Anda ingin model melihat penalarannya sendiri juga.",
     "model_thinking_disabled_slow": "{model}: penalaran dinonaktifkan karena terlalu lama. Gunakan «Selalu» jika ingin membacanya.",
-    "model_thinking_disabled_no_fit": "{model}: penalaran dinonaktifkan karena tidak muat dalam waktu tunggu. Gunakan «Selalu» jika tetap inginnya."
+    "model_thinking_disabled_no_fit": "{model}: penalaran dinonaktifkan karena tidak muat dalam waktu tunggu. Gunakan «Selalu» jika tetap inginnya.",
+    "parallel_local_models": "Model lokal secara paralel",
+    "parallel_local_models_auto": "Otomatis (disarankan)",
+    "parallel_local_models_always": "Selalu (kalau muat di RAM)",
+    "parallel_local_models_never": "Tidak pernah (satu per satu)",
+    "parallel_local_models_description": "Dengan Ollama di GPU, melayani beberapa model lokal sekaligus lebih cepat. Di CPU, secara paralel setiap model jauh lebih lambat: aplikasi mengukurnya dan memberi tahu."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",

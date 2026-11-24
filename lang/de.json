@@ -138,7 +138,12 @@
     "send_reasoning_on": "Ja",
     "send_reasoning_description": "Der Denkprozess wird dem Nutzer immer angezeigt, aber in den folgenden Turns nicht an das Modell zurückgesendet. Ollama akzeptiert Denken nicht als Eingabe: Es kommt als normaler Text an und das Modell kann seinen Denkprozess nicht fortsetzen, sodass nur Kontext verbraucht wird. Aktiviere dies, wenn das Modell auch seine eigenen Denkprozesse sehen soll.",
     "model_thinking_disabled_slow": "{model}: Der Denkprozess wurde abgeschaltet, weil er zu lange dauert. Nutze «Immer», wenn du ihn lesen willst.",
-    "model_thinking_disabled_no_fit": "{model}: Der Denkprozess wurde abgeschaltet, weil er nicht in die Wartezeit passt. Nutze «Immer», wenn du ihn trotzdem willst."
+    "model_thinking_disabled_no_fit": "{model}: Der Denkprozess wurde abgeschaltet, weil er nicht in die Wartezeit passt. Nutze «Immer», wenn du ihn trotzdem willst.",
+    "parallel_local_models": "Lokale Modelle parallel",
+    "parallel_local_models_auto": "Automatisch (empfohlen)",
+    "parallel_local_models_always": "Immer (wenn sie in den RAM passen)",
+    "parallel_local_models_never": "Nie (nacheinander)",
+    "parallel_local_models_description": "Mit Ollama auf einer GPU ist es schneller, mehrere lokale Modelle gleichzeitig zu bedienen. Auf der CPU wird jedes Modell im Parallel deutlich langsamer: die App misst das und warnt."
   },
   "export_import": {
     "export_title": "Chats exportieren",

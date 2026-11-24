@@ -309,9 +309,15 @@ console.log("\n=== E22: la deteccion de CPU no se borra sola ===\n");
   );
 }
 
-console.log("\n=== E22: los modelos locales se sirven de uno en uno en CPU ===\n");
+console.log("\n=== E22: el carril local lo decide la RAM, no la CPU ===\n");
 {
-  // El carril local con 3 en vuelo: la deteccion de CPU lo baja a 1.
+  // E22 limitaba el carril local a UNA peticion cuando el servidor iba por
+  // CPU. La medicion de E23 dio lo contrario: con un contexto adecuado,
+  // servir tres modelos locales EN PARALELO termina antes que de uno en uno
+  // (19 s frente a 23 s, dos repeticiones). Lo que hundia el equipo no era el
+  // paralelismo, sino pedir 32k de contexto a cada modelo: la cache KV no
+  // cabia en la RAM y el sistema intercambiaba paginas (0,7 tok/s cada uno
+  // en vez de 5,5).
   const limiter = {
     localLaneConcurrency: 3,
     setLocalConcurrency(n) {
@@ -322,12 +328,12 @@ console.log("\n=== E22: los modelos locales se sirven de uno en uno en CPU ===\n
   app.noteCpuInference(true);
   app.applyCpuLocalConcurrency();
   check(
-    "el carril local se limita a una peticion cuando va por CPU",
-    limiter.localLaneConcurrency === 1,
-    `antes 3, ahora ${limiter.localLaneConcurrency}`,
+    "estar en CPU ya no obliga a servir los locales de uno en uno",
+    limiter.localLaneConcurrency === 3,
+    `carril local: ${limiter.localLaneConcurrency} en vuelo`,
   );
 
-  // Sin CPU, el limite de RAM se respeta (no se toca).
+  // Sin informacion de RAM no se inventa nada: se conserva el carril.
   const limiter2 = {
     localLaneConcurrency: 3,
     setLocalConcurrency(n) {
@@ -348,7 +354,7 @@ console.log("\n=== E22: los modelos locales se sirven de uno en uno en CPU ===\n
 
   // Y el chat individual tambien lo aplica (no solo las salas).
   check(
-    "el chat individual tambien limita el carril local",
+    "el chat individual tambien ajusta el carril local",
     src.includes("this.applyCpuLocalConcurrency();") &&
       /sendToAI[\s\S]{0,6000}applyCpuLocalConcurrency\(\)/.test(src),
   );

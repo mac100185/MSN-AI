@@ -138,7 +138,12 @@
     "send_reasoning_on": "Có",
     "send_reasoning_description": "Suy luận luôn được hiển thị với bạn, nhưng không được gửi lại cho mô hình ở các lượt sau. Ollama không chấp nhận suy luận làm đầu vào: nó đến dưới dạng văn bản thuần và mô hình không thể tiếp tục suy luận của mình, nên chỉ lãng phí ngữ cảnh. Bật nếu bạn muốn mô hình cũng thấy suy luận của chính nó.",
     "model_thinking_disabled_slow": "{model}: đã tắt phần suy luận vì mất quá nhiều thời gian. Dùng «Luôn luôn» nếu bạn muốn đọc.",
-    "model_thinking_disabled_no_fit": "{model}: đã tắt phần suy luận vì không vừa thời gian chờ. Dùng «Luôn luôn» nếu vẫn muốn dùng."
+    "model_thinking_disabled_no_fit": "{model}: đã tắt phần suy luận vì không vừa thời gian chờ. Dùng «Luôn luôn» nếu vẫn muốn dùng.",
+    "parallel_local_models": "Mô hình cục bộ chạy song song",
+    "parallel_local_models_auto": "Tự động (khuyến nghị)",
+    "parallel_local_models_always": "Luôn luôn (nếu vừa RAM)",
+    "parallel_local_models_never": "Không bao giờ (từng cái một)",
+    "parallel_local_models_description": "Khi Ollama chạy trên GPU, phục vụ nhiều mô hình cục bộ cùng lúc sẽ nhanh hơn. Trên CPU, chạy song song khiến mỗi mô hình chậm hơn nhiều: ứng dụng sẽ đo và báo cho bạn biết."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",

@@ -369,6 +369,12 @@ class MSNAI {
       groupChatSystemPrompt: "", // Se llenará con la traducción por defecto
       rateLimitInterval: 3000, // 3 segundos por defecto para evitar errores 429
       maxConcurrentRequests: 4, // Techo global de consultas simultáneas a Ollama
+      // E23: "auto" | "always" | "never". Cuantos modelos locales se sirven
+      // a la vez. En "auto" se decide con la medicion: si el servidor va por
+      // GPU se abre el carril con los que caben en la RAM; si va por CPU se
+      // sirve de uno en uno, porque en paralelo cada modelo va 10 veces mas
+      // lento (medido).
+      parallelLocalModels: "auto",
     };
     this.currentStatus = "online"; // Estado inicial
 
@@ -422,6 +428,11 @@ class MSNAI {
     this.modelProfile = this.modelMeasurements.profile;
     this.modelReasoningTooSlow = this.modelMeasurements.reasoningTooSlow;
     this.modelFirstCallMs = this.modelMeasurements.firstCallMs;
+    // E23: referencia de velocidad en solitario y modelos a los que el
+    // paralelismo les hace dano (se miden, no se suponen).
+    this.modelSpeedSolo = this.modelMeasurements.speedSolo || {};
+    this.localParallelRejected = this.modelMeasurements.parallelRejected || {};
+    this.modelRequestConcurrency = {};
     this.MODEL_PROFILE_SAMPLES = 8;
 
     // E22: las mediciones NO se pierden al recargar la pagina.
@@ -717,7 +728,18 @@ class MSNAI {
 
       // 1. Convertir Markdown a HTML
       const parseStart = performance.now();
-      const rawHtml = marked.parse(markdown);
+      // E23: marked no entiende las matematicas ($...$ y $$...$$): las deja
+      // tal cual. Se extraen antes de convertir el markdown y se vuelven a
+      // insertar como HTML despues.
+      const {
+        markdown: markdownConMarcadores,
+        bloques: bloquesMatematicas,
+      } = this.protectMathBlocks(markdown);
+      const rawHtml = marked.parse(markdownConMarcadores);
+      const htmlConMatematicas = this.restoreMathBlocks(
+        rawHtml,
+        bloquesMatematicas,
+      );
       const parseTime = performance.now() - parseStart;
 
       if (parseTime > 100) {
@@ -728,7 +750,7 @@ class MSNAI {
 
       // 2. Sanitizar con DOMPurify
       const sanitizeStart = performance.now();
-      const cleanHtml = DOMPurify.sanitize(rawHtml, {
+      const cleanHtml = DOMPurify.sanitize(htmlConMatematicas, {
         ALLOWED_TAGS: [
           "p",
           "h1",
@@ -764,6 +786,10 @@ class MSNAI {
           // encima de la respuesta (bug: razonamientos no minimizables).
           "details",
           "summary",
+          // E23: las matematicas usan <sup> y <sub>. Sin estas dos etiquetas,
+          // DOMPurify las eliminaba y las formulas se veian sin subir ni bajar.
+          "sup",
+          "sub",
         ],
         ALLOWED_ATTR: ["class", "href", "target", "data-code", "title"],
         FORBID_TAGS: [
@@ -4099,6 +4125,8 @@ class MSNAI {
         stopSequences: "",
         showMetrics: true,
         maxConcurrentRequests: 4,
+        // E23: "auto" | "always" | "never" (ver getLocalParallelTarget).
+        parallelLocalModels: "auto",
       };
       this.settings = { ...this.settings, ...defaults, ...savedSettings };
       // Migración (E1): el valor guardado 4096 era el que truncaba las
@@ -4236,8 +4264,10 @@ class MSNAI {
     this.abortControllers[chatId] = new AbortController();
     this.respondingChats.add(chatId);
 
-    // E22: si el servidor ejecuta en CPU, el carril local se limita a una
-    // peticion a la vez. Se comprueba aqui porque este es el camino del chat
+    // E22/E23: el carril local se ajusta al plan de RAM del servidor. En CPU
+    // ya no se limita a uno: la medicion mostró que, con un contexto
+    // adecuado, ir en paralelo termina antes (19 s frente a 23 s con tres
+    // modelos). Se comprueba aqui porque este es el camino del chat
     // individual, que no pasa por applyLocalConcurrency (esa solo se llama
     // desde las salas de expertos).
     this.applyCpuLocalConcurrency();
@@ -4359,9 +4389,18 @@ class MSNAI {
       // E1: contexto y longitud de generacion adaptativos al modelo. Con
       // num_ctx fijo (4096) el prompt largo (adjuntos + historial) podia
       // superar el limite y Ollama recortaba la entrada en silencio.
-      const effectiveCtx = this.getEffectiveContextSize(chat.model);
+      const effectiveCtx = this.getEffectiveContextSize(
+        chat.model,
+        chat.models,
+      );
       const promptTokens = this.estimateTokens(prompt);
       const safeNumPredict = this.getSafeNumPredict(chat.model, promptTokens);
+
+      // E23: el techo del intento NO es el del usuario, sino el que el modelo
+      // ha demostrado necesitar (ver getBudgetCeiling). Con el techo del
+      // usuario, un modelo que razona se cortaba SIEMPRE en el primer
+      // intento y habia que repetir la peticion (pagandola dos veces).
+      const budgetCeiling = this.getBudgetCeiling(chat.model, promptTokens);
 
       // E20: el PRIMER intento pide lo que el modelo necesita de verdad
       // (medido en sus ultimas respuestas), no el techo fijo. Es
@@ -4370,7 +4409,7 @@ class MSNAI {
       // excepcionalmente largos conservan su presupuesto entero.
       const firstAttemptNumPredict = this.getDimensionedNumPredict(
         chat.model,
-        safeNumPredict,
+        budgetCeiling,
       );
 
       const requestBody = {
@@ -4434,6 +4473,10 @@ class MSNAI {
       let timeoutSignal = null;
       const response = await this.rateLimiter.makeRequest(
         async () => {
+          // E23: se apunta cuantas peticiones locales hay en vuelo al
+          // despachar: despues se compara la velocidad medida con la que
+          // ese modelo da en solitario (ver noteModelSpeed).
+          this.noteLocalRequestDispatch(chat.model);
           timeoutSignal = AbortSignal.timeout(
             this.getTimeoutMsForModel(
               chat.model,
@@ -4714,6 +4757,18 @@ class MSNAI {
                     );
                   }
                   respuestaTruncada = json.done_reason === "length";
+                  if (respuestaTruncada) {
+                    // E23: se apunta el presupuesto con el que se cortó. El
+                    // siguiente turno empezara pidiendo AL MENOS eso, en vez
+                    // de repetir el mismo corte y pagar la peticion dos veces.
+                    this.noteModelProfile(
+                      chat.model,
+                      0,
+                      "",
+                      "",
+                      firstAttemptNumPredict,
+                    );
+                  }
                 }
 
                 // E17: guardar la velocidad medida aunque las estadisticas no
@@ -6608,6 +6663,14 @@ class MSNAI {
       modelThinkingEl.value = this.settings.modelThinking || "auto";
     }
 
+    // E23: cuantos modelos locales se sirven a la vez.
+    const parallelLocalEl = document.getElementById(
+      "parallel-local-models-select",
+    );
+    if (parallelLocalEl) {
+      parallelLocalEl.value = this.settings.parallelLocalModels || "auto";
+    }
+
     // Actualizar el tiempo de espera por respuesta (en segundos)
     if (apiTimeoutEl) {
       apiTimeoutEl.value = Math.round((this.settings.apiTimeout || 180000) / 1000);
@@ -8023,6 +8086,20 @@ class MSNAI {
         }
       }
 
+      // E23: guardar cuantos modelos locales se sirven a la vez.
+      const parallelLocalEl = document.getElementById(
+        "parallel-local-models-select",
+      );
+      if (parallelLocalEl) {
+        const modo = parallelLocalEl.value;
+        if (["auto", "always", "never"].includes(modo)) {
+          this.settings.parallelLocalModels = modo;
+          console.log(`⚙️ [Settings] Modelos locales en paralelo: ${modo}`);
+          // El ajuste cambia el carril local: se recalcula cuanto antes.
+          this.applyCpuLocalConcurrency();
+        }
+      }
+
       // Guardar el tiempo de espera por respuesta (en segundos -> ms).
       const apiTimeoutEl = document.getElementById("api-timeout-input");
       if (apiTimeoutEl) {
@@ -8640,7 +8717,12 @@ class MSNAI {
             headers: this.getOllamaHeaders(),
           });
         },
-        { priority: "low", skipQueue: false },
+        // E23: el sondeo de la lista de modelos NO compite con las
+        // generaciones. Antes se encolaba en el mismo carril local y, con la
+        // cola llena, las peticiones de los modelos esperaban detras de un
+        // sondeo que no genera nada (se llegaron a ver 23 peticiones
+        // esperando en el carril "local").
+        { priority: "low", skipQueue: true },
       );
 
       if (response.ok) {
@@ -9112,6 +9194,551 @@ class MSNAI {
   }
 }
 
+// =================== MATEMATICAS EN MARKDOWN (E23) ===================
+// Los metodos estan fuera de la clase para que las pruebas unitarias
+// puedan extraerlos (la clase no admite asignaciones a MSNAI.prototype).
+// =================== MATEMATICAS EN MARKDOWN (E23) ===================
+/**
+ * Tabla de comandos LaTeX y su equivalente.
+ *
+ * Se usa una tabla propia en vez de KaTeX o MathJax por dos motivos:
+ *   - la app tiene que funcionar aunque un CDN no cargue: una formula sin
+ *     render es mucho mejor que un chat roto,
+ *   - no hace falta descargar una libreria de medio megabyte para mostrar
+ *     una flecha.
+ *
+ * @returns {Object} Mapa comando -> simbolo
+ */
+MSNAI.prototype.getLatexSymbolTable = function () {
+  return {
+    // Griegas
+    alpha: "α",
+    beta: "β",
+    gamma: "γ",
+    delta: "δ",
+    epsilon: "ε",
+    varepsilon: "ε",
+    zeta: "ζ",
+    eta: "η",
+    theta: "θ",
+    vartheta: "ϑ",
+    iota: "ι",
+    kappa: "κ",
+    lambda: "λ",
+    mu: "μ",
+    nu: "ν",
+    xi: "ξ",
+    pi: "π",
+    varpi: "ϖ",
+    rho: "ρ",
+    varrho: "ϱ",
+    sigma: "σ",
+    varsigma: "ς",
+    tau: "τ",
+    upsilon: "υ",
+    phi: "φ",
+    varphi: "ϕ",
+    chi: "χ",
+    psi: "ψ",
+    omega: "ω",
+    Gamma: "Γ",
+    Delta: "Δ",
+    Theta: "Θ",
+    Lambda: "Λ",
+    Xi: "Ξ",
+    Pi: "Π",
+    Sigma: "Σ",
+    Upsilon: "Υ",
+    Phi: "Φ",
+    Psi: "Ψ",
+    Omega: "Ω",
+    // Flechas
+    rightarrow: "→",
+    to: "→",
+    leftarrow: "←",
+    gets: "←",
+    leftrightarrow: "↔",
+    Rightarrow: "⇒",
+    Leftarrow: "⇐",
+    Leftrightarrow: "⇔",
+    implies: "⇒",
+    impliedby: "⇐",
+    iff: "⇔",
+    uparrow: "↑",
+    downarrow: "↓",
+    updownarrow: "↕",
+    mapsto: "↦",
+    nearrow: "↗",
+    searrow: "↘",
+    swarrow: "↙",
+    nwarrow: "↖",
+    hookrightarrow: "↪",
+    // Operadores
+    times: "×",
+    div: "÷",
+    cdot: "·",
+    pm: "±",
+    mp: "∓",
+    ast: "∗",
+    star: "⋆",
+    circ: "∘",
+    bullet: "∙",
+    oplus: "⊕",
+    ominus: "⊖",
+    otimes: "⊗",
+    odot: "⊙",
+    leq: "≤",
+    le: "≤",
+    geq: "≥",
+    ge: "≥",
+    neq: "≠",
+    ne: "≠",
+    equiv: "≡",
+    approx: "≈",
+    sim: "∼",
+    simeq: "≃",
+    cong: "≅",
+    propto: "∝",
+    ll: "≪",
+    gg: "≫",
+    subset: "⊂",
+    supset: "⊃",
+    subseteq: "⊆",
+    supseteq: "⊇",
+    in: "∈",
+    notin: "∉",
+    ni: "∋",
+    cup: "∪",
+    cap: "∩",
+    setminus: "∖",
+    forall: "∀",
+    exists: "∃",
+    nexists: "∄",
+    neg: "¬",
+    lnot: "¬",
+    land: "∧",
+    lor: "∨",
+    wedge: "∧",
+    vee: "∨",
+    sum: "∑",
+    prod: "∏",
+    coprod: "∐",
+    int: "∫",
+    iint: "∬",
+    iiint: "∭",
+    oint: "∮",
+    partial: "∂",
+    nabla: "∇",
+    infinity: "∞",
+    infty: "∞",
+    aleph: "ℵ",
+    hbar: "ℏ",
+    ell: "ℓ",
+    Re: "ℜ",
+    Im: "ℑ",
+    wp: "℘",
+    angle: "∠",
+    triangle: "△",
+    square: "□",
+    ldots: "…",
+    cdots: "⋯",
+    dots: "…",
+    vdots: "⋮",
+    ddots: "⋱",
+    prime: "′",
+    degree: "°",
+    checked: "✓",
+    checkmark: "✓",
+    cross: "✗",
+    surd: "√",
+    therefore: "∴",
+    because: "∵",
+    top: "⊤",
+    bot: "⊥",
+    emptyset: "∅",
+    varnothing: "∅",
+    lceil: "⌈",
+    rceil: "⌉",
+    lfloor: "⌊",
+    rfloor: "⌋",
+    langle: "⟨",
+    rangle: "⟩",
+    lvert: "|",
+    rvert: "|",
+    lVert: "‖",
+    rVert: "‖",
+    quad: "  ",
+    qquad: "    ",
+    thinspace: " ",
+    // Mensajes de error frecuentes en formulas
+    text: " ",
+    // Acentos y decoraciones
+    hat: "^",
+    tilde: "~",
+    bar: "|",
+    vec: "→",
+    dot: "˙",
+    ddot: "¨",
+    acute: "´",
+    grave: "`",
+    breve: "˘",
+    check: "ˇ",
+    // Unidades y monedas
+    percent: "%",
+    dollar: "$",
+    euro: "€",
+    pounds: "£",
+    yen: "¥",
+  };
+};
+
+/**
+ * Convierte una expresion LaTeX en HTML.
+ *
+ * No es un motor de LaTeX completo: cubre el uso habitual en una
+ * conversacion (simbolos, griegas, flechas, fracciones, raices, sub y
+ * superindices) y deja el texto tal cual cuando no entiende algo, para
+ * que el usuario vea siempre lo que el modelo escribio.
+ *
+ * @param {string} latex - Expresion sin los delimitadores $...$
+ * @returns {string} HTML
+ */
+MSNAI.prototype.latexToHtml = function (latex) {
+  const src = String(latex == null ? "" : latex);
+  const simbolos = this.getLatexSymbolTable();
+  let salida = "";
+  let i = 0;
+
+  const escapar = (texto) =>
+    String(texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  // Lee el contenido de un grupo {...} o de un argumento de un solo caracter.
+  const leerGrupo = () => {
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (i >= src.length) return "";
+    if (src[i] !== "{") {
+      if (src[i] === "\\") {
+        const m = /^\\([A-Za-z]+)/.exec(src.slice(i));
+        if (m) {
+          i += m[0].length;
+          return "\\" + m[1];
+        }
+      }
+      const c = src[i];
+      i++;
+      return c;
+    }
+    const inicio = i;
+    let nivel = 0;
+    while (i < src.length) {
+      if (src[i] === "{") nivel++;
+      else if (src[i] === "}") {
+        nivel--;
+        if (nivel === 0) {
+          i++;
+          return src.slice(inicio + 1, i - 1);
+        }
+      }
+      i++;
+    }
+    return src.slice(inicio + 1);
+  };
+
+  while (i < src.length) {
+    const ch = src[i];
+
+    if (ch === "\\") {
+      const m = /^\\([A-Za-z]+|.)/.exec(src.slice(i));
+      if (!m) {
+        salida += escapar(ch);
+        i++;
+        continue;
+      }
+      const cmd = m[1];
+      i += m[0].length;
+
+      switch (cmd) {
+        case "frac": {
+          const num = this.latexToHtml(leerGrupo());
+          const den = this.latexToHtml(leerGrupo());
+          salida +=
+            `<span class="math-frac"><span class="math-num">${num}</span>` +
+            `<span class="math-den">${den}</span></span>`;
+          break;
+        }
+        case "sqrt": {
+          let indice = "";
+          while (i < src.length && /\s/.test(src[i])) i++;
+          if (src[i] === "[") {
+            const fin = src.indexOf("]", i);
+            if (fin > i) {
+              indice = src.slice(i + 1, fin);
+              i = fin + 1;
+            }
+          }
+          const cuerpo = this.latexToHtml(leerGrupo());
+          salida +=
+            `<span class="math-sqrt"><span class="math-radic">√</span>` +
+            (indice
+              ? `<span class="math-index">${this.latexToHtml(indice)}</span>`
+              : "") +
+            `<span class="math-body">${cuerpo}</span></span>`;
+          break;
+        }
+        case "binom": {
+          const a = this.latexToHtml(leerGrupo());
+          const b = this.latexToHtml(leerGrupo());
+          salida +=
+            `<span class="math-binom"><span class="math-num">${a}</span>` +
+            `<span class="math-den">${b}</span></span>`;
+          break;
+        }
+        case "text":
+        case "textrm":
+        case "textbf":
+        case "textit":
+        case "mathrm":
+        case "mathbf":
+        case "mathbb":
+        case "mathcal":
+        case "mathsf":
+        case "mathit":
+        case "operatorname": {
+          const grupo = leerGrupo();
+          const clase =
+            cmd === "text" || cmd === "textrm" ? "math-text" : `math-${cmd}`;
+          salida += `<span class="${clase}">${this.latexToHtml(grupo)}</span>`;
+          break;
+        }
+        case "left":
+        case "right": {
+          while (i < src.length && /\s/.test(src[i])) i++;
+          if (i >= src.length) break;
+          if (src[i] === "\\") {
+            const mm = /^\\([A-Za-z]+)/.exec(src.slice(i));
+            if (mm) {
+              i += mm[0].length;
+              salida += escapar(simbolos[mm[1]] !== undefined ? simbolos[mm[1]] : mm[1]);
+              break;
+            }
+          }
+          salida += escapar(src[i]);
+          i++;
+          break;
+        }
+        case "begin":
+        case "end": {
+          // El nombre del entorno (align, matrix...) no aporta nada aqui.
+          leerGrupo();
+          break;
+        }
+        case "\\":
+          salida += "<br>";
+          break;
+        case "&":
+          salida += "&amp;";
+          break;
+        case "%":
+          salida += "%";
+          break;
+        case "$":
+          salida += "$";
+          break;
+        case "#":
+          salida += "#";
+          break;
+        case "{":
+          salida += "{";
+          break;
+        case "}":
+          salida += "}";
+          break;
+        case "_":
+          salida += "&#x205F;";
+          break;
+        case "^":
+          salida += "^";
+          break;
+        case "~":
+          salida += "&#x00A0;";
+          break;
+        case " ":
+        case "\t":
+        case "\n":
+        case "\r":
+          // En LaTeX los espacios no se muestran.
+          break;
+        default: {
+          if (simbolos[cmd] !== undefined) {
+            salida += escapar(simbolos[cmd]);
+          } else if (/^[A-Za-z]+$/.test(cmd)) {
+            // Funcion sin argumentos (sin, log, lim, max...).
+            salida += `<span class="math-fn">${escapar(cmd)}</span>`;
+          } else {
+            salida += escapar("\\" + cmd);
+          }
+        }
+      }
+      continue;
+    }
+
+    if (ch === "^") {
+      i++;
+      const arg = leerGrupo();
+      salida += `<sup>${this.latexToHtml(arg)}</sup>`;
+      continue;
+    }
+
+    if (ch === "_") {
+      i++;
+      const arg = leerGrupo();
+      salida += `<sub>${this.latexToHtml(arg)}</sub>`;
+      continue;
+    }
+
+    if (ch === "{") {
+      salida += this.latexToHtml(leerGrupo());
+      continue;
+    }
+
+    salida += escapar(ch);
+    i++;
+  }
+
+  return salida;
+};
+
+/**
+ * Extrae los bloques de matematicas del markdown y los sustituye por
+ * marcadores de texto plano.
+ *
+ * El markdown se convierte DESPUES: marked no entiende LaTeX y dejaria el
+ * "$...$" tal cual (o lo interpretaria como emphasis). El codigo no se
+ * toca: un "$" dentro de un ejemplo de codigo es texto, no una formula.
+ *
+ * @param {string} markdown - Texto con markdown
+ * @returns {{markdown: string, bloques: Array}} Markdown con marcadores
+ */
+MSNAI.prototype.protectMathBlocks = function (markdown) {
+  const texto = String(markdown == null ? "" : markdown);
+  const bloques = [];
+
+  // Prefijo improbable para los marcadores: si el texto del usuario lo
+  // contiene, se alarga hasta que deja de aparecer.
+  let prefijo = "xMSNAIMATH";
+  while (texto.includes(prefijo)) prefijo += "x";
+
+  const marcador = (tipo, contenido) => {
+    const token = `${prefijo}${bloques.length}FIN`;
+    bloques.push({ token, tipo, contenido });
+    return token;
+  };
+
+  // Busca una formula en linea a partir de un "$".
+  const buscarInline = (trozo, inicio) => {
+    const siguiente = trozo[inicio + 1];
+    if (!siguiente || /\s/.test(siguiente) || siguiente === "$") return null;
+    const anterior = inicio > 0 ? trozo[inicio - 1] : "";
+    // "US$100" o "a$b" no son formulas.
+    if (anterior && /[0-9A-Za-z\\]/.test(anterior)) return null;
+    for (let j = inicio + 1; j < trozo.length; j++) {
+      const c = trozo[j];
+      if (c === "\n") return null;
+      if (c === "\\") {
+        j++;
+        continue;
+      }
+      if (c === "$") {
+        const contenido = trozo.slice(inicio + 1, j);
+        if (!contenido || /\s$/.test(contenido)) return null;
+        return { contenido, fin: j };
+      }
+    }
+    return null;
+  };
+
+  const trocear = (trozo) => {
+    let salida = "";
+    let i = 0;
+    while (i < trozo.length) {
+      if (trozo[i] === "$") {
+        // Matematica de bloque: $$...$$
+        if (trozo.startsWith("$$", i)) {
+          const fin = trozo.indexOf("$$", i + 2);
+          if (fin > i + 2) {
+            salida += marcador("display", trozo.slice(i + 2, fin));
+            i = fin + 2;
+            continue;
+          }
+        }
+        const encontrado = buscarInline(trozo, i);
+        if (encontrado) {
+          salida += marcador("inline", encontrado.contenido);
+          i = encontrado.fin + 1;
+          continue;
+        }
+      }
+      salida += trozo[i];
+      i++;
+    }
+    return salida;
+  };
+
+  // El codigo (bloques delimitados y codigo en linea) se deja intacto.
+  // El acento grave se escribe como \x60 y no como "`": las pruebas
+  // unitarias extraen este metodo contando llaves y los acentos graves
+  // los confundirian con el inicio de una cadena.
+  const CODIGO =
+    /(```[\s\S]*?```|~~~[\s\S]*?~~~|\x60[^\x60\n]*\x60)/g;
+  let salida = "";
+  let ultima = 0;
+  let coincidencia;
+  while ((coincidencia = CODIGO.exec(texto)) !== null) {
+    salida += trocear(texto.slice(ultima, coincidencia.index));
+    salida += coincidencia[0];
+    ultima = coincidencia.index + coincidencia[0].length;
+  }
+  salida += trocear(texto.slice(ultima));
+
+  return { markdown: salida, bloques };
+};
+
+/**
+ * Vuelve a poner las matematicas en el HTML ya convertido.
+ *
+ * @param {string} html - HTML generado por marked
+ * @param {Array} bloques - Bloques extraidos por protectMathBlocks
+ * @returns {string} HTML con las formulas
+ */
+MSNAI.prototype.restoreMathBlocks = function (html, bloques) {
+  if (!bloques || !bloques.length) return html;
+  let salida = String(html);
+
+  for (const bloque of bloques) {
+    const contenido = this.latexToHtml(bloque.contenido);
+    const htmlMat =
+      bloque.tipo === "display"
+        ? `<span class="math-display">${contenido}</span>`
+        : `<span class="math-inline">${contenido}</span>`;
+
+    // Si el marcador estaba solo en su parrafo, se sustituye el parrafo
+    // entero: una formula de bloque no debe quedar dentro de un <p>.
+    const reParrafo = new RegExp(
+      `<p>\\s*${bloque.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</p>`,
+    );
+    if (reParrafo.test(salida)) {
+      salida = salida.replace(reParrafo, htmlMat);
+    } else {
+      salida = salida.split(bloque.token).join(htmlMat);
+    }
+  }
+
+  return salida;
+};
+
 // =================== MEDICIONES PERSISTENTES (E22) ===================
 // Las mediciones de los modelos (velocidad, perfil de consumo, modelos que
 // ya han resultado lentos) se guardan en localStorage: recargar la pagina no
@@ -9132,6 +9759,10 @@ MSNAI.prototype.loadModelMeasurements = function () {
     profile: {},
     reasoningTooSlow: {},
     firstCallMs: {},
+    // E23: referencia de velocidad en solitario y modelos a los que el
+    // paralelismo les hace dano.
+    speedSolo: {},
+    parallelRejected: {},
   };
   try {
     const crudo = localStorage.getItem("msnai-model-measurements");
@@ -9143,6 +9774,8 @@ MSNAI.prototype.loadModelMeasurements = function () {
       profile: datos.profile || {},
       reasoningTooSlow: datos.reasoningTooSlow || {},
       firstCallMs: datos.firstCallMs || {},
+      speedSolo: datos.speedSolo || {},
+      parallelRejected: datos.parallelRejected || {},
     };
   } catch (e) {
     return vacio;
@@ -9161,6 +9794,11 @@ MSNAI.prototype.saveModelMeasurements = function () {
         profile: this.modelProfile || {},
         reasoningTooSlow: this.modelReasoningTooSlow || {},
         firstCallMs: this.modelFirstCallMs || {},
+        // E23: la referencia en solitario y los modelos rechazados en
+        // paralelismo tambien se guardan: recargar la pagina no debe hacer
+        // volver a medir lo que ya se sabe.
+        speedSolo: this.modelSpeedSolo || {},
+        parallelRejected: this.localParallelRejected || {},
       }),
     );
   } catch (e) {
@@ -11409,6 +12047,53 @@ MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
   const speed = evalTokens / evalSeconds;
   if (!Number.isFinite(speed) || speed <= 0) return;
   this.modelTokensPerSecond[model] = speed;
+
+  // E23: se comprueba si el PARALELISMO degrada al modelo.
+  //
+  // En un servidor con GPU, servir dos modelos a la vez no cuesta nada: la
+  // tarjeta es el cuello de botella y trabaja por lotes. En un servidor por
+  // CPU, cada modelo lanza sus propios hilos y la CPU se satura: medido en
+  // la maquina del usuario (tres modelos locales, num_ctx 4096), en
+  // paralelo cada modelo tardaba 10 veces mas y el conjunto 4-5 veces mas
+  // (363 s frente a 93 s en serie).
+  //
+  // La app no lo supone: lo mide. Se guarda la velocidad de referencia (la
+  // mejor del modelo cuando era el unico en vuelo) y, si con otros en vuelo
+  // el modelo cae mas de un 40 %, se apunta que el paralelismo le hace
+  // daño y el carril local se queda en uno.
+  if (!this.modelSpeedSolo) this.modelSpeedSolo = {};
+  if (!this.localParallelRejected) this.localParallelRejected = {};
+
+  const enVuelo = this.modelRequestConcurrency?.[model] || 1;
+  if (enVuelo <= 1) {
+    const previa = this.modelSpeedSolo[model] || 0;
+    if (speed > previa) this.modelSpeedSolo[model] = speed;
+  } else {
+    const solo = this.modelSpeedSolo[model] || 0;
+    if (solo > 0 && speed < solo * 0.6) {
+      if (!this.localParallelRejected[model]) {
+        const caida = Math.round((1 - speed / solo) * 100);
+        console.warn(
+          `⚠️ [Carril local] ${model} va un ${caida} % mas lento con otros ` +
+            `modelos en paralelo (${speed.toFixed(1)} frente a ` +
+            `${solo.toFixed(1)} tok/s). Se sirve de uno en uno.`,
+        );
+        if (typeof this.showNotification === "function") {
+          this.showNotification(
+            `Los modelos locales en paralelo van un ${caida} % mas lentos en ` +
+              `este equipo: se serviran de uno en uno.`,
+            "warning",
+          );
+        }
+      }
+      this.localParallelRejected[model] = true;
+      // Se recalcula el carril con la nueva informacion.
+      if (typeof this.applyCpuLocalConcurrency === "function") {
+        this.applyCpuLocalConcurrency();
+      }
+    }
+  }
+
   // E22: la medicion se persiste: recargar la pagina no debe hacer
   // olvidar lo que ya se ha medido de este modelo.
   // La llamada es defensiva: este metodo tambien se extrae aislado en las
@@ -11416,6 +12101,24 @@ MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
   if (typeof this.saveModelMeasurements === "function") {
     this.saveModelMeasurements();
   }
+};
+
+/**
+ * Anota cuantas peticiones locales hay en vuelo al despachar una (E23).
+ *
+ * Sirve para saber si la velocidad medida de un modelo fue en solitario o
+ * con otros modelos compitiendo por la CPU (ver noteModelSpeed).
+ *
+ * @param {string} model - Modelo que se despacha
+ */
+MSNAI.prototype.noteLocalRequestDispatch = function (model) {
+  if (!model) return;
+  if (!this.modelRequestConcurrency) this.modelRequestConcurrency = {};
+  if (!this.isLocalModel || !this.isLocalModel(model)) return;
+
+  const lane = this.rateLimiter?.lanes?.get?.("local");
+  const enVuelo = (lane?.activeRequests || 0) + 1;
+  this.modelRequestConcurrency[model] = enVuelo;
 };
 
 /**
@@ -11430,28 +12133,64 @@ MSNAI.prototype.noteModelSpeed = function (model, evalTokens, evalSeconds) {
  *   con el razonamiento incluido)
  * @param {string} thinking - Texto del razonamiento
  * @param {string} content - Texto de la respuesta
+ * @param {number} [truncatedBudget] - Presupuesto con el que se CORTÓ la
+ *   respuesta. Es la informacion mas valiosa: el modelo ha demostrado que
+ *   necesita MAS de eso, y el siguiente turno tiene que empezar pidiendo
+ *   al menos esa cantidad (E23).
  */
 MSNAI.prototype.noteModelProfile = function (
   model,
   evalTokens,
   thinking,
   content,
+  truncatedBudget = 0,
 ) {
-  if (!model || !(evalTokens > 0)) return;
+  if (!model) return;
+
   if (!this.modelProfile) this.modelProfile = {};
+  const perfil = this.modelProfile[model] || { samples: [] };
+
+  // E23: una respuesta cortada NO dice cuanto habria necesitado el modelo,
+  // pero si dice cuanto necesita COMO MINIMO: el presupuesto con el que se
+  // corto. Se guarda como suelo para que el siguiente turno no vuelva a
+  // cortarse en el mismo sitio (y se pague dos veces la peticion).
+  const corte = parseInt(truncatedBudget, 10) || 0;
+  if (corte > 0) {
+    const sueloPrevio = parseInt(perfil.floor, 10) || 0;
+    if (corte > sueloPrevio) {
+      perfil.floor = corte;
+      console.log(
+        `📐 [Presupuesto] ${model}: se cortó con ${corte} tokens. ` +
+          `Los siguientes turnos pedirán al menos ${Math.ceil(corte * 1.4)}.`,
+      );
+    }
+  }
+
+  if (!(evalTokens > 0)) {
+    this.modelProfile[model] = perfil;
+    return;
+  }
 
   const thinkingChars = String(thinking || "").length;
   const contentChars = String(content || "").length;
   const totalChars = thinkingChars + contentChars;
-  if (totalChars <= 0) return;
+  if (totalChars <= 0) {
+    this.modelProfile[model] = perfil;
+    return;
+  }
 
   // El reparto se hace por proportion de caracteres: Ollama da el total
   // (razonamiento + respuesta) pero no el desglose en tokens.
   const reasoningTokens = Math.round((evalTokens * thinkingChars) / totalChars);
   const answerTokens = Math.max(0, evalTokens - reasoningTokens);
 
-  const perfil = this.modelProfile[model] || { samples: [] };
-  perfil.samples.push({ reasoningTokens, answerTokens });
+  perfil.samples.push({
+    reasoningTokens,
+    answerTokens,
+    // El total real de la muestra: la suma de las dos partes puede quedar por
+    // debajo del total si el reparto se redondea.
+    totalTokens: evalTokens,
+  });
   while (perfil.samples.length > (this.MODEL_PROFILE_SAMPLES || 8)) {
     perfil.samples.shift();
   }
@@ -11465,6 +12204,77 @@ MSNAI.prototype.noteModelProfile = function (
 };
 
 /**
+ * Suelo de presupuesto de un modelo (E23).
+ *
+ * Es el mayor presupuesto con el que se ha visto CORTAR su respuesta. El
+ * modelo necesita MAS que eso: usarlo como minimo del siguiente turno evita
+ * la secuencia "se corta -> se reintenta -> se paga dos veces" que se
+ * repetia en cada ronda.
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Tokens (0 si el modelo nunca se ha cortado)
+ */
+MSNAI.prototype.getModelBudgetFloor = function (model) {
+  const perfil = this.modelProfile?.[model];
+  const suelo = parseInt(perfil?.floor, 10) || 0;
+  return suelo > 0 ? suelo : 0;
+};
+
+/**
+ * Mayor presupuesto observado en las respuestas COMPLETAS de un modelo (E23).
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Tokens
+ */
+MSNAI.prototype.getModelObservedTokens = function (model) {
+  const perfil = this.modelProfile?.[model];
+  if (!perfil || !Array.isArray(perfil.samples)) return 0;
+  let mayor = 0;
+  for (const s of perfil.samples) {
+    const total = Number(s.totalTokens) || (s.reasoningTokens || 0) + (s.answerTokens || 0);
+    if (total > mayor) mayor = total;
+  }
+  return mayor;
+};
+
+/**
+ * Techo del presupuesto de generacion de UN intento (E23).
+ *
+ * El techo del usuario (maxTokens, duplicado para los modelos que razonan) es
+ * un minimo, no un maximo: si el modelo ha demostrado que necesita mas, el
+ * techo sube. Si no, el turno se corta siempre y se vuelve a pedir (pagando
+ * dos veces la peticion).
+ *
+ * Nunca supera lo que cabe en el contexto disponible.
+ *
+ * @param {string} model - Modelo
+ * @param {number} [promptTokens] - Tokens estimados del prompt
+ * @returns {number} Tokens
+ */
+MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0) {
+  const base = this.getSafeNumPredict(model, promptTokens);
+  const ctx = this.getEffectiveContextSize(model);
+  const reservado = promptTokens > 0 ? promptTokens : 2048;
+  const disponible = Math.max(256, ctx - reservado);
+
+  const observado =
+    typeof this.getModelObservedTokens === "function"
+      ? this.getModelObservedTokens(model)
+      : 0;
+  const suelo =
+    typeof this.getModelBudgetFloor === "function"
+      ? this.getModelBudgetFloor(model)
+      : 0;
+
+  // El techo crece con lo que el modelo ha demostrado necesitar, con
+  // margen: un 60 % por encima de lo observado y un 150 % por encima del
+  // suelo (el corte dice "necesita mas", no "necesita esto y poco mas").
+  const necesario = Math.max(base, observado * 1.6, suelo * 1.5);
+
+  return Math.max(256, Math.min(disponible, Math.ceil(necesario)));
+};
+
+/**
  * Presupuesto de generacion ajustado al comportamiento real del modelo (E20).
  *
  * Es un PRIMER INTENTO optimista, no una reduccion permanente: si la
@@ -11475,6 +12285,12 @@ MSNAI.prototype.noteModelProfile = function (
  * Se usa el MAXIMO de las ultimas muestras (no el promedio): si el modelo
  * alguna vez necesito N tokens, el presupuesto cubre N. Un promedio dejaria
  * fuera los casos largos y los cortaria.
+ *
+ * E23: ademas se tiene en cuenta el SUELO del modelo (el presupuesto con el
+ * que se vio cortar su respuesta). Si el modelo ya demostro que necesita mas,
+ * el primer turno tiene que pedir AL MENOS eso: antes se pedia el presupuesto
+ * "optimista" de siempre, la respuesta se cortaba igual y se pagaba la
+ * peticion DOS veces en cada ronda.
  *
  * @param {string} model - Modelo
  * @param {number} ceiling - Presupuesto maximo (lo que fija el usuario)
@@ -11493,8 +12309,17 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
     if (s.answerTokens > maxAnswer) maxAnswer = s.answerTokens;
   }
 
+  // E23: el suelo (lo que ya se le ha quedado corto) manda sobre lo medido.
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias, donde getModelBudgetFloor puede no estar definido.
+  const suelo =
+    typeof this.getModelBudgetFloor === "function"
+      ? this.getModelBudgetFloor(model)
+      : 0;
+  const base = Math.max(maxReasoning + maxAnswer, suelo * 1.4);
+
   // Un 20 % de margen sobre lo visto hasta ahora.
-  const dimensionado = Math.ceil((maxReasoning + maxAnswer) * 1.2);
+  const dimensionado = Math.ceil(base * 1.2);
   const minimo = 512;
 
   // Nunca por debajo del minimo, nunca por encima del techo.
@@ -11503,8 +12328,9 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
   if (resultado < ceiling) {
     console.log(
       `📐 [Presupuesto] ${model}: primer intento con ${resultado} tokens ` +
-        `(medido: ${maxReasoning} de razonamiento + ${maxAnswer} de respuesta; ` +
-        `techo ${ceiling}). Si se corta, se reintenta con el techo completo.`,
+        `(medido: ${maxReasoning} de razonamiento + ${maxAnswer} de respuesta` +
+        (suelo > 0 ? `; suelo ${suelo}` : "") +
+        `; techo ${ceiling}). Si se corta, se reintenta con el techo completo.`,
     );
   }
   return resultado;
@@ -12510,6 +13336,33 @@ MSNAI.prototype.noteCpuInference = function (enCpu) {
 };
 
 /**
+ * Peso en memoria de un modelo local (SIN la cache KV), en bytes (E23).
+ *
+ * El resident que informa /api/ps incluye la cache KV, que depende del
+ * contexto: para repartir el contexto entre varios modelos hay que separar
+ * las dos cosas. El peso puro se estima con un factor pequeno sobre el
+ * tamano en disco (medido: 3 modelos con 3,5 GB en disco ocupaban 4,15 GB
+ * resident con num_ctx 4096, donde la cache es pequena -> ~1,2 x disco).
+ *
+ * @param {string} model - Modelo local
+ * @returns {number} Bytes (0 si no se conoce)
+ */
+MSNAI.prototype.getLocalModelWeightBytes = function (model) {
+  const info = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  const disk = Number(info?.size) || 0;
+  if (disk > 0) {
+    return disk * (this.LOCAL_RAM_WEIGHT_FACTOR || 1.2);
+  }
+
+  // Sin tamano en disco: se usa la huella resident como aproximacion.
+  const resident = this.residentModelSizes?.[model];
+  if (typeof resident === "number" && resident > 0) return resident;
+  return 0;
+};
+
+/**
  * Tamano en memoria estimado de un modelo.
  *
  * Prefiere el tamano resident real (de /api/ps) y, si el modelo aun no esta
@@ -12778,6 +13631,13 @@ MSNAI.prototype.LOCAL_RAM_BUDGET_RATIO = 0.75;
 // mas modelos de los que caben.
 MSNAI.prototype.LOCAL_RAM_DISK_FACTOR = 1.6;
 
+// E23: factor entre el tamano en disco de un modelo y el PESO puro en RAM
+// (sin la cache KV, que depende del contexto y se calcula aparte).
+// Medido en la maquina del usuario: 3 modelos con 3,5 GB en disco ocupaban
+// 4,15 GB resident con num_ctx 4096 (donde la cache es pequena), asi que el
+// peso puro es del orden de 1,2 x disco.
+MSNAI.prototype.LOCAL_RAM_WEIGHT_FACTOR = 1.2;
+
 // Retenciones para modelos locales.
 MSNAI.prototype.LOCAL_KEEP_ALIVE_RESIDENT = "10m"; // cabe: se mantiene cargado
 MSNAI.prototype.LOCAL_KEEP_ALIVE_EVICTED = "30s"; // no cabe: se descarga
@@ -12883,6 +13743,11 @@ MSNAI.prototype.getLocalRamBudgetBytes = function () {
   }
 
   if (this.hostInfoLevel === "exact" && this.hostInfo?.total_ram_bytes > 0) {
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
+    if (typeof this.getRamBudgetFromHostInfo === "function") {
+      return this.getRamBudgetFromHostInfo();
+    }
     return Math.floor(
       this.hostInfo.total_ram_bytes * this.LOCAL_RAM_BUDGET_RATIO,
     );
@@ -12939,16 +13804,34 @@ MSNAI.prototype.planLocalResidency = function (models) {
   let usedBytes = 0;
   let kept = 0;
 
+  // E23: lo que decide si un modelo cabe es su PESO en RAM mas la cache KV
+  // minima que necesita para trabajar (4096 tokens). La estimacion global
+  // (getLocalModelSizeBytes, que incluye una cache grande) se dejaba solo
+  // para mostrar informacion al usuario: con ella, dos modelos que si caben
+  // se descartaban y el carril local se quedaba en uno.
+  const ctxMinimo = 4096;
+
   for (const m of localModels) {
     const size = this.getLocalModelSizeBytes(m);
     totalBytes += size;
 
+    const peso =
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || size;
+    const kvMinima =
+      ctxMinimo *
+      (typeof this.getBytesPerToken === "function"
+        ? this.getBytesPerToken(m)
+        : 0.05e6 * 4);
+    const footprint = peso + kvMinima;
+
     const capOk = serverCap === null || kept < serverCap;
-    const roomOk = usedBytes + size <= budget;
+    const roomOk = usedBytes + footprint <= budget;
 
     if (capOk && roomOk) {
       resident.add(m);
-      usedBytes += size;
+      usedBytes += footprint;
       kept++;
     } else {
       evicted.add(m);
@@ -12980,24 +13863,31 @@ MSNAI.prototype.planLocalResidency = function (models) {
 MSNAI.prototype.applyLocalConcurrency = function (models) {
   if (!this.rateLimiter) return null;
   const plan = this.planLocalResidency(models);
-  let wanted = Math.min(plan.maxParallel, plan.localModels.length || 1);
 
-  // Si el servidor ejecuta en CPU, servir dos modelos locales a la vez no
-  // acelera nada: ambos compiten por el mismo ancho de banda de memoria y
-  // cada uno va mas lento (medido: con 2 locales en paralelo, uno tardaba
-  // 171 s y el otro se quedaba sin presupuesto de tiempo). En CPU, de uno en
-  // uno.
-  if (this.serverIsKnownToRunOnCpu() && wanted > 1) {
-    console.log(
-      "🧠 [ExpertRoom] El servidor ejecuta en CPU: los modelos locales se sirven de uno en uno (en paralelo cada uno va mas lento)",
-    );
-    wanted = 1;
-  }
+  // E23: el numero de peticiones locales en vuelo lo dicta la RAM
+  // disponible, NO el hecho de que el servidor vaya por CPU.
+  //
+  // La medicion dio lo contrario de lo que se suponia: con un contexto
+  // adecuado, servir tres modelos locales EN PARALELO termina antes que
+  // servirlos de uno en uno (19 s frente a 23 s con tres modelos pequenos,
+  // 2 repeticiones). Lo que hundia el equipo no era el paralelismo, sino
+  // pedir 32k de contexto a cada modelo: la cache KV no cabia en la RAM y el
+  // sistema intercambiaba paginas (0,7 tok/s cada uno).
+  //
+  // Por eso el limite de contexto se calcula con la RAM DISPONIBLE y el
+  // carril admite tantos locales como quepan en ella.
+  const porRAM = this.getLocalParallelTarget(models);
+  const wanted = Math.max(
+    1,
+    Math.min(plan.maxParallel, plan.localModels.length || 1, porRAM),
+  );
 
   this.rateLimiter.setLocalConcurrency(wanted);
   // El techo global no debe impedir el paralelismo que el presupuesto de
   // RAM permite.
-  this.rateLimiter.ensureGlobalConcurrency(wanted);
+  if (typeof this.rateLimiter.ensureGlobalConcurrency === "function") {
+    this.rateLimiter.ensureGlobalConcurrency(wanted);
+  }
 
   if (plan.localModels.length > 1) {
     console.log(
@@ -13011,38 +13901,132 @@ MSNAI.prototype.applyLocalConcurrency = function (models) {
 };
 
 /**
- * Limita el carril local a UNO cuando el servidor ejecuta en CPU (E22).
+ * Cuantos modelos locales pueden servirse a la vez (E23).
  *
- * Este limite es GLOBAL, no solo de las salas de expertos. El carril local
- * lo comparten los chats individuales y las salas: antes, abrir una sala con
- * tres modelos locales subia la concurrencia del carril para TODOS, y los
- * chats individualesemannaban en paralelo con ella.
+ * Se deduce de la RAM DISPONIBLE del servidor: caben los modelos locales
+ * conocidos cuyo PESO quepa en el presupuesto. La cache KV no se cuenta
+ * aqui: se controla aparte, ajustando el contexto (ver getLocalContextCap).
  *
- * Medido en las pruebas: con gemma4:latest, qwen3.5:4b y llama3.2:latest
- * generados a la vez en un Mac con Ollama en CPU, cada uno bajaba a 0,86
- * tok/s (frente a 4,9 tok/s de uno en uno), los tres agotaban su tiempo de
- * espera a la vez y la app se quedaba colgada. Con uno en uno, cada uno
- * responde en su tiempo y con su contenido completo.
+ * El tope del propio servidor (OLLAMA_MAX_LOADED_MODELS) tambien se
+ * respeta: Ollama solo puede atender los modelos que tiene cargados.
  *
- * La deteccion de CPU es PEGAJOSA (ver noteCpuInference), asi que este limite
- * no se pierde cuando Ollama descarga los modelos entre turnos.
+ * PERO en un servidor que ejecuta en CPU, generar en paralelo es
+ * contraproducente: cada modelo lanza sus propios hilos y la CPU se
+ * satura. Medido en la maquina del usuario (Ollama 0.40.17 en CPU, tres
+ * modelos locales con num_ctx 4096):
+ *
+ *   - de uno en uno: 93 s (frio) / 104 s (caliente)
+ *   - en paralelo:  363 s (frio) / 495 s (caliente)
+ *
+ * Es decir, en paralelo cada modelo tarda 10 veces mas y el conjunto
+ * tarda 4-5 veces mas. El cuello de botella es la CPU, no la RAM.
+ *
+ * El usuario puede forzar el paralelismo (ajuste "parallelLocalModels"), y
+ * en ese caso la app mide si le esta日产ando y avisa.
+ *
+ * @param {string[]} [models] - Modelos locales a considerar
+ * @returns {number} Peticiones locales simultaneas (1 como minimo)
+ */
+MSNAI.prototype.getLocalParallelTarget = function (models) {
+  let locales = (models || []).filter((m) => this.isLocalModel(m));
+  if (locales.length === 0) {
+    // Sin lista: se usan los modelos locales que ya estan cargados en Ollama.
+    locales = Object.keys(this.residentModelSizes || {});
+  }
+  if (locales.length === 0) return 1;
+
+  const presupuesto = this.getLocalRamBudgetBytes();
+  if (!(presupuesto > 0)) return 1;
+
+  const capServidor = this.getOllamaMaxLoadedModels();
+  let usados = 0;
+  let caben = 0;
+
+  for (const m of locales) {
+    const peso =
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || this.getLocalModelSizeBytes(m);
+    if (!(peso > 0)) {
+      caben++;
+    } else if (usados + peso <= presupuesto) {
+      usados += peso;
+      caben++;
+    }
+    if (capServidor !== null && caben >= capServidor) break;
+  }
+
+  const porRAM = Math.max(1, caben);
+  if (porRAM <= 1) return 1;
+
+  // E23: el ajuste del usuario manda:
+  //   "never"  -> nunca en paralelo
+  //   "always" -> siempre en paralelo (si la RAM lo permite)
+  const ajuste = this.settings.parallelLocalModels || "auto";
+  if (ajuste === "never") return 1;
+  if (ajuste === "always") return porRAM;
+
+  // "auto": si la medicion ha demostrado que el paralelismo degrada a alguno
+  // de los modelos, no se abre el carril.
+  const degradados = locales.filter((m) => this.localParallelRejected?.[m]);
+  if (degradados.length > 0) {
+    console.log(
+      `🧠 [Carril local] Se sirve de uno en uno: ${degradados.join(", ")} ` +
+        `va mas lento con otros modelos en paralelo (medido).`,
+    );
+    return 1;
+  }
+
+  // En CPU no se abre el carril: el cuello de botella es la CPU, no la RAM.
+  if (this.serverIsKnownToRunOnCpu()) {
+    console.log(
+      `🧠 [Carril local] El servidor ejecuta en CPU: los ${porRAM} modelos ` +
+        `locales se sirven de uno en uno (en paralelo cada uno va 10 veces ` +
+        `mas lento y el conjunto 4-5 veces mas).`,
+    );
+    return 1;
+  }
+
+  // Con GPU, el paralelismo lo aguanta la tarjeta: se abre el carril.
+  return porRAM;
+};
+
+/**
+ * Ajusta el carril local al plan de RAM del servidor (E23).
+ *
+ * Antes (E22) este metodo limitaba el carril local a UNA peticion cuando el
+ * servidor ejecutaba en CPU. La medicion dio lo contrario: con un contexto
+ * adecuado, servir tres modelos locales en PARALELO termina antes que
+ * servirlos de uno en uno (19 s frente a 23 s, medido con tres modelos
+ * pequenos). Lo que hundia el equipo no era el paralelismo, sino pedir 32k
+ * de contexto a cada modelo: la cache KV no cabia en la RAM y el sistema
+ * intercambiaba paginas (0,7 tok/s cada uno en vez de 5,5).
+ *
+ * Este limite es GLOBAL: los chats individuales comparten carril con las
+ * salas, asi que la decision se toma una sola vez para todo.
  *
  * @returns {number} Concurrencia local aplicada
  */
 MSNAI.prototype.applyCpuLocalConcurrency = function () {
   if (!this.rateLimiter) return 0;
-  if (!this.serverIsKnownToRunOnCpu()) return 0;
 
-  if (this.rateLimiter.localLaneConcurrency > 1) {
+  const objetivo =
+    typeof this.getLocalParallelTarget === "function"
+      ? this.getLocalParallelTarget()
+      : Math.max(1, this.rateLimiter.localLaneConcurrency || 1);
+
+  if (objetivo !== this.rateLimiter.localLaneConcurrency) {
     console.log(
-      "🧠 [CPU] El servidor ejecuta en CPU: el carril local se limita a una " +
-        "petición de modelo local a la vez (en paralelo la RAM no da y cada " +
-        "modelo va mucho mas lento).",
+      `🧠 [Carril local] Se admiten ${objetivo} modelo(s) local(es) en ` +
+        `paralelo (caben en la RAM disponible del servidor).`,
     );
   }
 
-  this.rateLimiter.setLocalConcurrency(1);
-  return 1;
+  this.rateLimiter.setLocalConcurrency(objetivo);
+  if (typeof this.rateLimiter.ensureGlobalConcurrency === "function") {
+    this.rateLimiter.ensureGlobalConcurrency(objetivo);
+  }
+  return objetivo;
 };
 
 /**
@@ -13304,18 +14288,24 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // (~1750 tokens) + num_predict (4000) superaban el limite: Ollama
   // descartaba tokens del historial en silencio y el modelo respondia con
   // texto cortado y corrupto ("the previous message arrived incomplete").
-  const effectiveCtx = this.getEffectiveContextSize(model);
+  const effectiveCtx = this.getEffectiveContextSize(model, chat.models);
   const promptTokens = this.estimateTokens(
     messages.map((m) => m.content).join("\n"),
   );
   const safeNumPredict = this.getSafeNumPredict(model, promptTokens);
+
+  // E23: el techo del intento es el que el modelo ha demostrado necesitar
+  // (ver getBudgetCeiling), no el del usuario. Con el techo del usuario, un
+  // modelo que razona se cortaba SIEMPRE en el primer intento y la sala
+  // pagaba la peticion DOS veces en cada ronda.
+  const budgetCeiling = this.getBudgetCeiling(model, promptTokens);
 
   // E20: el PRIMER intento pide lo que el modelo necesita de verdad (medido
   // en sus ultimas respuestas), no el techo fijo. Si la respuesta llega
   // cortada, los reintentos de E18 piden el techo completo.
   const firstAttemptNumPredict = this.getDimensionedNumPredict(
     model,
-    safeNumPredict,
+    budgetCeiling,
   );
 
   const payload = {
@@ -13414,6 +14404,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
     const response = await this.rateLimiter.makeRequest(
       async () => {
+        // E23: se apunta cuantas peticiones locales hay en vuelo al
+        // despachar (ver noteModelSpeed).
+        this.noteLocalRequestDispatch(model);
         dispatchedAt = Date.now();
         // El reloj del tiempo de espera arranca aqui: cuando la peticion
         // sale de la cola y empieza a ejecutarse de verdad.
@@ -13592,9 +14585,23 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   const respuestaTruncada = data.done_reason === "length";
 
   if (respuestaVacia || respuestaTruncada) {
+    // E23: se apunta con que presupuesto se cortó la respuesta. El siguiente
+    // turno empezará pidiendo AL MENOS eso, de modo que no se vuelve a
+    // repetir el mismo corte (y no se paga la peticion dos veces).
+    this.noteModelProfile(
+      model,
+      0,
+      "",
+      "",
+      respuestaTruncada ? firstAttemptNumPredict : safeNumPredict,
+    );
+
     const maxPredict = Math.max(512, effectiveCtx - promptTokens);
+    // E23: el reintento pide el techo que el modelo ha demostrado necesitar
+    // (getBudgetCeiling), no un multiplo a ciegas. El suelo que acaba de
+    // aprenderse hace crecer ese techo de forma justificada.
     const biggerPredict = Math.min(
-      Math.max(safeNumPredict * 3, 2048),
+      Math.max(this.getBudgetCeiling(model, promptTokens), 2048),
       maxPredict,
     );
     // E17: solo se reintenta con MAS presupuesto si ese presupuesto sigue
@@ -13717,7 +14724,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
  * en silencio. El modelo respondia "the previous message arrived
  * incomplete" y emitia texto corrupto al reconstruir lo que ya no tenia.
  */
-MSNAI.prototype.getEffectiveContextSize = function (model) {
+MSNAI.prototype.getEffectiveContextSize = function (model, siblings) {
   const manual = parseInt(this.settings.numCtx) || 0;
   if (manual > 0) {
     return manual;
@@ -13746,10 +14753,22 @@ MSNAI.prototype.getEffectiveContextSize = function (model) {
   //
   // Solo aplica a modelos LOCALES y NUNCA sube el contexto: el ajuste
   // manual del usuario tiene prioridad y, sin datos de RAM, no se toca nada.
+  //
+  // E23: el limite se calcula para el CONJUNTO de modelos que van a estar
+  // cargados a la vez (los participantes de la sala): la cache KV de cada uno
+  // crece con su contexto, y tres modelos con 32k de contexto necesitan mas
+  // RAM de la que hay (medido: resident 7,91 GB con solo 7,85 GB libres ->
+  // el sistema interchangea paginas y cada modelo baja a 0,7 tok/s).
   if (this.isLocalModel(model)) {
-    const cap = this.getLocalContextCap(model);
+    const cap = this.getLocalContextCap(model, siblings);
     if (cap > 0 && cap < ctx) {
-      ctx = Math.max(minCtx, cap);
+      // E23: el limite fisico de la RAM manda sobre el minimo configurado.
+      // Pedir mas contexto del que cabe es justo lo que hace que el equipo
+      // intercambie paginas (y en CPU, que cada modelo baje a 0,7 tok/s).
+      // El suelo de 4096 tokens es el minimo con el que el modelo aun puede
+      // trabajar; por debajo, el plan de residencia deberia haber descartado
+      // algun modelo.
+      ctx = Math.max(4096, Math.min(cap, ctx));
     }
   }
 
@@ -13781,6 +14800,11 @@ MSNAI.prototype.getServerRamBudgetBytes = function () {
   }
 
   if (this.hostInfoLevel === "exact" && this.hostInfo?.total_ram_bytes > 0) {
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
+    if (typeof this.getRamBudgetFromHostInfo === "function") {
+      return this.getRamBudgetFromHostInfo();
+    }
     return Math.floor(
       this.hostInfo.total_ram_bytes * this.LOCAL_RAM_BUDGET_RATIO,
     );
@@ -13793,17 +14817,101 @@ MSNAI.prototype.getServerRamBudgetBytes = function () {
 };
 
 /**
+ * Presupuesto de RAM a partir de los datos del host (E23).
+ *
+ * El presupuesto sale de la RAM TOTAL con su margen de seguridad, pero NUNCA
+ * puede superar la RAM que estaba LIBRE cuando se midio: cargar mas de lo que
+ * hay libre hace que el sistema intercambie paginas, y en CPU eso hunde el
+ * equipo (medido en la maquina del usuario: 3 modelos locales con
+ * num_ctx 32768 ocupaban 7,91 GB resident con solo 7,85 GB libres -> swap ->
+ * 0,7 tok/s cada uno en vez de 5,5; con num_ctx 4096 el resident era de
+ * 4,15 GB y el paralelo funcionaba).
+ *
+ * @returns {number} Bytes de presupuesto (0 si no se conoce la RAM)
+ */
+MSNAI.prototype.getRamBudgetFromHostInfo = function () {
+  const total = Number(this.hostInfo?.total_ram_bytes) || 0;
+  if (!(total > 0)) return 0;
+
+  let presupuesto = total * (this.LOCAL_RAM_BUDGET_RATIO || 0.75);
+
+  // La RAM libre es el limite fisico real.
+  const disponible = Number(this.hostInfo?.available_ram_bytes) || 0;
+  if (disponible > 0) {
+    presupuesto = Math.min(presupuesto, disponible);
+  }
+
+  return Math.floor(presupuesto);
+};
+
+/**
+ * Cache KV por token de un modelo, en bytes.
+ *
+ * La estimacion sale del numero de parametros que declara Ollama
+ * (~0,033 MB por cada billon de parametros, medido con Llama/Qwen/Gemma:
+ * 3B -> 112 KB/token, 4B -> 144 KB/token, 8B -> 278 KB/token).
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Bytes por token
+ */
+MSNAI.prototype.getBytesPerToken = function (model) {
+  const modelInfo = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+
+  // Parametros del modelo. OJO: Ollama escribe "4.2B" (billones), "752.39M"
+  // (millones) o "123K" (miles). Quitar las letras y quedarse con el numero
+  // sin mas hacia que un modelo de 752 MILLONES se contara como 752
+  // BILLONES: su cache KV se calculaba 1000 veces mas grande de lo que es
+  // y el contexto se recortaba a lo imposible.
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias.
+  const paramsB =
+    typeof this.getModelParameterBillions === "function"
+      ? this.getModelParameterBillions(modelInfo)
+      : 0;
+
+  return Math.max(0.05e6, 0.033e6 * (paramsB || 4));
+};
+
+/**
+ * Numero de parametros de un modelo, en BILLONES.
+ *
+ * Acepta las tres notaciones que usa Ollama: "4.2B", "752.39M" y "123K".
+ *
+ * @param {object} modelInfo - Entrada del modelo en /api/tags
+ * @returns {number} Miles de millones de parametros (0 si no se sabe)
+ */
+MSNAI.prototype.getModelParameterBillions = function (modelInfo) {
+  const texto = String(modelInfo?.details?.parameter_size || "").trim();
+  if (!texto) return 0;
+
+  const m = /^([0-9]+(?:[.,][0-9]+)?)\s*([KMB])?/i.exec(texto);
+  if (!m) return 0;
+
+  const valor = parseFloat(m[1].replace(",", "."));
+  if (!Number.isFinite(valor)) return 0;
+
+  const sufijo = (m[2] || "B").toUpperCase();
+  if (sufijo === "K") return valor / 1e6;
+  if (sufijo === "M") return valor / 1000;
+  return valor;
+};
+
+/**
  * Contexto maximo que la RAM del host puede sostener para un modelo local
- * (E17).
+ * (E17, E23).
  *
  * La cache KV del modelo crece de forma lineal con el contexto: un modelo de
  * 4B necesita del orden de 140 KB por token, asi que 32768 tokens son unos
  * 4,5 GB solo de cache. En un equipo con 8 GB eso no cabe y el sistema
  * acaba intercambiando paginas (que en CPU es mortalmente lento).
  *
- * La estimacion por token sale del numero de parametros que declara Ollama
- * (~0,033 MB por cada billon de parametros, medido con Llama/Qwen/Gemma:
- * 3B -> 112 KB/token, 4B -> 144 KB/token, 8B -> 278 KB/token).
+ * E23: el limite se calcula para el CONJUNTO de modelos que van a estar
+ * cargados a la vez, no para uno solo. En una sala con tres participantes
+ * locales, la cache KV de los tres crece a la vez: pedir 32k de contexto a
+ * cada uno es lo que hacia Swapear el equipo. Ahora el contexto se reparte
+ * entre los que caben.
  *
  * Solo se aplica cuando la RAM del SERVIDOR de Ollama se conoce con
  * confianza (ver getServerRamBudgetBytes): si Ollama esta en otro equipo, la
@@ -13811,33 +14919,52 @@ MSNAI.prototype.getServerRamBudgetBytes = function () {
  * un error.
  *
  * @param {string} model - Modelo local
+ * @param {string[]} [siblings] - Otros modelos locales que van a estar
+ *   cargados a la vez (participantes de la sala)
  * @returns {number} Tokens de contexto (0 si no se conoce la RAM del servidor)
  */
-MSNAI.prototype.getLocalContextCap = function (model) {
+MSNAI.prototype.getLocalContextCap = function (model, siblings) {
   const budget = this.getServerRamBudgetBytes();
   if (!(budget > 0)) return 0;
 
-  const modelInfo = (this.availableModels || []).find(
-    (m) => m.name === model || m.model === model,
-  );
+  // Los modelos locales que van a estar cargados a la vez: el propio y los
+  // que indique el llamante.
+  const lista = [];
+  const anadir = (m) => {
+    if (!m || typeof m !== "string") return;
+    if (typeof this.isLocalModel === "function" && !this.isLocalModel(m)) return;
+    if (!lista.includes(m)) lista.push(m);
+  };
+  anadir(model);
+  for (const m of siblings || []) anadir(m);
 
-  // Parametros del modelo ("4.2B" -> 4.2).
-  const paramsText = String(modelInfo?.details?.parameter_size || "");
-  const paramsB = parseFloat(paramsText.replace(/[^0-9.]/g, "")) || 0;
+  if (lista.length === 0) lista.push(model);
 
-  // Cache KV por token: 0,033 MB por billon de parametros (K y V en fp16).
-  const bytesPerToken = Math.max(0.05e6, 0.033e6 * (paramsB || 4));
-
-  // El peso del modelo ya esta en memoria: descuentalo del presupuesto.
-  const pesoModelo = this.getModelMemoryBytes(model);
+  // E23: el peso de los modelos ya esta en memoria: se descuenta del presupuesto.
+  // Las llamadas son defensivas porque este metodo tambien se extrae aislado
+  // en las pruebas unitarias.
+  let pesos = 0;
+  let bytesPorTokenTotal = 0;
+  for (const m of lista) {
+    const peso =
+      (typeof this.getLocalModelWeightBytes === "function"
+        ? this.getLocalModelWeightBytes(m)
+        : 0) || this.getModelMemoryBytes(m);
+    pesos += peso;
+    bytesPorTokenTotal +=
+      typeof this.getBytesPerToken === "function"
+        ? this.getBytesPerToken(m)
+        : 0.05e6 * 4;
+  }
+  if (!(bytesPorTokenTotal > 0)) return 0;
 
   // Margen para el sistema operativo, el navegador y el propio Ollama.
-  const margen = Math.floor(2e9);
+  const margen = Math.floor(0.5e9);
 
-  const disponible = budget - pesoModelo - margen;
+  const disponible = budget - pesos - margen;
   if (!(disponible > 0)) return 0;
 
-  return Math.floor(disponible / bytesPerToken);
+  return Math.floor(disponible / bytesPorTokenTotal);
 };;
 
 /**
