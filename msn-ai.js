@@ -14521,6 +14521,15 @@ MSNAI.prototype.getLocalParallelTarget = function (models) {
         `locales se sirven de uno en uno (en paralelo cada uno va 10 veces ` +
         `mas lento y el conjunto 4-5 veces mas).`,
     );
+    // E28: hasta ahora esto solo estaba en la consola. Para el usuario era
+    // como si la app encolase sus peticiones sin motivo: no habia forma de
+    // saber que era una decision medida y no un fallo.
+    //
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
+    if (typeof this.avisarCarrilLocalEnCpu === "function") {
+      this.avisarCarrilLocalEnCpu(porRAM);
+    }
     return 1;
   }
 
@@ -14564,6 +14573,36 @@ MSNAI.prototype.applyCpuLocalConcurrency = function () {
     this.rateLimiter.ensureGlobalConcurrency(objetivo);
   }
   return objetivo;
+};
+
+/**
+ * E28: avisa al usuario de que el carril local se serializa porque el
+ * servidor ejecuta en CPU.
+ *
+ * No es una averia: es una decision MEDIDA (en un equipo con Ollama en CPU
+ * los modelos locales en paralelo van hasta 10 veces mas lentos cada uno y
+ * el conjunto 4-5 veces mas). Pero el usuario tiene que poder saberlo, y
+ * saber que puede cambiarlo en Ajustes ("Modelos locales en paralelo").
+ *
+ * El aviso sale una sola vez por sesion: el carril se recalcula cada vez que
+ * se actualiza el plan de RAM y no puede repetir la notificacion.
+ *
+ * @param {number} porRAM - Modelos locales que cabrian en paralelo
+ */
+MSNAI.prototype.avisarCarrilLocalEnCpu = function (porRAM) {
+  if (!(porRAM >= 2)) return;
+  if (this._avisoCarrilCpuMostrado) return;
+  this._avisoCarrilCpuMostrado = true;
+
+  if (typeof this.showNotification !== "function") return;
+  this.showNotification(
+    `Tu Ollama ejecuta en CPU: los ${porRAM} modelos locales se sirven de ` +
+      `uno en uno porque en paralelo cada uno va unas 10 veces mas lento ` +
+      `(el cuello de botella es la CPU, no la RAM). Si prefieres el ` +
+      `paralelismo, puedes forzarlo en Ajustes, en "Modelos locales en ` +
+      `paralelo".`,
+    "info",
+  );
 };
 
 /**

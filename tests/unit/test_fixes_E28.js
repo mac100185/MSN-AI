@@ -248,6 +248,19 @@ console.log("\n=== E28.4: el carril local no se queda encolado sin motivo ===\n"
     "la sala puede bloquearse si no cabe en la RAM",
     src.includes("getRoomBlockingReason"),
   );
+  check(
+    "el usuario recibe el aviso de que el carril local se serializa",
+    src.includes("avisarCarrilLocalEnCpu") &&
+      src.includes("El cuello de botella es la CPU, no la RAM"),
+  );
+  check(
+    "el aviso no se repite en cada recalculo del carril",
+    src.includes("_avisoCarrilCpuMostrado"),
+  );
+  check(
+    "el aviso solo sale si hay mas de un modelo local",
+    /avisarCarrilLocalEnCpu[\s\S]{0,80}?porRAM\s*>=\s*2/.test(src),
+  );
 }
 
 // =====================================================================
