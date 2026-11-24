@@ -287,6 +287,26 @@ console.log("\n=== E28.5: las bases de reloj no se mezclan ===\n");
   );
 }
 
+// =====================================================================
+// E28.6: la marca de sala de expertos es un booleano, no "undefined"
+// =====================================================================
+console.log("\n=== E28.6: la marca de sala de expertos siempre es booleano ===\n");
+
+{
+  check(
+    "los chats individuales se crean con la marca a false",
+    /isExpertRoom:\s*false/.test(src),
+  );
+  check(
+    "los chats guardados se normalizan al cargar",
+    /chat\.isExpertRoom\s*=\s*!!chat\.isExpertRoom/.test(src),
+  );
+  check(
+    "el estado guardado se avisa con claridad cuando no hay",
+    /es el primer arranque/.test(src),
+  );
+}
+
 console.log(
   `\n${failed === 0 ? "✅" : "❌"} E28: ${passed} correctas, ${failed} fallidas\n`,
 );

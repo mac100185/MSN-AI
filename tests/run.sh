@@ -88,7 +88,7 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/19 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/20 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
@@ -98,60 +98,63 @@ fi
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/19 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/20 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/19 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/20 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/19 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/20 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/19 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/20 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/19 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/20 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/19 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/20 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/19 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/20 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/19 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+echo "▸ 9/20 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
 run "E18" "$UNIT/test_fixes_E18.js"
 
-echo "▸ 10/19 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
+echo "▸ 10/20 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
 run "E20-E21" "$UNIT/test_fixes_E20_E21.js"
 
-echo "▸ 11/19 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
+echo "▸ 11/20 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
 run "E22" "$UNIT/test_fixes_E22.js"
 
-echo "▸ 12/19 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
+echo "▸ 12/20 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
 run "E23" "$UNIT/test_fixes_E23.js"
 
-echo "▸ 13/19 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
+echo "▸ 13/20 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
 run "E24" "$UNIT/test_fixes_E24.js"
 
-echo "▸ 14/19 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
+echo "▸ 14/20 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
 run "E25" "$UNIT/test_fixes_E25.js"
 
-echo "▸ 15/19 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
+echo "▸ 15/20 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
 run "E26" "$UNIT/test_fixes_E26.js"
 
-echo "▸ 16/19 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
+echo "▸ 16/20 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
 run "E28" "$UNIT/test_fixes_E28.js"
 
-echo "▸ 17/19 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 17/20 Auditoría del ambito (referencias cruzadas entre metodos)"
+run "ambito" "$UNIT/verify_ambito.js"
+
+echo "▸ 18/20 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 18/19 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 19/20 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 19/19 Prueba contra el servidor Ollama real"
+echo "▸ 20/20 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"

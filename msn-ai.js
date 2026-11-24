@@ -4224,6 +4224,10 @@ class MSNAI {
         if (!chat.attachments) {
           chat.attachments = [];
         }
+        // E28: la marca de sala de expertos se normaliza a booleano. Los
+        // chats individuales (y los guardados antes de que existiera la
+        // marca) la tenian en "undefined".
+        chat.isExpertRoom = !!chat.isExpertRoom;
         // Migración: los chats guardados antes de separar el razonamiento
         // lo tenian DENTRO del contenido (como HTML). Si no se mueve al
         // campo message.thinking, ese HTML seguiria en el historial que se
@@ -5346,6 +5350,11 @@ class MSNAI {
       model: this.settings.selectedModel,
       messages: [],
       attachments: [],
+      // E28: la marca se declara SIEMPRE, tambien en los chats individuales.
+      // Antes quedaba en "undefined" (falsy, asi que funcionaba) y la
+      // consola mostraba "Es sala de expertos: undefined" cada vez que se
+      // pulsaba detener, lo que parecia un estado corrupto.
+      isExpertRoom: false,
     };
     this.chats.unshift(newChat);
     this.saveChats();
@@ -9358,7 +9367,11 @@ class MSNAI {
     // ✅ CARGAR EL ESTADO GUARDADO PRIMERO (antes de cargar idiomas)
     // Esto evita que updateUI() sobrescriba el estado durante loadLanguages()
     const savedStatus = localStorage.getItem("msnai-current-status");
-    console.log(`📊 Estado guardado en localStorage: "${savedStatus}"`);
+    console.log(
+      `📊 Estado guardado en localStorage: ${
+        savedStatus === null ? "(ninguno, es el primer arranque)" : `"${savedStatus}"`
+      }`,
+    );
     if (
       savedStatus &&
       ["online", "away", "busy", "invisible"].includes(savedStatus)
