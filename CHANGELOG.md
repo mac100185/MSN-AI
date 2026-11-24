@@ -119,6 +119,13 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🎨 El recorte de las tarjetas de prompt sin avisos de compatibilidad
+- `-webkit-line-clamp` se usaba sin su equivalente estándar (aviso: *"Also define the standard property 'line-clamp' for compatibility"*), y al añadirlo el validador señalaba la propiedad con prefijo.
+- **Medido en el navegador**: la propiedad estándar `line-clamp` **no funciona sola**: necesita `display: -webkit-box` y `-webkit-box-orient`, asi que no hay forma de recortar a dos lineas sin propiedades con prefijo.
+- El recorte se hace ahora con el **alto maximo** (2 lineas x 1,4 de interlineado = 2,8em) y `overflow: hidden`: **exactamente la misma geometria** (2 lineas, 26 px) y **sin ninguna propiedad con prefijo**.
+- Los **puntos suspensivos** los anade la app (`markClippedDescriptions`) **solo cuando el texto se corta de verdad**: una descripcion corta no los muestra.
+- 22 idiomas sin cambios.
+
 #### 📝 Cada sala de expertos puede tener SU PROPIO system prompt
 - El system prompt de las salas estaba **centralizado** en Ajustes: todas las salas hablaban igual. Ahora, **en el modal donde se eligen los participantes** hay un campo con el system prompt de esa sala, relleno con el general para que solo haya que cambiarlo si la sala es de otro tema (arte barroco, un plan de negocio, ...).
 - **El prompt viaja con la sala**: se guarda con ella, se exporta (JSON y .txt), se importa y se imprime. Una sala exportada deja ver como estaba configurada.

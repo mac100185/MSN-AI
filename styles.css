@@ -1495,14 +1495,27 @@ a {
     font-size: 7.5pt;
     margin-bottom: 10px;
     line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    /* La propiedad estandar: sin ella, los navegadores que ya la admiten
-       (y los validadores de CSS) avisan de que falta el equivalente sin
-       prefijo. */
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
+    /* Recorte a dos lineas SIN prefijos de proveedor.
+       La propiedad estandar line-clamp necesitaria display: -webkit-box (y su
+       -webkit-box-orient), y los validadores de CSS marcan esas propiedades
+       con prefijo. Con el alto maximo el recorte es exactamente el mismo:
+       2 lineas x 1,4 de interlineado = 2,8em, y lo que sobra se esconde. */
+    max-height: 2.8em;
     overflow: hidden;
+    position: relative;
+}
+
+/* Los puntos suspensivos aparecen SOLO si el texto se corta de verdad: lo
+   comprueba la app al dibujar las tarjetas (markClippedDescriptions), de modo
+   que una descripcion corta no los muestra. */
+.prompt-card-description.is-clipped::after {
+    content: "…";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding-left: 0.35em;
+    background: #fff;
+    color: #666;
 }
 
 .prompt-card-actions {

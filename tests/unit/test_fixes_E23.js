@@ -692,8 +692,19 @@ console.log("\n=== E23: el CSS no deja avisos de compatibilidad ===\n");
     faltantes.join(" | "),
   );
   check(
-    "el recorte de la descripción de las tarjetas usa la propiedad estándar",
-    /-webkit-line-clamp:\s*2;[^}]*line-clamp:\s*2;/s.test(css),
+    "el recorte de las tarjetas no usa ninguna propiedad con prefijo",
+    !/-webkit-line-clamp\s*:/.test(css) &&
+      !/-webkit-box-orient\s*:/.test(css),
+  );
+  check(
+    "usa el alto de dos lineas en su lugar",
+    /\.prompt-card-description\s*\{[^}]*max-height:\s*2\.8em/s.test(css),
+  );
+  check(
+    "y los puntos suspensivos se markan solo cuando el texto se corta",
+    css.includes(".prompt-card-description.is-clipped::after") &&
+      src.includes("markClippedDescriptions") &&
+      src.includes("el.classList.toggle(\"is-clipped\""),
   );
 }
 

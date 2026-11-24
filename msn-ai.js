@@ -10343,6 +10343,28 @@ MSNAI.prototype.loadSavedPrompts = function () {
   container.innerHTML = prompts
     .map((prompt) => this.createPromptCard(prompt))
     .join("");
+  this.markClippedDescriptions(container);
+};
+
+/**
+ * Marca las descripciones de las tarjetas que estan recortadas de verdad.
+ *
+ * El recorte a dos lineas se hace con el alto maximo (sin prefijos de
+ * proveedor), que corta el texto pero no pone los puntos suspensivos. Aqui se
+ * comprueba, en el DOM ya dibujado, que descripcion se corta de verdad y se
+ * le anade la marca: asi los puntos aparecen solo cuando toca, y no en las
+ * descripciones cortas.
+ *
+ * @param {HTMLElement} container - Contenedor de las tarjetas
+ */
+MSNAI.prototype.markClippedDescriptions = function (container) {
+  if (!container || !container.querySelectorAll) return;
+  const descripciones = container.querySelectorAll(
+    ".prompt-card-description",
+  );
+  descripciones.forEach((el) => {
+    el.classList.toggle("is-clipped", el.scrollHeight > el.clientHeight);
+  });
 };
 
 MSNAI.prototype.createPromptCard = function (prompt) {
@@ -11008,6 +11030,7 @@ MSNAI.prototype.searchPrompts = function (query) {
   container.innerHTML = filtered
     .map((prompt) => this.createPromptCard(prompt))
     .join("");
+  this.markClippedDescriptions(container);
 };
 
 MSNAI.prototype.filterByCategory = function (category) {
@@ -11037,6 +11060,7 @@ MSNAI.prototype.filterByCategory = function (category) {
   container.innerHTML = filtered
     .map((prompt) => this.createPromptCard(prompt))
     .join("");
+  this.markClippedDescriptions(container);
 };
 
 MSNAI.prototype.hideAllModals = function () {
