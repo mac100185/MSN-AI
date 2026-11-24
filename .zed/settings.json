@@ -1,0 +1,15 @@
+{
+  // Ajustes de Zed para este proyecto.
+  //
+  // Motivo: el proyecto no usa Tailwind CSS ni ESLint (no hay
+  // tailwind.config.*, postcss.config.*, .eslintrc* ni eslint.config.*),
+  // pero Zed arranca sus servidores de lenguaje igualmente al detectar los
+  // ficheros. Medido en esta maquina: ~246 MB de RAM entre los dos
+  // (tailwindcss-language-server 192 MB + eslint 54 MB) sin aportar nada.
+  //
+  // El prefijo "!" desactiva el servidor. El "..." conserva el resto, asi que
+  // bash-language-server, basedpyright, vtsls y demas siguen funcionando.
+  //
+  // Para revertirlo basta con borrar este fichero.
+  "language_servers": ["...", "!tailwindcss-language-server", "!eslint"]
+}
