@@ -2893,8 +2893,17 @@ class MSNAI {
     let numPages = 0;
 
     try {
-      // Intentar extraer texto con PDF.js (para PDFs con texto real)
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      // E28 (bug): PDF.js TRANSFIERE el ArrayBuffer que se le pasa: lo
+      // desconecta del hilo principal ("Cannot perform Construct on a
+      // detached ArrayBuffer"). Antes se le daba el buffer original, asi que
+      // cuando el PDF no tenia capa de texto y habia que aplicar OCR, el
+      // buffer ya estaba muerto y el OCR reventaba. Los modelos se quedaban
+      // sin el documento: solo recibian el titulo (103 caracteres de un PDF
+      // de 4 paginas) y contestaban "no tengo acceso al documento".
+      //
+      // La solucion es darle a PDF.js una COPIA y conservar el original
+      // intacto para el OCR.
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
 
       loadingTask.onPassword = (updateCallback, reason) => {
         // El PDF está protegido con contraseña
@@ -2965,7 +2974,10 @@ class MSNAI {
       // Si falla PDF.js, intentar OCR como último recurso
       try {
         console.log("Intentando OCR como último recurso...");
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        // E28: se pasa una copia para no desconectar el buffer original.
+        const pdf = await pdfjsLib.getDocument({
+          data: arrayBuffer.slice(0),
+        }).promise;
         numPages = pdf.numPages;
         extractedText = await this.applyOcrToPdf(arrayBuffer, numPages);
       } catch (ocrError) {
@@ -2999,7 +3011,10 @@ class MSNAI {
       throw new Error(this.t("pdf.ocr_not_available"));
     }
 
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    // E28: PDF.js desconecta el buffer que recibe. Se le da una copia para
+    // que el buffer de quien llama siga siendo valido.
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) })
+      .promise;
     let ocrText = "";
 
     for (let i = 1; i <= numPages; i++) {
@@ -4368,12 +4383,23 @@ class MSNAI {
     // DOS veces (el HAR lo confirma: "Contexto PDF"=1 y "Archivo PDF"=1 en el
     // mismo prompt). Se omiten los que ya van en el mensaje.
     //
-    // Ojo: los contextos pendientes ya se han vaciado antes (por eso se usan
-    // las variables locales originalAttachment y pdfContext).
+    // E28 (bug): "originalAttachment" era una variable local de sendMessage(),
+    // no de este metodo: aqui no existia y la peticion fallaba con
+    // "ReferenceError: originalAttachment is not defined", lo que rompia TODOS
+    // los chats individuales (la app pintaba el error como si fuera la
+    // respuesta del modelo). Ahora los nombres se deducen de lo que si se
+    // tiene aqui: el texto del PDF que llega como parametro y la marca
+    // "[Archivo: X]" del mensaje. Es lo mismo que hace el camino de las salas
+    // de expertos (sendToAIWithoutStreaming).
     const yaEnElMensaje =
       typeof this.getAttachmentNamesInMessage === "function"
-        ? this.getAttachmentNamesInMessage(chat, originalAttachment, pdfContext)
+        ? this.getAttachmentNamesInMessage(chat, null, pdfContext)
         : new Set();
+    // El nombre del archivo de texto que se acaba de adjuntar.
+    const marcaArchivo = String(message || "").match(
+      /\[Archivo:\s*([^\]]+)\]/i,
+    );
+    if (marcaArchivo) yaEnElMensaje.add(marcaArchivo[1].trim());
     if (chat.attachments && chat.attachments.length > 0) {
       const attachmentsData = [];
       for (const attachmentMeta of chat.attachments) {
@@ -4478,15 +4504,23 @@ class MSNAI {
       // del prompt): calcularlo dos veces podria dar valores distintos y el
       // presupuesto se calcularia contra un prompt que ya no es el que se
       // envia.
-      const effectiveCtx = ctxEfectivo;
+      let effectiveCtx = ctxEfectivo;
       const promptTokens = this.estimateTokens(prompt);
-      const safeNumPredict = this.getSafeNumPredict(chat.model, promptTokens);
+      const safeNumPredict = this.getSafeNumPredict(
+        chat.model,
+        promptTokens,
+        chat.models,
+      );
 
       // E23: el techo del intento NO es el del usuario, sino el que el modelo
       // ha demostrado necesitar (ver getBudgetCeiling). Con el techo del
       // usuario, un modelo que razona se cortaba SIEMPRE en el primer
       // intento y habia que repetir la peticion (pagandola dos veces).
-      const budgetCeiling = this.getBudgetCeiling(chat.model, promptTokens);
+      const budgetCeiling = this.getBudgetCeiling(
+        chat.model,
+        promptTokens,
+        chat.models,
+      );
 
       // E20: el PRIMER intento pide lo que el modelo necesita de verdad
       // (medido en sus ultimas respuestas), no el techo fijo. Es
@@ -4497,6 +4531,28 @@ class MSNAI {
         chat.model,
         budgetCeiling,
       );
+
+      // E28: el contexto que se PIDE se ajusta al que se va a USAR (prompt +
+      // generacion). Pedir 32k de contexto para generar 2304 tokens reserva
+      // una cache KV que en CPU hace que cada token tarde mucho mas.
+      if (
+        typeof this.ajustarContextoAlUso === "function" &&
+        typeof this.isLocalModel === "function" &&
+        this.isLocalModel(chat.model)
+      ) {
+        effectiveCtx = this.ajustarContextoAlUso(
+          effectiveCtx,
+          promptTokens,
+          firstAttemptNumPredict,
+        );
+        if (effectiveCtx < ctxEfectivo) {
+          console.log(
+            `📐 [SendMessage] contexto ajustado a ${effectiveCtx} tokens ` +
+              `(se pidieron ${ctxEfectivo}: el prompt ocupa ${promptTokens} y ` +
+              `se van a generar ${firstAttemptNumPredict})`,
+          );
+        }
+      }
 
       const requestBody = {
         model: chat.model,
@@ -15147,7 +15203,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // el recorte del prompt): calcularlos dos veces podria dar valores
   // distintos y el presupuesto se calcularia contra un prompt que ya no es
   // el que se envia.
-  const effectiveCtx = ctxReal;
+  let effectiveCtx = ctxReal;
   const promptTokens = tokensPrompt;
   // E25: el presupuesto se calcula con el MISMO contexto que se envia (con
   // los hermanos de la sala). Antes se usaba el contexto sin hermanos (32k)
@@ -15173,6 +15229,30 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     model,
     budgetCeiling,
   );
+
+  // E28: el contexto que se PIDE se ajusta al que se va a USAR (prompt +
+  // generacion). Medido en la sesion del 24/11/2026: pedir num_ctx=32768
+  // con num_predict=2304 costs 90 s y 167 s por respuesta en un Mac Intel con
+  // Ollama en CPU; con el contexto ajustado a lo necesario, 86 s y 72 s. La
+  // cache KV de 32k tokens ademas hacia que el sistema intercambiara paginas.
+  if (
+    typeof this.ajustarContextoAlUso === "function" &&
+    typeof this.isLocalModel === "function" &&
+    this.isLocalModel(model)
+  ) {
+    effectiveCtx = this.ajustarContextoAlUso(
+      effectiveCtx,
+      promptTokens,
+      firstAttemptNumPredict,
+    );
+    if (effectiveCtx < ctxReal) {
+      console.log(
+        `📐 [ExpertRoom] ${model}: contexto ajustado a ${effectiveCtx} tokens ` +
+          `(se pidieron ${ctxReal}: el prompt ocupa ${promptTokens} y se van a ` +
+          `generar ${firstAttemptNumPredict})`,
+      );
+    }
+  }
 
   const payload = {
     model: model,
@@ -15694,6 +15774,48 @@ MSNAI.prototype.getEffectiveContextSize = function (model, siblings) {
   }
 
   return ctx;
+};
+
+/**
+ * E28: ajusta el contexto que se PIDE al contexto que se va a USAR.
+ *
+ * El HAR de la sesion del 24/11/2026 lo deja claro: la primera peticion a un
+ * modelo local pedia num_ctx=32768 con num_predict=2304. Es decir, se
+ * reservaba una cache KV de 32k tokens (memoria, y en CPU una velocidad por
+ * token mucho peor) para generar 2304 tokens. Medido en esa sesion: 90,7 s
+ * con num_ctx=32768 frente a 86,6 s con num_ctx=4096 para el mismo modelo, y
+ * 167,1 s frente a 72,8 s para el otro. Ademas el sistema acababa
+ * intercambiando paginas y la APP se quedaba colgada.
+ *
+ * El contexto pedido debe ser lo que hace falta: el prompt mas lo que se va
+ * a generar, con un margen. Nunca por debajo del suelo de 4096 tokens (por
+ * debajo el modelo trabaja mal) ni por encima de lo que ya autoriza el plan
+ * de RAM: aqui solo se REDUCE, nunca se sube.
+ *
+ * Solo se aplica a modelos LOCALES: en la nube no hay cache KV que pagar y
+ * el proveedor decide su propia ventana.
+ *
+ * @param {number} ctx - Contexto pedido (tokens)
+ * @param {number} promptTokens - Tokens que ocupa el prompt
+ * @param {number} numPredict - Tokens que se van a generar
+ * @returns {number} Contexto corregido
+ */
+MSNAI.prototype.ajustarContextoAlUso = function (
+  ctx,
+  promptTokens,
+  numPredict,
+) {
+  if (!Number.isFinite(ctx) || ctx <= 0) return ctx;
+
+  const prompt = Math.max(0, promptTokens || 0);
+  const generar = Math.max(0, numPredict || 0);
+  // El prompt y lo que se genera tienen que caber juntos, con un margen.
+  const necesario = prompt + generar + 256;
+  if (necesario >= ctx) return ctx;
+
+  // Suelo de 4096 tokens: por debajo el modelo trabaja mal. Y NUNCA se
+  // agranda el contexto que ya venia (si venia mas pequeno, se respeta).
+  return Math.min(ctx, Math.max(4096, Math.ceil(necesario)));
 };
 
 /**

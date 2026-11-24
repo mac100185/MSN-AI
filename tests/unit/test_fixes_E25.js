@@ -524,7 +524,10 @@ console.log("\n=== E25.8: el chat individual recorta el prompt ===\n");
   );
   check(
     "el chat individual reutiliza el contexto ya calculado",
-    src.includes("const effectiveCtx = ctxEfectivo;"),
+    // E28: el contexto se AJUSTA a lo que la peticion va a usar, pero no se
+    // vuelve a pedir: sale del mismo ctxEfectivo ya calculado.
+    /effectiveCtx\s*=\s*ctxEfectivo/.test(src) &&
+      !/effectiveCtx\s*=\s*this\.getEffectiveContextSize/.test(src),
   );
   check(
     "el chat individual marca el error de contexto",
