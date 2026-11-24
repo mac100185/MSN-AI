@@ -47,6 +47,8 @@ tests/
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
     test_fixes_E20_E21.js      presupuesto medido del modelo y compactación
+    test_fixes_E22.js          tiempo de espera, detección de CPU, compactación
+    test_fixes_E23.js          matemáticas, respuestas cortadas y carril local
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -58,6 +60,7 @@ tests/
     verify_vivo_y_export.mjs        publicación en vivo, exportación e impresión
     verify_migracion_razonamiento.mjs  migración de los chats antiguos
     verify_cpu_y_cola.mjs           detección de CPU y presupuesto en la cola
+    verify_matematicas.mjs         renderizado de las fórmulas LaTeX
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -81,11 +84,13 @@ tests/
 | `test_fixes_E17.js` | Velocidad de generación, presupuesto de tokens, contexto por RAM | 26 |
 | `test_fixes_E18.js` | Respuestas cortadas por el límite de generación | 17 |
 | `test_fixes_E20_E21.js` | Presupuesto medido del modelo, compactación, compatibilidad | 38 |
+| `test_fixes_E22.js` | Tiempo de espera por trabajo real, detección de CPU, compactación | 38 |
+| `test_fixes_E23.js` | Matemáticas LaTeX, respuestas cortadas, RAM y carril local | 47 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, migración | ~33 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, migración | ~46 |
 
-Total de comprobaciones automáticas: **más de 395**.
+Total de comprobaciones automáticas: **más de 480**.
 
 ---
 
@@ -178,6 +183,11 @@ Ninguno de estos daba error visible:
 | `num_predict` compartido | La respuesta salía cortada a mitad de frase |
 | Publicación solo al final | El bloque de razonamiento aparecía de golpe |
 | Impresión en texto plano | Markdown sin renderizar y estado de los bloques perdido |
+| `num_ctx` desbordado | La cache KV no cabía en la RAM: el equipo intercambiaba paginas y cada modelo bajaba a 0,7 tok/s (10 veces más lento) |
+| Parámetros leidos como miles | `"752.39M"` se contaba como 752 **billones**: el contexto se recortaba a lo imposible |
+| `locales` reasignado | `const` reasignada: el chat individual lanzaba una excepción al ajustar el carril local |
+| LaTeX sin renderizar | Las fórmulas se veían en crudo (`$\rightarrow$`) en las salas de expertos |
+| Sondeo en la cola de generaciones | 23 peticiones esperando detrás de un `GET /api/tags` que no genera nada |
 
 ---
 

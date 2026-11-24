@@ -76,6 +76,9 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
   - Tokens de entrada/salida
   - Velocidad en tokens/segundo
 - **Modelos de Razonamiento** 🧠 - Soporte para modelos con capacidad de reasoning (deepseek-r1, qwen3, gpt-oss)
+- **Fórmulas en LaTeX** ➗ - Las matemáticas (`$...$` y `$$...$$`) se renderizan en el chat y en la impresión: `$\rightarrow$` se ve como `→`. Sin dependencias externas y sin tocar el código ni los precios en dólares.
+- **Planificación de memoria real** 🧮 - La app mide la RAM **libre** del equipo que ejecuta Ollama y calcula cuántos modelos locales caben a la vez y con cuánto contexto, para que la memoria no se intercambie con el disco (el equipo va 10 veces más rápido así).
+- **Paralelismo local medido** 📊 - En un servidor con GPU los modelos locales se sirven en paralelo; si van por CPU, de uno en uno (en paralelo cada uno va 10 veces más lento). La app lo **mide** y avisa, y se puede forzar desde Ajustes.
 - **API Key para Modelos Cloud** 🔐 - Autenticación segura para modelos Ollama Cloud
 
 ### 💬 Gestión de Chats
