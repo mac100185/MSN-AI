@@ -28,6 +28,10 @@ Desktop.ini
 # IDE and editor files
 .vscode/
 .idea/
+# .zed/ NO se ignora a proposito. Los ajustes de proyecto de Zed
+# (.zed/settings.json) se versionan a proposito, para que todo el que
+# clone el repositorio comparta la misma configuracion del editor.
+# Si se ignorara, cada uno tendria la suya y quedarian desincronizados.
 *.swp
 *.swo
 *~
@@ -43,6 +47,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 .Python
+# Cache de ruff: lo genera la propia herramienta (pyproject.toml)
+.ruff_cache/
 
 # Upload directory contents (keep directory structure)
 upload/*
