@@ -49,6 +49,7 @@ tests/
     test_fixes_E20_E21.js      presupuesto medido del modelo y compactación
     test_fixes_E22.js          tiempo de espera, detección de CPU, compactación
     test_fixes_E23.js          matemáticas, respuestas cortadas y carril local
+    test_fixes_E24.js          system prompt propio de cada sala de expertos
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -61,6 +62,7 @@ tests/
     verify_migracion_razonamiento.mjs  migración de los chats antiguos
     verify_cpu_y_cola.mjs           detección de CPU y presupuesto en la cola
     verify_matematicas.mjs         renderizado de las fórmulas LaTeX
+    verify_prompt_sala.mjs          system prompt propio de cada sala (E24)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -85,12 +87,13 @@ tests/
 | `test_fixes_E18.js` | Respuestas cortadas por el límite de generación | 17 |
 | `test_fixes_E20_E21.js` | Presupuesto medido del modelo, compactación, compatibilidad | 38 |
 | `test_fixes_E22.js` | Tiempo de espera por trabajo real, detección de CPU, compactación | 38 |
-| `test_fixes_E23.js` | Matemáticas LaTeX, respuestas cortadas, RAM y carril local | 47 |
+| `test_fixes_E23.js` | Matemáticas LaTeX, respuestas cortadas, RAM y carril local | 49 |
+| `test_fixes_E24.js` | System prompt propio de cada sala, viaje en exportar/importar | 20 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, migración | ~46 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, migración | ~62 |
 
-Total de comprobaciones automáticas: **más de 480**.
+Total de comprobaciones automáticas: **más de 500**.
 
 ---
 

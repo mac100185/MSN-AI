@@ -119,6 +119,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 📝 Cada sala de expertos puede tener SU PROPIO system prompt
+- El system prompt de las salas estaba **centralizado** en Ajustes: todas las salas hablaban igual. Ahora, **en el modal donde se eligen los participantes** hay un campo con el system prompt de esa sala, relleno con el general para que solo haya que cambiarlo si la sala es de otro tema (arte barroco, un plan de negocio, ...).
+- **El prompt viaja con la sala**: se guarda con ella, se exporta (JSON y .txt), se importa y se imprime. Una sala exportada deja ver como estaba configurada.
+- Se puede **cambiar despues** desde el menú contextual del chat ("Editar el system prompt de la sala"). En los chats individuales la opción no aparece.
+- Si el campo se deja vacío, la sala usa el prompt general de Ajustes.
+- Las variables `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}` siguen funcionando igual.
+- 22 idiomas con las claves nuevas (`tests/tools/update_room_prompt_i18n.py`).
+
 #### 🧠 La sala de expertos locales iba lentísima: el contexto no cabía en la RAM
 - **La causa no era la serialización, era la memoria.** La app pedia `num_ctx = 32768` a cada modelo local: la cache KV no cabe en la RAM del equipo y el sistema **intercambia paginas**. Medido en esta maquina con tres modelos locales:
   - con `num_ctx = 32768`: resident **7,91 GB** con solo 7,85 GB libres -> swap -> **0,7 tok/s** cada uno;

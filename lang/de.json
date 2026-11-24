@@ -191,7 +191,8 @@
     "edit_title": "Titel bearbeiten",
     "export_chat": "Chat exportieren",
     "delete_chat": "Chat löschen",
-    "compact_chat": "Unterhaltung zusammenfassen"
+    "compact_chat": "Unterhaltung zusammenfassen",
+    "edit_prompt": "System-Prompt des Raums bearbeiten"
   },
   "edit_title": {
     "title": "Chat-Titel bearbeiten",
@@ -484,11 +485,22 @@
     "estimated_wait": "≈{time} Wartezeit in der ersten Runde (Modelle werden geladen)",
     "server_cap_warning": "⚠️ Der Server erlaubt nur {count} gleichzeitig geladene(s) Modell(e): der Raum antwortet nacheinander.",
     "ram_overflow_warning": "⚠️ Die gewahlten lokalen Modelle belegen {size}, das Budget ist {budget}: Sie werden nacheinander geladen.",
-    "error_timeout_thinking": "⏱️ {model}: Dem Modell ist beim Nachdenken in die Zeit gelaufen, bevor es antworten konnte. Verringere die Kontextgröße oder verwende ein schnelleres Modell."
+    "error_timeout_thinking": "⏱️ {model}: Dem Modell ist beim Nachdenken in die Zeit gelaufen, bevor es antworten konnte. Verringere die Kontextgröße oder verwende ein schnelleres Modell.",
+    "system_prompt": "System-Prompt des Raums:",
+    "system_prompt_placeholder": "Anweisungen für die Teilnehmer dieses Raums...",
+    "system_prompt_description": "Anweisungen, die an jedes Modell in diesem Raum gesendet werden. Leer lassen, um den allgemeinen Prompt aus den Einstellungen zu verwenden. Variablen: {{MODEL_NAME}} (Name des Teilnehmers) und {{PARTICIPANT_LIST}} (Teilnehmer).",
+    "use_general_prompt": "Allgemeinen Prompt verwenden"
   },
   "chat_header": {
     "model": "Modell",
     "participants": "Teilnehmer",
-    "date": "Datum"
+    "date": "Datum",
+    "system_prompt": "System-Prompt des Raums"
+  },
+  "edit_room_prompt": {
+    "title": "System-Prompt des Raums bearbeiten",
+    "label": "Anweisungen für die Teilnehmer dieses Raums:",
+    "description": "Leer lassen und der Raum verwendet den allgemeinen Prompt aus den Einstellungen. Variablen: {{MODEL_NAME}} (Name des Teilnehmers) und {{PARTICIPANT_LIST}} (Teilnehmer).",
+    "saved": "System-Prompt des Raums aktualisiert"
   }
 }

@@ -191,7 +191,8 @@
     "edit_title": "编辑标题",
     "export_chat": "导出聊天",
     "delete_chat": "删除聊天",
-    "compact_chat": "总结对话"
+    "compact_chat": "总结对话",
+    "edit_prompt": "编辑房间的系统提示词"
   },
   "edit_title": {
     "title": "编辑聊天标题",
@@ -488,11 +489,22 @@
     "estimated_wait": "第一轮约需等待 {time}（加载模型）",
     "server_cap_warning": "⚠️ 服务器限制同时只能加载 {count} 个模型：房间将串行回复。",
     "ram_overflow_warning": "⚠️ 所选本地模型占用 {size}，而预算为 {budget}：它们将分批加载。",
-    "error_timeout_thinking": "⏱️ {model}：模型在回答前思考时超时。请减小上下文大小或使用更快的模型。"
+    "error_timeout_thinking": "⏱️ {model}：模型在回答前思考时超时。请减小上下文大小或使用更快的模型。",
+    "system_prompt": "房间的系统提示词：",
+    "system_prompt_placeholder": "给本房间参与者的指令……",
+    "system_prompt_description": "发送给本房间每个模型的指令。留空则使用设置中的通用提示词。变量：{{MODEL_NAME}}（参与者名称）和 {{PARTICIPANT_LIST}}（参与者列表）。",
+    "use_general_prompt": "使用通用提示词"
   },
   "chat_header": {
     "model": "模型",
     "participants": "参与者",
-    "date": "日期"
+    "date": "日期",
+    "system_prompt": "房间的系统提示词"
+  },
+  "edit_room_prompt": {
+    "title": "编辑房间的系统提示词",
+    "label": "给本房间参与者的指令：",
+    "description": "留空则本房间会使用设置中的通用提示词。变量：{{MODEL_NAME}}（参与者名称）和 {{PARTICIPANT_LIST}}（参与者列表）。",
+    "saved": "房间的系统提示词已更新"
   }
 }

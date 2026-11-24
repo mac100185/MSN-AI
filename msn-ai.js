@@ -3476,6 +3476,17 @@ class MSNAI {
     header += `${this.t("chat_header.date")}: ${info.fecha}\n`;
     header += `${"=".repeat(50)}\n\n`;
 
+    // E24: el system prompt de la sala forma parte de la sala: sin el, el
+    // archivo exportado no permite saber como estaba configurada.
+    if (chat.isExpertRoom) {
+      const prompt = this.getExpertRoomSystemPrompt(chat);
+      if (prompt) {
+        header += `[${this.t("chat_header.system_prompt")}]\n`;
+        header += `${prompt}\n`;
+        header += `[/${this.t("chat_header.system_prompt")}]\n\n`;
+      }
+    }
+
     const content = chat.messages
       .map((m) => {
         // E22: un mensaje de compactacion se exporta como un punto
@@ -3615,13 +3626,29 @@ class MSNAI {
         )}:</strong> ${info.fecha}</p>
       </div>`;
 
+    // E24: el system prompt de la sala se imprime tambien: es parte de como
+    // se configuro la conversacion.
+    let promptHTML = "";
+    if (chat.isExpertRoom) {
+      const prompt = this.getExpertRoomSystemPrompt(chat);
+      if (prompt) {
+        promptHTML = `
+      <div id="print-system-prompt">
+        <p><strong>${this.escapeHtml(
+          this.t("chat_header.system_prompt"),
+        )}:</strong></p>
+        <pre>${this.escapeHtml(prompt)}</pre>
+      </div>`;
+      }
+    }
+
     const printContent = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>${this.escapeHtml(
       chat.title || "Chat",
     )}</title>
 <style>${css}</style>
 <style>${printCSS}</style>
-</head><body>${header}${contenidoHTML}</body></html>`;
+</head><body>${header}${promptHTML}${contenidoHTML}</body></html>`;
 
     const win = window.open("", "", "width=900,height=700");
     if (!win) {
@@ -8415,6 +8442,60 @@ class MSNAI {
         this.exportSingleChat(this.contextMenuChatId);
       });
 
+    // E24: editar el system prompt propio de la sala.
+    document
+      .getElementById("context-edit-prompt")
+      .addEventListener("click", () => {
+        this.hideContextMenu();
+        this.showEditRoomPromptModal(this.contextMenuChatId);
+      });
+
+    document
+      .getElementById("cancel-edit-room-prompt-btn")
+      .addEventListener("click", () => {
+        this.chatToEditPrompt = null;
+        document.getElementById("edit-room-prompt-modal").style.display = "none";
+      });
+
+    document
+      .querySelector("#edit-room-prompt-modal .modal-close")
+      .addEventListener("click", () => {
+        this.chatToEditPrompt = null;
+        document.getElementById("edit-room-prompt-modal").style.display = "none";
+      });
+
+    document
+      .getElementById("confirm-edit-room-prompt-btn")
+      .addEventListener("click", () => {
+        const chat = this.chats.find((c) => c.id === this.chatToEditPrompt);
+        if (!chat) return;
+        const input = document.getElementById("edit-room-prompt-input");
+        chat.groupChatSystemPrompt = input.value.trim();
+        this.chatToEditPrompt = null;
+        document.getElementById("edit-room-prompt-modal").style.display = "none";
+        this.saveChats();
+        this.showNotification(
+          this.t("edit_room_prompt.saved") ||
+            "System prompt de la sala actualizado",
+          "success",
+        );
+      });
+
+    // E24: en el modal de nueva sala, el boton para volver al prompt general.
+    const defaultPromptBtn = document.getElementById(
+      "room-system-prompt-default-btn",
+    );
+    if (defaultPromptBtn) {
+      defaultPromptBtn.addEventListener("click", () => {
+        const promptEl = document.getElementById("room-system-prompt-input");
+        if (!promptEl) return;
+        promptEl.value =
+          this.settings.groupChatSystemPrompt ||
+          this.t("settings.default_group_chat_system_prompt") ||
+          "";
+      });
+    }
+
     // E21: resumir la conversación (compactar). Solo se muestra si el
     // servidor de Ollama lo admite: la funcion es del servidor, no de la app.
     document
@@ -8855,6 +8936,9 @@ class MSNAI {
     const compactChatSpan = contextMenu.querySelector(
       "#context-compact-chat span",
     );
+    // E24: editar el system prompt propio de la sala.
+    const promptItem = contextMenu.querySelector("#context-edit-prompt");
+    const promptSpan = contextMenu.querySelector("#context-edit-prompt span");
 
     console.log("🔍 DEBUG - Translations object:", this.translations);
     console.log("🔍 DEBUG - context_menu:", this.translations?.context_menu);
@@ -8874,6 +8958,10 @@ class MSNAI {
         compactChatSpan.textContent =
           this.translations.context_menu.compact_chat ||
           "Resumir conversación";
+      if (promptSpan)
+        promptSpan.textContent =
+          this.translations.context_menu.edit_prompt ||
+          "Editar el system prompt de la sala";
     } else {
       // Fallback si translations no está cargado
       if (editTitleSpan) editTitleSpan.textContent = "Editar título";
@@ -8881,6 +8969,14 @@ class MSNAI {
       if (deleteChatSpan) deleteChatSpan.textContent = "Eliminar chat";
       if (compactChatSpan)
         compactChatSpan.textContent = "Resumir conversación";
+      if (promptSpan)
+        promptSpan.textContent = "Editar el system prompt de la sala";
+    }
+
+    // E24: el system prompt propio solo existe en las salas de expertos.
+    if (promptItem) {
+      const chat = this.chats.find((c) => c.id === chatId);
+      promptItem.style.display = chat?.isExpertRoom ? "" : "none";
     }
 
     // E21: solo se ofrece si el servidor admite compactacion. Se comprueba
@@ -8910,6 +9006,27 @@ class MSNAI {
     if (contextMenu) {
       contextMenu.style.display = "none";
     }
+  }
+
+  /**
+   * Abre el modal para editar el system prompt propio de una sala (E24).
+   *
+   * @param {string} chatId - Id de la sala
+   */
+  showEditRoomPromptModal(chatId) {
+    const chat = this.chats.find((c) => c.id === chatId);
+    if (!chat || !chat.isExpertRoom) return;
+
+    this.chatToEditPrompt = chatId;
+    const input = document.getElementById("edit-room-prompt-input");
+    if (!input) return;
+
+    // Se muestra el prompt que la sala usa de verdad: si no tiene uno
+    // propio, el general de Ajustes.
+    input.value = this.getExpertRoomSystemPrompt(chat);
+
+    const modal = document.getElementById("edit-room-prompt-modal");
+    if (modal) modal.style.display = "block";
   }
 
   showEditTitleModal(chatId) {
@@ -11070,6 +11187,17 @@ MSNAI.prototype.showExpertRoomModal = function () {
   // Limpiar campo de título y poner nombre por defecto
   roomTitleInput.value = this.t("expert_room.default_name");
 
+  // E24: el system prompt propio de la sala. Viene relleno con el general
+  // (el de Ajustes) para que el usuario solo tenga que cambiarlo si la sala
+  // es de otro tema.
+  const promptEl = document.getElementById("room-system-prompt-input");
+  if (promptEl) {
+    promptEl.value =
+      this.settings.groupChatSystemPrompt ||
+      this.t("settings.default_group_chat_system_prompt") ||
+      "";
+  }
+
   // Mostrar modal
   modal.style.display = "block";
 
@@ -11091,6 +11219,11 @@ MSNAI.prototype.createExpertRoom = function () {
   );
   const selectedModels = Array.from(checkboxes).map((cb) => cb.value);
   const roomTitle = document.getElementById("room-title-input").value.trim();
+
+  // E24: el system prompt propio de la sala. Si el usuario lo deja vacio,
+  // la sala usara el general de Ajustes (ver getExpertRoomSystemPrompt).
+  const promptEl = document.getElementById("room-system-prompt-input");
+  const roomPrompt = promptEl ? promptEl.value.trim() : "";
 
   // Validar que se hayan seleccionado al menos 2 modelos
   if (selectedModels.length < 2) {
@@ -11115,6 +11248,10 @@ MSNAI.prototype.createExpertRoom = function () {
     date: new Date().toISOString(),
     models: selectedModels,
     model: selectedModels[0], // Modelo principal (por compatibilidad)
+    // E24: system prompt propio de la sala. Cada sala puede tener el suyo
+    // (una habla de un tema y otra de otro). Si esta vacio, se usa el
+    // general de Ajustes.
+    groupChatSystemPrompt: roomPrompt,
     messages: [],
     attachments: [],
   };
@@ -14152,6 +14289,27 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
  * @param {number} maxRetries - Número máximo de reintentos ante errores transitorios
  * @returns {Promise<string>} - Respuesta completa del modelo
  */
+/**
+ * System prompt que usa una sala de expertos (E24).
+ *
+ * Cada sala puede tener el suyo: asi una sala habla del arte barroco y otra
+ * de la Beloved, sin tocar el prompt general de Ajustes. Si la sala no tiene
+ * prompt propio (o lo tiene vacio), se usa el general.
+ *
+ * @param {object} chat - Chat de la sala
+ * @returns {string} Texto del system prompt
+ */
+MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
+  const propio = String(chat?.groupChatSystemPrompt || "").trim();
+  if (propio) return propio;
+
+  return (
+    this.settings.groupChatSystemPrompt ||
+    this.t("settings.default_group_chat_system_prompt") ||
+    ""
+  );
+};
+
 MSNAI.prototype.sendToAIWithoutStreaming = async function (
   message,
   chatId,
@@ -14248,11 +14406,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   // Si es una sala de expertos, agregar system prompt al inicio
   if (chat.isExpertRoom) {
-    // Obtener el system prompt configurado o el por defecto
+    // E24: el prompt de la SALA (el suyo propio si lo tiene, el general de
+    // Ajustes si no). Cada sala puede hablar de un tema distinto.
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
     let systemPrompt =
-      this.settings.groupChatSystemPrompt ||
-      this.t("settings.default_group_chat_system_prompt") ||
-      "";
+      typeof this.getExpertRoomSystemPrompt === "function"
+        ? this.getExpertRoomSystemPrompt(chat)
+        : this.settings.groupChatSystemPrompt ||
+          this.t("settings.default_group_chat_system_prompt") ||
+          "";
 
     if (systemPrompt) {
       // Reemplazar variables en el system prompt

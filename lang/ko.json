@@ -191,7 +191,8 @@
     "edit_title": "제목 편집",
     "export_chat": "대화 내보내기",
     "delete_chat": "대화 삭제",
-    "compact_chat": "대화 요약하기"
+    "compact_chat": "대화 요약하기",
+    "edit_prompt": "룸 시스템 프롬프트 편집"
   },
   "edit_title": {
     "title": "대화 제목 편집",
@@ -488,11 +489,22 @@
     "estimated_wait": "첫 라운드 약 {time} 대기(모델 로드)",
     "server_cap_warning": "⚠️ 서버가 동시에 로드할 수 있는 모델을 {count}개로 제한합니다. 방은 순차적으로 응답합니다.",
     "ram_overflow_warning": "⚠️ 선택한 로컬 모델은 {size}가 필요하지만 예산은 {budget}입니다. 순차적으로 로드됩니다.",
-    "error_timeout_thinking": "⏱️ {model}: 답변하기 전에 사고하는 과정에서 시간이 초과되었습니다. 컨텍스트 크기를 줄이거나 더 빠른 모델을 사용하세요."
+    "error_timeout_thinking": "⏱️ {model}: 답변하기 전에 사고하는 과정에서 시간이 초과되었습니다. 컨텍스트 크기를 줄이거나 더 빠른 모델을 사용하세요.",
+    "system_prompt": "룸 시스템 프롬프트:",
+    "system_prompt_placeholder": "이 방의 참가자에게 보낼 지시...",
+    "system_prompt_description": "이 방의 모든 모델에게 전송되는 지시입니다. 비워 두면 설정의 일반 프롬프트를 사용합니다. 변수: {{MODEL_NAME}}(참가자 이름), {{PARTICIPANT_LIST}}(참가자 목록).",
+    "use_general_prompt": "일반 프롬프트 사용"
   },
   "chat_header": {
     "model": "모델",
     "participants": "참석자",
-    "date": "날짜"
+    "date": "날짜",
+    "system_prompt": "룸 시스템 프롬프트"
+  },
+  "edit_room_prompt": {
+    "title": "룸 시스템 프롬프트 편집",
+    "label": "이 방의 참가자에게 보낼 지시:",
+    "description": "비워 두면 룸은 설정의 일반 프롬프트를 사용합니다. 변수: {{MODEL_NAME}}(참가자 이름), {{PARTICIPANT_LIST}}(참가자 목록).",
+    "saved": "룸 시스템 프롬프트가 업데이트되었습니다"
   }
 }

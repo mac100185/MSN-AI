@@ -191,7 +191,8 @@
     "edit_title": "Editar título",
     "export_chat": "Exportar chat",
     "delete_chat": "Eliminar chat",
-    "compact_chat": "Resumir conversa"
+    "compact_chat": "Resumir conversa",
+    "edit_prompt": "Editar o prompt de sistema da sala"
   },
   "edit_title": {
     "title": "Editar título do chat",
@@ -488,11 +489,22 @@
     "estimated_wait": "≈{time} de espera na primeira ronda (carregamento dos modelos)",
     "server_cap_warning": "⚠️ O servidor limita a {count} modelo(s) carregado(s) em simultaneo: a sala respondera em serie.",
     "ram_overflow_warning": "⚠️ Os modelos locais selecionados ocupam {size} e o orcamento e {budget}: serao carregados por turnos.",
-    "error_timeout_thinking": "⏱️ {model}: o modelo esgotou o tempo pensando antes de responder. Reduza o tamanho do contexto ou use um modelo mais rápido."
+    "error_timeout_thinking": "⏱️ {model}: o modelo esgotou o tempo pensando antes de responder. Reduza o tamanho do contexto ou use um modelo mais rápido.",
+    "system_prompt": "Prompt de sistema da sala:",
+    "system_prompt_placeholder": "Instruções para os participantes desta sala...",
+    "system_prompt_description": "Instruções enviadas a cada modelo desta sala. Deixe vazio para usar o prompt geral das Definições. Variáveis: {{MODEL_NAME}} (nome do participante) e {{PARTICIPANT_LIST}} (participantes).",
+    "use_general_prompt": "Usar o prompt geral"
   },
   "chat_header": {
     "model": "Modelo",
     "participants": "Participantes",
-    "date": "Data"
+    "date": "Data",
+    "system_prompt": "Prompt de sistema da sala"
+  },
+  "edit_room_prompt": {
+    "title": "Editar o prompt de sistema da sala",
+    "label": "Instruções para os participantes desta sala:",
+    "description": "Deixe vazio e a sala usará o prompt geral das Definições. Variáveis: {{MODEL_NAME}} (nome do participante) e {{PARTICIPANT_LIST}} (participantes).",
+    "saved": "Prompt de sistema da sala atualizado"
   }
 }

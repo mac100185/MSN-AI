@@ -191,7 +191,8 @@
     "edit_title": "Chỉnh sửa tiêu đề",
     "export_chat": "Xuất trò chuyện",
     "delete_chat": "Xóa trò chuyện",
-    "compact_chat": "Tóm tắt cuộc trò chuyện"
+    "compact_chat": "Tóm tắt cuộc trò chuyện",
+    "edit_prompt": "Sửa prompt hệ thống của phòng"
   },
   "edit_title": {
     "title": "Chỉnh sửa tiêu đề trò chuyện",
@@ -484,11 +485,22 @@
     "estimated_wait": "≈{time} chờ ở vòng đầu (nạp mô hình)",
     "server_cap_warning": "⚠️ Máy chủ chỉ cho nạp {count} mô hình cùng lúc: phòng sẽ trả lời tuần tự.",
     "ram_overflow_warning": "⚠️ Các mô hình cục bộ đã chọn chiếm {size} trong khi hạn mức là {budget}: chúng sẽ được nạp theo lượt.",
-    "error_timeout_thinking": "⏱️ {model}: mô hình đã hết thời gian suy nghĩ trước khi trả lời. Hãy giảm kích thước ngữ cảnh hoặc dùng mô hình nhanh hơn."
+    "error_timeout_thinking": "⏱️ {model}: mô hình đã hết thời gian suy nghĩ trước khi trả lời. Hãy giảm kích thước ngữ cảnh hoặc dùng mô hình nhanh hơn.",
+    "system_prompt": "Prompt hệ thống của phòng:",
+    "system_prompt_placeholder": "Hướng dẫn cho các thành viên của phòng này...",
+    "system_prompt_description": "Hướng dẫn được gửi tới mọi mô hình trong phòng này. Để trống để dùng prompt chung trong Cài đặt. Biến: {{MODEL_NAME}} (tên thành viên) và {{PARTICIPANT_LIST}} (các thành viên).",
+    "use_general_prompt": "Dùng prompt chung"
   },
   "chat_header": {
     "model": "Mô hình",
     "participants": "Thành viên",
-    "date": "Ngày"
+    "date": "Ngày",
+    "system_prompt": "Prompt hệ thống của phòng"
+  },
+  "edit_room_prompt": {
+    "title": "Sửa prompt hệ thống của phòng",
+    "label": "Hướng dẫn cho các thành viên của phòng này:",
+    "description": "Để trống và phòng sẽ dùng prompt chung trong Cài đặt. Biến: {{MODEL_NAME}} (tên thành viên) và {{PARTICIPANT_LIST}} (các thành viên).",
+    "saved": "Đã cập nhật prompt hệ thống của phòng"
   }
 }

@@ -191,7 +191,8 @@
     "edit_title": "Başlığı düzenle",
     "export_chat": "Sohbeti dışa aktar",
     "delete_chat": "Sohbeti sil",
-    "compact_chat": "Sohbeti özetle"
+    "compact_chat": "Sohbeti özetle",
+    "edit_prompt": "Odanın sistem istemini düzenle"
   },
   "edit_title": {
     "title": "Sohbet başlığını düzenle",
@@ -484,11 +485,22 @@
     "estimated_wait": "İlk turda ≈{time} bekleme (modellerin yüklenmesi)",
     "server_cap_warning": "⚠️ Sunucu aynı anda yüklenecek model sayısını {count} ile sınırlıyor: oda sırayla yanıt verecek.",
     "ram_overflow_warning": "⚠️ Seçilen yerel modeller {size} yer kaplıyor, bütçe {budget}: sırayla yüklenecekler.",
-    "error_timeout_thinking": "⏱️ {model}: model, yanıtlamadan önce düşünmekle zaman aşımına uğradı. Bağlam boyutunu küçültün veya daha hızlı bir model kullanın."
+    "error_timeout_thinking": "⏱️ {model}: model, yanıtlamadan önce düşünmekle zaman aşımına uğradı. Bağlam boyutunu küçültün veya daha hızlı bir model kullanın.",
+    "system_prompt": "Odanın sistem istemi:",
+    "system_prompt_placeholder": "Bu odadaki katılımcılara yönerge...",
+    "system_prompt_description": "Bu odadaki her modele gönderilen yönergeler. Boş bırakırsanız Ayarlar'daki genel istem kullanılır. Değişkenler: {{MODEL_NAME}} (katılımcı adı) ve {{PARTICIPANT_LIST}} (katılımcılar).",
+    "use_general_prompt": "Genel istemi kullan"
   },
   "chat_header": {
     "model": "Model",
     "participants": "Katılımcılar",
-    "date": "Tarih"
+    "date": "Tarih",
+    "system_prompt": "Odanın sistem istemi"
+  },
+  "edit_room_prompt": {
+    "title": "Odanın sistem istemini düzenle",
+    "label": "Bu odadaki katılımcılara yönerge:",
+    "description": "Boş bırakırsanız oda Ayarlar'daki genel istemi kullanır. Değişkenler: {{MODEL_NAME}} (katılımcı adı) ve {{PARTICIPANT_LIST}} (katılımcılar).",
+    "saved": "Odanın sistem istemi güncellendi"
   }
 }

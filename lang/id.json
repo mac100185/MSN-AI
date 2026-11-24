@@ -190,7 +190,8 @@
     "edit_title": "Edit judul",
     "export_chat": "Ekspor obrolan",
     "delete_chat": "Hapus obrolan",
-    "compact_chat": "Ringkas percakapan"
+    "compact_chat": "Ringkas percakapan",
+    "edit_prompt": "Ubah prompt sistem ruangan"
   },
   "edit_title": {
     "title": "Edit judul obrolan",
@@ -483,11 +484,22 @@
     "estimated_wait": "≈{time} tunggu di ronde pertama (memuat model)",
     "server_cap_warning": "⚠️ Server membatasi {count} model yang dimuat sekaligus: ruang akan menjawab berurutan.",
     "ram_overflow_warning": "⚠️ Model lokal yang dipilih memakai {size} dan anggaran {budget}: mereka akan dimuat bergantian.",
-    "error_timeout_thinking": "⏱️ {model}: model kehabisan waktu saat berpikir sebelum menjawab. Kurangi ukuran konteks atau gunakan model yang lebih cepat."
+    "error_timeout_thinking": "⏱️ {model}: model kehabisan waktu saat berpikir sebelum menjawab. Kurangi ukuran konteks atau gunakan model yang lebih cepat.",
+    "system_prompt": "Prompt sistem ruangan:",
+    "system_prompt_placeholder": "Instruksi untuk peserta ruangan ini...",
+    "system_prompt_description": "Instruksi yang dikirim ke setiap model di ruangan ini. Biarkan kosong untuk memakai prompt umum dari Pengaturan. Variabel: {{MODEL_NAME}} (nama peserta) dan {{PARTICIPANT_LIST}} (peserta).",
+    "use_general_prompt": "Gunakan prompt umum"
   },
   "chat_header": {
     "model": "Model",
     "participants": "Peserta",
-    "date": "Tanggal"
+    "date": "Tanggal",
+    "system_prompt": "Prompt sistem ruangan"
+  },
+  "edit_room_prompt": {
+    "title": "Ubah prompt sistem ruangan",
+    "label": "Instruksi untuk peserta ruangan ini:",
+    "description": "Biarkan kosong dan ruangan akan memakai prompt umum dari Pengaturan. Variabel: {{MODEL_NAME}} (nama peserta) dan {{PARTICIPANT_LIST}} (peserta).",
+    "saved": "Prompt sistem ruangan diperbarui"
   }
 }

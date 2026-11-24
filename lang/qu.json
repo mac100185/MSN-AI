@@ -191,7 +191,8 @@
     "edit_title": "Sutita allichay",
     "export_chat": "Rimanakuyta lluqsichiy",
     "delete_chat": "Rimanakuyta qichuy",
-    "compact_chat": "Yuyaykunata qsapuy"
+    "compact_chat": "Yuyaykunata qsapuy",
+    "edit_prompt": "Kaymanta prompt de sistemata llamk'ay"
   },
   "edit_title": {
     "title": "Rimanakuy sutinta allichay",
@@ -484,11 +485,22 @@
     "estimated_wait": "Qayna muyurq mitaq ≈{time} suyay (modelo nisqaynin)",
     "server_cap_warning": "⚠️ Servidor chiqan modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
     "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna.",
-    "error_timeout_thinking": "⏱️ {model}: ary mikhuy hinaqsimantaq arí may, utaq qichayman kanchis. Kitiy chinkaytaqta ruraytaqta pisillaytaqta kay."
+    "error_timeout_thinking": "⏱️ {model}: ary mikhuy hinaqsimantaq arí may, utaq qichayman kanchis. Kitiy chinkaytaqta ruraytaqta pisillaytaqta kay.",
+    "system_prompt": "Kaymanta prompt de sistema:",
+    "system_prompt_placeholder": "Kamachiykunapa uyariyninpa... hinaspa",
+    "system_prompt_description": "Kaymanta yachaymanta apamusqa willaykuna. Ch'ullasqa churanchataqa Ajustespi kikinray promptnata apanki. Chinkuna: {{MODEL_NAME}} (ruwakunapa sutin) chhay {{PARTICIPANT_LIST}} (ruwakuna).",
+    "use_general_prompt": "Kikinray promptta apanki"
   },
   "chat_header": {
     "model": "Modelo",
     "participants": "Participantes",
-    "date": "Pachakuy"
+    "date": "Pachakuy",
+    "system_prompt": "Kaymanta prompt de sistema"
+  },
+  "edit_room_prompt": {
+    "title": "Kaymanta prompt de sistemata llamk'ay",
+    "label": "Kaymanta ruwakunapa uyariyninpa:",
+    "description": "Ch'ullasqa churanki, kaymanta Ajustespi kikinray promptta apanki. Chinkuna: {{MODEL_NAME}} (ruwakunapa sutin) chhay {{PARTICIPANT_LIST}} (ruwakuna).",
+    "saved": "Kaymanta prompt de sistemata更新"
   }
 }

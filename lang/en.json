@@ -191,7 +191,8 @@
     "edit_title": "Edit title",
     "export_chat": "Export chat",
     "delete_chat": "Delete chat",
-    "compact_chat": "Summarize conversation"
+    "compact_chat": "Summarize conversation",
+    "edit_prompt": "Edit the room system prompt"
   },
   "edit_title": {
     "title": "Edit chat title",
@@ -489,11 +490,22 @@
     "estimated_wait": "≈{time} wait on the first round (loading the models)",
     "server_cap_warning": "⚠️ The server limits it to {count} model(s) loaded at once: the room will answer in series.",
     "ram_overflow_warning": "⚠️ The selected local models take up {size} and the budget is {budget}: they will be loaded in turns.",
-    "error_timeout_thinking": "⏱️ {model}: the model ran out of time thinking before answering. Reduce the context size or use a faster model."
+    "error_timeout_thinking": "⏱️ {model}: the model ran out of time thinking before answering. Reduce the context size or use a faster model.",
+    "system_prompt": "Room system prompt:",
+    "system_prompt_placeholder": "Instructions for this room's participants...",
+    "system_prompt_description": "Instructions sent to every model in this room. Leave it empty to use the general prompt from Settings. Variables: {{MODEL_NAME}} (participant name) and {{PARTICIPANT_LIST}} (participants).",
+    "use_general_prompt": "Use the general prompt"
   },
   "chat_header": {
     "model": "Model",
     "participants": "Participants",
-    "date": "Date"
+    "date": "Date",
+    "system_prompt": "Room system prompt"
+  },
+  "edit_room_prompt": {
+    "title": "Edit the room system prompt",
+    "label": "Instructions for this room's participants:",
+    "description": "Leave it empty and the room will use the general prompt from Settings. Variables: {{MODEL_NAME}} (participant name) and {{PARTICIPANT_LIST}} (participants).",
+    "saved": "Room system prompt updated"
   }
 }

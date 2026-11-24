@@ -191,7 +191,8 @@
     "edit_title": "タイトルを編集",
     "export_chat": "チャットをエクスポート",
     "delete_chat": "チャットを削除",
-    "compact_chat": "会話を要約する"
+    "compact_chat": "会話を要約する",
+    "edit_prompt": "ルームのシステムプロンプトを編集"
   },
   "edit_title": {
     "title": "チャットタイトルを編集",
@@ -488,11 +489,22 @@
     "estimated_wait": "1 ラウンド目 ≈{time} の待ち時間（モデルの読み込み）",
     "server_cap_warning": "⚠️ サーバーは同時に読み込めるモデルを {count} 件に制限しています。ルームは直列で応答します。",
     "ram_overflow_warning": "⚠️ 選択したローカルモデルは {size} 必要ですが、予算は {budget} です。順次読み込まれます。",
-    "error_timeout_thinking": "⏱️ {model}: 回答する前に思考でタイムアウトしました。コンテキストを小さくするか、より高速なモデルを使用してください。"
+    "error_timeout_thinking": "⏱️ {model}: 回答する前に思考でタイムアウトしました。コンテキストを小さくするか、より高速なモデルを使用してください。",
+    "system_prompt": "ルームのシステムプロンプト：",
+    "system_prompt_placeholder": "このルームの参加者への指示...",
+    "system_prompt_description": "このルームのすべてのモデルに送信される指示です。空欄にすると設定の一般的なプロンプトが使われます。変数：{{MODEL_NAME}}（参加者名）、{{PARTICIPANT_LIST}}（参加者一覧）。",
+    "use_general_prompt": "一般的なプロンプトを使う"
   },
   "chat_header": {
     "model": "モデル",
     "participants": "参加者",
-    "date": "日付"
+    "date": "日付",
+    "system_prompt": "ルームのシステムプロンプト"
+  },
+  "edit_room_prompt": {
+    "title": "ルームのシステムプロンプトを編集",
+    "label": "このルームの参加者への指示：",
+    "description": "空欄にすると、設定の一般的なプロンプトが使われます。変数：{{MODEL_NAME}}（参加者名）、{{PARTICIPANT_LIST}}（参加者一覧）。",
+    "saved": "ルームのシステムプロンプトを更新しました"
   }
 }

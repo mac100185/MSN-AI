@@ -191,7 +191,8 @@
     "edit_title": "Sutimpa mayjt'ayaña",
     "export_chat": "Aruskipawi mistsuña",
     "delete_chat": "Aruskipawi chhaqtayaña",
-    "compact_chat": "Resumir la conversación"
+    "compact_chat": "Resumir la conversación",
+    "edit_prompt": "Editar el system prompt de la sala"
   },
   "edit_title": {
     "title": "Aruskipawi sutimpa mayjt'ayaña",
@@ -484,11 +485,22 @@
     "estimated_wait": "Qullara muyurq mitaq ≈{time} suyas (modelo load)",
     "server_cap_warning": "⚠️ Servidor may qhawayta as qhaway modelokana {count} ukhama limits: tantan willaykusqan riniq riniqta.",
     "ram_overflow_warning": "⚠️ Ak'haway modelo {size} llallqata, presupuesto {budget}: kikillara qhawayqankuna.",
-    "error_timeout_thinking": "⏱️ {model}: yachayta arirwchata, sumaqtañ qhawaytañ uta cutkata. Qillqa yatayataqta qichaytaq chaytañ uta llamk'ata."
+    "error_timeout_thinking": "⏱️ {model}: yachayta arirwchata, sumaqtañ qhawaytañ uta cutkata. Qillqa yatayataqta qichaytaq chaytañ uta llamk'ata.",
+    "system_prompt": "System prompt de la sala:",
+    "system_prompt_placeholder": "Instrucciones para los participantes de esta sala...",
+    "system_prompt_description": "Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
+    "use_general_prompt": "Usa el prompt general"
   },
   "chat_header": {
     "model": "Modelo",
     "participants": "Participantes",
-    "date": "Fecha"
+    "date": "Fecha",
+    "system_prompt": "System prompt de la sala"
+  },
+  "edit_room_prompt": {
+    "title": "Editar el system prompt de la sala",
+    "label": "Instrucciones para los participantes de esta sala:",
+    "description": "Si lo dejas vacío, la sala usará el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
+    "saved": "System prompt de la sala actualizado"
   }
 }

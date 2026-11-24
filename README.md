@@ -63,6 +63,7 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Multi-chat simultáneo** - La IA responde en varios chats a la vez.
 - **Salas de Expertos (Expert Rooms)** 🏢 - Chats grupales con múltiples modelos de IA respondiendo secuencialmente.
 - **System Prompt para Salas Grupales** 🤖 - Instrucciones contextuales automáticas para cada modelo participante con variables dinámicas `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`.
+- **System prompt por sala** 📝 - Cada sala de expertos puede tener el suyo: se define al crearla (en el mismo modal donde se eligen los participantes) y se puede cambiar después. Así conviven salas de temas distintos, y el prompt **viaja con la sala** al exportarla, importarla o imprimirla.
 - **Detener respuesta** ⏹️ - Aborta generación en curso (funciona en chats individuales y salas de expertos).
 - **Notificación de estado a IA** - La IA sabe cuando cambias tu estado.
 - **Parámetros Avanzados de Ollama** 🎛️ - Configuración avanzada para controlar las respuestas:

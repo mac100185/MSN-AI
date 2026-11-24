@@ -191,7 +191,8 @@
     "edit_title": "Modifier le titre",
     "export_chat": "Exporter le chat",
     "delete_chat": "Supprimer le chat",
-    "compact_chat": "Résumer la conversation"
+    "compact_chat": "Résumer la conversation",
+    "edit_prompt": "Modifier le prompt système de la salle"
   },
   "edit_title": {
     "title": "Modifier le titre du chat",
@@ -484,11 +485,22 @@
     "estimated_wait": "≈{time} d'attente au premier tour (chargement des modeles)",
     "server_cap_warning": "⚠️ Le serveur limite a {count} modele(s) charge(s) a la fois : la salle repondra en serie.",
     "ram_overflow_warning": "⚠️ Les modeles locaux selectionnes occupent {size} et le budget est de {budget} : ils seront charges par tours.",
-    "error_timeout_thinking": "⏱️ {model} : le modèle a épuisé le temps en réfléchissant avant de répondre. Réduisez la taille du contexte ou utilisez un modèle plus rapide."
+    "error_timeout_thinking": "⏱️ {model} : le modèle a épuisé le temps en réfléchissant avant de répondre. Réduisez la taille du contexte ou utilisez un modèle plus rapide.",
+    "system_prompt": "Prompt système de la salle :",
+    "system_prompt_placeholder": "Instructions pour les participants de cette salle...",
+    "system_prompt_description": "Instructions envoyées à chaque modèle de cette salle. Laissez vide pour utiliser le prompt général des Paramètres. Variables : {{MODEL_NAME}} (nom du participant) et {{PARTICIPANT_LIST}} (participants).",
+    "use_general_prompt": "Utiliser le prompt général"
   },
   "chat_header": {
     "model": "Modèle",
     "participants": "Participants",
-    "date": "Date"
+    "date": "Date",
+    "system_prompt": "Prompt système de la salle"
+  },
+  "edit_room_prompt": {
+    "title": "Modifier le prompt système de la salle",
+    "label": "Instructions pour les participants de cette salle :",
+    "description": "Laissez vide et la salle utilisera le prompt général des Paramètres. Variables : {{MODEL_NAME}} (nom du participant) et {{PARTICIPANT_LIST}} (participants).",
+    "saved": "Prompt système de la salle mis à jour"
   }
 }

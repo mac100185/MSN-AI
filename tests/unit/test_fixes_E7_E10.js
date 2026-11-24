@@ -185,6 +185,8 @@ const methods = [
   "getBytesPerToken",
   "getModelParameterBillions",
   "noteLocalRequestDispatch",
+  // E24: el system prompt propio de cada sala de expertos.
+  "getExpertRoomSystemPrompt",
   "getLocalModelWeightBytes",
   "getLocalParallelTarget",
 ];

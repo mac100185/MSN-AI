@@ -710,6 +710,10 @@
                 <img src="assets/contacts-window/329.png" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;">
                 <span></span>
             </li>
+            <li id="context-edit-prompt" class="context-menu-item" style="display: none;">
+                <img src="assets/contacts-window/1131.png" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;">
+                <span></span>
+            </li>
             <li id="context-delete-chat" class="context-menu-item">
                 <img src="assets/contacts-window/329.png" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;">
                 <span></span>
@@ -730,6 +734,29 @@
                 <div style="text-align: right; margin-top: 15px;">
                     <button class="aerobutton" id="cancel-edit-title-btn"><span></span></button>
                     <button class="aerobutton" id="confirm-edit-title-btn" style="margin-left: 8px;"><span></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para editar el system prompt de una sala de expertos -->
+    <div id="edit-room-prompt-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 data-i18n="edit_room_prompt.title">Editar el system prompt de la sala</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div style="margin-top: 15px;">
+                <label for="edit-room-prompt-input" style="display: block; margin-bottom: 8px; font-weight: bold;">
+                    <span data-i18n="edit_room_prompt.label">Instrucciones para los participantes de esta sala:</span>
+                </label>
+                <textarea id="edit-room-prompt-input" rows="12" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 8pt; box-sizing: border-box; resize: vertical;"></textarea>
+                <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                    <span data-i18n="edit_room_prompt.description">Si lo dejas vacío, la sala usará el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).</span>
+                </p>
+                <div style="text-align: right; margin-top: 15px;">
+                    <button class="aerobutton" id="cancel-edit-room-prompt-btn"><span data-i18n="buttons.cancel">Cancelar</span></button>
+                    <button class="aerobutton" id="confirm-edit-room-prompt-btn" style="margin-left: 8px;"><span data-i18n="buttons.save">Guardar</span></button>
                 </div>
             </div>
         </div>
@@ -1109,6 +1136,25 @@
                         <span data-i18n="expert_room.room_name">Nombre de la Sala:</span>
                     </label>
                     <input type="text" id="room-title-input" placeholder="Sala de Expertos" data-i18n-placeholder="expert_room.room_name_placeholder" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; font-size: 9pt; box-sizing: border-box;">
+                </div>
+                <!-- System prompt propio de la sala: cada sala puede hablar de
+                     un tema distinto. Viene relleno con el prompt general y se
+                     puede vaciar para usar el general. -->
+                <div style="margin-top: 15px;">
+                    <label for="room-system-prompt-input" style="display: block; margin-bottom: 5px; font-weight: bold;">
+                        <span data-i18n="expert_room.system_prompt">System prompt de la sala:</span>
+                    </label>
+                    <textarea
+                        id="room-system-prompt-input"
+                        rows="8"
+                        data-i18n-placeholder="expert_room.system_prompt_placeholder"
+                        style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 8pt; box-sizing: border-box; resize: vertical;"></textarea>
+                    <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                        <span data-i18n="expert_room.system_prompt_description">Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).</span>
+                    </p>
+                    <button class="aerobutton" id="room-system-prompt-default-btn" style="margin-top: 6px; font-size: 7pt; padding: 4px 8px;">
+                        <span data-i18n="expert_room.use_general_prompt">Usar el prompt general</span>
+                    </button>
                 </div>
                 <div style="text-align: right; margin-top: 15px;">
                     <button class="aerobutton" id="cancel-expert-room-btn">
