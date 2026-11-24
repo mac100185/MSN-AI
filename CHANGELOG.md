@@ -119,6 +119,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 🏢 Las salas de expertos locales volvian a fallar (contexto, adjuntos y presupuesto)
+- **Sintoma**: en una sala con modelos LOCALES las respuestas eran cortas, incompletas o directamente inexistentes, mientras que los chats individuales con los mismos modelos funcionaban con normalidad. Las dos salas del usuario fallaron de forma distinta, y la sala en la nube funcionaba.
+- **Causa 1 — el presupuesto se calculaba con un contexto distinto del que se enviaba**: el `num_predict` se calculaba con el contexto del modelo solo (32k) pero el `num_ctx` enviado era el recortado por RAM (4-6k en una sala con varios locales). El HAR lo muestra: `num_predict=8000` con `num_ctx=6298`. Resultado: **HTTP 400 "the prompt is longer than the context length"** y el modelo no contestaba nunca.
+- **Causa 2 — el documento se enviaba DOS veces**: el PDF de 9 paginas aparecia con `Contexto PDF`=1 **y** `Archivo PDF`=1 en el mismo prompt (una vez dentro del mensaje del usuario y otra desde IndexedDB). Con un contexto reducido eso duplicaba el peso del documento.
+- **Causa 3 — el prompt no se ajustaba al contexto**: un documento de 9 paginas son ~7.000 tokens y el contexto de una sala local puede quedar en 4-6k. Ahora el prompt se recorta antes de enviarse (conservando la cabecera y el pie del documento, donde esta la pregunta) y, si aun asi no cabe, se reintenta con el prompt recortado en lugar de rendirse.
+- **Causa 4 — el razonamiento se desactivaba solo a partir de la segunda ronda**: el tiempo de razonamiento se media restando dos relojes distintos (epoch y rendimiento), lo que daba ~1.795.000.000.000 ms. El modelo quedaba marcado como "razonamiento lentisimo" **para siempre** y el modo automatico le pedia la respuesta sin razonamiento.
+- **Causa 5 — el presupuesto no estaba acotado por el tiempo de espera**: un modelo local en CPU (4 tok/s) recibia 8.000 tokens = 2.000 s de espera, y la app se quedaba congelada esperando. Ahora el presupuesto nunca pide mas tokens de los que caben en el tiempo de espera del modelo.
+- **El mensaje de error ahora es util**: en vez del generico "No se pudo obtener respuesta en este momento", el usuario ve que el contenido enviado es mas largo que el contexto del modelo (22 idiomas).
+- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E25.js` (42 comprobaciones).
+
 #### 🎨 El recorte de las tarjetas de prompt sin avisos de compatibilidad
 - `-webkit-line-clamp` se usaba sin su equivalente estándar (aviso: *"Also define the standard property 'line-clamp' for compatibility"*), y al añadirlo el validador señalaba la propiedad con prefijo.
 - **Medido en el navegador**: la propiedad estándar `line-clamp` **no funciona sola**: necesita `display: -webkit-box` y `-webkit-box-orient`, asi que no hay forma de recortar a dos lineas sin propiedades con prefijo.

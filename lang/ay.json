@@ -489,7 +489,8 @@
     "system_prompt": "System prompt de la sala:",
     "system_prompt_placeholder": "Instrucciones para los participantes de esta sala...",
     "system_prompt_description": "Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
-    "use_general_prompt": "Usa el prompt general"
+    "use_general_prompt": "Usa el prompt general",
+    "error_context_overflow": "📄 {model}: ima kullaññata apu mayapacha, kullakiraykipas mayata chinkasqa. Qillata yana llapanakama hinawan hina llapanakama hina utaq llamk'achasqa m'aqina qhaway."
   },
   "chat_header": {
     "model": "Modelo",

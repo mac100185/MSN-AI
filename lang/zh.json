@@ -493,7 +493,8 @@
     "system_prompt": "房间的系统提示词：",
     "system_prompt_placeholder": "给本房间参与者的指令……",
     "system_prompt_description": "发送给本房间每个模型的指令。留空则使用设置中的通用提示词。变量：{{MODEL_NAME}}（参与者名称）和 {{PARTICIPANT_LIST}}（参与者列表）。",
-    "use_general_prompt": "使用通用提示词"
+    "use_general_prompt": "使用通用提示词",
+    "error_context_overflow": "📄 {model}：发送的内容超出其上下文。请尝试减少文件数量或使用上下文更大的模型。"
   },
   "chat_header": {
     "model": "模型",

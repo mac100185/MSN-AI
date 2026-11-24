@@ -489,7 +489,8 @@
     "system_prompt": "Prompt hệ thống của phòng:",
     "system_prompt_placeholder": "Hướng dẫn cho các thành viên của phòng này...",
     "system_prompt_description": "Hướng dẫn được gửi tới mọi mô hình trong phòng này. Để trống để dùng prompt chung trong Cài đặt. Biến: {{MODEL_NAME}} (tên thành viên) và {{PARTICIPANT_LIST}} (các thành viên).",
-    "use_general_prompt": "Dùng prompt chung"
+    "use_general_prompt": "Dùng prompt chung",
+    "error_context_overflow": "📄 {model}: nội dung được gửi dài hơn ngữ cảnh của nó. Hãy thử với ít tệp hơn hoặc một mô hình có ngữ cảnh lớn hơn."
   },
   "chat_header": {
     "model": "Mô hình",

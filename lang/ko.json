@@ -493,7 +493,8 @@
     "system_prompt": "룸 시스템 프롬프트:",
     "system_prompt_placeholder": "이 방의 참가자에게 보낼 지시...",
     "system_prompt_description": "이 방의 모든 모델에게 전송되는 지시입니다. 비워 두면 설정의 일반 프롬프트를 사용합니다. 변수: {{MODEL_NAME}}(참가자 이름), {{PARTICIPANT_LIST}}(참가자 목록).",
-    "use_general_prompt": "일반 프롬프트 사용"
+    "use_general_prompt": "일반 프롬프트 사용",
+    "error_context_overflow": "📄 {model}: 전송된 내용이 컨텍스트보다 깁니다. 파일을 줄이거나 컨텍스트가 더 큰 모델을 사용해 보세요."
   },
   "chat_header": {
     "model": "모델",

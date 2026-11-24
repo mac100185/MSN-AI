@@ -50,6 +50,7 @@ tests/
     test_fixes_E22.js          tiempo de espera, detección de CPU, compactación
     test_fixes_E23.js          matemáticas, respuestas cortadas y carril local
     test_fixes_E24.js          system prompt propio de cada sala de expertos
+    test_fixes_E25.js          contexto, adjuntos y presupuesto de las salas
     verify_prompt_migration.js migración del prompt de fábrica por hash
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
@@ -90,6 +91,7 @@ tests/
 | `test_fixes_E22.js` | Tiempo de espera por trabajo real, detección de CPU, compactación | 38 |
 | `test_fixes_E23.js` | Matemáticas LaTeX, respuestas cortadas, RAM y carril local | 51 |
 | `test_fixes_E24.js` | System prompt propio de cada sala, viaje en exportar/importar | 20 |
+| `test_fixes_E25.js` | Contexto real de la sala, adjuntos duplicados, reloj del razonamiento, tope por tiempo | 42 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, migración | ~70 |

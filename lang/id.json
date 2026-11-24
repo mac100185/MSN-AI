@@ -488,7 +488,8 @@
     "system_prompt": "Prompt sistem ruangan:",
     "system_prompt_placeholder": "Instruksi untuk peserta ruangan ini...",
     "system_prompt_description": "Instruksi yang dikirim ke setiap model di ruangan ini. Biarkan kosong untuk memakai prompt umum dari Pengaturan. Variabel: {{MODEL_NAME}} (nama peserta) dan {{PARTICIPANT_LIST}} (peserta).",
-    "use_general_prompt": "Gunakan prompt umum"
+    "use_general_prompt": "Gunakan prompt umum",
+    "error_context_overflow": "📄 {model}: konten yang dikirim lebih panjang dari konteksnya. Coba dengan lebih sedikit file atau model dengan konteks lebih besar."
   },
   "chat_header": {
     "model": "Model",

@@ -1919,6 +1919,13 @@ class MSNAI {
             errorMessage.includes("timed out")
           ) {
             errorContent = this.t("expert_room.error_timeout", { model });
+          } else if (error?.isContextOverflow) {
+            // E25: el prompt no cabia en el contexto del modelo. No es un
+            // fallo del modelo: es que la sala le manda mas texto del que
+            // su contexto puede alojar.
+            errorContent = this.t("expert_room.error_context_overflow", {
+              model,
+            });
           } else if (
             errorMessage.includes("HTTP 429") ||
             errorMessage.includes("Too Many Requests")
@@ -3916,6 +3923,13 @@ class MSNAI {
         `📤 [SendMessage] Enviando mensaje a IA para chat ${chat.id}`,
       );
       const sendStart = performance.now();
+      // E25: el reloj de PARED es una base distinta a performance.now().
+      // Medir el razonamiento mezclando las dos (reloj de epoch menos reloj de
+      // rendimiento) daba un numero de ~1.795.000.000.000 ms: el modelo
+      // quedaba marcado como "razonamiento lentisimo" para siempre y el modo
+      // automatico le pedia la respuesta SIN razonamiento a partir de la
+      // segunda ronda.
+      const sendStartWall = Date.now();
 
       let response;
       try {
@@ -3949,7 +3963,7 @@ class MSNAI {
         );
         this.noteReasoningDuration(
           chat.model,
-          Date.now() - sendStart,
+          Date.now() - sendStartWall,
           false,
         );
         // Reiniciar el acumulado: el primer intento no dejo texto util.
@@ -4348,9 +4362,28 @@ class MSNAI {
     // Cargar todos los archivos adjuntos del chat desde IndexedDB
     let attachmentsContext = "";
     let attachmentImages = []; // Array para almacenar imágenes de attachments
+    //
+    // E25: un archivo o PDF recien adjuntado YA viaja dentro del mensaje del
+    // usuario. Si ademas se mete aqui desde IndexedDB, su contenido se envia
+    // DOS veces (el HAR lo confirma: "Contexto PDF"=1 y "Archivo PDF"=1 en el
+    // mismo prompt). Se omiten los que ya van en el mensaje.
+    //
+    // Ojo: los contextos pendientes ya se han vaciado antes (por eso se usan
+    // las variables locales originalAttachment y pdfContext).
+    const yaEnElMensaje =
+      typeof this.getAttachmentNamesInMessage === "function"
+        ? this.getAttachmentNamesInMessage(chat, originalAttachment, pdfContext)
+        : new Set();
     if (chat.attachments && chat.attachments.length > 0) {
       const attachmentsData = [];
       for (const attachmentMeta of chat.attachments) {
+        if (yaEnElMensaje.has(attachmentMeta.name)) {
+          console.log(
+            `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya va en el ` +
+              `mensaje del usuario; no se duplica.`,
+          );
+          continue;
+        }
         try {
           const attachment = await this.getAttachment(attachmentMeta.id);
           if (attachment) {
@@ -4398,6 +4431,30 @@ class MSNAI {
       prompt = context ? `${context}\nUsuario: ${message}` : message;
     }
 
+    // E25: el prompt tiene que CABER en el contexto del modelo. Con un
+    // modelo local de contexto reducido (o con un documento largo) el prompt
+    // puede ser mayor que el contexto: Ollama responde HTTP 400 ("the
+    // prompt is longer than the context length") y el modelo no contesta.
+    // Aqui se recorta el documento conservando la cabecera y el pie (donde
+    // esta la pregunta del usuario) antes de medir el presupuesto.
+    const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models);
+    const presupuestoEntrada = Math.floor(ctxEfectivo * 0.7);
+    if (this.estimateTokens(prompt) > presupuestoEntrada) {
+      const tokensPrompt = this.estimateTokens(prompt);
+      const excesoChars = Math.ceil((tokensPrompt - presupuestoEntrada) * 3.4);
+      const recortado = this.truncateDocumentForContext(
+        prompt,
+        Math.max(400, prompt.length - excesoChars),
+      );
+      if (recortado !== prompt) {
+        console.warn(
+          `📐 [SendMessage] el prompt se recortó a ${this.estimateTokens(recortado)} ` +
+            `tokens para caber en el contexto (${ctxEfectivo} tokens).`,
+        );
+        prompt = recortado;
+      }
+    }
+
     let fullResponse = ""; // Mover fuera del try para que sea accesible en catch
 
     // Estado del razonamiento y del contenido. Estas variables se consultan
@@ -4413,13 +4470,15 @@ class MSNAI {
 
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
-      // E1: contexto y longitud de generacion adaptativos al modelo. Con
-      // num_ctx fijo (4096) el prompt largo (adjuntos + historial) podia
+      // E1: contexto y longitud maxima de generacion se calculan de forma
+      // adaptativa. Con num_ctx fijo (4096) el prompt largo (adjuntos + historial) podia
       // superar el limite y Ollama recortaba la entrada en silencio.
-      const effectiveCtx = this.getEffectiveContextSize(
-        chat.model,
-        chat.models,
-      );
+      //
+      // E25: se reutiliza el contexto ya calculado arriba (tras el recorte
+      // del prompt): calcularlo dos veces podria dar valores distintos y el
+      // presupuesto se calcularia contra un prompt que ya no es el que se
+      // envia.
+      const effectiveCtx = ctxEfectivo;
       const promptTokens = this.estimateTokens(prompt);
       const safeNumPredict = this.getSafeNumPredict(chat.model, promptTokens);
 
@@ -4601,6 +4660,29 @@ class MSNAI {
             throw error;
           }
         }
+
+        // E25: HTTP 400 por longitud del prompt. El cuerpo del error lo
+        // explica ("the prompt is longer than the context length"): no es un
+        // fallo del modelo, es que el contenido enviado no cabe en su
+        // contexto. Se marca aparte para poder dar un mensaje util.
+        if (response.status === 400) {
+          let serverMessage = "";
+          try {
+            const body = await response.json();
+            serverMessage = body?.error || "";
+          } catch (parseError) {
+            serverMessage = "";
+          }
+          if (/longer than the context length|context length/i.test(serverMessage)) {
+            const error = new Error(
+              `HTTP 400: ${serverMessage || "El prompt es más largo que el contexto"}`,
+            );
+            error.statusCode = 400;
+            error.isContextOverflow = true;
+            throw error;
+          }
+        }
+
         throw new Error(
           this.t("errors.server_error", { status: response.status }),
         );
@@ -5037,6 +5119,11 @@ class MSNAI {
         });
       } else if (errorMessage.includes("HTTP 503")) {
         friendlyError.message = this.t("expert_room.error_http_503", {
+          model: chat.model,
+        });
+      } else if (error?.isContextOverflow) {
+        // E25: el prompt no cabia en el contexto del modelo.
+        friendlyError.message = this.t("expert_room.error_context_overflow", {
           model: chat.model,
         });
       } else if (
@@ -11685,6 +11772,14 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         if (!errorContent || errorContent.includes("expert_room.error_")) {
           errorContent = `🔐 ${model}: Este modelo requiere autenticación. Por favor, ejecuta 'ollama signin' en tu terminal.`;
         }
+      } else if (error?.isContextOverflow) {
+        // E25: el prompt no cabia en el contexto del modelo. No es un fallo
+        // del modelo: la sala le manda mas texto del que su contexto puede
+        // alojar (el documento adjunto mas el historial compartido).
+        errorContent = this.t("expert_room.error_context_overflow", { model });
+        if (!errorContent || errorContent.includes("expert_room.error_")) {
+          errorContent = `📄 ${model}: el contenido enviado es más largo que su contexto. Prueba con menos archivos o un modelo con más contexto.`;
+        }
       } else if (
         errorMessage.includes("HTTP 410") ||
         errorMessage.includes("was retired")
@@ -12408,13 +12503,21 @@ MSNAI.prototype.getModelObservedTokens = function (model) {
  *
  * Nunca supera lo que cabe en el contexto disponible.
  *
+ * E25: `siblings` son los demas participantes de la sala. El contexto que se
+ * ENVIA se calcula con ellos (getEffectiveContextSize(model, siblings)), asi
+ * que el techo TIENE que calcularse con los mismos: antes se usaba el
+ * contexto sin hermanos (32k) y se pedian 8000 tokens en un contexto real de
+ * 4096, que Ollama rechazaba con HTTP 400 ("the prompt is longer than the
+ * context length") y el modelo no respondia nunca.
+ *
  * @param {string} model - Modelo
  * @param {number} [promptTokens] - Tokens estimados del prompt
+ * @param {string[]} [siblings] - Otros modelos que comparten el contexto
  * @returns {number} Tokens
  */
-MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0) {
-  const base = this.getSafeNumPredict(model, promptTokens);
-  const ctx = this.getEffectiveContextSize(model);
+MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0, siblings = null) {
+  const base = this.getSafeNumPredict(model, promptTokens, siblings);
+  const ctx = this.getEffectiveContextSize(model, siblings);
   const reservado = promptTokens > 0 ? promptTokens : 2048;
   const disponible = Math.max(256, ctx - reservado);
 
@@ -12432,7 +12535,52 @@ MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0) {
   // suelo (el corte dice "necesita mas", no "necesita esto y poco mas").
   const necesario = Math.max(base, observado * 1.6, suelo * 1.5);
 
-  return Math.max(256, Math.min(disponible, Math.ceil(necesario)));
+  let techo = Math.max(256, Math.min(disponible, Math.ceil(necesario)));
+
+  // E25: el techo tampoco puede pedir mas tokens de los que el modelo puede
+  // generar dentro del tiempo de espera. Sin este tope, un modelo local en
+  // CPU (4 tok/s) recibia 8000 tokens -> 2000 s de espera y la APP seemed
+  // congelada. El reintento sin razonamiento repetia el problema.
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias.
+  const maxPorTiempo =
+    typeof this.getMaxTokensForTimeout === "function"
+      ? this.getMaxTokensForTimeout(model)
+      : 0;
+  if (maxPorTiempo > 0) {
+    techo = Math.max(256, Math.min(techo, maxPorTiempo));
+  }
+
+  return techo;
+};
+
+/**
+ * Maximo de tokens que el modelo puede generar dentro del tiempo de espera
+ * base (E25).
+ *
+ * El tiempo de espera grows hasta cubrir la peticion (E22), asi que pedir de
+ * mas no es "ir con la Caution": es garantizar el timeout. Peder un turno
+ * entero es peor que una respuesta algo mas corta.
+ *
+ * Con la velocidad medida del modelo y el tiempo de espera minimo (el que
+ * corresponde a su tipo: cloud, local o local que razona) sale el maximo de
+ * tokens que cabe. Si no se conoce la velocidad, no se acota nada.
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Tokens (0 si no hay limite que aplicar)
+ */
+MSNAI.prototype.getMaxTokensForTimeout = function (model) {
+  const speed = this.getEstimatedTokensPerSecond(model);
+  if (!(speed > 0)) return 0;
+
+  const base = parseInt(this.settings.apiTimeout) || 180000;
+  const razona = this.isThinkingModel(model);
+  const minimo = razona ? base * 4 : this.isLocalModel(model) ? base * 2 : base;
+
+  // El tiempo de espera real es max(MINIMO, numPredict/velocidad*1.25). Para
+  // que la peticion quepa en el MINIMO (y no lo exceda) el presupuesto tiene
+  // que cumplir numPredict/velocidad*1.25 <= MINIMO/1000.
+  return Math.floor(((minimo / 1000) * speed) / 1.25);
 };
 
 /**
@@ -13559,6 +13707,165 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
 };
 
 /**
+ * Recorta el CONTENIDO de entrada (adjuntos y PDF) para que quepa en el
+ * contexto del modelo, conservando la cabecera y el pie del documento.
+ *
+ * E25: en una sala de expertos con modelos LOCALES el contexto se reparte
+ * entre los participantes (ver getLocalContextCap), asi que puede quedar en
+ * 4-6k tokens. El PDF completo de 9 paginas son ~23.600 caracteres (~7.000
+ * tokens): con ese limite Ollama responde HTTP 400 ("the prompt is longer
+ * than the context length") y el modelo NO responde nunca. Medido en la sala
+ * local: 3 de 3 participantes fallaron con ese error en la primera ronda.
+ *
+ * Antes de recortar, se recorta el historial compartido (lo menos valioso) y
+ * despues el contenido del documento, de modo que la pregunta del usuario
+ * y las respuestas ya escritas se conservan siempre.
+ *
+ * @param {string} texto - Contenido del documento
+ * @param {number} maxChars - Caracteres maxima admitidos
+ * @returns {string} Texto recortado (con marca) o el original si cabe
+ */
+MSNAI.prototype.truncateDocumentForContext = function (texto, maxChars) {
+  const s = String(texto || "");
+  if (!(maxChars > 0)) return "";
+  if (s.length <= maxChars) return s;
+
+  // Se conservan el principio (definición y estructura del documento) y el
+  // final (donde esta la PREGUNTA del usuario): lo que se pierde es el
+  // desarrollo intermedio del documento.
+  const cabecera = Math.floor(maxChars * 0.6);
+  const pie = maxChars - cabecera - 40;
+  if (pie < 200) {
+    // No hay sitio para las dos partes. Se conserva el FINAL, que es donde
+    // esta la PREGUNTA del usuario (el documento va delante): perderla
+    // dejaria al modelo sin saber que tiene que responder.
+    const cola = s.slice(s.length - maxChars).trimStart();
+    return `…${cola}`;
+  }
+
+  const marca = "\n\n[…contenido recortado por límite de contexto…]\n\n";
+  const inicio = s.slice(0, cabecera).trimEnd();
+  const final = s.slice(s.length - pie).trimStart();
+  return `${inicio}${marca}${final}`;
+};
+
+/**
+ * Reduce el prompt de una sala hasta que quepa en un numero de tokens.
+ *
+ * E25: reintento tras un HTTP 400 por longitud del contexto. Reduce primero
+ * el documento del ultimo mensaje (lo mas voluminoso) y, si sigue sin caber,
+ * va soltando las intervenciones mas antiguas del historial. El system prompt
+ * y la pregunta del usuario se conservan siempre.
+ *
+ * @param {Array<{role: string, content: string}>} messages - Mensajes (se modifica)
+ * @param {number} maxTokens - Tokens objetivo
+ * @returns {boolean} true si el prompt se redujo
+ */
+MSNAI.prototype.reducePromptForContext = function (messages, maxTokens) {
+  if (!Array.isArray(messages) || messages.length === 0) return false;
+
+  const medir = () =>
+    this.estimateTokens(messages.map((m) => m.content).join("\n"));
+
+  let tokens = medir();
+  if (tokens <= maxTokens) return false;
+
+  // El ULTIMO mensaje es la pregunta del usuario en curso: no se suelta
+  // nunca. Lo que se puede soltar es el historial, y despues se recorta el
+  // documento de la pregunta conservando su parte FINAL (donde esta la
+  // pregunta en si).
+  const ultimo = messages[messages.length - 1];
+  const conSystem = messages[0]?.role === "system";
+
+  // Tokens que ocuparan el resto de mensajes (historial + system prompt).
+  const tokensResto = () =>
+    messages
+      .slice(0, messages.length - 1)
+      .reduce((s, m) => s + this.estimateTokens(m.content || ""), 0);
+
+  // El hueco minimo que se le deja al ultimo mensaje: sin esto, el recorte
+  // puede quedarse con cero y el modelo se queda SIN PREGUNTA que responder.
+  const MINIMO_ULTIMO = 150;
+
+  // 1) Soltar las intervenciones MAS ANTIGUAS del historial hasta que quede
+  // sitio para la pregunta. Nunca se suelta ni el system prompt ni el
+  // ultimo mensaje (la pregunta en curso).
+  while (tokensResto() + MINIMO_ULTIMO > maxTokens && messages.length > 2) {
+    const indice = conSystem ? 1 : 0;
+    if (indice >= messages.length - 1) break;
+    messages.splice(indice, 1);
+    tokens = medir();
+  }
+
+  // 2) Recortar el documento del mensaje del usuario para que el total
+  // quepa. truncateDocumentForContext conserva la cabecera y el pie del
+  // documento: la pregunta esta al final, asi que sobrevive al recorte.
+  if (ultimo && ultimo.role === "user") {
+    const presupuesto = maxTokens - tokensResto();
+    // El margen de 60 caracteres cubre la marca de "contenido recortado"
+    // que el recorte inserta, para no quedarse corto por ella.
+    const maxChars = Math.max(400, Math.floor(presupuesto * 3.4) - 60);
+    const recortado = this.truncateDocumentForContext(
+      ultimo.content,
+      maxChars,
+    );
+    if (recortado !== ultimo.content) {
+      ultimo.content = recortado;
+      tokens = medir();
+    }
+  }
+
+  return tokens <= maxTokens;
+};
+
+/**
+ * Nombres de los adjuntos cuyo contenido ya se envia DENTRO del mensaje.
+ *
+ * E25: un archivo o PDF recien adjuntado se manda dos veces: una dentro del
+ * mensaje del usuario ("[Archivo: X]...contenido...") y otra desde IndexedDB
+ * (el bloque "=== Archivos adjuntos ==="). El HAR lo confirma: el PDF de 9
+ * paginas aparece con 'Contexto PDF'=1 y 'Archivo PDF'=1 en el MISMO prompt.
+ * Con un modelo local de contexto reducido eso es lo que desborda el limite
+ * y provoca el HTTP 400.
+ *
+ * Solo se consideran los adjuntos PENDIENTES (los de este turno): en los
+ * turnos siguientes el contenido del adjunto llega solo desde IndexedDB, y
+ * excluirlo ahi dejaria al modelo sin el documento.
+ *
+ * @param {object} chat - Chat actual
+ * @param {object} pendingFileAttachment - Adjunto de texto pendiente
+ * @param {object|string} pendingPdfContext - PDF pendiente (objeto o texto)
+ * @returns {Set<string>} Nombres ya incluidos en el mensaje
+ */
+MSNAI.prototype.getAttachmentNamesInMessage = function (
+  chat,
+  pendingFileAttachment,
+  pendingPdfContext,
+) {
+  const nombres = new Set();
+
+  const marcar = (meta) => {
+    if (!meta) return;
+    if (meta.name) nombres.add(String(meta.name).trim());
+    if (meta.fileName) nombres.add(String(meta.fileName).trim());
+  };
+
+  marcar(pendingFileAttachment);
+  marcar(pendingPdfContext);
+
+  // Si el PDF llega como texto ya formateado ("[Contexto PDF: X - N páginas]"),
+  // el nombre se saca de ahi.
+  if (typeof pendingPdfContext === "string") {
+    const coincide = pendingPdfContext.match(
+      /^\[Contexto PDF:\s*([^\]]+?)(?:\s*-\s*\d+\s*p[áa]ginas)?\]/i,
+    );
+    if (coincide) nombres.add(coincide[1].trim());
+  }
+
+  return nombres;
+};
+
+/**
  * Migra los chats antiguos: el razonamiento estaba DENTRO del contenido del
  * mensaje, como HTML <details>.
  *
@@ -14380,9 +14687,45 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // El rate limiter gestiona automáticamente el flujo para evitar errores 429
   let attachmentsContext = "";
   let attachmentImages = []; // Array para almacenar imágenes de attachments
+  //
+  // E25: un archivo o PDF recien adjuntado YA viaja dentro del mensaje del
+  // usuario ("[Archivo: X]...contenido..." o "[Contexto PDF: X]..."). Si
+  // ademas se mete aqui desde IndexedDB, su contenido se envia DOS veces: el
+  // HAR lo confirma ("Contexto PDF"=1 y "Archivo PDF"=1 en el mismo prompt).
+  // Con un modelo local de contexto reducido eso duplica el peso del
+  // documento y desborda el limite (HTTP 400).
+  //
+  // Por eso se omiten los adjuntos cuyo contenido ya va en el mensaje.
+  const yaEnElMensaje =
+    typeof this.getAttachmentNamesInMessage === "function"
+      ? this.getAttachmentNamesInMessage(chat, null, null)
+      : new Set();
+  // El PDF pendiente se pasa como parametro y su nombre se deduce del texto.
+  if (typeof pdfContext === "string") {
+    const coincide = pdfContext.match(
+      /^\[Contexto PDF:\s*([^\]]+?)(?:\s*-\s*\d+\s*p[áa]ginas)?\]/i,
+    );
+    if (coincide) yaEnElMensaje.add(coincide[1].trim());
+  } else if (pdfContext?.name) {
+    yaEnElMensaje.add(pdfContext.name);
+  }
+  // El nombre del archivo de texto que se acaba de adjuntar.
+  const marcaArchivo = String(message || "").match(
+    /\[Archivo:\s*([^\]]+)\]/i,
+  );
+  if (marcaArchivo) yaEnElMensaje.add(marcaArchivo[1].trim());
+
   if (chat.attachments && chat.attachments.length > 0) {
     const attachmentsData = [];
     for (const attachmentMeta of chat.attachments) {
+      // E25: si su contenido ya va en el mensaje del usuario, no se repite.
+      if (yaEnElMensaje.has(attachmentMeta.name)) {
+        console.log(
+          `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya va ` +
+            `en el mensaje del usuario; no se duplica.`,
+        );
+        continue;
+      }
       try {
         const attachment = await this.getAttachment(attachmentMeta.id);
         if (attachment) {
@@ -14469,23 +14812,103 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     content: finalMessage,
   });
 
+  // E25: el prompt tiene que CABER en el contexto que se envia.
+  //
+  // En una sala de expertos con modelos LOCALES el contexto se reparte entre
+  // los participantes (ver getLocalContextCap): con tres modelos locales en un
+  // equipo con 8 GB el contexto baja a 4-6k tokens. Un PDF de 9 paginas son
+  // ~23.600 caracteres (~7.000 tokens), asi que el prompt era MAYOR que el
+  // contexto y Ollama respondia HTTP 400 ("the prompt is longer than the
+  // context length"). Medido en la sala local: los TRES participantes
+  // fallaron con ese error en la primera ronda y la sala quedo vacia.
+  //
+  // Aqui se recorta, por este orden:
+  //   1. el contenido del documento (lo mas voluminoso y lo menoscostoso de
+  //      perder: se conservan la cabecera y el pie),
+  //   2. el historial compartido (las intervenciones mas antiguas).
+  // La pregunta del usuario y las respuestas ya escritas se conservan siempre.
+  const ctxReal = this.getEffectiveContextSize(model, chat.models);
+  const presupuestoEntrada = Math.floor(ctxReal * 0.7);
+  let tokensPrompt = this.estimateTokens(
+    messages.map((m) => m.content).join("\n"),
+  );
+
+  if (tokensPrompt > presupuestoEntrada) {
+    const excesoTokens = tokensPrompt - presupuestoEntrada;
+
+    // 1) Recortar el documento del mensaje actual.
+    const ultimo = messages[messages.length - 1];
+    if (ultimo && ultimo.role === "user") {
+      const excesoChars = Math.ceil(excesoTokens * 3.4);
+      const recortado =
+        typeof this.truncateDocumentForContext === "function"
+          ? this.truncateDocumentForContext(
+              ultimo.content,
+              Math.max(0, ultimo.content.length - excesoChars),
+            )
+          : ultimo.content.slice(
+              0,
+              Math.max(0, ultimo.content.length - excesoChars),
+            );
+      if (recortado !== ultimo.content) {
+        ultimo.content = recortado;
+        tokensPrompt = this.estimateTokens(
+          messages.map((m) => m.content).join("\n"),
+        );
+      }
+    }
+
+    // 2) Si todavia no cabe, soltar las intervenciones mas antiguas.
+    if (tokensPrompt > presupuestoEntrada && messages.length > 2) {
+      while (
+        tokensPrompt > presupuestoEntrada &&
+        messages.length > 2 &&
+        messages[1].role !== "system"
+      ) {
+        messages.splice(1, 1);
+        tokensPrompt = this.estimateTokens(
+          messages.map((m) => m.content).join("\n"),
+        );
+      }
+    }
+
+    if (tokensPrompt <= presupuestoEntrada) {
+      console.warn(
+        `📐 [ExpertRoom] ${model}: el prompt se recortó a ${tokensPrompt} tokens ` +
+          `para caber en el contexto de la sala (${ctxReal} tokens).`,
+      );
+    }
+  }
+
   // Preparar payload base según documentación de Ollama API
   // E1: el contexto y la longitud maxima de generacion se calculan de forma
   // adaptativa. Con num_ctx fijo (4096) el system prompt de las salas
   // (~1750 tokens) + num_predict (4000) superaban el limite: Ollama
   // descartaba tokens del historial en silencio y el modelo respondia con
   // texto cortado y corrupto ("the previous message arrived incomplete").
-  const effectiveCtx = this.getEffectiveContextSize(model, chat.models);
-  const promptTokens = this.estimateTokens(
-    messages.map((m) => m.content).join("\n"),
+  //
+  // E25: se reutilizan el contexto y los tokens ya calculados arriba (tras
+  // el recorte del prompt): calcularlos dos veces podria dar valores
+  // distintos y el presupuesto se calcularia contra un prompt que ya no es
+  // el que se envia.
+  const effectiveCtx = ctxReal;
+  const promptTokens = tokensPrompt;
+  // E25: el presupuesto se calcula con el MISMO contexto que se envia (con
+  // los hermanos de la sala). Antes se usaba el contexto sin hermanos (32k)
+  // y se pedian 8000 tokens en un contexto real de 4096: Ollama respondia
+  // HTTP 400 ("the prompt is longer than the context length") y el modelo
+  // no contestaba nunca.
+  const safeNumPredict = this.getSafeNumPredict(
+    model,
+    promptTokens,
+    chat.models,
   );
-  const safeNumPredict = this.getSafeNumPredict(model, promptTokens);
 
   // E23: el techo del intento es el que el modelo ha demostrado necesitar
   // (ver getBudgetCeiling), no el del usuario. Con el techo del usuario, un
   // modelo que razona se cortaba SIEMPRE en el primer intento y la sala
   // pagaba la peticion DOS veces en cada ronda.
-  const budgetCeiling = this.getBudgetCeiling(model, promptTokens);
+  const budgetCeiling = this.getBudgetCeiling(model, promptTokens, chat.models);
 
   // E20: el PRIMER intento pide lo que el modelo necesita de verdad (medido
   // en sus ultimas respuestas), no el techo fijo. Si la respuesta llega
@@ -14675,6 +15098,24 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         throw error;
       }
 
+      // E25: HTTP 400 por longitud del prompt. Ollama contesta "the prompt is
+      // longer than the context length currently available to the model".
+      // Pasa cuando el prompt (adjuntos + historial) no cabe en el contexto
+      // que se le pidio: el modelo NO va a responder nunca. Se distingue
+      // porque el reintento tiene que ser con MENOS prompt, no con mas
+      // presupuesto de generacion.
+      if (
+        response.status === 400 &&
+        /longer than the context length|context length/i.test(serverMessage)
+      ) {
+        const error = new Error(
+          `HTTP 400: ${serverMessage || "El prompt es más largo que el contexto"}`,
+        );
+        error.statusCode = 400;
+        error.isContextOverflow = true;
+        throw error;
+      }
+
       throw new Error(
         `HTTP ${response.status}: ${serverMessage || response.statusText}`,
       );
@@ -14693,7 +15134,41 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     const firstMessage = firstError?.message || "";
     const isTimeout =
       firstError?.name === "TimeoutError" || firstMessage.includes("timed out");
-    if (
+
+    // E25: el prompt no cabia en el contexto. Reintentar con mas presupuesto
+    // de generacion NO arregla nada: hay que mandar MENOS prompt. Se recorta
+    // a la mitad y se reintenta una vez. Medido en la sala local: los tres
+    // participantes fallaron con HTTP 400 y la ronda se quedo vacia.
+    if (firstError?.isContextOverflow) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: el prompt no cabía en el contexto ` +
+          `(${ctxReal} tokens). Se recorta y se reintenta.`,
+      );
+      const recortado =
+        typeof this.reducePromptForContext === "function"
+          ? this.reducePromptForContext(messages, Math.floor(ctxReal * 0.45))
+          : false;
+      if (recortado) {
+        try {
+          data = await requestOnce(
+            this.getSafeNumPredict(
+              model,
+              this.estimateTokens(
+                messages.map((m) => m.content).join("\n"),
+              ),
+              chat.models,
+            ),
+          );
+        } catch (retryError) {
+          console.warn(
+            `⚠️ [ExpertRoom] El reintento con prompt recortado de ${model} falló: ${retryError.message}`,
+          );
+          throw firstError;
+        }
+      } else {
+        throw firstError;
+      }
+    } else if (
       isTimeout &&
       thinkOption !== false &&
       this.isThinkingModel(model)
@@ -14788,7 +15263,10 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // (getBudgetCeiling), no un multiplo a ciegas. El suelo que acaba de
     // aprenderse hace crecer ese techo de forma justificada.
     const biggerPredict = Math.min(
-      Math.max(this.getBudgetCeiling(model, promptTokens), 2048),
+      Math.max(
+        this.getBudgetCeiling(model, promptTokens, chat.models),
+        2048,
+      ),
       maxPredict,
     );
     // E17: solo se reintenta con MAS presupuesto si ese presupuesto sigue
@@ -15161,9 +15639,9 @@ MSNAI.prototype.getLocalContextCap = function (model, siblings) {
  * generacion se cortaria. Se reserva una fraccion del contexto para la
  * entrada y se limita la salida a lo que realmente cabe.
  */
-MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0) {
+MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0, siblings = null) {
   const requested = parseInt(this.settings.maxTokens) || 4000;
-  const ctx = this.getEffectiveContextSize(model);
+  const ctx = this.getEffectiveContextSize(model, siblings);
 
   // Si no conocemos el tamano del prompt, usar una estimacion prudente
   // del system prompt de salas (el mayor caso habitual).
@@ -15184,7 +15662,19 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0) {
     return Math.max(256, Math.floor(ctx * 0.25));
   }
 
-  return Math.max(256, Math.min(budget, available));
+  let limite = Math.max(256, Math.min(budget, available));
+
+  // E25: tampoco se pide mas tokens de los que el modelo puede generar
+  // dentro del tiempo de espera (ver getMaxTokensForTimeout).
+  const maxPorTiempo =
+    typeof this.getMaxTokensForTimeout === "function"
+      ? this.getMaxTokensForTimeout(model)
+      : 0;
+  if (maxPorTiempo > 0) {
+    limite = Math.max(256, Math.min(limite, maxPorTiempo));
+  }
+
+  return limite;
 };;
 
 /**

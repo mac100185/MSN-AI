@@ -494,7 +494,8 @@
     "system_prompt": "Room system prompt:",
     "system_prompt_placeholder": "Instructions for this room's participants...",
     "system_prompt_description": "Instructions sent to every model in this room. Leave it empty to use the general prompt from Settings. Variables: {{MODEL_NAME}} (participant name) and {{PARTICIPANT_LIST}} (participants).",
-    "use_general_prompt": "Use the general prompt"
+    "use_general_prompt": "Use the general prompt",
+    "error_context_overflow": "📄 {model}: the content sent is longer than its context. Try with fewer files or a model with more context."
   },
   "chat_header": {
     "model": "Model",

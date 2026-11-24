@@ -489,7 +489,8 @@
     "system_prompt": "موجّه النظام للغرفة:",
     "system_prompt_placeholder": "تعليمات لمشاركي هذه الغرفة...",
     "system_prompt_description": "تعليمات تُرسل إلى كل نموذج في هذه الغرفة. اتركه فارغًا لاستخدام موجّه الإعدادات العام. المتغيرات: {{MODEL_NAME}} (اسم المشارك) و {{PARTICIPANT_LIST}} (المشاركون).",
-    "use_general_prompt": "استخدام الموجّه العام"
+    "use_general_prompt": "استخدام الموجّه العام",
+    "error_context_overflow": "📄 {model}: المحتوى المُرسل أطول من سياقه. جرّب مع ملفات أقل أو نموذج ذا سياق أكبر."
   },
   "chat_header": {
     "model": "النموذج",

@@ -493,7 +493,8 @@
     "system_prompt": "ルームのシステムプロンプト：",
     "system_prompt_placeholder": "このルームの参加者への指示...",
     "system_prompt_description": "このルームのすべてのモデルに送信される指示です。空欄にすると設定の一般的なプロンプトが使われます。変数：{{MODEL_NAME}}（参加者名）、{{PARTICIPANT_LIST}}（参加者一覧）。",
-    "use_general_prompt": "一般的なプロンプトを使う"
+    "use_general_prompt": "一般的なプロンプトを使う",
+    "error_context_overflow": "📄 {model}：送信された内容がコンテキストを超えています。ファイル数を減らすか、より大きなコンテキストを持つモデルをお試しください。"
   },
   "chat_header": {
     "model": "モデル",

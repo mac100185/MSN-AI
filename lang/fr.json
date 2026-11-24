@@ -489,7 +489,8 @@
     "system_prompt": "Prompt système de la salle :",
     "system_prompt_placeholder": "Instructions pour les participants de cette salle...",
     "system_prompt_description": "Instructions envoyées à chaque modèle de cette salle. Laissez vide pour utiliser le prompt général des Paramètres. Variables : {{MODEL_NAME}} (nom du participant) et {{PARTICIPANT_LIST}} (participants).",
-    "use_general_prompt": "Utiliser le prompt général"
+    "use_general_prompt": "Utiliser le prompt général",
+    "error_context_overflow": "📄 {model} : le contenu envoyé dépasse son contexte. Essayez avec moins de fichiers ou un modèle avec plus de contexte."
   },
   "chat_header": {
     "model": "Modèle",

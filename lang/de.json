@@ -489,7 +489,8 @@
     "system_prompt": "System-Prompt des Raums:",
     "system_prompt_placeholder": "Anweisungen für die Teilnehmer dieses Raums...",
     "system_prompt_description": "Anweisungen, die an jedes Modell in diesem Raum gesendet werden. Leer lassen, um den allgemeinen Prompt aus den Einstellungen zu verwenden. Variablen: {{MODEL_NAME}} (Name des Teilnehmers) und {{PARTICIPANT_LIST}} (Teilnehmer).",
-    "use_general_prompt": "Allgemeinen Prompt verwenden"
+    "use_general_prompt": "Allgemeinen Prompt verwenden",
+    "error_context_overflow": "📄 {model}: Der gesendete Inhalt ist länger als sein Kontext. Versuche es mit weniger Dateien oder einem Modell mit mehr Kontext."
   },
   "chat_header": {
     "model": "Modell",

@@ -489,7 +489,8 @@
     "system_prompt": "Odanın sistem istemi:",
     "system_prompt_placeholder": "Bu odadaki katılımcılara yönerge...",
     "system_prompt_description": "Bu odadaki her modele gönderilen yönergeler. Boş bırakırsanız Ayarlar'daki genel istem kullanılır. Değişkenler: {{MODEL_NAME}} (katılımcı adı) ve {{PARTICIPANT_LIST}} (katılımcılar).",
-    "use_general_prompt": "Genel istemi kullan"
+    "use_general_prompt": "Genel istemi kullan",
+    "error_context_overflow": "📄 {model}: gönderilen içerik bağlamından uzun. Daha az dosyayla veya daha geniş bağlama sahip bir modelle dene."
   },
   "chat_header": {
     "model": "Model",

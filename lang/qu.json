@@ -489,7 +489,8 @@
     "system_prompt": "Kaymanta prompt de sistema:",
     "system_prompt_placeholder": "Kamachiykunapa uyariyninpa... hinaspa",
     "system_prompt_description": "Kaymanta yachaymanta apamusqa willaykuna. Ch'ullasqa churanchataqa Ajustespi kikinray promptnata apanki. Chinkuna: {{MODEL_NAME}} (ruwakunapa sutin) chhay {{PARTICIPANT_LIST}} (ruwakuna).",
-    "use_general_prompt": "Kikinray promptta apanki"
+    "use_general_prompt": "Kikinray promptta apanki",
+    "error_context_overflow": "📄 {model}: imayna kichaskapas rinkin llapanakama hap'imuyka. Llapanakama pisillaqmi llamk'achasqapas hatun llapanankapas hinawan hina churayku."
   },
   "chat_header": {
     "model": "Modelo",

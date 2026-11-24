@@ -494,7 +494,8 @@
     "system_prompt": "System prompt de la sala:",
     "system_prompt_placeholder": "Instrucciones para los participantes de esta sala...",
     "system_prompt_description": "Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
-    "use_general_prompt": "Usar el prompt general"
+    "use_general_prompt": "Usar el prompt general",
+    "error_context_overflow": "📄 {model}: el contenido enviado es más largo que su contexto. Prueba con menos archivos o un modelo con más contexto."
   },
   "chat_header": {
     "model": "Modelo",

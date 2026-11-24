@@ -489,7 +489,8 @@
     "system_prompt": "గది system prompt:",
     "system_prompt_placeholder": "ఈ గది పాల్గొనేవారికి సూచనలు...",
     "system_prompt_description": "ఈ గదిలోని ప్రతి మోడల్‌కు పంపబడే సూచనలు. దీన్ని ఖాళీగా ఉంచితే సెట్టింగ్‌లలోని సాధారణ prompt ఉపయోగిస్తారు. వేరియబులు: {{MODEL_NAME}} (పాల్గొనేవారి పేరు) మరియు {{PARTICIPANT_LIST}} (పాల్గొనేవారు).",
-    "use_general_prompt": "సాధారణ prompt ఉపయోగించు"
+    "use_general_prompt": "సాధారణ prompt ఉపయోగించు",
+    "error_context_overflow": "📄 {model}: పంపబడిన విషయం దాని సందర్భం కంటే పెద్దది. తక్కువ ఫైళ్లతో లేదా పెద్ద సందర్భం ఉన్న మోడెల్‌తో ప్రయత్నించండి."
   },
   "chat_header": {
     "model": "మోడల్",
