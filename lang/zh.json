@@ -154,7 +154,12 @@
     "reasoning_effort_max": "最大（尽可能推理）",
     "reasoning_effort_description": "模型回答前思考多少。这不是 token 预算，而是“想多还是想少”。对于把预算都用在思考上的模型，“低”是最快的选择。需要 Ollama 0.40 或更高版本；更旧的版本会自动不带级别重试。 取决于模型：有些模型会忽略它（应用会检测到并不再要求）。",
     "reasoning_effort_disabled": "推理已关闭",
-    "reasoning_effort_ignored": "{model}：该模型接受推理级别，但并不遵守。将使用常规设置。"
+    "reasoning_effort_ignored": "{model}：该模型接受推理级别，但并不遵守。将使用常规设置。",
+    "reasoning_effort_default_short": "无级别",
+    "reasoning_effort_low_short": "低",
+    "reasoning_effort_medium_short": "中",
+    "reasoning_effort_high_short": "高",
+    "reasoning_effort_max_short": "最高"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -358,12 +363,13 @@
     "compaction_marker": "对话已总结（{count} 条消息）",
     "compaction_show_summary": "查看摘要",
     "queue_wait": "{count} 个请求正在排队：等待前一个完成。",
-    "reasoning_effort_inherit": "常规（{value}）",
+    "reasoning_effort_inherit": "常规：{value}",
     "reasoning_effort_none": "不指定",
     "reasoning_effort_not_supported": "该模型不推理",
     "reasoning_effort_ignored_model": "{model}：忽略推理级别",
     "reasoning_effort_room_title": "按参与者设置推理",
-    "reasoning_effort_room_hint": "选择每个参与者在回答前思考多少。"
+    "reasoning_effort_room_hint": "选择每个参与者在回答前思考多少。",
+    "reasoning_only_answer": "{model} 没有为回答留出空间：它只生成了推理。以下是它生成的内容："
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",
@@ -514,10 +520,13 @@
     "error_context_overflow": "📄 {model}：发送的内容超出其上下文。请尝试减少文件数量或使用上下文更大的模型。",
     "context_report_title": "每位参与者可用的上下文:",
     "context_report_warning": "🔴 {model} 只能得到 {context} 个 token：长文档会被截取到 {percent} %。请添加一个更轻量的参与者，或使用上下文更大的模型。",
-    "minimum_ram": "本房间所需最小内存：<b>{ram}</b>（模型 {weights} + 上下文内存）。可用：{available}。",
-    "minimum_ram_short": "⚠️ 本房间需要 <b>{needed}</b> 内存，但只有 {available} 可用。",
-    "blocked_ram_weights": "本房间的本地模型占用 {size} RAM，而只有 {available} 可用。无法容纳：请移除一位参与者，或使用更小的模型。",
-    "blocked_ram_context": "本房间的本地模型需要 {size} RAM（模型加上下文内存），而只有 {available} 可用。无法容纳：请移除一位参与者，或使用更小的模型。"
+    "minimum_ram": "此房间所需最小内存：<b>{ram}</b>（模型 {weights} + 最小上下文）。",
+    "minimum_ram_short": "⚠️ 此房间需要 <b>{needed}</b>，而应用预算为 {available}：无法容纳。",
+    "blocked_ram_weights": "⛔ 此房间的本地模型占用 {size} 内存，而应用预算为 {available}。无法容纳：请移除一位参与者或使用更小的模型。",
+    "blocked_ram_context": "⛔ 此房间的本地模型需要 {size} 内存（模型和上下文），而应用预算为 {available}。无法容纳：请移除一位参与者或使用更小的模型。",
+    "recommended_ram": "房间完整上下文推荐的内存：<b>{ram}</b>。",
+    "machine_ram": "本机共有 <b>{total}</b> 内存；应用可使用 {budget}。",
+    "recommended_ram_short": "⚠️ 房间的完整上下文需要 <b>{needed}</b>，而预算为 {available}：参与者的上下文将被压缩。"
   },
   "chat_header": {
     "model": "模型",

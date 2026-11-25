@@ -154,7 +154,12 @@
     "reasoning_effort_max": "최대(할 수 있는 만큼)",
     "reasoning_effort_description": "응답하기 전에 모델이 얼마나 추론할지 정합니다. 토큰 예산이 아니라 '얼마나 생각할지'입니다. '낮음'은 추론에 예산을 모두 쓰는 모델을 위한 빠른 설정입니다. Ollama 0.40 이상이 필요하며, 이전 버전에서는 레벨 없이 다시 시도합니다. 모델에 따라 다릅니다. 무시하는 모델도 있습니다(앱이 감지한 뒤로는 요청하지 않습니다).",
     "reasoning_effort_disabled": "추론이 꺼져 있습니다",
-    "reasoning_effort_ignored": "{model}: 이 모델은 추론 수준을 받지만 따르지 않습니다. 기본 설정이 사용됩니다."
+    "reasoning_effort_ignored": "{model}: 이 모델은 추론 수준을 받지만 따르지 않습니다. 기본 설정이 사용됩니다.",
+    "reasoning_effort_default_short": "없음",
+    "reasoning_effort_low_short": "낮음",
+    "reasoning_effort_medium_short": "중간",
+    "reasoning_effort_high_short": "높음",
+    "reasoning_effort_max_short": "최대"
   },
   "export_import": {
     "export_title": "대화 내보내기",
@@ -275,12 +280,13 @@
     "compaction_marker": "대화를 요약했습니다 (메시지 {count}개)",
     "compaction_show_summary": "요약 보기",
     "queue_wait": "{count}개의 요청이 대기 중입니다. 이전 요청이 끝날 때까지 기다립니다.",
-    "reasoning_effort_inherit": "일반({value})",
+    "reasoning_effort_inherit": "일반 : {value}",
     "reasoning_effort_none": "레벨 없음",
     "reasoning_effort_not_supported": "이 모델은 추론하지 않습니다",
     "reasoning_effort_ignored_model": "{model}: 추론 수준을 무시합니다",
     "reasoning_effort_room_title": "참가자별 추론",
-    "reasoning_effort_room_hint": "각 참가자가 답변 전에 얼마나 추론할지 선택하세요."
+    "reasoning_effort_room_hint": "각 참가자가 답변 전에 얼마나 추론할지 선택하세요.",
+    "reasoning_only_answer": "{model}이(가) 답변을 둘 공간이 없어 추론만 생성했습니다. 생성된 내용은 다음과 같습니다:"
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",
@@ -514,10 +520,13 @@
     "error_context_overflow": "📄 {model}: 전송된 내용이 컨텍스트보다 깁니다. 파일을 줄이거나 컨텍스트가 더 큰 모델을 사용해 보세요.",
     "context_report_title": "참가자별 사용 가능한 컨텍스트:",
     "context_report_warning": "🔴 {model}은(는) {context} 토큰만 받을 수 있습니다: 긴 문서는 {percent} %로 잘립니다. 더 가벼운 참가자를 추가하거나 컨텍스트가 더 큰 모델을 사용하세요.",
-    "minimum_ram": "이 방에 필요한 최소 RAM: <b>{ram}</b> (모델 {weights} + 컨텍스트 메모리). 사용 가능: {available}.",
-    "minimum_ram_short": "⚠️ 이 방에는 <b>{needed}</b>의 RAM이 필요하지만 {available}만 사용할 수 있습니다.",
-    "blocked_ram_weights": "이 방의 로컬 모델은 {size} RAM을(를) 차지하지만 {available}만 사용할 수 있습니다. 들어가지 않습니다: 참가자를 줄이거나 더 작은 모델을 사용하세요.",
-    "blocked_ram_context": "이 방의 로컬 모델에는 {size} RAM(모델과 컨텍스트 메모리)이 필요하지만 {available}만 사용할 수 있습니다. 들어가지 않습니다: 참가자를 줄이거나 더 작은 모델을 사용하세요."
+    "minimum_ram": "이 방에 필요한 최소 메모리: <b>{ram}</b> (모델 {weights} + 최소 컨텍스트).",
+    "minimum_ram_short": "⚠️ 이 방에는 <b>{needed}</b>이(가) 필요하지만 앱 예산은 {available}입니다. 들어가지 않습니다.",
+    "blocked_ram_weights": "⛔ 이 방의 로컬 모델은 {size} 메모리를 사용하고 앱 예산은 {available}입니다. 들어가지 않습니다: 참가자를 빼거나 더 작은 모델을 사용하세요.",
+    "blocked_ram_context": "⛔ 이 방의 로컬 모델에는 {size} 메모리(모델 및 컨텍스트 메모리)가 필요하지만 앱 예산은 {available}입니다. 들어가지 않습니다: 참가자를 빼거나 더 작은 모델을 사용하세요.",
+    "recommended_ram": "방의 전체 컨텍스트에 권장되는 메모리: <b>{ram}</b>.",
+    "machine_ram": "이 컴퓨터에는 <b>{total}</b> 메모리가 있습니다. 앱은 {budget}을(를) 사용할 수 있습니다.",
+    "recommended_ram_short": "⚠️ 방의 전체 컨텍스트에는 <b>{needed}</b>이(가) 필요하지만 예산은 {available}입니다. 참가자의 컨텍스트가 줄어듭니다."
   },
   "chat_header": {
     "model": "모델",

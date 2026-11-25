@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Tối đa (nhiều nhất có thể)",
     "reasoning_effort_description": "Mô hình suy luận bao nhiêu trước khi trả lời. Đây không phải ngân sách token, mà là «suy luận nhiều hay ít». «Thấp» là lựa chọn nhanh cho các mô hình dùng hết ngân sách để suy luận. Cần Ollama 0.40 trở lên; với bản cũ hơn, ứng dụng thử lại không kèm mức độ. Tùy thuộc về mô hình: một số bỏ qua nó (ứng dụng nhận ra và không hỏi nữa).",
     "reasoning_effort_disabled": "Đã tắt suy luận",
-    "reasoning_effort_ignored": "{model}: mô hình này chấp nhận mức độ suy luận nhưng không tuân theo. Sẽ dùng thiết lập thông thường."
+    "reasoning_effort_ignored": "{model}: mô hình này chấp nhận mức độ suy luận nhưng không tuân theo. Sẽ dùng thiết lập thông thường.",
+    "reasoning_effort_default_short": "Không mức",
+    "reasoning_effort_low_short": "Thấp",
+    "reasoning_effort_medium_short": "Vừa",
+    "reasoning_effort_high_short": "Cao",
+    "reasoning_effort_max_short": "Tối đa"
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -275,12 +280,13 @@
     "compaction_marker": "Đã tóm tắt cuộc trò chuyện ({count} tin nhắn)",
     "compaction_show_summary": "Xem bản tóm tắt",
     "queue_wait": "{count} yêu cầu đang xếp hàng: chờ yêu cầu trước hoàn tất.",
-    "reasoning_effort_inherit": "Chung ({value})",
+    "reasoning_effort_inherit": "Chung : {value}",
     "reasoning_effort_none": "Không mức độ",
     "reasoning_effort_not_supported": "Mô hình này không suy luận",
     "reasoning_effort_ignored_model": "{model}: bỏ qua mức độ suy luận",
     "reasoning_effort_room_title": "Suy luận theo từng người tham gia",
-    "reasoning_effort_room_hint": "Chọn mỗi người tham gia suy luận bao nhiêu trước khi trả lời."
+    "reasoning_effort_room_hint": "Chọn mỗi người tham gia suy luận bao nhiêu trước khi trả lời.",
+    "reasoning_only_answer": "{model} không còn chỗ cho câu trả lời: nó chỉ tạo ra phần suy luận. Đây là những gì nó tạo ra:"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: nội dung được gửi dài hơn ngữ cảnh của nó. Hãy thử với ít tệp hơn hoặc một mô hình có ngữ cảnh lớn hơn.",
     "context_report_title": "Ngữ cảnh sẵn có cho từng người tham gia:",
     "context_report_warning": "🔴 {model} chỉ nhận được {context} token: tài liệu dài sẽ bị cắt còn {percent} %. Hãy thêm một người tham gia nhẹ hơn hoặc dùng mô hình có ngữ cảnh lớn hơn.",
-    "minimum_ram": "RAM tối thiểu cho phòng này: <b>{ram}</b> (mô hình {weights} + bộ nhớ ngữ cảnh). Có sẵn: {available}.",
-    "minimum_ram_short": "⚠️ Phòng này cần <b>{needed}</b> RAM nhưng chỉ có {available} khả dụng.",
-    "blocked_ram_weights": "Các mô hình cục bộ của phòng này chiếm {size} RAM mà chỉ có {available} khả dụng. Không vừa: bỏ bớt một người tham gia hoặc dùng mô hình nhỏ hơn.",
-    "blocked_ram_context": "Các mô hình cục bộ của phòng này cần {size} RAM (mô hình và bộ nhớ ngữ cảnh) mà chỉ có {available} khả dụng. Không vừa: bỏ bớt một người tham gia hoặc dùng mô hình nhỏ hơn."
+    "minimum_ram": "RAM tối thiểu cho phòng này: <b>{ram}</b> (mô hình {weights} + ngữ cảnh tối thiểu).",
+    "minimum_ram_short": "⚠️ Phòng này cần <b>{needed}</b> trong khi ngân sách của ứng dụng là {available}: không vừa.",
+    "blocked_ram_weights": "⛔ Các mô hình cục bộ trong phòng này chiếm {size} RAM, ngân sách của ứng dụng là {available}. Không vừa: hãy bỏ một bên tham gia hoặc dùng mô hình nhỏ hơn.",
+    "blocked_ram_context": "⛔ Các mô hình cục bộ trong phòng này cần {size} RAM (mô hình và bộ nhớ ngữ cảnh), ngân sách của ứng dụng là {available}. Không vừa: hãy bỏ một bên tham gia hoặc dùng mô hình nhỏ hơn.",
+    "recommended_ram": "RAM khuyến nghị cho ngữ cảnh đầy đủ của phòng: <b>{ram}</b>.",
+    "machine_ram": "Máy này có <b>{total}</b> RAM; ứng dụng có thể dùng {budget}.",
+    "recommended_ram_short": "⚠️ Ngữ cảnh đầy đủ của phòng sẽ cần <b>{needed}</b> trong khi ngân sách là {available}: ngữ cảnh của các bên sẽ bị giảm."
   },
   "chat_header": {
     "model": "Mô hình",

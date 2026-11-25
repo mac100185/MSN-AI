@@ -153,7 +153,12 @@
     "reasoning_effort_max": "Maksimum (sebanyak mungkin)",
     "reasoning_effort_description": "Seberapa banyak model berpikir sebelum menjawab. Ini bukan anggaran token, melainkan «berpikir lebih atau kurang». «Rendah» adalah pilihan cepat untuk model yang menghabiskan anggaran untuk berpikir. Membutuhkan Ollama 0.40 atau lebih baru; pada versi lama aplikasi mencoba lagi tanpa level. Tergantung model: sebagian mengabaikannya (aplikasi mendeteksi itu dan berhenti menanyakannya).",
     "reasoning_effort_disabled": "Penreasonan dimatikan",
-    "reasoning_effort_ignored": "{model}: model ini menerima level penalasan tetapi tidak mengikutinya. Pengaturan biasa akan digunakan."
+    "reasoning_effort_ignored": "{model}: model ini menerima level penalasan tetapi tidak mengikutinya. Pengaturan biasa akan digunakan.",
+    "reasoning_effort_default_short": "Tanpa level",
+    "reasoning_effort_low_short": "Rendah",
+    "reasoning_effort_medium_short": "Sedang",
+    "reasoning_effort_high_short": "Tinggi",
+    "reasoning_effort_max_short": "Maksimal"
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -274,12 +279,13 @@
     "compaction_marker": "Percakapan diringkas ({count} pesan)",
     "compaction_show_summary": "Lihat ringkasan",
     "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai.",
-    "reasoning_effort_inherit": "Umum ({value})",
+    "reasoning_effort_inherit": "Umum : {value}",
     "reasoning_effort_none": "Tanpa level",
     "reasoning_effort_not_supported": "Model ini tidak berpikir",
     "reasoning_effort_ignored_model": "{model}: mengabaikan level penalasan",
     "reasoning_effort_room_title": "Penalasan per peserta",
-    "reasoning_effort_room_hint": "Pilih seberapa banyak setiap peserta berpikir sebelum menjawab."
+    "reasoning_effort_room_hint": "Pilih seberapa banyak setiap peserta berpikir sebelum menjawab.",
+    "reasoning_only_answer": "{model} tidak menyediakan ruang untuk jawaban: ia hanya menghasilkan penalaran. Inilah yang dihasilkannya:"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",
@@ -509,10 +515,13 @@
     "error_context_overflow": "📄 {model}: konten yang dikirim lebih panjang dari konteksnya. Coba dengan lebih sedikit file atau model dengan konteks lebih besar.",
     "context_report_title": "Konteks yang tersedia per peserta:",
     "context_report_warning": "🔴 {model} hanya mendapat {context} token: dokumen panjang akan dipotong menjadi {percent} %. Tambahkan peserta yang lebih ringan atau gunakan model dengan konteks lebih besar.",
-    "minimum_ram": "RAM minimum untuk ruang ini: <b>{ram}</b> (model {weights} + memori konteks). Tersedia: {available}.",
-    "minimum_ram_short": "⚠️ Ruang ini membutuhkan <b>{needed}</b> RAM dan hanya {available} yang tersedia.",
-    "blocked_ram_weights": "Model lokal di ruang ini menempati {size} RAM dan hanya {available} yang tersedia. Tidak muat: hapus satu peserta atau gunakan model yang lebih kecil.",
-    "blocked_ram_context": "Model lokal di ruang ini membutuhkan {size} RAM (model dan memori konteks) dan hanya {available} yang tersedia. Tidak muat: hapus satu peserta atau gunakan model yang lebih kecil."
+    "minimum_ram": "RAM minimum untuk ruang ini: <b>{ram}</b> (model {weights} + konteks minimum).",
+    "minimum_ram_short": "⚠️ Ruang ini butuh <b>{needed}</b> sedangkan anggaran aplikasi adalah {available}: tidak muat.",
+    "blocked_ram_weights": "⛔ Model lokal di ruang ini memakai {size} RAM sedangkan anggaran aplikasi adalah {available}. Tidak muat: keluarkan satu peserta atau gunakan model yang lebih kecil.",
+    "blocked_ram_context": "⛔ Model lokal di ruang ini butuh {size} RAM (model dan memori konteks) sedangkan anggaran aplikasi adalah {available}. Tidak muat: keluarkan satu peserta atau gunakan model yang lebih kecil.",
+    "recommended_ram": "RAM yang disarankan untuk konteks penuh ruang ini: <b>{ram}</b>.",
+    "machine_ram": "Mesin ini punya <b>{total}</b> RAM; aplikasi dapat memakai {budget}.",
+    "recommended_ram_short": "⚠️ Konteks penuh ruang ini akan butuh <b>{needed}</b> sedangkan anggaran adalah {available}: konteks peserta akan dipangkas."
   },
   "chat_header": {
     "model": "Model",

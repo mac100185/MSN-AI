@@ -154,7 +154,12 @@
     "reasoning_effort_max": "زیادہ سے زیادہ (جتنا ممکن ہو)",
     "reasoning_effort_description": "جواب دینے سے پہلے ماڈل کتنا سوچتا ہے۔ یہ ٹوکن بجٹ نہیں، بلکہ «زیادہ یا کم سوچنا» ہے۔ جو ماڈل سوچتے سوچتے پورا بجٹ کھا جاتے ہیں، ان کے لیے «کم» تیز ترین انتخاب ہے۔ اس کے لیے Ollama 0.40 یا اس سے نیا درکار ہے۔ ماڈل پر منحصر ہے: کچھ اسے نظرانداز کرتے ہیں (ایپ اسے پہچان کر کے اب پوچھ نہیں کرے گی)۔",
     "reasoning_effort_disabled": "سوچ بند ہے",
-    "reasoning_effort_ignored": "{model}: یہ ماڈل سوچ کا درجہ قبول کرتا ہے لیکن اس پر عمل نہیں کرتا۔ عام سیٹنگ استعمال کی جائے گی۔"
+    "reasoning_effort_ignored": "{model}: یہ ماڈل سوچ کا درجہ قبول کرتا ہے لیکن اس پر عمل نہیں کرتا۔ عام سیٹنگ استعمال کی جائے گی۔",
+    "reasoning_effort_default_short": "کوئی سطح نہیں",
+    "reasoning_effort_low_short": "کم",
+    "reasoning_effort_medium_short": "درمیانہ",
+    "reasoning_effort_high_short": "زیادہ",
+    "reasoning_effort_max_short": "زیادہ سے زیادہ"
   },
   "export_import": {
     "export_title": "چیٹس برآمد کریں",
@@ -275,12 +280,13 @@
     "compaction_marker": "گفتگو کا خلاصہ بن گیا ({count} پیغامات)",
     "compaction_show_summary": "خلاصہ دیکھیں",
     "queue_wait": "{count} درخواستیں قطار میں ہیں: پچھلی کی مکملی کا انتظار ہے۔",
-    "reasoning_effort_inherit": "عمومی ({value})",
+    "reasoning_effort_inherit": "عمومی : {value}",
     "reasoning_effort_none": "درجہ نہیں",
     "reasoning_effort_not_supported": "یہ ماڈل سوچتا نہیں",
     "reasoning_effort_ignored_model": "{model}: سوچ کا درجہ نظرانداز کرتا ہے",
     "reasoning_effort_room_title": "شرکاء کے لحاظ سے سوچ",
-    "reasoning_effort_room_hint": "چنیں کہ ہر شرکاء جواب سے پہلے کتنا سوچے۔"
+    "reasoning_effort_room_hint": "چنیں کہ ہر شرکاء جواب سے پہلے کتنا سوچے۔",
+    "reasoning_only_answer": "{model} نے جواب کے لیے جگہ نہیں چھوڑی: اس نے صرف سوچ کی تخلیق کی۔ اس نے جو بنایا:"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: بھیجا گیا مواد اس کے سیاق سے زیادہ ہے۔ کم فائلوں یا زیادہ سیاق والے ماڈل کے ساتھ کوشش کریں۔",
     "context_report_title": "ہر شرکت کنندے کے لیے دستیاب سیاق:",
     "context_report_warning": "🔴 {model} کو صرف {context} ٹوکن ملیں گے: لمبا دستاویز {percent} % تک کاٹ دیا جائے گا۔ ہلکا شرکت کنندہ شامل کریں یا زیادہ سیاق والا ماڈل استعمال کریں۔",
-    "minimum_ram": "اس کمرے کے لیے کم از کم RAM: <b>{ram}</b> (ماڈلز {weights} + سیاق میموری)۔ دستیاب: {available}۔",
-    "minimum_ram_short": "⚠️ اس کمرے کو <b>{needed}</b> RAM درکار ہے لیکن صرف {available} دستیاب ہے۔",
-    "blocked_ram_weights": "اس کمرے کے مقامی ماڈلز {size} RAM 占 گئے ہیں لیکن صرف {available} دستیاب ہے۔ یہ جگہ نہیں بنتے: ایک شرکت کنندہ ہٹائیں یا چھوٹے ماڈل استعمال کریں۔",
-    "blocked_ram_context": "اس کمرے کے مقامی ماڈلز کو {size} RAM (ماڈلز اور سیاق میموری) درکار ہے لیکن صرف {available} دستیاب ہے۔ یہ جگہ نہیں بنتے: ایک شرکت کنندہ ہٹائیں یا چھوٹے ماڈل استعمال کریں۔"
+    "minimum_ram": "اس کمروں کے لیے کم از کم RAM: <b>{ram}</b> (ماڈلز {weights} + کم سیاق)۔",
+    "minimum_ram_short": "⚠️ اس کمرے کو <b>{needed}</b> درکار ہے اور ایپ کا بجٹ {available} ہے: یہ جم نہیں ہوگا۔",
+    "blocked_ram_weights": "⛔ اس کمرے کے مقامی ماڈلز {size} RAM لیتے ہیں اور ایپ کا بجٹ {available} ہے۔ یہ جم نہیں ہوگا: ایک شرکاء ہٹائیں یا چھوٹے ماڈلز استعمال کریں۔",
+    "blocked_ram_context": "⛔ اس کمرے کے مقامی ماڈلز کو {size} RAM درکار ہے (ماڈلز + سیاق میموری) اور ایپ کا بجٹ {available} ہے۔ یہ جم نہیں ہوگا: ایک شرکاء ہٹائیں یا چھوٹے ماڈلز استعمال کریں۔",
+    "recommended_ram": "کمرے کے مکمل سیاق کے لیے تجویز کردہ RAM: <b>{ram}</b>۔",
+    "machine_ram": "اس مشین پر <b>{total}</b> RAM ہے؛ ایپ {budget} استعمال کر سکتی ہے۔",
+    "recommended_ram_short": "⚠️ کمرے کے مکمل سیاق کو <b>{needed}</b> درکار ہوتا اور بجٹ {available} ہے: شرکاء کا سیاق کم ہو جائے گا۔"
   },
   "chat_header": {
     "model": "ماڈل",

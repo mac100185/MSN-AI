@@ -154,7 +154,12 @@
     "reasoning_effort_max": "最大（可能なだけ推論）",
     "reasoning_effort_description": "回答の前にモデルがどれだけ推論するかを指定します。トークン予算ではなく「推論の深さ」です。「低い」は推論で予算を使い切るモデル向けの高速設定です。Ollama 0.40 以降が必要です。古いバージョンではレベルなしで再試行します。 モデルによって異なります。無視するモデルもあります（アプリが検知して、以降は求めません）。",
     "reasoning_effort_disabled": "推論は無効です",
-    "reasoning_effort_ignored": "{model}: このモデルは推論の深さを受け付けますが、守っていません。通常の設定が使われます。"
+    "reasoning_effort_ignored": "{model}: このモデルは推論の深さを受け付けますが、守っていません。通常の設定が使われます。",
+    "reasoning_effort_default_short": "なし",
+    "reasoning_effort_low_short": "低",
+    "reasoning_effort_medium_short": "中",
+    "reasoning_effort_high_short": "高",
+    "reasoning_effort_max_short": "最大"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -275,12 +280,13 @@
     "compaction_marker": "会話を要約しました（{count} 件のメッセージ）",
     "compaction_show_summary": "要約を表示",
     "queue_wait": "{count} 件が待機中です。前のリクエストの完了を待っています。",
-    "reasoning_effort_inherit": "全体（{value}）",
+    "reasoning_effort_inherit": "全体：{value}",
     "reasoning_effort_none": "レベル指定なし",
     "reasoning_effort_not_supported": "このモデルは推論しません",
     "reasoning_effort_ignored_model": "{model}: 推論の深さを無視します",
     "reasoning_effort_room_title": "参加者ごとの推論",
-    "reasoning_effort_room_hint": "各参加者が回答の前にどれだけ推論するかを選びます。"
+    "reasoning_effort_room_hint": "各参加者が回答の前にどれだけ推論するかを選びます。",
+    "reasoning_only_answer": "{model} は回答の余地を残さず、推論だけを出力しました。生成された内容は次のとおりです:"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",
@@ -514,10 +520,13 @@
     "error_context_overflow": "📄 {model}：送信された内容がコンテキストを超えています。ファイル数を減らすか、より大きなコンテキストを持つモデルをお試しください。",
     "context_report_title": "参加者ごとの利用可能なコンテキスト:",
     "context_report_warning": "🔴 {model} は {context} トークンしか受け取れません: 長い文書は {percent} % まで切り詰められます。軽い参加者を追加するか、コンテキストの多いモデルを使ってください。",
-    "minimum_ram": "このルームに必要な最小RAM: <b>{ram}</b>（モデル {weights} + コンテキストメモリ）。利用可能: {available}。",
-    "minimum_ram_short": "⚠️ このルームには <b>{needed}</b> のRAMが必要ですが、利用できるのは {available} だけです。",
-    "blocked_ram_weights": "このルームのローカルモデルは {size} RAM を占めますが、利用できるのは {available} だけです。収まりません: 参加者を外すか、より小さなモデルを使ってください。",
-    "blocked_ram_context": "このルームのローカルモデルには {size} RAM（モデルとコンテキストメモリ）が必要ですが、利用できるのは {available} だけです。収まりません: 参加者を外すか、より小さなモデルを使ってください。"
+    "minimum_ram": "このルームに必要な最小メモリ: <b>{ram}</b>（モデル {weights} + 最小コンテキスト）。",
+    "minimum_ram_short": "⚠️ このルームには <b>{needed}</b> が必要ですが、アプリの予算は {available} です。収まりません。",
+    "blocked_ram_weights": "⛔ このルームのローカルモデルは {size} のメモリを使い、アプリの予算は {available} です。収まりません: 参加者を外すか、より小さいモデルを使ってください。",
+    "blocked_ram_context": "⛔ このルームのローカルモデルには {size} のメモリ（モデルとコンテキスト）が必要ですが、アプリの予算は {available} です。収まりません: 参加者を外すか、より小さいモデルを使ってください。",
+    "recommended_ram": "ルームのフルコンテキストに推奨されるメモリ: <b>{ram}</b>。",
+    "machine_ram": "このマシンには <b>{total}</b> のメモリがあります。アプリが使用できるのは {budget} です。",
+    "recommended_ram_short": "⚠️ ルームのフルコンテキストには <b>{needed}</b> が必要ですが、予算は {available} です。参加者のコンテキストは縮小されます。"
   },
   "chat_header": {
     "model": "モデル",

@@ -1788,35 +1788,69 @@ a {
    El nivel se puede ajustar por chat (selector junto a los botones de la
    zona de texto) y por participante (boton de la cabecera de la sala).
 */
+/* El selector del chat individual vive en la misma fila que los botones de
+   emoticonos (emoticon-amor-btn y compañía). Para que no desentone: misma
+   altura, misma tipografia y mismo color de texto que el resto de la zona de
+   texto del MSN. */
 .reasoning-effort-select {
-    font-family: Tahoma, sans-serif;
-    font-size: 7pt;
-    padding: 1px 2px;
-    border: thin solid #c7c7c7;
+    font-family: Tahoma, Geneva, sans-serif;
+    font-size: 8pt;
+    color: #001563;
+    height: 24px;
+    width: auto;
+    max-width: 132px;
+    padding: 0 2px;
+    float: left;
+    margin: 0 4px 0 2px;
+    border: thin solid #7f9db9;
     border-radius: 3px;
-    background: #f4f6fb;
-    color: #234;
-    max-width: 118px;
+    background: #fff;
+    background-image: url("assets/general/button_inside.png");
+    background-size: 100% 100%;
     vertical-align: middle;
-}
-
-.reasoning-effort-select:disabled {
-    background: #ececec;
-    color: #999;
-}
-
-.reasoning-room-btn {
-    font-size: 11pt;
-    line-height: 1;
-    padding: 2px 5px;
-    border: thin solid #c7c7c7;
-    border-radius: 3px;
-    background: #f4f6fb;
     cursor: pointer;
 }
 
-.reasoning-room-btn:hover {
-    background: #e6eefc;
+.reasoning-effort-select:hover {
+    border-color: #286088;
+}
+
+.reasoning-effort-select:disabled {
+    background-color: #f0f0f0;
+    background-image: none;
+    color: #a0a0a0;
+    cursor: not-allowed;
+}
+
+/* Boton de la cabecera de la sala: es una accion mas de la barra, asi que
+   usa la misma clase que sus vecinos (icono de fondo, sin fondo blanco). */
+.reasoning-room-btn {
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/* Boton al estilo MSN (borde redondeado azul con relleno blanco). Se usa en
+   los botones de los modales, que con la clase .aerobutton sola no parecian
+   botones (su borde solo aparece al pasar el raton). */
+.msn-button {
+    color: #001563;
+    font-family: Tahoma, Geneva, sans-serif;
+    font-size: 8pt;
+    padding: 2px 12px;
+    min-height: 21px;
+    background-image: url("assets/general/button_inside.png");
+    background-size: 100% auto;
+    border: 3px solid transparent;
+    border-image: url("assets/general/button_border.png") 3;
+    cursor: pointer;
+}
+
+.msn-button:hover {
+    border-image: url("assets/general/button_border_focus.png") 3;
+}
+
+.msn-button:active {
+    border-image: url("assets/general/button_border_down.png") 3;
 }
 
 .reasoning-effort-panel {

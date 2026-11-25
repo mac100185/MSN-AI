@@ -154,7 +154,12 @@
     "reasoning_effort_max": "ਵੱਧ ਤੋਂ ਵੱਧ (ਜਿੰਨਾ ਹੋ ਸਕੇ)",
     "reasoning_effort_description": "ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਮਾਡਲ ਕਿੰਨਾ ਸੋਚਦਾ ਹੈ। ਇਹ ਟੋਕਨ ਬਜਟ ਨਹੀਂ, ਬਲਕਿ «ਵੱਧ ਜਾਂ ਘੱਟ ਸੋਚਣ» ਹੈ। ਜਿਨ੍ਹਾਂ ਮਾਡਲ ਸੋਚਦੇ-ਸੋਚਦੇ ਪੂਰਾ ਬਜਟ ਖਾ ਜਾਂਦੇ ਹਨ, ਉੱਥੇ «ਘੱਟ» ਸਭ ਤੋਂ ਤੇਜ਼ ਚੋਣ ਹੈ। ਇਸ ਲਈ Ollama 0.40 ਜਾਂ ਨਵਾਂ ਚਾਹੀਦਾ ਹੈ। ਮਾਡਲ ਉੱਤੇ ਨਿਰਭਰ ਹੈ: ਕੁਝ ਇਸ ਨੂੰ ਅਣਗੱਹਿਆ ਕਰਦੇ ਹਨ (ਐਪ ਇਸ ਨੂੰ ਪਛਾਣ ਲਈ ਹੈ ਤੇ ਹੁਣ ਨਹੀਂ ਪੁੱਛੇਗਾ)।",
     "reasoning_effort_disabled": "ਸੋਚ ਬੰਦ ਹੈ",
-    "reasoning_effort_ignored": "{model}: ਇਹ ਮਾਡਲ ਸੋਚ ਦਾ ਪੱਧਰ ਸਵੀਕਾਰ ਕਰਦਾ ਹੈ ਪਰ ਇਸਦੀ ਪਾਲਣਾ ਨਹੀਂ ਕਰਦਾ। ਆਮ ਸੈਟਿੰਗ ਵਰਤੀ ਜਾਵੇਗੀ।"
+    "reasoning_effort_ignored": "{model}: ਇਹ ਮਾਡਲ ਸੋਚ ਦਾ ਪੱਧਰ ਸਵੀਕਾਰ ਕਰਦਾ ਹੈ ਪਰ ਇਸਦੀ ਪਾਲਣਾ ਨਹੀਂ ਕਰਦਾ। ਆਮ ਸੈਟਿੰਗ ਵਰਤੀ ਜਾਵੇਗੀ।",
+    "reasoning_effort_default_short": "ਕੋਈ ਪੱਧਰ ਨਹੀਂ",
+    "reasoning_effort_low_short": "ਘੱਟ",
+    "reasoning_effort_medium_short": "ਮੱਧਮ",
+    "reasoning_effort_high_short": "ਵੱਧ",
+    "reasoning_effort_max_short": "ਵੱਧ ਤੋਂ"
   },
   "export_import": {
     "export_title": "ਚੈਟਾਂ ਐਕਸਪੋਰਟ ਕਰੋ",
@@ -275,12 +280,13 @@
     "compaction_marker": "ਗੱਲ-ਬਾਤ ਸਾਰਾਂਸ਼ ਕੀਤੀ ਗਈ ({count} ਸੁਨੇਸ਼)",
     "compaction_show_summary": "ਸਾਰਾਂਸ਼ ਵੇਖੋ",
     "queue_wait": "{count} ਬੇਨਤੀਆਂ ਕਤਾਰ ਵਿੱਚ ਹਨ: ਪਿਛਲੀ ਬੇਨਤੀ ਪੂਰੀ ਹੋਣ ਦੀ ਉਡੀਕ ਰਹੇ ਹਨ।",
-    "reasoning_effort_inherit": "ਆਮ ({value})",
+    "reasoning_effort_inherit": "ਆਮ : {value}",
     "reasoning_effort_none": "ਪੱਧਰ ਨਹੀਂ",
     "reasoning_effort_not_supported": "ਇਹ ਮਾਡਲ ਸੋਚਦਾ ਨਹੀਂ",
     "reasoning_effort_ignored_model": "{model}: ਸੋਚ ਦਾ ਪੱਧਰ ਅਣਗੱਹਿਆ ਕਰਦਾ ਹੈ",
     "reasoning_effort_room_title": "ਭਾਗੀਦਾਰਾਂ ਅਨੁਸਾਰ ਸੋਚ",
-    "reasoning_effort_room_hint": "ਚੁਣੋ ਕਿ ਹਰ ਭਾਗੀਦਾਰ ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਕਿੰਨਾ ਸੋਚੇ।"
+    "reasoning_effort_room_hint": "ਚੁਣੋ ਕਿ ਹਰ ਭਾਗੀਦਾਰ ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਕਿੰਨਾ ਸੋਚੇ।",
+    "reasoning_only_answer": "{model} ਨੇ ਜਵਾਬ ਲਈ ਥਾਂ ਨਹੀਂ ਛੱਡੀ: ਇਸ ਨੇ ਸਿਰਫ਼ ਸੋਚ ਪੈਦਾ ਕੀਤੀ. ਇਸ ਨੇ ਜੋ ਪੈਦਾ ਕੀਤਾ:"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: ਭੇਜਿਆ ਗਿਆ ਸਮੱਗਰੀ ਇਸ ਦੇ ਸੰਦਰਭ ਤੋਂ ਲੰਬੀ ਹੈ। ਘੱਟ ਫ਼ਾਈਲਾਂ ਜਾਂ ਵੱਧ ਸੰਦਰਭ ਵਾਲੇ ਮਾਡਲ ਨਾਲ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "context_report_title": "ਉਪਲਬਧ ਸੰਦਰਭ ਹਰ ਹਿੱਸਣ ਲਈ:",
     "context_report_warning": "🔴 {model} ਨੂੰ ਸਿਰਫ਼ {context} ਟੋਕਨ ਮਿਲਣਗੇ: ਲੰਬਾ ਦਸਤਾਵੇਜ਼ {percent} % ਤੱਕ ਕੱਟਣਾ ਜਾਵੇਗਾ। ਹਲਕਾ ਹਿੱਸਣ ਸ਼ਾਮਲ ਕਰੋ ਜਾਂ ਵੱਧ ਸੰਦਰਭ ਵਾਲਾ ਮਾਡਲ ਵਰਤੋ।",
-    "minimum_ram": "ਇਸ ਕਮਰੇ ਲਈ ਘੱਟੋ-ਘੱਟ RAM: <b>{ram}</b> (ਮਾਡਲ {weights} + ਸੰਦਰਭ ਮੈਮੋਰੀ)। ਉਪਲਬਧ: {available}।",
-    "minimum_ram_short": "⚠️ ਇਸ ਕਮਰੇ ਨੂੰ <b>{needed}</b> RAM ਚਾਹੀਦਾ ਹੈ ਪਰ ਸਿਰਫ਼ {available} ਉਪਲਬਧ ਹੈ।",
-    "blocked_ram_weights": "ਇਸ ਕਮਰੇ ਦੇ ਸਥਾਨਕ ਮਾਡਲ {size} RAM ਲੈਂਦੇ ਹਨ ਪਰ ਸਿਰਫ਼ {available} ਉਪਲਬਧ ਹੈ। ਇਹ ਨਹੀਂ ਫਿਟ ਹੁੰਦੇ: ਇੱਕ ਹਿੱਸਣ ਹਟਾਓ ਜਾਂ ਛੋਟੇ ਮਾਡਲ ਵਰਤੋ।",
-    "blocked_ram_context": "ਇਸ ਕਮਰੇ ਦੇ ਸਥਾਨਕ ਮਾਡਲਨੂੰ {size} RAM (ਮਾਡਲ ਅਤੇ ਸੰਦਰਭ ਮੈਮੋਰੀ) ਚਾਹੀਦਾ ਹੈ ਪਰ ਸਿਰਫ਼ {available} ਉਪਲਬਧ ਹੈ। ਇਹ ਨਹੀਂ ਫਿਟ ਹੁੰਦੇ: ਇੱਕ ਹਿੱਸਣ ਹਟਾਓ ਜਾਂ ਛੋਟੇ ਮਾਡਲ ਵਰਤੋ।"
+    "minimum_ram": "ਇਸ ਕਮਰੇ ਲਈ ਘੱਟੋ-ਘੱਟ RAM: <b>{ram}</b> (ਮਾਡਲ {weights} + ਘੱਟੋ-ਘੱਟ ਸੰਦਰਭ)।",
+    "minimum_ram_short": "⚠️ ਇਸ ਕਮਰੇ ਨੂੰ <b>{needed}</b> ਚਾਹੀਦਾ ਹੈ ਅਤੇ ਐਪ ਦਾ ਬਜਟ {available} ਹੈ: ਨਹੀਂ ਸਮਾਉਂਗਾ।",
+    "blocked_ram_weights": "⛔ ਇਸ ਕਮਰੇ ਦੇ ਸਥਾਨਕ ਮਾਡਲ {size} RAM ਲੈਂਦੇ ਹਨ ਅਤੇ ਐਪ ਦਾ ਬਜਟ {available} ਹੈ. ਨਹੀਂ ਸਮਾਉਂਗਾ: ਇੱਕ ਭਾਗੀਦਾਰ ਹਟਾਓ ਜਾਂ ਛੋਟੇ ਮਾਡਲ ਵਰਤੋ.",
+    "blocked_ram_context": "⛔ ਇਸ ਕਮਰੇ ਦੇ ਸਥਾਨਕ ਮਾਡਲਾਂ ਨੂੰ {size} RAM ਚਾਹੀਦਾ ਹੈ (ਮਾਡਲ ਅਤੇ ਸੰਦਰਭ ਮੈਮੋਰੀ) ਅਤੇ ਐਪ ਦਾ ਬਜਟ {available} ਹੈ. ਨਹੀਂ ਸਮਾਉਂਗਾ: ਇੱਕ ਭਾਗੀਦਾਰ ਹਟਾਓ ਜਾਂ ਛੋਟੇ ਮਾਡਲ ਵਰਤੋ.",
+    "recommended_ram": "ਕਮਰੇ ਦੇ ਪੂਰੇ ਸੰਦਰਭ ਲਈ ਸਿਫ਼ਾਰਸ਼ ਕੀਤਾ RAM: <b>{ram}</b>।",
+    "machine_ram": "ਇਸ ਮਸ਼ੀਨ 'ਤੇ <b>{total}</b> RAM ਹੈ; ਐਪ {budget} ਵਰਤ ਸਕਦੀ ਹੈ।",
+    "recommended_ram_short": "⚠️ ਕਮਰੇ ਦੇ ਪੂਰੇ ਸੰਦਰਭ ਨੂੰ <b>{needed}</b> ਚਾਹੀਦਾ ਹੁੰਦਾ ਅਤੇ ਬਜਟ {available} ਹੈ: ਭਾਗ ਲੈਣ ਵਾਲਿਆਂ ਦਾ ਸੰਦਰਭ ਘਟਾਇਆ ਜਾਵੇਗਾ।"
   },
   "chat_header": {
     "model": "ਮਾਡਲ",

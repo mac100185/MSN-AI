@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Maximum (as much as it can)",
     "reasoning_effort_description": "How much the model reasons before answering. It is not a token budget: it is «think more or less». «Low» is the fast option for models that spend the budget thinking. It needs Ollama 0.40 or later; with older versions the app retries without a level. It depends on the model: some ignore it (the app detects that and stops asking for it).",
     "reasoning_effort_disabled": "Reasoning is off",
-    "reasoning_effort_ignored": "{model}: this model accepts the reasoning level but ignores it. The usual setting will be used."
+    "reasoning_effort_ignored": "{model}: this model accepts the reasoning level but ignores it. The usual setting will be used.",
+    "reasoning_effort_default_short": "No level",
+    "reasoning_effort_low_short": "Low",
+    "reasoning_effort_medium_short": "Medium",
+    "reasoning_effort_high_short": "High",
+    "reasoning_effort_max_short": "Maximum"
   },
   "export_import": {
     "export_title": "Export Chats",
@@ -358,12 +363,13 @@
     "compaction_marker": "Conversation summarized ({count} messages)",
     "compaction_show_summary": "Show the summary",
     "queue_wait": "{count} request(s) queued: waiting for the previous one to finish.",
-    "reasoning_effort_inherit": "General ({value})",
+    "reasoning_effort_inherit": "General : {value}",
     "reasoning_effort_none": "No level",
     "reasoning_effort_not_supported": "This model does not reason",
     "reasoning_effort_ignored_model": "{model}: ignores the reasoning level",
     "reasoning_effort_room_title": "Reasoning per participant",
-    "reasoning_effort_room_hint": "Choose how much each participant reasons before answering."
+    "reasoning_effort_room_hint": "Choose how much each participant reasons before answering.",
+    "reasoning_only_answer": "{model} left no room for the answer: it only produced reasoning. This is what it generated:"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",
@@ -515,10 +521,13 @@
     "error_context_overflow": "📄 {model}: the content sent is longer than its context. Try with fewer files or a model with more context.",
     "context_report_title": "Context available per participant:",
     "context_report_warning": "🔴 {model} only gets {context} tokens: a long document will be trimmed to {percent}%. Add a lighter participant or use a model with more context.",
-    "minimum_ram": "Minimum RAM for this room: <b>{ram}</b> (models {weights} + context memory). Available: {available}.",
-    "minimum_ram_short": "⚠️ This room needs <b>{needed}</b> of RAM and only {available} are available.",
-    "blocked_ram_weights": "⛔ The local models of this room take up {size} of RAM and only {available} are available. They do not fit: remove a participant or use smaller models.",
-    "blocked_ram_context": "⛔ The local models of this room need {size} of RAM (models and context memory) and only {available} are available. They do not fit: remove a participant or use smaller models."
+    "minimum_ram": "Minimum RAM for this room: <b>{ram}</b> (models {weights} + minimum context).",
+    "minimum_ram_short": "⚠️ This room needs <b>{needed}</b> and the app's budget is {available}: it does not fit.",
+    "blocked_ram_weights": "⛔ The local models in this room take up {size} of RAM and the app's budget is {available}. They do not fit: remove a participant or use smaller models.",
+    "blocked_ram_context": "⛔ The local models in this room need {size} of RAM (models and context memory) and the app's budget is {available}. They do not fit: remove a participant or use smaller models.",
+    "recommended_ram": "Recommended RAM for the room's full context: <b>{ram}</b>.",
+    "machine_ram": "This machine has <b>{total}</b> of RAM; the app can use {budget}.",
+    "recommended_ram_short": "⚠️ The room's full context would need <b>{needed}</b> and the budget is {available}: the participants' context will be reduced."
   },
   "chat_header": {
     "model": "Model",

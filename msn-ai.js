@@ -1474,6 +1474,11 @@ class MSNAI {
       // Estos elementos se actualizan dinámicamente cuando se necesiten
       element.setAttribute("data-i18n-key", key);
     });
+
+    // E32: la opcion "General" del selector de nivel lleva el nivel que se
+    // hereda, asi que su texto se monta aqui (no puede ir por data-i18n:
+    // el aplicador generico no sustituye marcadores {value}).
+    this.updateReasoningInheritOption();
   }
 
   updateStaticTexts() {
@@ -3978,46 +3983,98 @@ class MSNAI {
         // palanca que ofrece Ollama 0.35 (no admite un presupuesto aparte
         // para el razonamiento) y garantiza que el usuario recibe la
         // respuesta. El razonamiento ya publicado se conserva.
+        const falloDeContenido =
+          error && (error.isEmptyResponse || error.isTruncatedResponse);
+
         const sePuedeReintentar =
-          error &&
-          (error.isEmptyResponse || error.isTruncatedResponse) &&
+          falloDeContenido &&
           this.isThinkingModel(chat.model) &&
-          this.getThinkOption(chat.model, 4000, chat) !== false;
+          this.getThinkOption(chat.model, 4000, chat) !== false &&
+          // E32: si ya se sabe que el modelo razona aunque se le pida
+          // think=false, el reintento es un turno entero tirado. No se paga.
+          !this.modelIgnoraThink?.[chat.model];
 
-        if (!sePuedeReintentar) throw error;
-
-        // E30: si se habia pedido un nivel de razonamiento y el modelo lo ha
-        // ignorado (se gasto todo el presupuesto razonando), se deja de
-        // pedírselo: no sirve de nada y cuesta un turno entero.
-        if (
-          error.isEmptyResponse &&
-          typeof this.getThinkOption(chat.model, 4000, chat) === "string"
-        ) {
-          this.noteModelIgnoresNivel(chat.model);
+        if (!sePuedeReintentar) {
+          // E32: si no se puede reintentar pero el modelo dejo algo escrito
+          // (un razonamiento, o una respuesta a medias), NO se entrega el
+          // error: se entrega lo que hay. Un turno en blanco no le dice
+          // nada al usuario; el razonamiento, al menos, le dice que el
+          // modelo esta pensando y por que no llego a responder.
+          if (falloDeContenido) {
+            const entregado = this.entregarRazonamientoComoRespuesta(
+              chat,
+              aiMessage,
+              error,
+            );
+            if (entregado) {
+              response = aiMessage.content;
+            } else {
+              throw error;
+            }
+          } else {
+            throw error;
+          }
         }
 
-        console.warn(
-          `⚠️ [SendMessage] ${chat.model} ${
-            error.isTruncatedResponse
-              ? "entregó la respuesta cortada"
-              : "respondió vacío (solo razonamiento)"
-          }. Reintentando sin razonamiento (think=false)`,
-        );
-        this.noteReasoningDuration(
-          chat.model,
-          Date.now() - sendStartWall,
-          false,
-        );
-        // Reiniciar el acumulado: el primer intento no dejo texto util.
-        this.accumulatedResponses[chat.id] = "";
-        response = await this.sendToAI(
-          actualMessageToSend,
-          chat.id,
-          onToken,
-          pdfContextText,
-          imageContext,
-          false,
-        );
+        if (sePuedeReintentar) {
+          // E30: si se habia pedido un nivel de razonamiento y el modelo lo
+          // ha ignorado (se gasto todo el presupuesto razonando), se deja de
+          // pedírselo: no sirve de nada y cuesta un turno entero.
+          if (
+            error.isEmptyResponse &&
+            typeof this.getThinkOption(chat.model, 4000, chat) === "string"
+          ) {
+            this.noteModelIgnoresNivel(chat.model);
+          }
+
+          console.warn(
+            `⚠️ [SendMessage] ${chat.model} ${
+              error.isTruncatedResponse
+                ? "entregó la respuesta cortada"
+                : "respondió vacío (solo razonamiento)"
+            }. Reintentando sin razonamiento (think=false)`,
+          );
+          this.noteReasoningDuration(
+            chat.model,
+            Date.now() - sendStartWall,
+            false,
+            "lento",
+          );
+          // Reiniciar el acumulado: el primer intento no dejo texto util.
+          this.accumulatedResponses[chat.id] = "";
+          try {
+            response = await this.sendToAI(
+              actualMessageToSend,
+              chat.id,
+              onToken,
+              pdfContextText,
+              imageContext,
+              false,
+            );
+          } catch (retryError) {
+            // E32: el reintento SIN razonamiento tambien fallo.
+            if (
+              !(
+                retryError &&
+                (retryError.isEmptyResponse || retryError.isTruncatedResponse)
+              )
+            ) {
+              throw retryError;
+            }
+
+            // El modelo ha razonado PESE a think=false: no hace caso de el.
+            // Se anota para no volver a pagar un reintento inutil.
+            this.noteModelIgnoraThink(chat.model);
+
+            const entregado = this.entregarRazonamientoComoRespuesta(
+              chat,
+              aiMessage,
+              retryError,
+            );
+            if (!entregado) throw retryError;
+            response = aiMessage.content;
+          }
+        }
       }
 
       const sendTime = performance.now() - sendStart;
@@ -4940,6 +4997,7 @@ class MSNAI {
                 chat.model,
                 Date.now() - streamStartWall,
                 false,
+                "lento",
               );
             }
             break;
@@ -5591,6 +5649,13 @@ class MSNAI {
     }
 
     select.style.display = "inline-block";
+
+    // E32: la opcion "General" dice que nivel se esta heredando. El texto
+    // se construye en JS porque la traduccion lleva un marcador {value}: el
+    // aplicador generico de data-i18n no sustituye marcadores y dejaba
+    // literally "General ({value})" en pantalla.
+    this.updateReasoningInheritOption(select);
+
     const propio =
       typeof chat.reasoningEffort === "string" ? chat.reasoningEffort : null;
     select.value = propio === null ? "inherit" : propio || "none";
@@ -5602,6 +5667,33 @@ class MSNAI {
     select.title = ignora
       ? this.t("chat.reasoning_effort_ignored_model", { model: modelo })
       : this.t("tooltips.reasoning_effort");
+  }
+
+  /**
+   * Escribe el texto de la opcion "General" del selector de nivel.
+   *
+   * La traduccion "chat.reasoning_effort_inherit" es "General ({value})":
+   * {value} es el nivel general que se esta heredando. El aplicador generico
+   * de data-i18n no sustituye marcadores, asi que el texto tiene que
+   * montarse aqui (con nombres cortos, para que quepa en el selector).
+   *
+   * @param {HTMLSelectElement} [select] - Selector a actualizar
+   */
+  updateReasoningInheritOption(select) {
+    const sel =
+      select || document.getElementById("reasoning-effort-chat-select");
+    if (!sel) return;
+    const op = sel.querySelector('option[value="inherit"]');
+    if (!op) return;
+    const nivel = this.getReasoningEffort();
+    const etiqueta = this.t(
+      `settings.reasoning_effort_${nivel || "default"}_short`,
+    );
+    op.textContent = this.t("chat.reasoning_effort_inherit", {
+      value: etiqueta && !etiqueta.includes("settings.")
+        ? etiqueta
+        : this.t("settings.reasoning_effort_default_short"),
+    });
   }
 
   /**
@@ -5639,14 +5731,19 @@ class MSNAI {
         sel.className = "reasoning-effort-select";
         sel.dataset.model = modelo;
         const opciones = [
-          ["inherit", this.t("chat.reasoning_effort_inherit", {
-            value: this.t(`settings.reasoning_effort_${general || "default"}`),
-          })],
+          [
+            "inherit",
+            this.t("chat.reasoning_effort_inherit", {
+              value: this.t(
+                `settings.reasoning_effort_${general || "default"}_short`,
+              ),
+            }),
+          ],
           ["none", this.t("chat.reasoning_effort_none")],
-          ["low", this.t("settings.reasoning_effort_low")],
-          ["medium", this.t("settings.reasoning_effort_medium")],
-          ["high", this.t("settings.reasoning_effort_high")],
-          ["max", this.t("settings.reasoning_effort_max")],
+          ["low", this.t("settings.reasoning_effort_low_short")],
+          ["medium", this.t("settings.reasoning_effort_medium_short")],
+          ["high", this.t("settings.reasoning_effort_high_short")],
+          ["max", this.t("settings.reasoning_effort_max_short")],
         ];
         for (const [valor, texto] of opciones) {
           const op = document.createElement("option");
@@ -6166,6 +6263,12 @@ class MSNAI {
     const chatId = chat.id;
     const updateStart = performance.now();
 
+    // E32: si el usuario está mirando otro chat, este mensaje no se ve. El
+    // texto se guarda en chat.messages y se pintara al volver al chat; si se
+    // pintara aqui, se modificaria el ULTIMO mensaje del chat visible, que
+    // es de otro chat (y por eso el texto parpadeaba).
+    if (chatId !== this.currentChatId) return;
+
     // Throttling: no renderizar más de una vez cada 50ms por chat (reducido de 100ms para mejor fluidez)
     const now = performance.now();
     if (
@@ -6282,6 +6385,10 @@ class MSNAI {
    */
   updateFinalMessage(chat) {
     const updateStart = performance.now();
+
+    // E32: mismo criterio que en el streaming: solo se toca el DOM del chat
+    // que esta abierto.
+    if (chat && chat.id !== this.currentChatId) return;
 
     const messagesArea = document.getElementById("messages-area");
     if (!messagesArea) {
@@ -6451,6 +6558,16 @@ class MSNAI {
    * @param {number} messageIndex - Índice del mensaje en el array
    */
   appendMessageToDOM(chat, message, messageIndex) {
+    // E32: no se toca el DOM si el chat que se actualiza no es el abierto
+    // (si no, se añadia el mensaje al final de OTRO chat y al volver se veia
+    // duplicado o descolocado).
+    if (chat && chat.id !== this.currentChatId) {
+      console.log(
+        `⏭️ [AppendMessage] Se omite ${chat.id}: no es el chat abierto`,
+      );
+      return;
+    }
+
     const messagesArea = document.getElementById("messages-area");
     if (!messagesArea) return;
 
@@ -6558,6 +6675,25 @@ class MSNAI {
 
   // =================== ACTUALIZACIÓN EN RENDERMESSAGES ===================
   renderMessages(chat) {
+    // E32: solo se pinta el chat que se está viendo.
+    //
+    // Antes, CUALQUIER render (una sala de expertos que terminaba de
+    // responder mientras el usuario miraba otro chat, un chat individual que
+    // se actualizaba en segundo plano) reconstruía el area de mensajes del
+    // chat visible. El usuario veía como el texto desaparecia y volvía a
+    // aparecer: era el "flash" que se quejó al escribir en la sala de
+    // expertos cloud.
+    //
+    // El estado de los mensajes vive en chat.messages, no en el DOM: al
+    // volver al chat, selectChat() lo renderiza entero. Aqui solo se pierde
+    // el tiempo de pintado de un chat que no se está mirando.
+    if (chat && chat.id !== this.currentChatId) {
+      console.log(
+        `🔵 [RenderMessages] Se omite el render de ${chat.id}: no es el chat abierto`,
+      );
+      return;
+    }
+
     // Renderizar durante el streaming NO es un error: ocurre cada vez que el
     // usuario pulsa otro chat mientras este responde. Antes se registraba como
     // ERROR con un volcado de pila de 8 lineas (ruido) y, en las salas de
@@ -12779,6 +12915,74 @@ MSNAI.prototype.noteModelIgnoresNivel = function (model) {
 };
 
 /**
+ * E32: anota que un modelo NO hace caso de think=false.
+ *
+ * Hay modelos "thinking" que razonan siempre, theftan el campo think
+ * valga lo que valga. Con esos, el reintento "sin razonamiento" que hace
+ * la app cuando la respuesta se va entera al razonamiento es un turno
+ * entero TIRADO: se paga la peticion y el modelo vuelve a razonar igual
+ * (medido con qwen3.5:0.8b: 5558 caracteres de razonamiento y 0 de
+ * respuesta, dos veces seguidas).
+ *
+ * Al anotarlo, la app deja de pagar ese reintento y, en su lugar, entrega
+ * lo que el modelo pensó para que el turno no quede vacio.
+ *
+ * @param {string} model - Modelo
+ */
+MSNAI.prototype.noteModelIgnoraThink = function (model) {
+  if (!model) return;
+  if (!this.modelIgnoraThink) this.modelIgnoraThink = {};
+  if (this.modelIgnoraThink[model]) return;
+  this.modelIgnoraThink[model] = true;
+
+  console.warn(
+    `🧠 [Think] ${model}: razona aunque se le pida think=false. No se ` +
+      `volvera a pagar un reintento sin razonamiento: se entrega lo que pensó.`,
+  );
+};
+
+/**
+ * E32: entrega lo que el modelo ha pensado como si fuera la respuesta.
+ *
+ * Se usa cuando el turno se queda sin respuesta: el modelo consumio todo
+ * su presupuesto razonando y no llego a escribir nada. Un turno en blanco no
+ * le dice nada al usuario; el razonamiento, al menos, le dice que el modelo
+ * esta pensando y por que no llego a responder.
+ *
+ * @param {object} chat - Chat en curso
+ * @param {object} aiMessage - Mensaje de IA del turno
+ * @param {Error} error - Error que provoco la situacion
+ * @returns {boolean} true si se ha entregado algo
+ */
+MSNAI.prototype.entregarRazonamientoComoRespuesta = function (
+  chat,
+  aiMessage,
+  error,
+) {
+  if (!chat || !aiMessage) return false;
+
+  const parcial = String(aiMessage.content || "").trim();
+  const razonamiento = String(aiMessage.thinking || "").trim();
+  if (!parcial && !razonamiento) return false;
+
+  const aviso = this.t("chat.reasoning_only_answer", { model: chat.model });
+  const incompleta = this.t("chat.response_truncated");
+
+  console.warn(
+    `⚠️ [SendMessage] ${chat.model}: el turno se queda sin respuesta ` +
+      `(razonó ${razonamiento.length} caracteres). Se entrega lo que hay.`,
+  );
+
+  aiMessage.content = parcial
+    ? `${parcial}\n\n${aviso} ${incompleta}`
+    : `${aviso}\n\n${razonamiento}\n\n${incompleta}`;
+  // El razonamiento ya va dentro del contenido: no se duplica en el bloque
+  // plegable.
+  aiMessage.thinking = "";
+  return true;
+};
+
+/**
  * Valor del parámetro "think" que se envía a Ollama.
  *
  *   true      -> el modelo razona siempre
@@ -14134,11 +14338,19 @@ MSNAI.prototype.canReasoningFit = function (
 /**
  * Registra como de lento es el razonamiento de un modelo.
  *
+ * E32: el motivo importa. Antes el mismo aviso se usaba para tres cosas
+ * distintas ("se agotó el tiempo de espera", "el razonamiento se comio el
+ * presupuesto de tokens" y "el razonamiento fue lento"), y el mensaje
+ * decia siempre "su razonamiento no deja sitio para la respuesta (147 s de
+ * 720 s disponibles)", que no encaja: 147 s de 720 s es el 20 % del
+ * tiempo, y lo que se habia agotado eran los TOKENS, no el tiempo.
+ *
  * @param {string} model - Modelo
  * @param {number} ms - Duracion del intento con razonamiento
  * @param {boolean} timedOut - Si el intento agoto el tiempo de espera
+ * @param {string} [motivo] - "timeout" | "presupuesto" | "lento"
  */
-MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
+MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut, motivo) {
   if (!this.modelReasoningMs) this.modelReasoningMs = {};
   if (!this.modelReasoningTooSlow) this.modelReasoningTooSlow = {};
   this.modelReasoningMs[model] = ms;
@@ -14164,11 +14376,25 @@ MSNAI.prototype.noteReasoningDuration = function (model, ms, timedOut) {
 
   if (timedOut || ms > budget || ms > budget * UMBRAL_FRACCION) {
     if (!this.modelReasoningTooSlow[model]) {
-      console.warn(
-        `⚠️ [Think] ${model}: su razonamiento no deja sitio para la respuesta (${Math.round(
-          ms / 1000,
-        )} s de ${Math.round(budget / 1000)} s disponibles). Se pedira sin razonamiento.`,
-      );
+      // E32: el aviso dice lo que PASO, no una regla general.
+      let texto;
+      if (motivo === "presupuesto") {
+        texto =
+          `⚠️ [Think] ${model}: el razonamiento consumio todo el ` +
+          `presupuesto de generacion y no dejo sitio para la respuesta ` +
+          `(${Math.round(ms / 1000)} s). Se pedira sin razonamiento.`;
+      } else if (motivo === "timeout" || timedOut) {
+        texto =
+          `⚠️ [Think] ${model}: el razonamiento agoto el tiempo de espera ` +
+          `(${Math.round(ms / 1000)} s de ${Math.round(budget / 1000)} s ` +
+          `disponibles). Se pedira sin razonamiento.`;
+      } else {
+        texto =
+          `⚠️ [Think] ${model}: su razonamiento no deja sitio para la ` +
+          `respuesta (${Math.round(ms / 1000)} s de ${Math.round(budget / 1000)} ` +
+          `s disponibles). Se pedira sin razonamiento.`;
+      }
+      console.warn(texto);
     }
     this.modelReasoningTooSlow[model] = true;
   } else if (this.modelReasoningTooSlow[model]) {
@@ -15471,22 +15697,53 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
   // Solo tiene sentido cuando los modelos se ejecutan en ESTA maquina: si
   // Ollama esta en otro equipo, la RAM que importa es la de ese equipo, y
   // esta cifra no diria nada.
+  //
+  // E32: se muestran DOS cifras y se separan de la RAM del equipo:
+  //   - el PISO: lo que hace falta si o si (pesos + contexto minimo).
+  //   - lo RECOMENDADO: lo que hace falta para el contexto que la sala pide.
+  // Y se compara con la RAM TOTAL del equipo, no con la RAM libre en el
+  // momento del arranque (que es un numero que envejece y que no es el que
+  // el usuario entiende por "cuanta RAM tiene mi equipo").
   const minimo = this.getRoomMinimumRam(selected);
   if (minimo.known && this.isRamOfThisMachineKnown()) {
+    const totalEquipo = this.getServerTotalRamBytes();
+    const presupuesto = this.getServerRamBudgetBytes();
     lines.push("");
     lines.push(
       this.t("expert_room.minimum_ram", {
         ram: this.formatBytes(minimo.totalBytes),
         weights: this.formatBytes(minimo.weightsBytes),
-        available: this.formatBytes(this.getServerRamBudgetBytes()),
+      }),
+    );
+    if (minimo.recommendedBytes > minimo.totalBytes) {
+      lines.push(
+        this.t("expert_room.recommended_ram", {
+          ram: this.formatBytes(minimo.recommendedBytes),
+        }),
+      );
+    }
+    lines.push(
+      this.t("expert_room.machine_ram", {
+        total: this.formatBytes(totalEquipo),
+        budget: this.formatBytes(presupuesto),
       }),
     );
 
-    if (minimo.totalBytes > this.getServerRamBudgetBytes()) {
+    // El piso no cabe: la sala no puede funcionar como esta.
+    if (minimo.totalBytes > presupuesto) {
       lines.push(
         this.t("expert_room.minimum_ram_short", {
           needed: this.formatBytes(minimo.totalBytes),
-          available: this.formatBytes(this.getServerRamBudgetBytes()),
+          available: this.formatBytes(presupuesto),
+        }),
+      );
+    } else if (minimo.recommendedBytes > presupuesto) {
+      // El piso cabe pero el contexto deseado no: la sala funciona, con el
+      // contexto recortado. No es un error, es informacion.
+      lines.push(
+        this.t("expert_room.recommended_ram_short", {
+          needed: this.formatBytes(minimo.recommendedBytes),
+          available: this.formatBytes(presupuesto),
         }),
       );
     }
@@ -16340,7 +16597,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       );
       // El razonamiento de este modelo no cabe en el presupuesto: a partir de
       // ahora se le pedira sin razonamiento (modo automatico).
-      this.noteReasoningDuration(model, Date.now() - callStartedAt, true);
+      this.noteReasoningDuration(
+        model,
+        Date.now() - callStartedAt,
+        true,
+        "timeout",
+      );
       data = await requestOnce(safeNumPredict, false);
     } else {
       throw firstError;
@@ -16369,7 +16631,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // de generacion del modelo y no debe contar.
   if (thinking) {
     const desde = dispatchedAt || callStartedAt;
-    this.noteReasoningDuration(model, Date.now() - desde, false);
+    this.noteReasoningDuration(model, Date.now() - desde, false, "lento");
   }
 
   // E17: la respuesta sin streaming tambien trae eval_count y
@@ -16440,7 +16702,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // El modelo ha demostrado que con este presupuesto no cabe: se anota
     // para que los turnos siguientes lo pidan sin razonamiento desde el
     // principio, sin pagar este intento de prueba.
-    this.noteReasoningDuration(model, Date.now() - (dispatchedAt || callStartedAt), true);
+    this.noteReasoningDuration(
+      model,
+      Date.now() - (dispatchedAt || callStartedAt),
+      true,
+      "presupuesto",
+    );
     // E30: si se habia pedido un nivel de razonamiento y el modelo lo ha
     // ignorado (razona igual), se deja de pedírselo: no sirve de nada y
     // cuesta un turno entero. Medido con qwen3.5:0.8b.
@@ -16748,6 +17015,13 @@ MSNAI.prototype.ajustarContextoAlUso = function (
   // Suelo de 4096 tokens: por debajo el modelo trabaja mal. Y NUNCA se
   // agranda el contexto que ya venia (si venia mas pequeno, se respeta).
   return Math.min(ctx, Math.max(4096, Math.ceil(necesario)));
+};
+
+MSNAI.prototype.getServerTotalRamBytes = function () {
+  const manualGB = parseFloat(this.settings.serverRamGB);
+  if (manualGB > 0) return Math.floor(manualGB * 1e9);
+  const total = Number(this.hostInfo?.total_ram_bytes) || 0;
+  return total > 0 ? total : 0;
 };
 
 /**
@@ -17107,11 +17381,19 @@ MSNAI.prototype.getContextFairShare = function (lista, disponible) {
  * @returns {object} {totalBytes, weightsBytes, kvBytes, marginBytes, known}
  */
 MSNAI.prototype.getRoomMinimumRam = function (models) {
+  const margen = Math.floor(0.5e9);
   const resultado = {
+    // totalBytes: el PISO. Lo que hace falta SI O SI para que la sala
+    // pueda trabajar (pesos + el contexto minimo de 4096 tokens por
+    // participante + margen).
     totalBytes: 0,
+    // recommendedBytes: lo que hace falta para que cada participante
+    // reciba el contexto que la sala pide de verdad.
+    recommendedBytes: 0,
     weightsBytes: 0,
     kvBytes: 0,
-    marginBytes: Math.floor(0.5e9),
+    minKvBytes: 0,
+    marginBytes: margen,
     known: false,
   };
 
@@ -17126,29 +17408,49 @@ MSNAI.prototype.getRoomMinimumRam = function (models) {
         : 0) || this.getModelMemoryBytes(m);
   }
 
-  // La cache KV depende del contexto que se Asigne a cada modelo, que a su
-  // vez depende de la RAM disponible: es un sistema de ecuaciones. Se resuelve
-  // con el contexto que el modelo declara (el caso habitual) y, si no lo
-  // declara, con el minimo de trabajo.
+  // E32: el contexto que se usa para el calculo es el MISMO que se reparte
+  // en la sala, no el maximo que declara el modelo.
+  //
+  // Antes se multiplicaba el contexto DECLARADO (32k) por los bytes por
+  // token de cada modelo: para dos modelos de 3-4 B eso daba ~8,6 GB solo de
+  // cache KV y el modal anunciaba "necesitas 14 GB" para una sala que la app
+  // ejecutaba sin problema (recortando el contexto). Ademas el mensaje
+  // comparaba esa cifra con la RAM LIBRE en el momento del arranque, no con
+  // la RAM del equipo: salia "Disponible: 8,88 GB" en un equipo de 16 GB.
+  //
+  // Ahora se separan dos cifras que antes iban juntas:
+  //   - el PISO (pesos + contexto minimo): si no cabe, la sala no funciona.
+  //   - lo RECOMENDADO (el contexto que la sala pide): si no cabe, la app
+  //     recorta el contexto y avisa, pero la sala funciona.
   const minimo = 4096;
-  const maximo = parseInt(this.settings.maxContextSize) || 32768;
+
+  // La demanda de contexto de cada participante (sin el tope de bytes: aqui
+  // interesa lo que la sala QUIERE, no lo que le va a caber).
+  const demanda =
+    typeof this.getContextFairShare === "function"
+      ? this.getContextFairShare(locales, Number.POSITIVE_INFINITY)
+      : null;
+
   let kv = 0;
+  let kvMinima = 0;
   for (const m of locales) {
-    const info = (this.availableModels || []).find(
-      (x) => x.name === m || x.model === m,
-    );
-    const declarado = info?.details?.context_length;
-    const tokens = declarado > 0 ? Math.min(maximo, Math.max(minimo, declarado)) : minimo;
     const bpt =
       typeof this.getBytesPerToken === "function"
         ? this.getBytesPerToken(m)
         : 0.05e6 * 4;
+
+    let tokens = demanda && demanda[m] > 0 ? demanda[m] : minimo;
+    tokens = Math.max(minimo, Math.min(tokens, Number.POSITIVE_INFINITY));
+
     kv += tokens * bpt;
+    kvMinima += minimo * bpt;
   }
 
   resultado.weightsBytes = pesos;
   resultado.kvBytes = kv;
-  resultado.totalBytes = pesos + kv + resultado.marginBytes;
+  resultado.minKvBytes = kvMinima;
+  resultado.totalBytes = pesos + kvMinima + margen;
+  resultado.recommendedBytes = pesos + kv + margen;
   resultado.known = pesos > 0;
   return resultado;
 };;

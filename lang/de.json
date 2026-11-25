@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Maximum (so viel wie möglich)",
     "reasoning_effort_description": "Wie viel das Modell vor der Antwort denkt. Das ist kein Token-Budget, sondern «mehr oder weniger denken». «Niedrig» ist die schnelle Option für Modelle, die das Budget mit Denken verbrauchen. Benötigt Ollama 0.40 oder neuer; bei älteren Versionen wiederholt die App ohne Stufe. Hängt vom Modell ab: manche ignorieren es (die App merkt das und fragt nicht mehr danach).",
     "reasoning_effort_disabled": "Denken ist aus",
-    "reasoning_effort_ignored": "{model}: Dieses Modell akzeptiert die Denkstufe, hält sich aber nicht daran. Es wird die übliche Einstellung verwendet."
+    "reasoning_effort_ignored": "{model}: Dieses Modell akzeptiert die Denkstufe, hält sich aber nicht daran. Es wird die übliche Einstellung verwendet.",
+    "reasoning_effort_default_short": "Keine Stufe",
+    "reasoning_effort_low_short": "Niedrig",
+    "reasoning_effort_medium_short": "Mittel",
+    "reasoning_effort_high_short": "Hoch",
+    "reasoning_effort_max_short": "Maximum"
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -358,12 +363,13 @@
     "compaction_marker": "Unterhaltung zusammengefasst ({count} Nachrichten)",
     "compaction_show_summary": "Zusammenfassung anzeigen",
     "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet.",
-    "reasoning_effort_inherit": "Allgemein ({value})",
+    "reasoning_effort_inherit": "Allgemein : {value}",
     "reasoning_effort_none": "Keine Stufe",
     "reasoning_effort_not_supported": "Dieses Modell denkt nicht",
     "reasoning_effort_ignored_model": "{model}: beachtet die Denkstufe nicht",
     "reasoning_effort_room_title": "Denken pro Teilnehmer",
-    "reasoning_effort_room_hint": "Wähle, wie viel jeder Teilnehmer vor der Antwort denkt."
+    "reasoning_effort_room_hint": "Wähle, wie viel jeder Teilnehmer vor der Antwort denkt.",
+    "reasoning_only_answer": "{model} hat keinen Platz für die Antwort gelassen: nur Denken erzeugt. Das hat er erzeugt:"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: Der gesendete Inhalt ist länger als sein Kontext. Versuche es mit weniger Dateien oder einem Modell mit mehr Kontext.",
     "context_report_title": "Verfügbarer Kontext pro Teilnehmer:",
     "context_report_warning": "🔴 {model} bekommt nur {context} Tokens: ein langes Dokument wird auf {percent} % gekürzt. Füge einen leichteren Teilnehmer hinzu oder nutze ein Modell mit mehr Kontext.",
-    "minimum_ram": "Mindest-RAM für diesen Raum: <b>{ram}</b> (Modelle {weights} + Kontextspeicher). Verfügbar: {available}.",
-    "minimum_ram_short": "⚠️ Dieser Raum braucht <b>{needed}</b> RAM, verfügbar sind nur {available}.",
-    "blocked_ram_weights": "Die lokalen Modelle dieses Raums belegen {size} RAM, verfügbar sind nur {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle.",
-    "blocked_ram_context": "Die lokalen Modelle dieses Raums brauchen {size} RAM (Modelle und Kontextspeicher), verfügbar sind nur {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle."
+    "minimum_ram": "Minimaler RAM für diesen Raum: <b>{ram}</b> (Modelle {weights} + Minimalkontext).",
+    "minimum_ram_short": "⚠️ Dieser Raum braucht <b>{needed}</b> und das Budget der App ist {available}: passt nicht.",
+    "blocked_ram_weights": "⛔ Die lokalen Modelle dieses Raums belegen {size} RAM und das Budget der App ist {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle.",
+    "blocked_ram_context": "⛔ Die lokalen Modelle dieses Raums brauchen {size} RAM (Modelle und Kontextspeicher) und das Budget der App ist {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle.",
+    "recommended_ram": "Empfohlener RAM für den vollen Kontext des Raums: <b>{ram}</b>.",
+    "machine_ram": "Dieser Rechner hat <b>{total}</b> RAM; die App kann {budget} nutzen.",
+    "recommended_ram_short": "⚠️ Der volle Kontext des Raums bräuchte <b>{needed}</b> und das Budget ist {available}: der Kontext der Teilnehmer wird reduziert."
   },
   "chat_header": {
     "model": "Modell",

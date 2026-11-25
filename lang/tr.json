@@ -154,7 +154,12 @@
     "reasoning_effort_max": "En fazla (ne kadar yapabilirse)",
     "reasoning_effort_description": "Modelin yanıt vermeden önce ne kadar düşündüğü. Bu bir token bütçesi değil, «daha çok ya da daha az düşün» demektir. «Düşük», bütçesini düşünerek harcayan modeller için hızlı seçenektir. Ollama 0.40 veya sonrası gerekir; eski sürümlerde uygulama seviyesiz yeniden dener. Modele göre değişir: bazıları yok sayar (uygulama bunu fark edip sormayı bırakır).",
     "reasoning_effort_disabled": "Düşünme kapalı",
-    "reasoning_effort_ignored": "{model}: bu model düşünme seviyesini kabul ediyor ama uymuyor. Standart ayar kullanılacak."
+    "reasoning_effort_ignored": "{model}: bu model düşünme seviyesini kabul ediyor ama uymuyor. Standart ayar kullanılacak.",
+    "reasoning_effort_default_short": "Seviye yok",
+    "reasoning_effort_low_short": "Düşük",
+    "reasoning_effort_medium_short": "Orta",
+    "reasoning_effort_high_short": "Yüksek",
+    "reasoning_effort_max_short": "En fazla"
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -275,12 +280,13 @@
     "compaction_marker": "Sohbet özetlendi ({count} mesaj)",
     "compaction_show_summary": "Özeti göster",
     "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor.",
-    "reasoning_effort_inherit": "Genel ({value})",
+    "reasoning_effort_inherit": "Genel : {value}",
     "reasoning_effort_none": "Seviye yok",
     "reasoning_effort_not_supported": "Bu model düşünmez",
     "reasoning_effort_ignored_model": "{model}: düşünme seviyesini yok sayıyor",
     "reasoning_effort_room_title": "Katılımcı başına düşünme",
-    "reasoning_effort_room_hint": "Her katılımcının yanıtlamadan önce ne kadar düşüneceğini seçin."
+    "reasoning_effort_room_hint": "Her katılımcının yanıtlamadan önce ne kadar düşüneceğini seçin.",
+    "reasoning_only_answer": "{model} yanıt için yer bırakmadı: yalnızca akıl yürüttü. Ürettiği şey:"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: gönderilen içerik bağlamından uzun. Daha az dosyayla veya daha geniş bağlama sahip bir modelle dene.",
     "context_report_title": "Katılımcı başına kullanılabilir bağlam:",
     "context_report_warning": "🔴 {model} yalnızca {context} jeton alabilir: uzun bir belge {percent} %'e kırpılır. Daha hafif bir katılımcı ekle veya daha geniş bağlama sahip bir model kullan.",
-    "minimum_ram": "Bu oda için en az RAM: <b>{ram}</b> (modeller {weights} + bağlam belleği). Mevcut: {available}.",
-    "minimum_ram_short": "⚠️ Bu oda <b>{needed}</b> RAM gerektiriyor, ancak yalnızca {available} mevcut.",
-    "blocked_ram_weights": "Bu odadaki yerel modeller {size} RAM yer kaplıyor, ancak yalnızca {available} mevcut. Sığmıyor: bir katılımcıyı kaldır veya daha küçük modeller kullan.",
-    "blocked_ram_context": "Bu odadaki yerel modeller {size} RAM (modeller ve bağlam belleği) gerektiriyor, ancak yalnızca {available} mevcut. Sığmıyor: bir katılımcıyı kaldır veya daha küçük modeller kullan."
+    "minimum_ram": "Bu oda için gereken en az RAM: <b>{ram}</b> (modeller {weights} + en küçük bağlam).",
+    "minimum_ram_short": "⚠️ Bu oda <b>{needed}</b> gerektiriyor, uygulama bütçesi ise {available}: sığmıyor.",
+    "blocked_ram_weights": "⛔ Bu odadaki yerel modeller {size} RAM kullanıyor, uygulama bütçesi ise {available}. Sığmıyor: bir katılımcıyı çıkarın veya daha küçük modeller kullanın.",
+    "blocked_ram_context": "⛔ Bu odadaki yerel modeller {size} RAM gerektiriyor (modeller ve bağlam belleği), uygulama bütçesi ise {available}. Sığmıyor: bir katılımcıyı çıkarın veya daha küçük modeller kullanın.",
+    "recommended_ram": "Odanın tam bağlamı için önerilen RAM: <b>{ram}</b>.",
+    "machine_ram": "Bu makinede <b>{total}</b> RAM var; uygulama {budget} kullanabilir.",
+    "recommended_ram_short": "⚠️ Odanın tam bağlamı <b>{needed}</b> isterdi, bütçe ise {available}: katılımcıların bağlamı küçültülecek."
   },
   "chat_header": {
     "model": "Model",

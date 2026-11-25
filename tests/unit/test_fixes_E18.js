@@ -71,7 +71,12 @@ console.log("\n=== E18: se detecta la respuesta cortada ===\n");
   );
   check(
     "el chat individual reintenta sin razonamiento si llega cortada",
-    src.includes("(error.isEmptyResponse || error.isTruncatedResponse) &&"),
+    // E32: la condicion se extrajo a "falloDeContenido" para poder
+    // distinguir el reintento del caso "no se puede reintentar" (que
+    // entrega el razonamiento en vez de dejar el turno vacio).
+    src.includes(
+      "error && (error.isEmptyResponse || error.isTruncatedResponse);",
+    ) && src.includes("falloDeContenido &&"),
   );
 }
 

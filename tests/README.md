@@ -103,10 +103,11 @@ tests/
 | `test_fixes_E29.js` | Presupuesto: respuestas vacías, cortadas y a medias; compactación | 37 |
 | `test_fixes_E30.js` | Nivel de esfuerzo del razonamiento (`think` de Ollama 0.40) | 40 |
 | `test_fixes_E31.js` | Nivel de razonamiento por chat y por participante de sala | 21 |
+| `test_fixes_E32.js` | Nivel legible, estilos de los botones, parpadeo del texto y RAM de la sala | 48 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo) | ~120 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32) | ~135 |
 
 Total de comprobaciones automáticas: **más de 580**.
 

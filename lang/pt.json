@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Máximo (tudo o que puder)",
     "reasoning_effort_description": "Quanto o modelo raciocina antes de responder. Não é um orçamento de tokens: é «pense mais ou menos». «Baixo» é a opção rápida para os modelos que gastam o orçamento raciocinando. Precisa do Ollama 0.40 ou posterior; em versões anteriores a app repete sem nível. Depende do modelo: alguns ignoram (a app deteta e deixa de pedir).",
     "reasoning_effort_disabled": "O raciocínio está desligado",
-    "reasoning_effort_ignored": "{model}: este modelo aceita o nível de raciocínio mas não o cumpre. Será usado o ajuste habitual."
+    "reasoning_effort_ignored": "{model}: este modelo aceita o nível de raciocínio mas não o cumpre. Será usado o ajuste habitual.",
+    "reasoning_effort_default_short": "Sem nível",
+    "reasoning_effort_low_short": "Baixo",
+    "reasoning_effort_medium_short": "Médio",
+    "reasoning_effort_high_short": "Alto",
+    "reasoning_effort_max_short": "Máximo"
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -358,12 +363,13 @@
     "compaction_marker": "Conversa resumida ({count} mensagens)",
     "compaction_show_summary": "Ver o resumo",
     "queue_wait": "{count} requisição(ões) na fila: aguardando a anterior terminar.",
-    "reasoning_effort_inherit": "Geral ({value})",
+    "reasoning_effort_inherit": "Geral : {value}",
     "reasoning_effort_none": "Sem nível",
     "reasoning_effort_not_supported": "Este modelo não raciocina",
     "reasoning_effort_ignored_model": "{model}: ignora o nível de raciocínio",
     "reasoning_effort_room_title": "Raciocínio por participante",
-    "reasoning_effort_room_hint": "Escolha quanto cada participante raciocina antes de responder."
+    "reasoning_effort_room_hint": "Escolha quanto cada participante raciocina antes de responder.",
+    "reasoning_only_answer": "{model} não deixou espaço para a resposta: só produziu raciocínio. Isto é o que gerou:"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",
@@ -514,10 +520,13 @@
     "error_context_overflow": "📄 {model}: o conteúdo enviado é maior que o seu contexto. Tente com menos arquivos ou um modelo com mais contexto.",
     "context_report_title": "Contexto disponível por participante:",
     "context_report_warning": "🔴 {model} recebe apenas {context} tokens: um documento longo será reduzido a {percent} %. Adicione um participante mais leve ou use um modelo com mais contexto.",
-    "minimum_ram": "RAM mínima para esta sala: <b>{ram}</b> (modelos {weights} + memória de contexto). Disponível: {available}.",
-    "minimum_ram_short": "⚠️ Esta sala precisa de <b>{needed}</b> de RAM e só há {available} disponíveis.",
-    "blocked_ram_weights": "Os modelos locais desta sala ocupam {size} RAM e só há {available} disponíveis. Não cabem: remova um participante ou use modelos menores.",
-    "blocked_ram_context": "Os modelos locais desta sala precisam de {size} RAM (modelos e memória de contexto) e só há {available} disponíveis. Não cabem: remova um participante ou use modelos menores."
+    "minimum_ram": "RAM mínima para esta sala: <b>{ram}</b> (modelos {weights} + contexto mínimo).",
+    "minimum_ram_short": "⚠️ Esta sala precisa de <b>{needed}</b> e o orçamento da app é {available}: não cabe.",
+    "blocked_ram_weights": "⛔ Os modelos locais desta sala ocupam {size} de RAM e o orçamento da app é {available}. Não cabem: remova um participante ou use modelos menores.",
+    "blocked_ram_context": "⛔ Os modelos locais desta sala precisam de {size} de RAM (modelos e memória de contexto) e o orçamento da app é {available}. Não cabem: remova um participante ou use modelos menores.",
+    "recommended_ram": "RAM recomendada para o contexto completo da sala: <b>{ram}</b>.",
+    "machine_ram": "Esta máquina tem <b>{total}</b> de RAM; a app pode usar {budget}.",
+    "recommended_ram_short": "⚠️ O contexto completo da sala pediria <b>{needed}</b> e o orçamento é {available}: o contexto dos participantes será reduzido."
   },
   "chat_header": {
     "model": "Modelo",

@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Yachaymanta (rikuchiytaq llamk'achkan)",
     "reasoning_effort_description": "Rikuchiq kanmi rayku rantinakuytaq, chaymanta mana rikuchisqachu. Mana tokenizer-limit hina, «rikuchiy hukmanta» hina. Rikuchiy rantinkamaq rikuchisqakunaq «Pisi» sayk'i hatak rikuchiqmi. Ollama 0.40 chaymanta hatun nisqan. Modelo pi mana (kunan mana qichaytaqmi): achka chaymanta mana rikuchisqachu (chaytaq rantinakuyka qichaytaqmi, chaymanta mana kikichaykunchu).",
     "reasoning_effort_disabled": "Rikuchiy apagadasqa",
-    "reasoning_effort_ignored": "{model}: kay model chayta rantinkamaq, chaymanta mana rikuchisqachu. Usual tinkisqa chaskisqa llamk'achkan."
+    "reasoning_effort_ignored": "{model}: kay model chayta rantinkamaq, chaymanta mana rikuchisqachu. Usual tinkisqa chaskisqa llamk'achkan.",
+    "reasoning_effort_default_short": "Mana nivel",
+    "reasoning_effort_low_short": "Pisi",
+    "reasoning_effort_medium_short": "Chawpi",
+    "reasoning_effort_high_short": "Hatun",
+    "reasoning_effort_max_short": "Hatunmanta"
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -275,12 +280,13 @@
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "{count} solicitu(das) en cola: esperando a que termine la anterior.",
-    "reasoning_effort_inherit": "Sapsi ({value})",
+    "reasoning_effort_inherit": "Sapsi : {value}",
     "reasoning_effort_none": "Mana kay",
     "reasoning_effort_not_supported": "Kay mana rikuchiq mikhuy",
     "reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",
     "reasoning_effort_room_title": "Llank'achaq rikuchiy",
-    "reasoning_effort_room_hint": "Llank'aqta rikuchisqanataq imayna rikuchinanki akllay."
+    "reasoning_effort_room_hint": "Llank'aqta rikuchisqanataq imayna rikuchinanki akllay.",
+    "reasoning_only_answer": "{model} mana aru pachapasita kiti chimpu: payllawaskan llasaqta. Payllawaskanmi:"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: ima kullaññata apu mayapacha, kullakiraykipas mayata chinkasqa. Qillata yana llapanakama hinawan hina llapanakama hina utaq llamk'achasqa m'aqina qhaway.",
     "context_report_title": "K'usu irqam sutinaka:",
     "context_report_warning": "🔴 {model} awki {context} tokens-taq sutink anchorsa: un documento largo q'ara {percent} %-ta rikuchasqa. Maski participante llami'yuta yachanchu q'ama modela q'ama utqunkapa usar-markanchu.",
-    "minimum_ram": "K'ana sala RAM mínima: <b>{ram}</b> (modelo {weights} + k'usu suti memory). Qama: {available}.",
-    "minimum_ram_short": "⚠️ K'ana sara <b>{needed}</b> RAM-ta nisqan, chayllapaq {available} llam qam qan.",
-    "blocked_ram_weights": "K'ana sara modelo local {size} RAM-ta rantinkawa, qam qan {available}. Mana tinkichu: participants mana hukmanta uchuy-ta utqunkapa mana qamanchu.",
-    "blocked_ram_context": "K'ana sara modelo local {size} RAM-ta (modelo y k'usu suti memory) nisqan, qam qan {available}. Mana tinkichu: participants mana hukmanta uchuy-ta utqunkapa mana qamanchu."
+    "minimum_ram": "Kay wasi patapasita RAM: <b>{ram}</b> (modelokuna {weights} + pisi yachaynin).",
+    "minimum_ram_short": "⚠️ Kay wasi <b>{needed}</b> munasqa, aplicasyunpaq presupuesto {available}: mana tinkichqachu.",
+    "blocked_ram_weights": "⛔ Kay wasipi llamk'aq modelokuna {size} RAM hap'isqa, aplicasyunpaq presupuesto {available}: mana tinkichqachu: hina wataqta utqurichu utaq hatun mana llamk'aqta llamkachi.",
+    "blocked_ram_context": "⛔ Kay wasipi llamk'aq modelokunaman {size} RAM munasqa (modelokuna + yachay yachaynin), aplicasyunpaq presupuesto {available}: mana tinkichqachu: hina wataqta utqurichu utaq hatun mana llamk'aqta llamkachi.",
+    "recommended_ram": "Wasi hunt'a yachayninpaq willasqa RAM: <b>{ram}</b>.",
+    "machine_ram": "Kay makinapa <b>{total}</b> RAM kaq kan; aplicasyun <b>{budget}</b> llamkachina.",
+    "recommended_ram_short": "⚠️ Wasi hunt'a yachaynin <b>{needed}</b> munasqa, presupuesto {available}: wataqkunapa yachaynin pisiyachkan."
   },
   "chat_header": {
     "model": "Modelo",

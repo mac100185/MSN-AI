@@ -243,10 +243,23 @@ console.log("\n=== E26.1: la RAM minima de la maquina ===\n");
     minimo.kvBytes > 0,
     `${(minimo.kvBytes / GB).toFixed(2)} GB`,
   );
+  // E32: el PISO (lo que hace falta si o si) usa el contexto MINIMO
+  // (4096 tokens por participante). La cifra RECOMENDADA (el contexto que
+  // la sala pide de verdad) es la que lleva la cache KV completa.
   check(
-    "la RAM minima es la suma de pesos + cache + margen",
+    "la RAM minima es la suma de pesos + cache minima + margen",
     minimo.totalBytes ===
+      minimo.weightsBytes + minimo.minKvBytes + minimo.marginBytes,
+  );
+  check(
+    "y la RAM recomendada es la suma de pesos + cache completa + margen",
+    minimo.recommendedBytes ===
       minimo.weightsBytes + minimo.kvBytes + minimo.marginBytes,
+  );
+  check(
+    "la cache minima no es mayor que la cache completa",
+    minimo.minKvBytes <= minimo.kvBytes,
+    `${(minimo.minKvBytes / GB).toFixed(2)} <= ${(minimo.kvBytes / GB).toFixed(2)} GB`,
   );
 
   // Con mas modelos, la RAM minima sube.

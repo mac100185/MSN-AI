@@ -154,7 +154,12 @@
     "reasoning_effort_max": "সর্বোচ্চ (যতটা পারে)",
     "reasoning_effort_description": "উত্তর দেওয়ার আগে মডেল কতটা ভাবে। এটি টোকেন বাজেট নয়, বরং «কম না বেশি ভাবা»। যে মডেলগুলো ভাবতে ভাবতে পুরো বাজেট খেয়ে ফেলে, তাদের জন্য «কম» সবচেয়ে দ্রুত। এর জন্য Ollama 0.40 বা নতুন লাগবে। মডেলের উপর নির্ভর করে: কিছু মডেল এটি উপেক্ষা করে (অ্যাপ সেটি শনাক্ত করে আর জিজ্ঞাসা করে না)।",
     "reasoning_effort_disabled": "চিন্তা বন্ধ আছে",
-    "reasoning_effort_ignored": "{model}: এই মডেলটি চিন্তার স্তর গ্রহণ করে কিন্তু তা মেনে চলে না। সাধারণ সেটিং ব্যবহার করা হবে।"
+    "reasoning_effort_ignored": "{model}: এই মডেলটি চিন্তার স্তর গ্রহণ করে কিন্তু তা মেনে চলে না। সাধারণ সেটিং ব্যবহার করা হবে।",
+    "reasoning_effort_default_short": "কোনো স্তর নয়",
+    "reasoning_effort_low_short": "কম",
+    "reasoning_effort_medium_short": "মাঝারি",
+    "reasoning_effort_high_short": "বেশি",
+    "reasoning_effort_max_short": "সর্বোচ্চ"
   },
   "export_import": {
     "export_title": "চ্যাট রপ্তানি করুন",
@@ -275,12 +280,13 @@
     "compaction_marker": "কথোপথর সারসংক্ষেপ করা হয়েছে ({count}টি বার্তা)",
     "compaction_show_summary": "সারাংশ দেখুন",
     "queue_wait": "{count}টি অনুরোধ সারিবদ্ধ: আগেরটি শেষ হওয়ার জন্য অপেক্ষা করছে।",
-    "reasoning_effort_inherit": "সাধারণ ({value})",
+    "reasoning_effort_inherit": "সাধারণ : {value}",
     "reasoning_effort_none": "স্তর নেই",
     "reasoning_effort_not_supported": "এই মডেলটি ভাবে না",
     "reasoning_effort_ignored_model": "{model}: চিন্তার স্তর উপেক্ষা করে",
     "reasoning_effort_room_title": "অংশগ্রহণকারীভিত্তিক চিন্তা",
-    "reasoning_effort_room_hint": "প্রতিটি অংশগ্রহণকারী উত্তর দেওয়ার আগে কতটা ভাববে তা বেছে নিন।"
+    "reasoning_effort_room_hint": "প্রতিটি অংশগ্রহণকারী উত্তর দেওয়ার আগে কতটা ভাববে তা বেছে নিন।",
+    "reasoning_only_answer": "{model} উত্তরের জন্য জায়গা রাখেনি: এটি শুধু যুক্তি তৈরি করেছে। এটি যা তৈরি করেছে:"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: পাঠানো বিষয়বস্তু তার প্রসঙ্গের চেয়ে দীর্ঘ। কম ফাইল বা বেশি প্রসঙ্গের মডেল দিয়ে চেষ্টা করুন।",
     "context_report_title": "প্রতিটি অংশগ্রহণকারীর জন্য উপলব্ধ কনটেক্স্ট:",
     "context_report_warning": "🔴 {model} কেবল {context} টোকেন পাবে: একটি দীর্ঘ নথি এটিকে {percent} %-এ ছেঁড়ে নেওয়া হবে। একটি হালকা অংশগ্রহণকারী যোগ করুন অথবা বেশি কনটেক্স্টের মডেল ব্যবহার করুন।",
-    "minimum_ram": "এই রুমের জন্য সর্বনিম্ন RAM: <b>{ram}</b> (মডেল {weights} + কনটেক্স্ট মেমরি)। উপলব্ধ: {available}।",
-    "minimum_ram_short": "⚠️ এই রুমের <b>{needed}</b> RAM দরকার কিন্তু শুধু {available} উপলব্ধ।",
-    "blocked_ram_weights": "এই রুমের স্থানীয় মডেলগুলো {size} RAM জুড়েছে কিন্তু শুধু {available} উপলব্ধ। এগুলো ফিট হবে না: একজন অংশগ্রহণকারী সরান বা ছোট মডেল ব্যবহার করুন।",
-    "blocked_ram_context": "এই রুমের স্থানীয় মডেলগুলোর {size} RAM (মডেল ও কনটেক্স্ট মেমরি) দরকার কিন্তু শুধু {available} উপলব্ধ। এগুলো ফিট হবে না: একজন অংশগ্রহণকারী সরান বা ছোট মডেল ব্যবহার করুন।"
+    "minimum_ram": "এই রুমের জন্য সর্বনিম্ন RAM: <b>{ram}</b> (মডেল {weights} + ন্যূনতম প্রসঙ্গ)।",
+    "minimum_ram_short": "⚠️ এই রুমের <b>{needed}</b> দরকার এবং অ্যাপের বাজেট {available}: এটি ধরবে না।",
+    "blocked_ram_weights": "⛔ এই রুমের স্থানীয় মডেলগুলো {size} RAM নেয় এবং অ্যাপের বাজেট {available}। এটি ধরবে না: একজন অংশগ্রহণকারী সরান বা ছোট মডেল ব্যবহার করুন।",
+    "blocked_ram_context": "⛔ এই রুমের স্থানীয় মডেলগুলোর {size} RAM দরকার (মডেল ও প্রসঙ্গ মেমোরি) এবং অ্যাপের বাজেট {available}। এটি ধরবে না: একজন অংশগ্রহণকারী সরান বা ছোট মডেল ব্যবহার করুন।",
+    "recommended_ram": "রুমের সম্পূর্ণ প্রসঙ্গের জন্য প্রস্তাবিত RAM: <b>{ram}</b>।",
+    "machine_ram": "এই মেশিনে <b>{total}</b> RAM আছে; অ্যাপ <b>{budget}</b> ব্যবহার করতে পারে।",
+    "recommended_ram_short": "⚠️ রুমের সম্পূর্ণ প্রসঙ্গের জন্য <b>{needed}</b> দরকার হতো এবং বাজেট {available}: অংশগ্রহণকারীদের প্রসঙ্গ কমানো হবে।"
   },
   "chat_header": {
     "model": "মডেল",

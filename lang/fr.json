@@ -154,7 +154,12 @@
     "reasoning_effort_max": "Maximum (tout ce qu'il peut)",
     "reasoning_effort_description": "Combien le modèle raisonne avant de répondre. Ce n'est pas un budget de jetons : c'est « raisonner plus ou moins ». « Faible » est l'option rapide pour les modèles qui dépensent leur budget en raisonnant. Nécessite Ollama 0.40 ou plus récent ; avec les versions antérieures, l'application réessaie sans niveau. Cela dépend du modèle : certains l'ignorent (l'application le détecte et cesse de le demander).",
     "reasoning_effort_disabled": "Le raisonnement est désactivé",
-    "reasoning_effort_ignored": "{model} : ce modèle accepte le niveau de raisonnement mais ne le suit pas. Le réglage habituel sera utilisé."
+    "reasoning_effort_ignored": "{model} : ce modèle accepte le niveau de raisonnement mais ne le suit pas. Le réglage habituel sera utilisé.",
+    "reasoning_effort_default_short": "Sans niveau",
+    "reasoning_effort_low_short": "Bas",
+    "reasoning_effort_medium_short": "Moyen",
+    "reasoning_effort_high_short": "Élevé",
+    "reasoning_effort_max_short": "Maximum"
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -358,12 +363,13 @@
     "compaction_marker": "Conversation résumée ({count} messages)",
     "compaction_show_summary": "Afficher le résumé",
     "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer.",
-    "reasoning_effort_inherit": "Général ({value})",
+    "reasoning_effort_inherit": "Général : {value}",
     "reasoning_effort_none": "Sans niveau",
     "reasoning_effort_not_supported": "Ce modèle ne raisonne pas",
     "reasoning_effort_ignored_model": "{model} : ignore le niveau de raisonnement",
     "reasoning_effort_room_title": "Raisonnement par participant",
-    "reasoning_effort_room_hint": "Choisissez combien chaque participant raisonne avant de répondre."
+    "reasoning_effort_room_hint": "Choisissez combien chaque participant raisonne avant de répondre.",
+    "reasoning_only_answer": "{model} n'a pas laissé de place pour la réponse : il n'a produit que du raisonnement. Voici ce qu'il a produit :"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model} : le contenu envoyé dépasse son contexte. Essayez avec moins de fichiers ou un modèle avec plus de contexte.",
     "context_report_title": "Contexte disponible par participant :",
     "context_report_warning": "🔴 {model} ne reçoit que {context} tokens : un long document sera réduit à {percent} %. Ajoute un participant plus léger ou utilise un modèle avec plus de contexte.",
-    "minimum_ram": "RAM minimale pour cette salle : <b>{ram}</b> (modèles {weights} + mémoire de contexte). Disponible : {available}.",
-    "minimum_ram_short": "⚠️ Cette salle a besoin de <b>{needed}</b> de RAM et il n'y a que {available} de disponibles.",
-    "blocked_ram_weights": "Les modèles locaux de cette salle occupent {size} RAM et il n'y a que {available} de disponibles. Ils ne tiennent pas : retire un participant ou utilise des modèles plus petits.",
-    "blocked_ram_context": "Les modèles locaux de cette salle ont besoin de {size} RAM (modèles et mémoire de contexte) et il n'y a que {available} de disponibles. Ils ne tiennent pas : retire un participant ou utilise des modèles plus petits."
+    "minimum_ram": "RAM minimale pour cette salle : <b>{ram}</b> (modèles {weights} + contexte minimal).",
+    "minimum_ram_short": "⚠️ Cette salle a besoin de <b>{needed}</b> et le budget de l'application est {available} : cela ne rentre pas.",
+    "blocked_ram_weights": "⛔ Les modèles locaux de cette salle occupent {size} de RAM et le budget de l'application est {available}. Ils ne rentrent pas : retirez un participant ou utilisez des modèles plus petits.",
+    "blocked_ram_context": "⛔ Les modèles locaux de cette salle ont besoin de {size} de RAM (modèles et mémoire de contexte) et le budget de l'application est {available}. Ils ne rentrent pas : retirez un participant ou utilisez des modèles plus petits.",
+    "recommended_ram": "RAM recommandée pour le contexte complet de la salle : <b>{ram}</b>.",
+    "machine_ram": "Cette machine dispose de <b>{total}</b> de RAM ; l'application peut utiliser {budget}.",
+    "recommended_ram_short": "⚠️ Le contexte complet de la salle demanderait <b>{needed}</b> et le budget est {available} : le contexte des participants sera réduit."
   },
   "chat_header": {
     "model": "Modèle",

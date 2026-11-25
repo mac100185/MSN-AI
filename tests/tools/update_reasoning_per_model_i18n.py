@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 T = {
 "es": {
- "chat.reasoning_effort_inherit": "General ({value})",
+ "chat.reasoning_effort_inherit": "General : {value}",
  "chat.reasoning_effort_none": "Sin nivel",
  "chat.reasoning_effort_not_supported": "Este modelo no razona",
  "chat.reasoning_effort_ignored_model": "{model}: no hace caso del nivel",
@@ -30,7 +30,7 @@ T = {
  "tooltips.reasoning_effort_room": "Razonamiento por participante",
 },
 "en": {
- "chat.reasoning_effort_inherit": "General ({value})",
+ "chat.reasoning_effort_inherit": "General : {value}",
  "chat.reasoning_effort_none": "No level",
  "chat.reasoning_effort_not_supported": "This model does not reason",
  "chat.reasoning_effort_ignored_model": "{model}: ignores the reasoning level",
@@ -40,7 +40,7 @@ T = {
  "tooltips.reasoning_effort_room": "Reasoning per participant",
 },
 "de": {
- "chat.reasoning_effort_inherit": "Allgemein ({value})",
+ "chat.reasoning_effort_inherit": "Allgemein : {value}",
  "chat.reasoning_effort_none": "Keine Stufe",
  "chat.reasoning_effort_not_supported": "Dieses Modell denkt nicht",
  "chat.reasoning_effort_ignored_model": "{model}: beachtet die Denkstufe nicht",
@@ -50,7 +50,7 @@ T = {
  "tooltips.reasoning_effort_room": "Denken pro Teilnehmer",
 },
 "fr": {
- "chat.reasoning_effort_inherit": "Général ({value})",
+ "chat.reasoning_effort_inherit": "Général : {value}",
  "chat.reasoning_effort_none": "Sans niveau",
  "chat.reasoning_effort_not_supported": "Ce modèle ne raisonne pas",
  "chat.reasoning_effort_ignored_model": "{model} : ignore le niveau de raisonnement",
@@ -60,7 +60,7 @@ T = {
  "tooltips.reasoning_effort_room": "Raisonnement par participant",
 },
 "pt": {
- "chat.reasoning_effort_inherit": "Geral ({value})",
+ "chat.reasoning_effort_inherit": "Geral : {value}",
  "chat.reasoning_effort_none": "Sem nível",
  "chat.reasoning_effort_not_supported": "Este modelo não raciocina",
  "chat.reasoning_effort_ignored_model": "{model}: ignora o nível de raciocínio",
@@ -70,7 +70,7 @@ T = {
  "tooltips.reasoning_effort_room": "Raciocínio por participante",
 },
 "ru": {
- "chat.reasoning_effort_inherit": "Общий ({value})",
+ "chat.reasoning_effort_inherit": "Общий : {value}",
  "chat.reasoning_effort_none": "Без уровня",
  "chat.reasoning_effort_not_supported": "Эта модель не рассуждает",
  "chat.reasoning_effort_ignored_model": "{model}: игнорирует уровень рассуждений",
@@ -80,7 +80,7 @@ T = {
  "tooltips.reasoning_effort_room": "Рассуждения по участникам",
 },
 "tr": {
- "chat.reasoning_effort_inherit": "Genel ({value})",
+ "chat.reasoning_effort_inherit": "Genel : {value}",
  "chat.reasoning_effort_none": "Seviye yok",
  "chat.reasoning_effort_not_supported": "Bu model düşünmez",
  "chat.reasoning_effort_ignored_model": "{model}: düşünme seviyesini yok sayıyor",
@@ -90,7 +90,7 @@ T = {
  "tooltips.reasoning_effort_room": "Katılımcı başına düşünme",
 },
 "ja": {
- "chat.reasoning_effort_inherit": "全体（{value}）",
+ "chat.reasoning_effort_inherit": "全体：{value}",
  "chat.reasoning_effort_none": "レベル指定なし",
  "chat.reasoning_effort_not_supported": "このモデルは推論しません",
  "chat.reasoning_effort_ignored_model": "{model}: 推論の深さを無視します",
@@ -100,7 +100,7 @@ T = {
  "tooltips.reasoning_effort_room": "参加者ごとの推論",
 },
 "ko": {
- "chat.reasoning_effort_inherit": "일반({value})",
+ "chat.reasoning_effort_inherit": "일반 : {value}",
  "chat.reasoning_effort_none": "레벨 없음",
  "chat.reasoning_effort_not_supported": "이 모델은 추론하지 않습니다",
  "chat.reasoning_effort_ignored_model": "{model}: 추론 수준을 무시합니다",
@@ -110,7 +110,7 @@ T = {
  "tooltips.reasoning_effort_room": "참가자별 추론",
 },
 "zh": {
- "chat.reasoning_effort_inherit": "常规（{value}）",
+ "chat.reasoning_effort_inherit": "常规：{value}",
  "chat.reasoning_effort_none": "不指定",
  "chat.reasoning_effort_not_supported": "该模型不推理",
  "chat.reasoning_effort_ignored_model": "{model}：忽略推理级别",
@@ -120,7 +120,7 @@ T = {
  "tooltips.reasoning_effort_room": "按参与者设置推理",
 },
 "ar": {
- "chat.reasoning_effort_inherit": "عام ({value})",
+ "chat.reasoning_effort_inherit": "عام : {value}",
  "chat.reasoning_effort_none": "بدون مستوى",
  "chat.reasoning_effort_not_supported": "هذا النموذج لا يستدلال",
  "chat.reasoning_effort_ignored_model": "{model}: يتجاهل مستوى الاستدلال",
@@ -130,7 +130,7 @@ T = {
  "tooltips.reasoning_effort_room": "الاستدلال لكل مشارك",
 },
 "hi": {
- "chat.reasoning_effort_inherit": "सामान्य ({value})",
+ "chat.reasoning_effort_inherit": "सामान्य : {value}",
  "chat.reasoning_effort_none": "स्तर नहीं",
  "chat.reasoning_effort_not_supported": "यह मॉडल विचार नहीं करता",
  "chat.reasoning_effort_ignored_model": "{model}: सोच का स्तर अनदेखा करता है",
@@ -140,7 +140,7 @@ T = {
  "tooltips.reasoning_effort_room": "प्रतिभागी-वार सोच",
 },
 "id": {
- "chat.reasoning_effort_inherit": "Umum ({value})",
+ "chat.reasoning_effort_inherit": "Umum : {value}",
  "chat.reasoning_effort_none": "Tanpa level",
  "chat.reasoning_effort_not_supported": "Model ini tidak berpikir",
  "chat.reasoning_effort_ignored_model": "{model}: mengabaikan level penalasan",
@@ -150,7 +150,7 @@ T = {
  "tooltips.reasoning_effort_room": "Penalasan per peserta",
 },
 "bn": {
- "chat.reasoning_effort_inherit": "সাধারণ ({value})",
+ "chat.reasoning_effort_inherit": "সাধারণ : {value}",
  "chat.reasoning_effort_none": "স্তর নেই",
  "chat.reasoning_effort_not_supported": "এই মডেলটি ভাবে না",
  "chat.reasoning_effort_ignored_model": "{model}: চিন্তার স্তর উপেক্ষা করে",
@@ -160,7 +160,7 @@ T = {
  "tooltips.reasoning_effort_room": "অংশগ্রহণকারীভিত্তিক চিন্তা",
 },
 "ta": {
- "chat.reasoning_effort_inherit": "பொதுவான ({value})",
+ "chat.reasoning_effort_inherit": "பொதுவான : {value}",
  "chat.reasoning_effort_none": "நிலை இல்லை",
  "chat.reasoning_effort_not_supported": "இந்த மாடல் சிந்திக்காது",
  "chat.reasoning_effort_ignored_model": "{model}: சிந்தனை அளவைப் புறக்கணிக்கிறது",
@@ -170,7 +170,7 @@ T = {
  "tooltips.reasoning_effort_room": "பங்கேற்பாளர் அளவில் சிந்தனை",
 },
 "te": {
- "chat.reasoning_effort_inherit": "సాధారణం ({value})",
+ "chat.reasoning_effort_inherit": "సాధారణం : {value}",
  "chat.reasoning_effort_none": "స్థాయి లేదు",
  "chat.reasoning_effort_not_supported": "ఈ మోడల్ ఆలోచించదు",
  "chat.reasoning_effort_ignored_model": "{model}: ఆలోచనా స్థాయిని విస్మరిస్తుంది",
@@ -180,7 +180,7 @@ T = {
  "tooltips.reasoning_effort_room": "పాల్గొనేవారి ప్రకారం ఆలోచన",
 },
 "ur": {
- "chat.reasoning_effort_inherit": "عمومی ({value})",
+ "chat.reasoning_effort_inherit": "عمومی : {value}",
  "chat.reasoning_effort_none": "درجہ نہیں",
  "chat.reasoning_effort_not_supported": "یہ ماڈل سوچتا نہیں",
  "chat.reasoning_effort_ignored_model": "{model}: سوچ کا درجہ نظرانداز کرتا ہے",
@@ -190,7 +190,7 @@ T = {
  "tooltips.reasoning_effort_room": "شرکاء کے لحاظ سے سوچ",
 },
 "mr": {
- "chat.reasoning_effort_inherit": "सामान्य ({value})",
+ "chat.reasoning_effort_inherit": "सामान्य : {value}",
  "chat.reasoning_effort_none": "स्तर नाही",
  "chat.reasoning_effort_not_supported": "हे मॉडेल विचार करत नाही",
  "chat.reasoning_effort_ignored_model": "{model}: विचाराचा स्तर दुर्लक्ष करतो",
@@ -200,7 +200,7 @@ T = {
  "tooltips.reasoning_effort_room": "सहभागींनुसार विचार",
 },
 "pa": {
- "chat.reasoning_effort_inherit": "ਆਮ ({value})",
+ "chat.reasoning_effort_inherit": "ਆਮ : {value}",
  "chat.reasoning_effort_none": "ਪੱਧਰ ਨਹੀਂ",
  "chat.reasoning_effort_not_supported": "ਇਹ ਮਾਡਲ ਸੋਚਦਾ ਨਹੀਂ",
  "chat.reasoning_effort_ignored_model": "{model}: ਸੋਚ ਦਾ ਪੱਧਰ ਅਣਗੱਹਿਆ ਕਰਦਾ ਹੈ",
@@ -210,7 +210,7 @@ T = {
  "tooltips.reasoning_effort_room": "ਭਾਗੀਦਾਰਾਂ ਅਨੁਸਾਰ ਸੋਚ",
 },
 "qu": {
- "chat.reasoning_effort_inherit": "Sapsi ({value})",
+ "chat.reasoning_effort_inherit": "Sapsi : {value}",
  "chat.reasoning_effort_none": "Mana kay",
  "chat.reasoning_effort_not_supported": "Kay mana rikuchiq mikhuy",
  "chat.reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",
@@ -220,7 +220,7 @@ T = {
  "tooltips.reasoning_effort_room": "Llank'achaq rikuchiy",
 },
 "vi": {
- "chat.reasoning_effort_inherit": "Chung ({value})",
+ "chat.reasoning_effort_inherit": "Chung : {value}",
  "chat.reasoning_effort_none": "Không mức độ",
  "chat.reasoning_effort_not_supported": "Mô hình này không suy luận",
  "chat.reasoning_effort_ignored_model": "{model}: bỏ qua mức độ suy luận",
@@ -230,7 +230,7 @@ T = {
  "tooltips.reasoning_effort_room": "Suy luận theo từng người tham gia",
 },
 "ay": {
- "chat.reasoning_effort_inherit": "Sapsi ({value})",
+ "chat.reasoning_effort_inherit": "Sapsi : {value}",
  "chat.reasoning_effort_none": "Mana kay",
  "chat.reasoning_effort_not_supported": "Kay mana rikuchiq mikhuy",
  "chat.reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",

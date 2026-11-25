@@ -13,6 +13,25 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🛠️ La ronda E32: el texto ya no parpadea y la RAM se dice bien (E32)
+- **El texto ya no parpadea** al escribir en una sala de expertos. La causa: `renderMessages()` reconstruía el area de mensajes con **cualquier** chat, no solo con el que estaba abierto. Una sala que terminaba de responder en segundo plano (o un chat individual que se actualizaba) tapaba lo que el usuario estaba leyendo y lo volvía a pintar. Ahora **solo se pinta el chat abierto**; el estado vive en `chat.messages` y se ve al volver al chat.
+- **La RAM de la sala se dice bien** (el cálculo anterior era incoherente):
+  - Antes se multiplicaba el **contexto declarado** del modelo (32 768 tokens) por los bytes por token: para dos modelos de 3-4 B eso daba ~8,6 GB **solo de cache KV** y el modal anunciaba "necesitas 14 GB" para una sala que la app ejecutaba sin problema.
+  - Ahora el calculo usa el **mismo reparto de contexto** que la sala aplica de verdad, y separa dos cifras: el **piso** (lo que hace falta sí o sí: pesos + contexto mínimo de 4 096 tokens) y lo **recomendado** (el contexto completo que la sala pide). Si el piso no cabe, se avisa; si solo no cabe lo recomendado, el contexto se recorta y se dice.
+  - Y se compara con la **RAM total del equipo** (16 GB), no con la RAM libre en el momento del arranque (8,88 GB), que es un número que envejece y que el usuario no entiende como "cuánta RAM tiene mi equipo".
+- **Un turno nunca queda en blanco**: si el modelo consume todo su presupuesto razonando y no llega a responder, se entrega lo que pensó (marcado como respuesta incompleta) en vez de dejar el hueco.
+- **Se detectan los modelos que razonan aunque se les pida `think=false`**: el reintento "sin razonamiento" era un turno entero tirado (medido con `qwen3.5:0.8b`: 5 558 caracteres de razonamiento y 0 de respuesta, dos veces seguidas). Ahora se anotan y no se vuelven a pagar.
+- El aviso del razonamiento **dice lo que pasó**: antes un caso de presupuesto agotado (147 s de 720 s disponibles) se anunciaba como "su razonamiento no deja sitio para la respuesta", que no encajaba con la cifra.
+- Traducido a los 22 idiomas.
+
+### 🐛 Corregido
+
+#### 🎨 La interfaz del nivel de razonamiento (E32)
+- El selector de nivel mostraba literalmente **"General ({value})"**: el aplicador genérico de `data-i18n` no sustituye marcadores. Ahora el texto se monta en JS y dice **qué nivel se hereda** ("General: Alto", "General: Sin nivel").
+- El botón de nivel por participante se ha movido a la **barra de la derecha, a la izquierda del de limpiar**, y usa el icono del MSN (el mismo del indicador "La IA está pensando") en vez de un emoji sobre fondo blanco.
+- Los botones del modal de sala (**"Usar el prompt general"**, **"Cancelar"**, **"Crear Sala"**) **parecen botones**: se les ha puesto el borde redondeado azul y el relleno blanco del MSN (`.msn-button`).
+- El selector de nivel del chat individual **tiene el mismo aspecto que los botones de emoticonos** (misma altura, misma tipografía, mismo color).
+
 #### 🧠 El nivel de razonamiento, por chat y por participante (E31)
 - El nivel de razonamiento ya **no es solo un ajuste general**: se puede cambiar **por chat** y **por participante de sala**.
   - **Chat individual**: un selector junto a los botones de la zona de texto (al lado de los emojis). Aparece solo si el modelo del chat **razona**; si no razona, no aparece (no hay nada que configurar).

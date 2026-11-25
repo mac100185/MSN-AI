@@ -154,7 +154,12 @@
     "reasoning_effort_max": "الأقصى (بكل ما يستطيع)",
     "reasoning_effort_description": "كم يستدلال النموذج قبل الإجابة. ليس هذا ميزانية رموز، بل «يفكّر أكثر أو أقل». «منخفض» هو الخيار السريع للنماذج التي تستهلك ميزانيتها في الاستدلال. يتطلب Ollama 0.40 أو أحدث؛ مع الإصدارات القديمة تعيد المحاولة بلا مستوى. يعتمد على النموذج: بعضها يتجاهله (يكتشف التطبيق ذلك ويتوقف عن طلبه).",
     "reasoning_effort_disabled": "الاستدلال معطّل",
-    "reasoning_effort_ignored": "{model}: يقبل هذا النموذج مستوى الاستدلال لكنه لا يلتزم به. سيُستخدم الإعداد المعتاد."
+    "reasoning_effort_ignored": "{model}: يقبل هذا النموذج مستوى الاستدلال لكنه لا يلتزم به. سيُستخدم الإعداد المعتاد.",
+    "reasoning_effort_default_short": "بدون مستوى",
+    "reasoning_effort_low_short": "منخفض",
+    "reasoning_effort_medium_short": "متوسط",
+    "reasoning_effort_high_short": "عالٍ",
+    "reasoning_effort_max_short": "الأقصى"
   },
   "export_import": {
     "export_title": "تصدير المحادثات",
@@ -275,12 +280,13 @@
     "compaction_marker": "تم تلخيص المحادثة ({count} رسالة)",
     "compaction_show_summary": "عرض الملخص",
     "queue_wait": "هناك {count} طلب(ات) في قائمة الانتظار: في انتظار انتهاء الطلب السابق.",
-    "reasoning_effort_inherit": "عام ({value})",
+    "reasoning_effort_inherit": "عام : {value}",
     "reasoning_effort_none": "بدون مستوى",
     "reasoning_effort_not_supported": "هذا النموذج لا يستدلال",
     "reasoning_effort_ignored_model": "{model}: يتجاهل مستوى الاستدلال",
     "reasoning_effort_room_title": "الاستدلال لكل مشارك",
-    "reasoning_effort_room_hint": "اختر كم يستدلال كل مشارك قبل الإجابة."
+    "reasoning_effort_room_hint": "اختر كم يستدلال كل مشارك قبل الإجابة.",
+    "reasoning_only_answer": "لم يترك {model} مساحة للإجابة: أنتج تفكيرًا فقط. وهذا ما أنتجه:"
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: المحتوى المُرسل أطول من سياقه. جرّب مع ملفات أقل أو نموذج ذا سياق أكبر.",
     "context_report_title": "السياق المتاح لكل مشارك:",
     "context_report_warning": "🔴 {model} يحصل على {context} رمز فقط: ستُقتطع المستندات الطويلة إلى {percent} %. أضف مشاركًا أخف وزنًا أو استخدم نموذجًا بسياق أكبر.",
-    "minimum_ram": "الحد الأدنى للذاكرة لهذه الغرفة: <b>{ram}</b> (النماذج {weights} + ذاكرة السياق). المتاح: {available}.",
-    "minimum_ram_short": "⚠️ تحتاج هذه الغرفة إلى <b>{needed}</b> من الذاكرة، والمتاح {available} فقط.",
-    "blocked_ram_weights": "النماذج المحلية في هذه الغرفة تشغل {size} RAM، والمتاح {available} فقط. لن تتسع: أزل مشاركًا واحدًا أو استخدم نماذج أصغر.",
-    "blocked_ram_context": "تحتاج النماذج المحلية في هذه الغرفة إلى {size} RAM (النماذج وذاكرة السياق)، والمتاح {available} فقط. لن تتسع: أزل مشاركًا واحدًا أو استخدم نماذج أصغر."
+    "minimum_ram": "أدنى ذاكرة لغرفة  : <b>{ram}</b> (النماذج {weights} + أقل سياق).",
+    "minimum_ram_short": "⚠️ تحتاج هذه الغرفة إلى <b>{needed}</b> وميزانية التطبيق هي {available}  : لا تتسع.",
+    "blocked_ram_weights": "⛔ النماذج المحلية في هذه الغرفة تشغل {size} من الذاكرة وميزانية التطبيق هي {available}. لا تتسع  : أزل مشاركًا أو استخدم نماذج أصغر.",
+    "blocked_ram_context": "⛔ تحتاج النماذج المحلية في هذه الغرفة إلى {size} من الذاكرة (النماذج وذاكرة السياق) وميزانية التطبيق هي {available}. لا تتسع  : أزل مشاركًا أو استخدم نماذج أصغر.",
+    "recommended_ram": "الذاكرة الموصى بها للسياق الكامل للغرفة  : <b>{ram}</b>.",
+    "machine_ram": "هذا الجهاز لديه <b>{total}</b> من الذاكرة ؛ يمكن للتطبيق استخدام {budget}.",
+    "recommended_ram_short": "⚠️ كان سياق الغرفة الكامل سيحتاج <b>{needed}</b> والميزانية هي {available}  : سيتم تقليل سياق المشاركين."
   },
   "chat_header": {
     "model": "النموذج",

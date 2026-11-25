@@ -154,7 +154,12 @@
     "reasoning_effort_max": "अधिकतम (जितना हो सके)",
     "reasoning_effort_description": "उत्तर देने से पहले मॉडल कितना सोचता है। यह टोकन बजट नहीं, बल्कि «कम या ज़्यादा सोचना» है। जो मॉडल सोच-सोच में पूरा बजट खा जाते हैं, उनके लिए «कम» सबसे तेज़ विकल्प है। इसके लिए Ollama 0.40 या उससे नया चाहिए। मॉडल पर निर्भर है: कुछ इसे अनदेखा करते हैं (ऐप इसे पहचानकर आगे नहीं भेजेगी)।",
     "reasoning_effort_disabled": "सोच बंद है",
-    "reasoning_effort_ignored": "{model}: यह मॉडल सोच का स्तर स्वीकार करता है पर उसका पालन नहीं करता। सामान्य सेटिंग उपयोग की जाएगी।"
+    "reasoning_effort_ignored": "{model}: यह मॉडल सोच का स्तर स्वीकार करता है पर उसका पालन नहीं करता। सामान्य सेटिंग उपयोग की जाएगी।",
+    "reasoning_effort_default_short": "कोई स्तर नहीं",
+    "reasoning_effort_low_short": "कम",
+    "reasoning_effort_medium_short": "मध्यम",
+    "reasoning_effort_high_short": "अधिक",
+    "reasoning_effort_max_short": "अधिकतम"
   },
   "export_import": {
     "export_title": "चैट निर्यात करें",
@@ -275,12 +280,13 @@
     "compaction_marker": "बातचीत का सारांश बन गया ({count} संदेश)",
     "compaction_show_summary": "सारांश देखें",
     "queue_wait": "{count} अनुरोध कतार में हैं: पिछले के पूरा होने की प्रतीक्षा हो रही है।",
-    "reasoning_effort_inherit": "सामान्य ({value})",
+    "reasoning_effort_inherit": "सामान्य : {value}",
     "reasoning_effort_none": "स्तर नहीं",
     "reasoning_effort_not_supported": "यह मॉडल विचार नहीं करता",
     "reasoning_effort_ignored_model": "{model}: सोच का स्तर अनदेखा करता है",
     "reasoning_effort_room_title": "प्रतिभागी-वार सोच",
-    "reasoning_effort_room_hint": "चुनें कि प्रत्येक प्रतिभागी उत्तर से पहले कितना सोचे।"
+    "reasoning_effort_room_hint": "चुनें कि प्रत्येक प्रतिभागी उत्तर से पहले कितना सोचे।",
+    "reasoning_only_answer": "{model} ने उत्तर के लिए जगह नहीं छोड़ी: उसने केवल तर्क उत्पन्न किया। यह उसने उत्पन्न किया:"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",
@@ -510,10 +516,13 @@
     "error_context_overflow": "📄 {model}: भेजा गया सामग्री उसके संदर्भ से लंबी है। कम फ़ाइलों के साथ या अधिक संदर्भ वाले मॉडल के साथ प्रयास करें।",
     "context_report_title": "प्रत्येक प्रतिभागी के लिए उपलब्ध संदर्भ:",
     "context_report_warning": "🔴 {model} को केवल {context} टोकन मिलेंगे: एक लंबा दस्तावेज़ {percent} % तक छोटा कर दिया जाएगा। एक हल्का प्रतिभागी जोड़ें या अधिक संदर्भ वाला मॉडल इस्तेमाल करें।",
-    "minimum_ram": "इस कमरे के लिए न्यूनतम RAM: <b>{ram}</b> (मॉडल {weights} + संदर्भ मेमोरी)। उपलब्ध: {available}।",
-    "minimum_ram_short": "⚠️ इस कमरे को <b>{needed}</b> RAM चाहिए लेकिन केवल {available} उपलब्ध है।",
-    "blocked_ram_weights": "इस कमरे के स्थानीय मॉडल {size} RAM लेते हैं लेकिन केवल {available} उपलब्ध है। ये फिट नहीं होंगे: कोई प्रतिभागी हटाएँ या छोटे मॉडल चुनें।",
-    "blocked_ram_context": "इस कमरे के स्थानीय मॉडल को {size} RAM (मॉडल और संदर्भ मेमोरी) चाहिए लेकिन केवल {available} उपलब्ध है। ये फिट नहीं होंगे: कोई प्रतिभागी हटाएँ या छोटे मॉडल चुनें।"
+    "minimum_ram": "इस कक्ष के लिए न्यूनतम RAM: <b>{ram}</b> (मॉडल {weights} + न्यूनतम संदर्भ)।",
+    "minimum_ram_short": "⚠️ इस कक्ष को <b>{needed}</b> चाहिए और ऐप का बजट {available} है: यह समा नहीं होगा।",
+    "blocked_ram_weights": "⛔ इस कक्ष के स्थानीय मॉडल {size} RAM लेते हैं और ऐप का बजट {available} है। यह समा नहीं होगा: एक प्रतिभागी हटाएँ या छोटे मॉडल उपयोग करें।",
+    "blocked_ram_context": "⛔ इस कक्ष के स्थानीय मॉडलों को {size} RAM चाहिए (मॉडल और संदर्भ मेमोरी) और ऐप का बजट {available} है। यह समा नहीं होगा: एक प्रतिभागी हटाएँ या छोटे मॉडल उपयोग करें।",
+    "recommended_ram": "कक्ष के पूर्ण संदर्भ के लिए अनुशंसित RAM: <b>{ram}</b>।",
+    "machine_ram": "इस मशीन में <b>{total}</b> RAM है; ऐप {budget} का उपयोग कर सकता है।",
+    "recommended_ram_short": "⚠️ कक्ष के पूर्ण संदर्भ को <b>{needed}</b> चाहिए और बजट {available} है: प्रतिभागियों का संदर्भ कम हो जाएगा।"
   },
   "chat_header": {
     "model": "मॉडल",

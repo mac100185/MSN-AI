@@ -106,8 +106,13 @@
                         <span id="chat-contact-name">Selecciona un chat</span>
                         <span id="chat-status-message">Bienvenido a MSN-AI</span>
                     </div>
-                    <!-- NIVEL DE RAZONAMIENTO POR PARTICIPANTE (E31) -->
-                    <button class="aerobutton reasoning-room-btn" id="reasoning-effort-room-btn" data-i18n-title="tooltips.reasoning_effort_room" title="Razonamiento por participante" style="display: none;">🧠</button>
+                    <!--
+                         NIVEL DE RAZONAMIENTO POR PARTICIPANTE (E31).
+                         El boton vive en la barra de la derecha, junto al
+                         resto de acciones de la cabecera, para que comparta
+                         su estetica. El icono es el mismo que usa el
+                         indicador "La IA esta pensando".
+                    -->
                 </div>
                 <div id="chat-navbars">
                     <ul class="chatnav" id="left">
@@ -132,6 +137,11 @@
                             <img class="arrowdown" src="assets/general/small_arrow_black.svg">
                         </button>
                         <button class="aerobutton chat-nav-action" id="clear-current-chat-btn" data-i18n-title="buttons.clear_chat" title="Limpiar chat" style="background:url(assets/chat-window/329.png) no-repeat center;"></button>
+                        <!-- OJO: los botones de la barra derecha se alinean
+                             con "float: right", asi que el ULTIMO del DOM es
+                             el que queda mas a la izquierda. Este va DESPUES
+                             del de limpiar para quedar a su izquierda. -->
+                        <button class="aerobutton chat-nav-action" id="reasoning-effort-room-btn" data-i18n-title="tooltips.reasoning_effort_room" title="Razonamiento por participante" style="background:url(assets/chat-window/1539.png) no-repeat center; display: none;"></button>
                     </ul>
                 </div>
             </div>
@@ -176,12 +186,15 @@
 
                             <!-- NIVEL DE RAZONAMIENTO DE ESTE CHAT (E31) -->
                             <select id="reasoning-effort-chat-select" class="reasoning-effort-select" data-i18n-title="tooltips.reasoning_effort" title="Nivel de razonamiento" style="display: none;">
-                                <option value="inherit" data-i18n="chat.reasoning_effort_inherit">General</option>
+                                <!-- E32: el texto de "inherit" lo monta el JS
+                                     (lleva el marcador {value}: el nivel
+                                     general que se hereda). -->
+                                <option value="inherit">General</option>
                                 <option value="none" data-i18n="chat.reasoning_effort_none">Sin nivel</option>
-                                <option value="low" data-i18n="settings.reasoning_effort_low">Bajo</option>
-                                <option value="medium" data-i18n="settings.reasoning_effort_medium">Medio</option>
-                                <option value="high" data-i18n="settings.reasoning_effort_high">Alto</option>
-                                <option value="max" data-i18n="settings.reasoning_effort_max">Máximo</option>
+                                <option value="low" data-i18n="settings.reasoning_effort_low_short">Bajo</option>
+                                <option value="medium" data-i18n="settings.reasoning_effort_medium_short">Medio</option>
+                                <option value="high" data-i18n="settings.reasoning_effort_high_short">Alto</option>
+                                <option value="max" data-i18n="settings.reasoning_effort_max_short">Máximo</option>
                             </select>
 
                             <button class="aerobutton textoption noarrow" id="detener-respuesta-ia-btn" data-i18n-title="buttons.stop_response" title="Detener Respuesta IA" style="background:url(assets/chat-window/330.png) no-repeat center; display: none;"></button>
@@ -1195,15 +1208,15 @@
                     <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
                         <span data-i18n="expert_room.system_prompt_description">Instrucciones que se envían a cada modelo de esta sala. Si lo dejas vacío se usa el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).</span>
                     </p>
-                    <button class="aerobutton" id="room-system-prompt-default-btn" style="margin-top: 6px; font-size: 7pt; padding: 4px 8px;">
+                    <button class="aerobutton msn-button" id="room-system-prompt-default-btn" style="margin-top: 6px; font-size: 7pt; padding: 4px 8px;">
                         <span data-i18n="expert_room.use_general_prompt">Usar el prompt general</span>
                     </button>
                 </div>
                 <div style="text-align: right; margin-top: 15px;">
-                    <button class="aerobutton" id="cancel-expert-room-btn">
+                    <button class="aerobutton msn-button" id="cancel-expert-room-btn">
                         <span data-i18n="buttons.cancel">Cancelar</span>
                     </button>
-                    <button class="aerobutton" id="create-expert-room-btn" style="margin-left: 8px;">
+                    <button class="aerobutton msn-button" id="create-expert-room-btn" style="margin-left: 8px;">
                         <span data-i18n="buttons.create">Crear Sala</span>
                     </button>
                 </div>
