@@ -447,10 +447,17 @@ console.log("\n=== I: herramientas Python (tests/tools) ===\n");
   );
 
   // Con shebang debe ser ejecutable.
+  //
+  // OJO: el parentesis alrededor del AND es obligatorio. Sin el,
+  // "!mode & 0o111" se evalua como "(!mode) & 0o111" (el ! binds mas que
+  // el &), que siempre da 0: la comprobacion NUNCA detectaba un script sin
+  // permiso de ejecucion (por eso EXE001 de ruff se colaba sin que la
+  // bateria lo viera).
   const sinPermiso = [];
   for (const f of pyFiles) {
-    const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
-    if (src.startsWith("#!") && !fs.statSync(path.join(toolsDir, f)).mode & 0o111) {
+    const ruta = path.join(toolsDir, f);
+    const src = fs.readFileSync(ruta, "utf8");
+    if (src.startsWith("#!") && !(fs.statSync(ruta).mode & 0o111)) {
       sinPermiso.push(f);
     }
   }
