@@ -74,7 +74,9 @@
     "download_pdf": "Qillqata apaqaña",
     "download_txt": "Qillqata apaqaña",
     "download_image": "Qillqata apaqaña",
-    "new_room": "Yatiqirinaka utapa lurañ"
+    "new_room": "Yatiqirinaka utapa lurañ",
+    "reasoning_effort": "Rikuchiq ch'askasqa",
+    "reasoning_effort_room": "Llank'achaq rikuchiy"
   },
   "settings": {
     "title": "AI Modelo Wakicht'awinaka",
@@ -272,7 +274,13 @@
     "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
-    "queue_wait": "{count} solicitu(das) en cola: esperando a que termine la anterior."
+    "queue_wait": "{count} solicitu(das) en cola: esperando a que termine la anterior.",
+    "reasoning_effort_inherit": "Sapsi ({value})",
+    "reasoning_effort_none": "Mana kay",
+    "reasoning_effort_not_supported": "Kay mana rikuchiq mikhuy",
+    "reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",
+    "reasoning_effort_room_title": "Llank'achaq rikuchiy",
+    "reasoning_effort_room_hint": "Llank'aqta rikuchisqanataq imayna rikuchinanki akllay."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

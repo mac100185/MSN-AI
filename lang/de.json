@@ -74,7 +74,9 @@
     "delete_attachment": "Datei löschen",
     "download_pdf": "Datei herunterladen",
     "download_txt": "Datei herunterladen",
-    "download_image": "Datei herunterladen"
+    "download_image": "Datei herunterladen",
+    "reasoning_effort": "Denkstufe",
+    "reasoning_effort_room": "Denken pro Teilnehmer"
   },
   "settings": {
     "title": "KI-Modell Einstellungen",
@@ -355,7 +357,13 @@
     "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf Deutsch zusammen. Behalte die getroffenen Entscheidungen, die konkreten Daten und die offenen Fragen. Erfinde nichts.",
     "compaction_marker": "Unterhaltung zusammengefasst ({count} Nachrichten)",
     "compaction_show_summary": "Zusammenfassung anzeigen",
-    "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet."
+    "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet.",
+    "reasoning_effort_inherit": "Allgemein ({value})",
+    "reasoning_effort_none": "Keine Stufe",
+    "reasoning_effort_not_supported": "Dieses Modell denkt nicht",
+    "reasoning_effort_ignored_model": "{model}: beachtet die Denkstufe nicht",
+    "reasoning_effort_room_title": "Denken pro Teilnehmer",
+    "reasoning_effort_room_hint": "Wähle, wie viel jeder Teilnehmer vor der Antwort denkt."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

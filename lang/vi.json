@@ -74,7 +74,9 @@
     "download_pdf": "Tải xuống tệp",
     "download_txt": "Tải xuống tệp",
     "download_image": "Tải xuống tệp",
-    "new_room": "Tạo phòng chuyên gia"
+    "new_room": "Tạo phòng chuyên gia",
+    "reasoning_effort": "Mức độ suy luận",
+    "reasoning_effort_room": "Suy luận theo từng người tham gia"
   },
   "settings": {
     "title": "Cài đặt mô hình AI",
@@ -272,7 +274,13 @@
     "compaction_prompt": "Tóm tắt cuộc trò chuyện này một cách trung thành và gọn, bằng tiếng Việt. Giữ lại các quyết định đã đưa ra, dữ liệu cụ thể và các câu hỏi còn bỏ ngỏ. Không bịa thêm.",
     "compaction_marker": "Đã tóm tắt cuộc trò chuyện ({count} tin nhắn)",
     "compaction_show_summary": "Xem bản tóm tắt",
-    "queue_wait": "{count} yêu cầu đang xếp hàng: chờ yêu cầu trước hoàn tất."
+    "queue_wait": "{count} yêu cầu đang xếp hàng: chờ yêu cầu trước hoàn tất.",
+    "reasoning_effort_inherit": "Chung ({value})",
+    "reasoning_effort_none": "Không mức độ",
+    "reasoning_effort_not_supported": "Mô hình này không suy luận",
+    "reasoning_effort_ignored_model": "{model}: bỏ qua mức độ suy luận",
+    "reasoning_effort_room_title": "Suy luận theo từng người tham gia",
+    "reasoning_effort_room_hint": "Chọn mỗi người tham gia suy luận bao nhiêu trước khi trả lời."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

@@ -74,7 +74,9 @@
     "download_pdf": "Скачать файл",
     "download_txt": "Скачать файл",
     "download_image": "Скачать файл",
-    "new_room": "Создать комнату экспертов"
+    "new_room": "Создать комнату экспертов",
+    "reasoning_effort": "Уровень рассуждений",
+    "reasoning_effort_room": "Рассуждения по участникам"
   },
   "settings": {
     "title": "Настройки модели ИИ",
@@ -355,7 +357,13 @@
     "compaction_prompt": "Кратко и точно суммируй этот разговор на русском. Сохрани принятые решения, конкретные данные и открытые вопросы. Ничего не выдумывай.",
     "compaction_marker": "Разговор суммирован ({count} сообщений)",
     "compaction_show_summary": "Показать краткое содержание",
-    "queue_wait": "{count} запрос(ов) в очереди: ожидание окончания предыдущего."
+    "queue_wait": "{count} запрос(ов) в очереди: ожидание окончания предыдущего.",
+    "reasoning_effort_inherit": "Общий ({value})",
+    "reasoning_effort_none": "Без уровня",
+    "reasoning_effort_not_supported": "Эта модель не рассуждает",
+    "reasoning_effort_ignored_model": "{model}: игнорирует уровень рассуждений",
+    "reasoning_effort_room_title": "Рассуждения по участникам",
+    "reasoning_effort_room_hint": "Выберите, сколько рассуждает каждый участник перед ответом."
   },
   "messages": {
     "status_changed": "Я изменил свой статус на {status}. {message}",

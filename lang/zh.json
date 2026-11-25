@@ -74,7 +74,9 @@
     "download_pdf": "下载文件",
     "download_txt": "下载文件",
     "download_image": "下载文件",
-    "new_room": "创建专家室"
+    "new_room": "创建专家室",
+    "reasoning_effort": "推理强度",
+    "reasoning_effort_room": "按参与者设置推理"
   },
   "settings": {
     "title": "AI模型设置",
@@ -355,7 +357,13 @@
     "compaction_prompt": "请忠实、简洁地用中文总结这段对话。保留已做出的决定、具体数据和待解决的问题。不要编造。",
     "compaction_marker": "对话已总结（{count} 条消息）",
     "compaction_show_summary": "查看摘要",
-    "queue_wait": "{count} 个请求正在排队：等待前一个完成。"
+    "queue_wait": "{count} 个请求正在排队：等待前一个完成。",
+    "reasoning_effort_inherit": "常规（{value}）",
+    "reasoning_effort_none": "不指定",
+    "reasoning_effort_not_supported": "该模型不推理",
+    "reasoning_effort_ignored_model": "{model}：忽略推理级别",
+    "reasoning_effort_room_title": "按参与者设置推理",
+    "reasoning_effort_room_hint": "选择每个参与者在回答前思考多少。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

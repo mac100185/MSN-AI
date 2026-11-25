@@ -1108,7 +1108,7 @@ function room(models, messages) {
     );
     check(
       "el camino con streaming tambien usa getThinkOption",
-      src.includes("this.getThinkOption(chat.model)"),
+      src.includes("this.getThinkOption(chat.model"),
     );
     check(
       "el camino con streaming no duplica la declaracion de thinkOption",

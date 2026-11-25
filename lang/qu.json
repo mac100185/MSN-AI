@@ -74,7 +74,9 @@
     "download_pdf": "Willañiqita uraykuchiy",
     "download_txt": "Willañiqita uraykuchiy",
     "download_image": "Willañiqita uraykuchiy",
-    "new_room": "Yachaqkunapa wasiyta ruway"
+    "new_room": "Yachaqkunapa wasiyta ruway",
+    "reasoning_effort": "Rikuchiq ch'askasqa",
+    "reasoning_effort_room": "Llank'achaq rikuchiy"
   },
   "settings": {
     "title": "AI Modelo Churay",
@@ -272,7 +274,13 @@
     "compaction_prompt": "Kay yuyayta chaskipas, chuyaynin llamk'anchikpi qillqasqa. Chaskisqakuna, llapan tukuy qillqakuna chinkasqa, mana imayapas yuyayllamk'achisqa churak hukRAY.",
     "compaction_marker": "Yuyay qsapasqa ({count} kllay)",
     "compaction_show_summary": "Yuyayta rikuy",
-    "queue_wait": "{count} suyariyachisqa ñaqarin: qayna suyariyachisqa tukuykamaq rikuchkanki."
+    "queue_wait": "{count} suyariyachisqa ñaqarin: qayna suyariyachisqa tukuykamaq rikuchkanki.",
+    "reasoning_effort_inherit": "Sapsi ({value})",
+    "reasoning_effort_none": "Mana kay",
+    "reasoning_effort_not_supported": "Kay mana rikuchiq mikhuy",
+    "reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",
+    "reasoning_effort_room_title": "Llank'achaq rikuchiy",
+    "reasoning_effort_room_hint": "Llank'aqta rikuchisqanataq imayna rikuchinanki akllay."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

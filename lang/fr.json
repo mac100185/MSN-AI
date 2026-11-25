@@ -74,7 +74,9 @@
     "download_pdf": "Télécharger le fichier",
     "download_txt": "Télécharger le fichier",
     "download_image": "Télécharger le fichier",
-    "new_room": "Créer une salle d'experts"
+    "new_room": "Créer une salle d'experts",
+    "reasoning_effort": "Niveau de raisonnement",
+    "reasoning_effort_room": "Raisonnement par participant"
   },
   "settings": {
     "title": "Paramètres du Modèle IA",
@@ -355,7 +357,13 @@
     "compaction_prompt": "Résume fidèlement et de façon compacte cette conversation, en français. Conserve les décisions prises, les données concrètes et les questions en attente. N'invente rien.",
     "compaction_marker": "Conversation résumée ({count} messages)",
     "compaction_show_summary": "Afficher le résumé",
-    "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer."
+    "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer.",
+    "reasoning_effort_inherit": "Général ({value})",
+    "reasoning_effort_none": "Sans niveau",
+    "reasoning_effort_not_supported": "Ce modèle ne raisonne pas",
+    "reasoning_effort_ignored_model": "{model} : ignore le niveau de raisonnement",
+    "reasoning_effort_room_title": "Raisonnement par participant",
+    "reasoning_effort_room_hint": "Choisissez combien chaque participant raisonne avant de répondre."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

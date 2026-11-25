@@ -1783,6 +1783,107 @@ a {
 }
 
 /* ==========================================================================
+   NIVEL DE RAZONAMIENTO (E31)
+   ==========================================================================
+   El nivel se puede ajustar por chat (selector junto a los botones de la
+   zona de texto) y por participante (boton de la cabecera de la sala).
+*/
+.reasoning-effort-select {
+    font-family: Tahoma, sans-serif;
+    font-size: 7pt;
+    padding: 1px 2px;
+    border: thin solid #c7c7c7;
+    border-radius: 3px;
+    background: #f4f6fb;
+    color: #234;
+    max-width: 118px;
+    vertical-align: middle;
+}
+
+.reasoning-effort-select:disabled {
+    background: #ececec;
+    color: #999;
+}
+
+.reasoning-room-btn {
+    font-size: 11pt;
+    line-height: 1;
+    padding: 2px 5px;
+    border: thin solid #c7c7c7;
+    border-radius: 3px;
+    background: #f4f6fb;
+    cursor: pointer;
+}
+
+.reasoning-room-btn:hover {
+    background: #e6eefc;
+}
+
+.reasoning-effort-panel {
+    /* "fixed" y no "absolute": el panel vive fuera del panel de chat (al
+       final del body), asi que con "absolute" se posicionaria respecto a la
+       pagina y no respecto a la cabecera de la sala. */
+    position: fixed;
+    top: 64px;
+    right: 18px;
+    z-index: 1002;
+    width: 320px;
+    max-height: 60vh;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #a8b6cc;
+    border-radius: 4px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    font-family: Tahoma, sans-serif;
+    font-size: 8pt;
+    padding: 10px;
+}
+
+.reasoning-effort-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+.reasoning-effort-panel-hint {
+    margin: 0 0 8px 0;
+    font-size: 7pt;
+    color: #666;
+}
+
+.reasoning-effort-room-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid #eef1f6;
+}
+
+.reasoning-effort-room-row:last-child {
+    border-bottom: none;
+}
+
+.reasoning-effort-room-model {
+    font-weight: bold;
+    color: #0066cc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reasoning-effort-room-note {
+    font-size: 7pt;
+    color: #a06000;
+}
+
+.reasoning-effort-room-note.error {
+    color: #a03030;
+}
+
+/* ==========================================================================
    BLOQUE DE RAZONAMIENTO PLEGABLE
    ==========================================================================
    El razonamiento de los modelos con capability "thinking" se muestra

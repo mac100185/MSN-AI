@@ -106,6 +106,8 @@
                         <span id="chat-contact-name">Selecciona un chat</span>
                         <span id="chat-status-message">Bienvenido a MSN-AI</span>
                     </div>
+                    <!-- NIVEL DE RAZONAMIENTO POR PARTICIPANTE (E31) -->
+                    <button class="aerobutton reasoning-room-btn" id="reasoning-effort-room-btn" data-i18n-title="tooltips.reasoning_effort_room" title="Razonamiento por participante" style="display: none;">🧠</button>
                 </div>
                 <div id="chat-navbars">
                     <ul class="chatnav" id="left">
@@ -172,7 +174,17 @@
                             <button class="aerobutton textoption noarrow" id="gestor-prompts-btn" data-i18n-title="tooltips.manage_prompts" title="Gestor de Prompts" style="background: url(assets/chat-window/1491.png) no-repeat center;"></button>
                             <button class="textoption" style="background: url(assets/chat-window/20204.png) no-repeat center; border: none;"></button>
 
-                            <button class="aerobutton textoption noarrow" id="detener-respuesta-ia-btn" data-i18n-title="buttons.stop_response" title="Detener Respuesta IA" style="background: url(assets/chat-window/330.png) no-repeat center; display: none;"></button>
+                            <!-- NIVEL DE RAZONAMIENTO DE ESTE CHAT (E31) -->
+                            <select id="reasoning-effort-chat-select" class="reasoning-effort-select" data-i18n-title="tooltips.reasoning_effort" title="Nivel de razonamiento" style="display: none;">
+                                <option value="inherit" data-i18n="chat.reasoning_effort_inherit">General</option>
+                                <option value="none" data-i18n="chat.reasoning_effort_none">Sin nivel</option>
+                                <option value="low" data-i18n="settings.reasoning_effort_low">Bajo</option>
+                                <option value="medium" data-i18n="settings.reasoning_effort_medium">Medio</option>
+                                <option value="high" data-i18n="settings.reasoning_effort_high">Alto</option>
+                                <option value="max" data-i18n="settings.reasoning_effort_max">Máximo</option>
+                            </select>
+
+                            <button class="aerobutton textoption noarrow" id="detener-respuesta-ia-btn" data-i18n-title="buttons.stop_response" title="Detener Respuesta IA" style="background:url(assets/chat-window/330.png) no-repeat center; display: none;"></button>
                         </ul>
 
                         <textarea id="message-input" placeholder="Escribe tu mensaje aquí..." data-i18n-placeholder="chat.message_placeholder" disabled></textarea>
@@ -639,6 +651,16 @@
     </audio>
     <!-- PICKERS DE EMOTICONES -->
     <div id="emoticon-natural-picker" class="emoticon-picker" style="display:none;"></div>
+
+    <!-- Panel del nivel de razonamiento por participante (E31) -->
+    <div id="reasoning-effort-room-panel" class="reasoning-effort-panel" style="display: none;">
+        <div class="reasoning-effort-panel-header">
+            <span data-i18n="chat.reasoning_effort_room_title">Razonamiento por participante</span>
+            <button class="modal-close" id="reasoning-effort-room-close" data-i18n-title="buttons.close" title="Cerrar">×</button>
+        </div>
+        <p class="reasoning-effort-panel-hint" data-i18n="chat.reasoning_effort_room_hint">Elige cuánto razona cada participante antes de responder.</p>
+        <div id="reasoning-effort-room-list"></div>
+    </div>
     <div id="emoticon-amor-picker" class="emoticon-picker" style="display:none;"></div>
 
     <!-- INFO MODAL (si no existe ya) -->

@@ -74,7 +74,9 @@
     "download_pdf": "ফাইল ডাউনলোড করুন",
     "download_txt": "ফাইল ডাউনলোড করুন",
     "download_image": "ফাইল ডাউনলোড করুন",
-    "new_room": "বিশেষজ্ঞ রুম তৈরি করুন"
+    "new_room": "বিশেষজ্ঞ রুম তৈরি করুন",
+    "reasoning_effort": "চিন্তার মাত্রা",
+    "reasoning_effort_room": "অংশগ্রহণকারীভিত্তিক চিন্তা"
   },
   "settings": {
     "title": "এআই মডেল সেটিংস",
@@ -272,7 +274,13 @@
     "compaction_prompt": "এই কথোপথরটি বিশ্বস্তভাবে ও সংক্ষেপে সারসংক্ষেপ করুন, বাংলায়। গৃহীত সিদ্ধান্তগুলো, নির্দিষ্ট তথ্য এবং অমীমাণীত প্রশ্ন রাখুন। কিছু বানাবেন না।",
     "compaction_marker": "কথোপথর সারসংক্ষেপ করা হয়েছে ({count}টি বার্তা)",
     "compaction_show_summary": "সারাংশ দেখুন",
-    "queue_wait": "{count}টি অনুরোধ সারিবদ্ধ: আগেরটি শেষ হওয়ার জন্য অপেক্ষা করছে।"
+    "queue_wait": "{count}টি অনুরোধ সারিবদ্ধ: আগেরটি শেষ হওয়ার জন্য অপেক্ষা করছে।",
+    "reasoning_effort_inherit": "সাধারণ ({value})",
+    "reasoning_effort_none": "স্তর নেই",
+    "reasoning_effort_not_supported": "এই মডেলটি ভাবে না",
+    "reasoning_effort_ignored_model": "{model}: চিন্তার স্তর উপেক্ষা করে",
+    "reasoning_effort_room_title": "অংশগ্রহণকারীভিত্তিক চিন্তা",
+    "reasoning_effort_room_hint": "প্রতিটি অংশগ্রহণকারী উত্তর দেওয়ার আগে কতটা ভাববে তা বেছে নিন।"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

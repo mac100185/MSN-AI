@@ -74,7 +74,9 @@
     "download_pdf": "ఫైల్‌ను డౌన్‌లోడ్ చేయండి",
     "download_txt": "ఫైల్‌ను డౌన్‌లోడ్ చేయండి",
     "download_image": "ఫైల్‌ను డౌన్‌లోడ్ చేయండి",
-    "new_room": "నిపుణుల గది సృష్టించండి"
+    "new_room": "నిపుణుల గది సృష్టించండి",
+    "reasoning_effort": "ఆలోచనా స్థాయి",
+    "reasoning_effort_room": "పాల్గొనేవారి ప్రకారం ఆలోచన"
   },
   "settings": {
     "title": "AI మోడల్ సెట్టింగ్‌లు",
@@ -272,7 +274,13 @@
     "compaction_prompt": "ఈ సంభాషణను నిజాయితీయంగా, సంక్షిప్తంగా సారాంశం చేయండి. తీసుకున్న నిర్ణయాలు, నిర్దిష్ట డేటా మరియు పెండింపున్న ప్రశ్నలను ఉంచండి. ఏదీ కల్పించవద్దు.",
     "compaction_marker": "సంభాషణ సంక్షిప్తించబడింది ({count} సందేశాలు)",
     "compaction_show_summary": "సారాంశం చూడండి",
-    "queue_wait": "{count} అభ్యర్థనలు క్యూలోలో ఉన్నాయి: ముందువాటి పూర్తయ్యే వరకు వేచుకుంటున్నాము."
+    "queue_wait": "{count} అభ్యర్థనలు క్యూలోలో ఉన్నాయి: ముందువాటి పూర్తయ్యే వరకు వేచుకుంటున్నాము.",
+    "reasoning_effort_inherit": "సాధారణం ({value})",
+    "reasoning_effort_none": "స్థాయి లేదు",
+    "reasoning_effort_not_supported": "ఈ మోడల్ ఆలోచించదు",
+    "reasoning_effort_ignored_model": "{model}: ఆలోచనా స్థాయిని విస్మరిస్తుంది",
+    "reasoning_effort_room_title": "పాల్గొనేవారి ప్రకారం ఆలోచన",
+    "reasoning_effort_room_hint": "ప్రతి పాల్గొనేవారు సమాధానం ఇవ్వే ముందు ఎంత ఆలోచించాలో ఎంచుకోండి."
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",

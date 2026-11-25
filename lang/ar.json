@@ -74,7 +74,9 @@
     "download_pdf": "تنزيل الملف",
     "download_txt": "تنزيل الملف",
     "download_image": "تنزيل الملف",
-    "new_room": "إنشاء غرفة خبراء"
+    "new_room": "إنشاء غرفة خبراء",
+    "reasoning_effort": "مستوى الاستدلال",
+    "reasoning_effort_room": "الاستدلال لكل مشارك"
   },
   "settings": {
     "title": "إعدادات نموذج الذكاء الاصطناعي",
@@ -272,7 +274,13 @@
     "compaction_prompt": "لخّص هذه المحادثة بإخلاص ودقة وباختصار، بالعربية. احتفظ بالقرارات المتخذة والبيانات المحددة والأسئلة المعلّقة. لا تخترع أي شيء ولا تعلّق على الملخص.",
     "compaction_marker": "تم تلخيص المحادثة ({count} رسالة)",
     "compaction_show_summary": "عرض الملخص",
-    "queue_wait": "هناك {count} طلب(ات) في قائمة الانتظار: في انتظار انتهاء الطلب السابق."
+    "queue_wait": "هناك {count} طلب(ات) في قائمة الانتظار: في انتظار انتهاء الطلب السابق.",
+    "reasoning_effort_inherit": "عام ({value})",
+    "reasoning_effort_none": "بدون مستوى",
+    "reasoning_effort_not_supported": "هذا النموذج لا يستدلال",
+    "reasoning_effort_ignored_model": "{model}: يتجاهل مستوى الاستدلال",
+    "reasoning_effort_room_title": "الاستدلال لكل مشارك",
+    "reasoning_effort_room_hint": "اختر كم يستدلال كل مشارك قبل الإجابة."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

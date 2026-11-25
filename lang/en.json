@@ -74,7 +74,9 @@
     "delete_attachment": "Delete file",
     "download_pdf": "Download file",
     "download_txt": "Download file",
-    "download_image": "Download file"
+    "download_image": "Download file",
+    "reasoning_effort": "Reasoning level",
+    "reasoning_effort_room": "Reasoning per participant"
   },
   "settings": {
     "title": "AI Model Settings",
@@ -355,7 +357,13 @@
     "compaction_prompt": "Summarize this conversation faithfully and compactly, in English. Keep the decisions taken, the concrete data and the pending questions. Do not invent anything and do not comment on the summary: write only the summary.",
     "compaction_marker": "Conversation summarized ({count} messages)",
     "compaction_show_summary": "Show the summary",
-    "queue_wait": "{count} request(s) queued: waiting for the previous one to finish."
+    "queue_wait": "{count} request(s) queued: waiting for the previous one to finish.",
+    "reasoning_effort_inherit": "General ({value})",
+    "reasoning_effort_none": "No level",
+    "reasoning_effort_not_supported": "This model does not reason",
+    "reasoning_effort_ignored_model": "{model}: ignores the reasoning level",
+    "reasoning_effort_room_title": "Reasoning per participant",
+    "reasoning_effort_room_hint": "Choose how much each participant reasons before answering."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

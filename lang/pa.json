@@ -74,7 +74,9 @@
     "download_pdf": "ਫਾਈਲ ਡਾਊਨਲੋਡ ਕਰੋ",
     "download_txt": "ਫਾਈਲ ਡਾਊਨਲੋਡ ਕਰੋ",
     "download_image": "ਫਾਈਲ ਡਾਊਨਲੋਡ ਕਰੋ",
-    "new_room": "ਮਾਹਰ ਕਮਰਾ ਬਣਾਓ"
+    "new_room": "ਮਾਹਰ ਕਮਰਾ ਬਣਾਓ",
+    "reasoning_effort": "ਸੋਚ ਦਾ ਪੱਧਰ",
+    "reasoning_effort_room": "ਭਾਗੀਦਾਰਾਂ ਅਨੁਸਾਰ ਸੋਚ"
   },
   "settings": {
     "title": "ਏਆਈ ਮਾਡਲ ਸੈਟਿੰਗਾਂ",
@@ -272,7 +274,13 @@
     "compaction_prompt": "ਇਸ ਗੱਲ-ਬਾਤ ਨੂੰ ਭਰੋਸੇ ਅਤੇ ਸੰਖੇਪ ਤਰ੍ਹਾਂ ਸਾਰਾਂਸ਼ ਕਰੋ। ਲਿਏ ਗਏ ਫੈਸਲੇ, ਠੋਕ ਡਾਟਾ ਅਤੇ ਬਾਕੀ ਸਵਾਲ ਰੱਖੋ। ਕੁਈ ਨਹੀਂ ਬਣਾਓ।",
     "compaction_marker": "ਗੱਲ-ਬਾਤ ਸਾਰਾਂਸ਼ ਕੀਤੀ ਗਈ ({count} ਸੁਨੇਸ਼)",
     "compaction_show_summary": "ਸਾਰਾਂਸ਼ ਵੇਖੋ",
-    "queue_wait": "{count} ਬੇਨਤੀਆਂ ਕਤਾਰ ਵਿੱਚ ਹਨ: ਪਿਛਲੀ ਬੇਨਤੀ ਪੂਰੀ ਹੋਣ ਦੀ ਉਡੀਕ ਰਹੇ ਹਨ।"
+    "queue_wait": "{count} ਬੇਨਤੀਆਂ ਕਤਾਰ ਵਿੱਚ ਹਨ: ਪਿਛਲੀ ਬੇਨਤੀ ਪੂਰੀ ਹੋਣ ਦੀ ਉਡੀਕ ਰਹੇ ਹਨ।",
+    "reasoning_effort_inherit": "ਆਮ ({value})",
+    "reasoning_effort_none": "ਪੱਧਰ ਨਹੀਂ",
+    "reasoning_effort_not_supported": "ਇਹ ਮਾਡਲ ਸੋਚਦਾ ਨਹੀਂ",
+    "reasoning_effort_ignored_model": "{model}: ਸੋਚ ਦਾ ਪੱਧਰ ਅਣਗੱਹਿਆ ਕਰਦਾ ਹੈ",
+    "reasoning_effort_room_title": "ਭਾਗੀਦਾਰਾਂ ਅਨੁਸਾਰ ਸੋਚ",
+    "reasoning_effort_room_hint": "ਚੁਣੋ ਕਿ ਹਰ ਭਾਗੀਦਾਰ ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਕਿੰਨਾ ਸੋਚੇ।"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

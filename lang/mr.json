@@ -74,7 +74,9 @@
     "download_pdf": "फाइल डाउनलोड करा",
     "download_txt": "फाइल डाउनलोड करा",
     "download_image": "फाइल डाउनलोड करा",
-    "new_room": "तज्ञ खोली तयार करा"
+    "new_room": "तज्ञ खोली तयार करा",
+    "reasoning_effort": "विचाराचा स्तर",
+    "reasoning_effort_room": "सहभागींनुसार विचार"
   },
   "settings": {
     "title": "एआय मॉडेल सेटिंग्ज",
@@ -272,7 +274,13 @@
     "compaction_prompt": "ही संवाद विश्वासून आणि संक्षिप्तपणे सारांशित करा. घेतलेले निर्णय, ठोक डेटा आणि प्रलंबित प्रश्न राखा. काहीही बनवू नका.",
     "compaction_marker": "संवाद सारांशित ({count} संदेश)",
     "compaction_show_summary": "सारांश पहा",
-    "queue_wait": "{count} विनंत्या रांगेत आहेत: आधीची विनंती पूर्ण होण्याची वाट बघत आहे."
+    "queue_wait": "{count} विनंत्या रांगेत आहेत: आधीची विनंती पूर्ण होण्याची वाट बघत आहे.",
+    "reasoning_effort_inherit": "सामान्य ({value})",
+    "reasoning_effort_none": "स्तर नाही",
+    "reasoning_effort_not_supported": "हे मॉडेल विचार करत नाही",
+    "reasoning_effort_ignored_model": "{model}: विचाराचा स्तर दुर्लक्ष करतो",
+    "reasoning_effort_room_title": "सहभागींनुसार विचार",
+    "reasoning_effort_room_hint": "प्रत्येक सहभागी उत्तर देण्यापूर्वी किती विचार करे ते निवडा."
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

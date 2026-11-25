@@ -74,7 +74,9 @@
     "download_pdf": "فائل ڈاؤن لوڈ کریں",
     "download_txt": "فائل ڈاؤن لوڈ کریں",
     "download_image": "فائل ڈاؤن لوڈ کریں",
-    "new_room": "ماہرین کا کمرہ بنائیں"
+    "new_room": "ماہرین کا کمرہ بنائیں",
+    "reasoning_effort": "سوچ کا درجہ",
+    "reasoning_effort_room": "شرکاء کے لحاظ سے سوچ"
   },
   "settings": {
     "title": "اے آئی ماڈل کی ترتیبات",
@@ -272,7 +274,13 @@
     "compaction_prompt": "اس گفتگو کو وفادار اور مختصر انداز میں اردو میں خلاصہ کریں۔ لیے گئے فیصلے، ٹھوس ڈیٹا اور باقی رہے سوال محفوظ رکھیں۔ کچھ بھی نہ بنائیں۔",
     "compaction_marker": "گفتگو کا خلاصہ بن گیا ({count} پیغامات)",
     "compaction_show_summary": "خلاصہ دیکھیں",
-    "queue_wait": "{count} درخواستیں قطار میں ہیں: پچھلی کی مکملی کا انتظار ہے۔"
+    "queue_wait": "{count} درخواستیں قطار میں ہیں: پچھلی کی مکملی کا انتظار ہے۔",
+    "reasoning_effort_inherit": "عمومی ({value})",
+    "reasoning_effort_none": "درجہ نہیں",
+    "reasoning_effort_not_supported": "یہ ماڈل سوچتا نہیں",
+    "reasoning_effort_ignored_model": "{model}: سوچ کا درجہ نظرانداز کرتا ہے",
+    "reasoning_effort_room_title": "شرکاء کے لحاظ سے سوچ",
+    "reasoning_effort_room_hint": "چنیں کہ ہر شرکاء جواب سے پہلے کتنا سوچے۔"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

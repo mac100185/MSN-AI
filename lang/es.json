@@ -74,7 +74,9 @@
     "delete_attachment": "Eliminar archivo",
     "download_pdf": "Descargar archivo",
     "download_txt": "Descargar archivo",
-    "download_image": "Descargar archivo"
+    "download_image": "Descargar archivo",
+    "reasoning_effort": "Nivel de razonamiento",
+    "reasoning_effort_room": "Razonamiento por participante"
   },
   "settings": {
     "title": "Configuración del Modelo de IA",
@@ -355,7 +357,13 @@
     "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada y no comentes el resumen: escribe solo el resumen.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
-    "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior."
+    "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior.",
+    "reasoning_effort_inherit": "General ({value})",
+    "reasoning_effort_none": "Sin nivel",
+    "reasoning_effort_not_supported": "Este modelo no razona",
+    "reasoning_effort_ignored_model": "{model}: no hace caso del nivel",
+    "reasoning_effort_room_title": "Razonamiento por participante",
+    "reasoning_effort_room_hint": "Elige cuánto razona cada participante antes de responder."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

@@ -74,7 +74,9 @@
     "download_pdf": "ファイルをダウンロード",
     "download_txt": "ファイルをダウンロード",
     "download_image": "ファイルをダウンロード",
-    "new_room": "エキスパートルームを作成"
+    "new_room": "エキスパートルームを作成",
+    "reasoning_effort": "推論の深さ",
+    "reasoning_effort_room": "参加者ごとの推論"
   },
   "settings": {
     "title": "AIモデル設定",
@@ -272,7 +274,13 @@
     "compaction_prompt": "この会話を忠実かつ簡潔に要約してください。行われた決定、具体的なデータ、未解決の質問を残してください。捏造はしないでください。",
     "compaction_marker": "会話を要約しました（{count} 件のメッセージ）",
     "compaction_show_summary": "要約を表示",
-    "queue_wait": "{count} 件が待機中です。前のリクエストの完了を待っています。"
+    "queue_wait": "{count} 件が待機中です。前のリクエストの完了を待っています。",
+    "reasoning_effort_inherit": "全体（{value}）",
+    "reasoning_effort_none": "レベル指定なし",
+    "reasoning_effort_not_supported": "このモデルは推論しません",
+    "reasoning_effort_ignored_model": "{model}: 推論の深さを無視します",
+    "reasoning_effort_room_title": "参加者ごとの推論",
+    "reasoning_effort_room_hint": "各参加者が回答の前にどれだけ推論するかを選びます。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

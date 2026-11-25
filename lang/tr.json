@@ -74,7 +74,9 @@
     "download_pdf": "Dosyayı indir",
     "download_txt": "Dosyayı indir",
     "download_image": "Dosyayı indir",
-    "new_room": "Uzman odası oluştur"
+    "new_room": "Uzman odası oluştur",
+    "reasoning_effort": "Düşünme seviyesi",
+    "reasoning_effort_room": "Katılımcı başına düşünme"
   },
   "settings": {
     "title": "Yapay Zeka Modeli Ayarları",
@@ -272,7 +274,13 @@
     "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde Türkçe özetle. Alınan kararları, somut verileri ve bekleyen soruları koru. Hiçbir şey uydurma.",
     "compaction_marker": "Sohbet özetlendi ({count} mesaj)",
     "compaction_show_summary": "Özeti göster",
-    "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor."
+    "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor.",
+    "reasoning_effort_inherit": "Genel ({value})",
+    "reasoning_effort_none": "Seviye yok",
+    "reasoning_effort_not_supported": "Bu model düşünmez",
+    "reasoning_effort_ignored_model": "{model}: düşünme seviyesini yok sayıyor",
+    "reasoning_effort_room_title": "Katılımcı başına düşünme",
+    "reasoning_effort_room_hint": "Her katılımcının yanıtlamadan önce ne kadar düşüneceğini seçin."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

@@ -252,8 +252,13 @@ console.log("\n=== E22: la prediccion usa el presupuesto real ===\n");
   );
   check(
     "getThinkOption recibe el presupuesto de la peticion",
-    src.includes("getThinkOption(model, firstAttemptNumPredict)") &&
-      src.includes("getThinkOption(chat.model, firstAttemptNumPredict)"),
+    src.includes("getThinkOption(model, firstAttemptNumPredict, chat)") &&
+      src.includes("getThinkOption(chat.model, firstAttemptNumPredict, chat)"),
+  );
+  check(
+    "y el chat, para que cada uno pueda tener su nivel (E31)",
+    src.includes("getThinkOption(model, firstAttemptNumPredict, chat)") &&
+      src.includes("getThinkOption(chat.model, firstAttemptNumPredict, chat)"),
   );
 }
 

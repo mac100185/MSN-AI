@@ -13,6 +13,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧠 El nivel de razonamiento, por chat y por participante (E31)
+- El nivel de razonamiento ya **no es solo un ajuste general**: se puede cambiar **por chat** y **por participante de sala**.
+  - **Chat individual**: un selector junto a los botones de la zona de texto (al lado de los emojis). Aparece solo si el modelo del chat **razona**; si no razona, no aparece (no hay nada que configurar).
+  - **Sala de expertos**: un botón (🧠) en la cabecera que abre un panel con **un selector por participante**. Es justo el valor de la sala: un participante puede razonar a fondo mientras otro responde rápido.
+- Cada control ofrece **Heredar** (el ajuste general), **Sin nivel** y los cuatro niveles.
+- **Los modelos que no razonan se informan**, no se dejan en blanco: en el panel aparece "Este modelo no razona" y no hay selector.
+- **Los modelos que aceptan el nivel pero no lo hacen caso** (medido con `qwen3.5:0.8b`) se marcan y su selector queda deshabilitado con el motivo.
+- El nivel **se guarda con el chat** (individual) o **por participante** (sala), asi que sobrevive al cierre de la app y a la exportacion/importacion.
+- Traducido a los 22 idiomas.
+
 #### 🧠 El nivel de esfuerzo del razonamiento (E30)
 - **Nuevo ajuste** en Ajustes → Avanzado: **Nivel de razonamiento** con cuatro niveles (**Bajo**, **Medio**, **Alto**, **Máximo**) más la opción de no poner nivel (que es el comportamiento de siempre: decide el modelo).
 - **No es un presupuesto de tokens**: es una instruccion semantica de "piensa mas o menos". Es justo la palanca que faltaba para los modelos que se gastan el presupuesto razonando y devuelven la respuesta vacia (E29).

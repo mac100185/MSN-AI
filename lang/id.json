@@ -73,7 +73,9 @@
     "download_pdf": "Unduh file",
     "download_txt": "Unduh file",
     "download_image": "Unduh file",
-    "new_room": "Buat ruang ahli"
+    "new_room": "Buat ruang ahli",
+    "reasoning_effort": "Level penalasan",
+    "reasoning_effort_room": "Penalasan per peserta"
   },
   "settings": {
     "title": "Pengaturan Model AI",
@@ -271,7 +273,13 @@
     "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam bahasa Indonesia. Pertahankan keputusan yang diambil, data konkret, dan pertanyaan yang tertunda. Jangan mengarang.",
     "compaction_marker": "Percakapan diringkas ({count} pesan)",
     "compaction_show_summary": "Lihat ringkasan",
-    "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai."
+    "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai.",
+    "reasoning_effort_inherit": "Umum ({value})",
+    "reasoning_effort_none": "Tanpa level",
+    "reasoning_effort_not_supported": "Model ini tidak berpikir",
+    "reasoning_effort_ignored_model": "{model}: mengabaikan level penalasan",
+    "reasoning_effort_room_title": "Penalasan per peserta",
+    "reasoning_effort_room_hint": "Pilih seberapa banyak setiap peserta berpikir sebelum menjawab."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

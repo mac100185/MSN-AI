@@ -74,7 +74,9 @@
     "download_pdf": "파일 다운로드",
     "download_txt": "파일 다운로드",
     "download_image": "파일 다운로드",
-    "new_room": "전문가 방 만들기"
+    "new_room": "전문가 방 만들기",
+    "reasoning_effort": "추론 수준",
+    "reasoning_effort_room": "참가자별 추론"
   },
   "settings": {
     "title": "AI 모델 설정",
@@ -272,7 +274,13 @@
     "compaction_prompt": "이 대화를 충실하고 간결하게 요약해 주세요. 내린 결정, 구체적인 데이터, 미해결 질문을 유지하세요. 없는 내용을 만들어 내지 마세요.",
     "compaction_marker": "대화를 요약했습니다 (메시지 {count}개)",
     "compaction_show_summary": "요약 보기",
-    "queue_wait": "{count}개의 요청이 대기 중입니다. 이전 요청이 끝날 때까지 기다립니다."
+    "queue_wait": "{count}개의 요청이 대기 중입니다. 이전 요청이 끝날 때까지 기다립니다.",
+    "reasoning_effort_inherit": "일반({value})",
+    "reasoning_effort_none": "레벨 없음",
+    "reasoning_effort_not_supported": "이 모델은 추론하지 않습니다",
+    "reasoning_effort_ignored_model": "{model}: 추론 수준을 무시합니다",
+    "reasoning_effort_room_title": "참가자별 추론",
+    "reasoning_effort_room_hint": "각 참가자가 답변 전에 얼마나 추론할지 선택하세요."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

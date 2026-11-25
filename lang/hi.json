@@ -74,7 +74,9 @@
     "download_pdf": "फ़ाइल डाउनलोड करें",
     "download_txt": "फ़ाइल डाउनलोड करें",
     "download_image": "फ़ाइल डाउनलोड करें",
-    "new_room": "विशेषज्ञ कमरा बनाएं"
+    "new_room": "विशेषज्ञ कमरा बनाएं",
+    "reasoning_effort": "सोच का स्तर",
+    "reasoning_effort_room": "प्रतिभागी-वार सोच"
   },
   "settings": {
     "title": "एआई मॉडल सेटिंग्स",
@@ -272,7 +274,13 @@
     "compaction_prompt": "इस बातचीत का विश्वास और संक्षिप्त सारांश हिन्दी में लें। लिए गए निर्णय, ठोस डेटा और लंबित प्रश्न रखें। कुछ भी न बनाएँ।",
     "compaction_marker": "बातचीत का सारांश बन गया ({count} संदेश)",
     "compaction_show_summary": "सारांश देखें",
-    "queue_wait": "{count} अनुरोध कतार में हैं: पिछले के पूरा होने की प्रतीक्षा हो रही है।"
+    "queue_wait": "{count} अनुरोध कतार में हैं: पिछले के पूरा होने की प्रतीक्षा हो रही है।",
+    "reasoning_effort_inherit": "सामान्य ({value})",
+    "reasoning_effort_none": "स्तर नहीं",
+    "reasoning_effort_not_supported": "यह मॉडल विचार नहीं करता",
+    "reasoning_effort_ignored_model": "{model}: सोच का स्तर अनदेखा करता है",
+    "reasoning_effort_room_title": "प्रतिभागी-वार सोच",
+    "reasoning_effort_room_hint": "चुनें कि प्रत्येक प्रतिभागी उत्तर से पहले कितना सोचे।"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",

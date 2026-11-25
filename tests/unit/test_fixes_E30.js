@@ -305,7 +305,9 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
   );
   check(
     "el chat individual pide el nivel a getThinkOption",
-    /this\.getThinkOption\(chat\.model, firstAttemptNumPredict\)/.test(chat),
+    /this\.getThinkOption\(chat\.model, firstAttemptNumPredict, chat\)/.test(
+      chat,
+    ),
   );
   check(
     "el chat individual manda el valor en el cuerpo de la peticion",
@@ -320,7 +322,7 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
   );
   check(
     "la sala pide el nivel a getThinkOption",
-    /this\.getThinkOption\(model, firstAttemptNumPredict\)/.test(sala),
+    /this\.getThinkOption\(model, firstAttemptNumPredict, chat\)/.test(sala),
   );
   check(
     "la sala manda el valor en el cuerpo de la peticion",

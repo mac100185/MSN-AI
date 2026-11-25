@@ -3982,7 +3982,7 @@ class MSNAI {
           error &&
           (error.isEmptyResponse || error.isTruncatedResponse) &&
           this.isThinkingModel(chat.model) &&
-          this.getThinkOption(chat.model) !== false;
+          this.getThinkOption(chat.model, 4000, chat) !== false;
 
         if (!sePuedeReintentar) throw error;
 
@@ -3991,7 +3991,7 @@ class MSNAI {
         // pedírselo: no sirve de nada y cuesta un turno entero.
         if (
           error.isEmptyResponse &&
-          typeof this.getThinkOption(chat.model, 4000) === "string"
+          typeof this.getThinkOption(chat.model, 4000, chat) === "string"
         ) {
           this.noteModelIgnoresNivel(chat.model);
         }
@@ -4674,7 +4674,7 @@ class MSNAI {
       // decision se tome sobre los tokens que de verdad se van a pedir.
       const thinkOption =
         thinkOverride === undefined
-          ? this.getThinkOption(chat.model, firstAttemptNumPredict)
+          ? this.getThinkOption(chat.model, firstAttemptNumPredict, chat)
           : thinkOverride;
       if (thinkOption !== undefined) {
         requestBody.think = thinkOption;
@@ -5524,6 +5524,10 @@ class MSNAI {
     // Actualizar thinking indicator según el chat seleccionado
     this.showAIThinking(this.respondingChats.has(chatId));
 
+    // E31: el nivel de razonamiento se ajusta por chat (individual) o por
+    // participante (sala). El control visible depende del chat abierto.
+    this.updateReasoningEffortUI();
+
     // Cambiar automáticamente el modelo al seleccionar un chat
     if (this.settings.selectedModel !== chat.model && chat.model) {
       this.settings.selectedModel = chat.model;
@@ -5536,6 +5540,166 @@ class MSNAI {
 
       console.log(`🤖 Modelo cambiado automáticamente a: ${chat.model}`);
     }
+  }
+
+  /**
+   * Actualiza los controles de nivel de razonamiento segun el chat abierto
+   * (E31).
+   *
+   * - En un chat individual: un selector junto a los botones de la zona de
+   *   texto, con el nivel de ESE chat (hereda el general salvo que se
+   *   cambie).
+   * - En una sala: un boton en la cabecera que abre el panel con un
+   *   selector POR PARTICIPANTE.
+   *
+   * Un modelo que no razona no puede tener nivel: el control se oculta (o
+   * se deshabilita) y se explica por que.
+   */
+  updateReasoningEffortUI() {
+    const chat = this.chats.find((c) => c.id === this.currentChatId);
+    const select = document.getElementById("reasoning-effort-chat-select");
+    const botonSala = document.getElementById("reasoning-effort-room-btn");
+
+    const esSala = !!(chat && chat.isExpertRoom);
+
+    // --- Boton de la sala -------------------------------------------------
+    if (botonSala) {
+      botonSala.style.display = esSala ? "inline-block" : "none";
+      if (esSala && chat) {
+        const ignorados = (chat.models || []).filter(
+          (m) => this.modelIgnoresNivel && this.modelIgnoresNivel[m],
+        );
+        botonSala.title = ignorados.length
+          ? this.t("chat.reasoning_effort_ignored_model", {
+              model: ignorados.join(", "),
+            })
+          : this.t("tooltips.reasoning_effort_room");
+      }
+    }
+
+    // --- Selector del chat individual -------------------------------------
+    if (!select) return;
+    if (!chat || esSala) {
+      select.style.display = "none";
+      return;
+    }
+
+    const modelo = chat.model;
+    if (!modelo || !this.isThinkingModel(modelo)) {
+      select.style.display = "none";
+      return;
+    }
+
+    select.style.display = "inline-block";
+    const propio =
+      typeof chat.reasoningEffort === "string" ? chat.reasoningEffort : null;
+    select.value = propio === null ? "inherit" : propio || "none";
+
+    // Un modelo que acepta el nivel pero no lo hace caso: se avisa y no
+    // se deja cambiar (no serviria de nada).
+    const ignora = !!(this.modelIgnoresNivel && this.modelIgnoresNivel[modelo]);
+    select.disabled = ignora;
+    select.title = ignora
+      ? this.t("chat.reasoning_effort_ignored_model", { model: modelo })
+      : this.t("tooltips.reasoning_effort");
+  }
+
+  /**
+   * Abre el panel de nivel de razonamiento por participante de la sala
+   * (E31).
+   */
+  openReasoningEffortRoomPanel() {
+    const panel = document.getElementById("reasoning-effort-room-panel");
+    const lista = document.getElementById("reasoning-effort-room-list");
+    if (!panel || !lista) return;
+
+    const chat = this.chats.find((c) => c.id === this.currentChatId);
+    if (!chat || !chat.isExpertRoom) return;
+
+    lista.innerHTML = "";
+    const general = this.getReasoningEffort();
+
+    for (const modelo of chat.models || []) {
+      const fila = document.createElement("div");
+      fila.className = "reasoning-effort-room-row";
+
+      const nombre = document.createElement("span");
+      nombre.className = "reasoning-effort-room-model";
+      nombre.textContent = modelo;
+      fila.appendChild(nombre);
+
+      if (!this.isThinkingModel(modelo)) {
+        // E31: se informa, no se deja elegir (el modelo no razona).
+        const nota = document.createElement("span");
+        nota.className = "reasoning-effort-room-note error";
+        nota.textContent = this.t("chat.reasoning_effort_not_supported");
+        fila.appendChild(nota);
+      } else {
+        const sel = document.createElement("select");
+        sel.className = "reasoning-effort-select";
+        sel.dataset.model = modelo;
+        const opciones = [
+          ["inherit", this.t("chat.reasoning_effort_inherit", {
+            value: this.t(`settings.reasoning_effort_${general || "default"}`),
+          })],
+          ["none", this.t("chat.reasoning_effort_none")],
+          ["low", this.t("settings.reasoning_effort_low")],
+          ["medium", this.t("settings.reasoning_effort_medium")],
+          ["high", this.t("settings.reasoning_effort_high")],
+          ["max", this.t("settings.reasoning_effort_max")],
+        ];
+        for (const [valor, texto] of opciones) {
+          const op = document.createElement("option");
+          op.value = valor;
+          op.textContent = texto;
+          sel.appendChild(op);
+        }
+        const porModelo = chat.reasoningEffortByModel || {};
+        const propio = porModelo[modelo];
+        sel.value =
+          typeof propio === "string" ? propio || "none" : "inherit";
+
+        const ignora = !!(
+          this.modelIgnoresNivel && this.modelIgnoresNivel[modelo]
+        );
+        if (ignora) {
+          sel.disabled = true;
+          sel.title = this.t("chat.reasoning_effort_ignored_model", {
+            model: modelo,
+          });
+        }
+
+        sel.addEventListener("change", () => {
+          if (!chat.reasoningEffortByModel) chat.reasoningEffortByModel = {};
+          const v = sel.value;
+          if (v === "inherit") {
+            delete chat.reasoningEffortByModel[modelo];
+          } else {
+            chat.reasoningEffortByModel[modelo] = v === "none" ? "" : v;
+          }
+          this.saveChats();
+          console.log(
+            `🧠 [Razonamiento] ${modelo}: nivel ${
+              v === "inherit" ? "heredado" : v === "none" ? "sin nivel" : v
+            }`,
+          );
+        });
+
+        fila.appendChild(sel);
+      }
+
+      lista.appendChild(fila);
+    }
+
+    panel.style.display = "block";
+  }
+
+  /**
+   * Cierra el panel de nivel de razonamiento por participante (E31).
+   */
+  closeReasoningEffortRoomPanel() {
+    const panel = document.getElementById("reasoning-effort-room-panel");
+    if (panel) panel.style.display = "none";
   }
 
   generateChatTitle(chat) {
@@ -8126,6 +8290,92 @@ class MSNAI {
     document
       .getElementById("send-button")
       .addEventListener("click", () => this.sendMessage());
+
+    // E30/E31: el interruptor de razonamiento habilita o deshabilita el
+    // selector de nivel (sin nivel no tiene sentido con el razonamiento
+    // apagado). Se registra UNA vez (antes se acumulaba en cada guardado
+    // de los ajustes).
+    const modelThinkingEl = document.getElementById("model-thinking-select");
+    const reasoningEffortEl = document.getElementById(
+      "reasoning-effort-select",
+    );
+    if (modelThinkingEl && reasoningEffortEl) {
+      modelThinkingEl.addEventListener("change", () => {
+        const apagado = modelThinkingEl.value === "off";
+        reasoningEffortEl.disabled = apagado;
+        reasoningEffortEl.title = apagado
+          ? this.t("settings.reasoning_effort_disabled")
+          : "";
+      });
+    }
+
+    // E31: el nivel de razonamiento DEL CHAT (individual), junto a los
+    // botones de la zona de texto.
+    const razonamientoChatEl = document.getElementById(
+      "reasoning-effort-chat-select",
+    );
+    if (razonamientoChatEl) {
+      razonamientoChatEl.addEventListener("change", () => {
+        const chat = this.chats.find((c) => c.id === this.currentChatId);
+        if (!chat || chat.isExpertRoom) return;
+        const valor = razonamientoChatEl.value;
+        if (valor === "inherit") {
+          delete chat.reasoningEffort;
+        } else {
+          chat.reasoningEffort = valor === "none" ? "" : valor;
+        }
+        this.saveChats();
+        console.log(
+          `🧠 [Razonamiento] ${chat.model}: nivel ${
+            valor === "inherit"
+              ? "heredado"
+              : valor === "none"
+                ? "sin nivel"
+                : valor
+          }`,
+        );
+        this.updateReasoningEffortUI();
+      });
+    }
+
+    // E31: el panel de nivel POR PARTICIPANTE de la sala de expertos.
+    const razonamientoSalaBtn = document.getElementById(
+      "reasoning-effort-room-btn",
+    );
+    if (razonamientoSalaBtn) {
+      razonamientoSalaBtn.addEventListener("click", (evento) => {
+        evento.stopPropagation();
+        const panel = document.getElementById("reasoning-effort-room-panel");
+        if (panel && panel.style.display === "block") {
+          this.closeReasoningEffortRoomPanel();
+        } else {
+          this.openReasoningEffortRoomPanel();
+        }
+      });
+    }
+
+    const razonamientoSalaCerrar = document.getElementById(
+      "reasoning-effort-room-close",
+    );
+    if (razonamientoSalaCerrar) {
+      razonamientoSalaCerrar.addEventListener("click", () =>
+        this.closeReasoningEffortRoomPanel(),
+      );
+    }
+
+    // Click fuera del panel: se cierra.
+    document.addEventListener("click", (evento) => {
+      const panel = document.getElementById("reasoning-effort-room-panel");
+      if (!panel || panel.style.display !== "block") return;
+      if (panel.contains(evento.target)) return;
+      if (
+        razonamientoSalaBtn &&
+        razonamientoSalaBtn.contains(evento.target)
+      ) {
+        return;
+      }
+      this.closeReasoningEffortRoomPanel();
+    });
     // Manejo mejorado del teclado en el input de mensajes
     // Soporte para Shift+Enter (nueva línea) y Enter (enviar)
     const messageInput = document.getElementById("message-input");
@@ -8416,23 +8666,6 @@ class MSNAI {
         }
       }
 
-      // E30: al cambiar el interruptor de razonamiento, el selector de nivel
-      // se habilita o se deshabilita al instante (sin nivel no tiene sentido
-      // con el razonamiento apagado).
-      const modelThinkingEl2 = document.getElementById("model-thinking-select");
-      const reasoningEffortEl2 = document.getElementById(
-        "reasoning-effort-select",
-      );
-      if (modelThinkingEl2 && reasoningEffortEl2) {
-        modelThinkingEl2.addEventListener("change", () => {
-          const apagado = modelThinkingEl2.value === "off";
-          reasoningEffortEl2.disabled = apagado;
-          reasoningEffortEl2.title = apagado
-            ? this.t("settings.reasoning_effort_disabled")
-            : "";
-        });
-      }
-
       // E23: guardar cuantos modelos locales se sirven a la vez.
       const parallelLocalEl = document.getElementById(
         "parallel-local-models-select",
@@ -8580,6 +8813,9 @@ class MSNAI {
 
     document.getElementById("model-select").addEventListener("change", (e) => {
       this.settings.selectedModel = e.target.value;
+      // E31: si el chat actual usa ese modelo, el selector de nivel tiene
+      // que cambiar (razona o no razona).
+      this.updateReasoningEffortUI();
     });
 
     // Event listener para el slider de rate limit
@@ -9177,6 +9413,12 @@ class MSNAI {
     // mismo modelo que el selector: si no, se muestra "(No disponible)" con
     // un modelo que sí existe.
     this.updateModelStatus();
+
+    // E31: al cargarse los modelos ya se sabe quais razonan: el selector de
+    // nivel del chat se actualiza.
+    if (typeof this.updateReasoningEffortUI === "function") {
+      this.updateReasoningEffortUI();
+    }
   }
 
   filterChats(query) {
@@ -12469,6 +12711,40 @@ MSNAI.prototype.getReasoningEffort = function () {
 };
 
 /**
+ * Nivel de esfuerzo del razonamiento que aplica a un modelo EN UN CHAT (E31).
+ *
+ * El ajuste general (settings.reasoningEffort) es el valor por defecto, pero
+ * cada chat puede desviarse:
+ *
+ *   - chat individual: chat.reasoningEffort (el nivel de su unico modelo)
+ *   - sala de expertos: chat.reasoningEffortByModel, uno por participante
+ *
+ * Valores:
+ *   undefined -> hereda el ajuste general
+ *   ""        -> sin nivel (decide el modelo)
+ *   "low"|"medium"|"high"|"max" -> ese nivel
+ *
+ * @param {string} model - Modelo
+ * @param {object} [chat] - Chat (individual o sala)
+ * @returns {string} "" o uno de los cuatro niveles
+ */
+MSNAI.prototype.getReasoningEffortFor = function (model, chat) {
+  if (chat) {
+    if (chat.isExpertRoom) {
+      const porModelo = chat.reasoningEffortByModel || {};
+      const propio = porModelo[model];
+      if (typeof propio === "string") return propio;
+    } else if (
+      chat.model === model &&
+      typeof chat.reasoningEffort === "string"
+    ) {
+      return chat.reasoningEffort;
+    }
+  }
+  return this.getReasoningEffort();
+};
+
+/**
  * Marca un modelo como "hace caso del nivel de razonamiento" (E30).
  *
  * No todos los modelos lo implementan: el servidor acepta el valor, pero el
@@ -12533,15 +12809,23 @@ MSNAI.prototype.noteModelIgnoresNivel = function (model) {
  * capability "thinking": Ollama responde HTTP 400 ("does not support
  * thinking") a cualquier modelo al que se le pida razonamiento y no lo tiene.
  * Medido con llama3.2:latest, que declara ['completion','tools'].
+ * @param {string} model - Modelo
+ * @param {number} [numPredict] - Presupuesto de la peticion
+ * @param {object} [chat] - Chat: permite que cada chat (o cada
+ *   participante de una sala) tenga su propio nivel (E31)
+ * @returns {boolean|undefined|string} Valor del campo "think"
  */
-MSNAI.prototype.getThinkOption = function (model, numPredict) {
+MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
   const mode = this.settings.modelThinking || "auto";
   // La llamada es defensiva porque este metodo tambien se extrae aislado en
-  // las pruebas unitarias, donde getReasoningEffort puede no estar definido.
+  // las pruebas unitarias, donde getReasoningEffortFor puede no estar
+  // definido.
   const nivel =
-    typeof this.getReasoningEffort === "function"
-      ? this.getReasoningEffort()
-      : "";
+    typeof this.getReasoningEffortFor === "function"
+      ? this.getReasoningEffortFor(model, chat)
+      : typeof this.getReasoningEffort === "function"
+        ? this.getReasoningEffort()
+        : "";
 
   // E30: hay modelos que aceptan el nivel pero no lo hacen caso. Cuando se
   // ha comprobado que este modelo lo ignora, se deja de pedírselo (no sirve
@@ -15797,7 +16081,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   //
   // E22: se le pasa el presupuesto REAL de la peticion para que la decision
   // se tome sobre los tokens que de verdad se van a pedir.
-  const thinkOption = this.getThinkOption(model, firstAttemptNumPredict);
+  const thinkOption = this.getThinkOption(model, firstAttemptNumPredict, chat);
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
   }
