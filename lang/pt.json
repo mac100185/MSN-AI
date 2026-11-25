@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "Automático (recomendado)",
     "parallel_local_models_always": "Sempre (se couberem na RAM)",
     "parallel_local_models_never": "Nunca (um de cada vez)",
-    "parallel_local_models_description": "Com o Ollama na GPU, servir vários modelos locais ao mesmo tempo é mais rápido. Na CPU, em paralelo cada modelo fica muito mais lento: o aplicativo mede e avisa."
+    "parallel_local_models_description": "Com o Ollama na GPU, servir vários modelos locais ao mesmo tempo é mais rápido. Na CPU, em paralelo cada modelo fica muito mais lento: o aplicativo mede e avisa.",
+    "reasoning_effort": "Esforço de raciocínio",
+    "reasoning_effort_default": "Sem nível (o modelo decide)",
+    "reasoning_effort_low": "Baixo (raciocina pouco, muito rápido)",
+    "reasoning_effort_medium": "Médio (raciocina o suficiente)",
+    "reasoning_effort_high": "Alto (raciocina a fundo, mais lento)",
+    "reasoning_effort_max": "Máximo (tudo o que puder)",
+    "reasoning_effort_description": "Quanto o modelo raciocina antes de responder. Não é um orçamento de tokens: é «pense mais ou menos». «Baixo» é a opção rápida para os modelos que gastam o orçamento raciocinando. Precisa do Ollama 0.40 ou posterior; em versões anteriores a app repete sem nível. Depende do modelo: alguns ignoram (a app deteta e deixa de pedir).",
+    "reasoning_effort_disabled": "O raciocínio está desligado",
+    "reasoning_effort_ignored": "{model}: este modelo aceita o nível de raciocínio mas não o cumpre. Será usado o ajuste habitual."
   },
   "export_import": {
     "export_title": "Exportar Chats",

@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "Otomatik (önerilir)",
     "parallel_local_models_always": "Her zaman (RAM'e sığıyorsa)",
     "parallel_local_models_never": "Hiçbir zaman (tek tek)",
-    "parallel_local_models_description": "Ollama GPU'daysa birden fazla yerel modeli aynı anda sunmak daha hızlıdır. CPU'da paralel çalıştırıldığında her model çok yavaşlar: uygulama bunu ölçer ve uyarır."
+    "parallel_local_models_description": "Ollama GPU'daysa birden fazla yerel modeli aynı anda sunmak daha hızlıdır. CPU'da paralel çalıştırıldığında her model çok yavaşlar: uygulama bunu ölçer ve uyarır.",
+    "reasoning_effort": "Düşünme yoğunluğu",
+    "reasoning_effort_default": "Seviye yok (model karar verir)",
+    "reasoning_effort_low": "Düşük (neredeyse düşünmez, çok hızlı)",
+    "reasoning_effort_medium": "Orta (gerektiği kadar düşünür)",
+    "reasoning_effort_high": "Yüksek (derinlemesine düşünür, daha yavaş)",
+    "reasoning_effort_max": "En fazla (ne kadar yapabilirse)",
+    "reasoning_effort_description": "Modelin yanıt vermeden önce ne kadar düşündüğü. Bu bir token bütçesi değil, «daha çok ya da daha az düşün» demektir. «Düşük», bütçesini düşünerek harcayan modeller için hızlı seçenektir. Ollama 0.40 veya sonrası gerekir; eski sürümlerde uygulama seviyesiz yeniden dener. Modele göre değişir: bazıları yok sayar (uygulama bunu fark edip sormayı bırakır).",
+    "reasoning_effort_disabled": "Düşünme kapalı",
+    "reasoning_effort_ignored": "{model}: bu model düşünme seviyesini kabul ediyor ama uymuyor. Standart ayar kullanılacak."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",

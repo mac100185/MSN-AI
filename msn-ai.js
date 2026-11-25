@@ -341,6 +341,23 @@ class MSNAI {
       // Control del razonamiento del modelo: "auto" | "on" | "off".
       // Ver getThinkOption().
       modelThinking: "auto",
+      // E30: nivel de esfuerzo del razonamiento: "" (sin nivel: el modelo
+      // decide, que es lo que se hacia hasta ahora) | "low" | "medium" |
+      // "high" | "max".
+      //
+      // Ollama 0.40.17 acepta un nivel SEMANTICO en el campo "think"
+      // (verificado contra el servidor real: "low", "medium", "high" y
+      // "max"). No es un presupuesto de tokens: es "razona mas o menos".
+      //
+      //   think="low"     -> casi no razona (medido: 0 caracteres de
+      //                       razonamiento frente a 144 con "medium")
+      //   think="medium"  -> razona lo justo
+      //   think="high"    -> razona a fondo
+      //   think="max"     -> todo lo que el modelo pueda
+      //
+      // Por defecto "" (sin nivel): no se cambia el comportamiento de
+      // quien ya usa la app.
+      reasoningEffort: "",
       // Enviar el razonamiento del modelo en el historial que se le manda
       // al modelo en los turnos siguientes.
       //
@@ -3969,6 +3986,16 @@ class MSNAI {
 
         if (!sePuedeReintentar) throw error;
 
+        // E30: si se habia pedido un nivel de razonamiento y el modelo lo ha
+        // ignorado (se gasto todo el presupuesto razonando), se deja de
+        // pedírselo: no sirve de nada y cuesta un turno entero.
+        if (
+          error.isEmptyResponse &&
+          typeof this.getThinkOption(chat.model, 4000) === "string"
+        ) {
+          this.noteModelIgnoresNivel(chat.model);
+        }
+
         console.warn(
           `⚠️ [SendMessage] ${chat.model} ${
             error.isTruncatedResponse
@@ -4169,6 +4196,8 @@ class MSNAI {
         serverRamGB: 0,
         // "auto" | "on" | "off": control del razonamiento del modelo
         modelThinking: "auto",
+        // E30: "" (sin nivel) | "low" | "medium" | "high" | "max"
+        reasoningEffort: "",
         // El razonamiento NO se reenvia al modelo por defecto.
         sendReasoning: false,
         // 0 = contexto automático (E1)
@@ -4687,39 +4716,63 @@ class MSNAI {
       // sale de la cola: si se crease antes, un modelo que espera detras de
       // otro se quedaria sin presupuesto.
       let timeoutSignal = null;
-      const response = await this.rateLimiter.makeRequest(
-        async () => {
-          // E23: se apunta cuantas peticiones locales hay en vuelo al
-          // despachar: despues se compara la velocidad medida con la que
-          // ese modelo da en solitario (ver noteModelSpeed).
-          this.noteLocalRequestDispatch(chat.model);
-          timeoutSignal = AbortSignal.timeout(
-            this.getTimeoutMsForModel(
-              chat.model,
-              thinkOption !== false,
-              firstAttemptNumPredict,
-            ),
+      const fetchAttempt = async () =>
+        this.rateLimiter.makeRequest(
+          async () => {
+            // E23: se apunta cuantas peticiones locales hay en vuelo al
+            // despachar: despues se compara la velocidad medida con la que
+            // ese modelo da en solitario (ver noteModelSpeed).
+            this.noteLocalRequestDispatch(chat.model);
+            timeoutSignal = AbortSignal.timeout(
+              this.getTimeoutMsForModel(
+                chat.model,
+                thinkOption !== false,
+                firstAttemptNumPredict,
+              ),
+            );
+            const combinedSignal = AbortSignal.any([
+              this.abortControllers[chatId].signal,
+              timeoutSignal,
+            ]);
+            return await fetch(`${this.settings.ollamaServer}/api/generate`, {
+              method: "POST",
+              headers: this.getOllamaHeaders(),
+              body: JSON.stringify(requestBody),
+              signal: combinedSignal,
+            });
+          },
+          {
+            priority: "normal",
+            chatId: chatId,
+            model: chat.model,
+            // Solo la cancelacion del usuario: el tiempo de espera no debe
+            // consumir presupuesto mientras la peticion espera en la cola.
+            signal: this.abortControllers[chatId].signal,
+          },
+        );
+
+      let response = await fetchAttempt();
+
+      // E30: el nivel de razonamiento ("low" | "medium" | "high" | "max")
+      // solo lo entiende Ollama 0.40 o posterior. Un servidor mas antiguo
+      // responde HTTP 400 ("invalid think value"). Se reintenta con
+      // think=true, que todas las versiones entienden.
+      if (
+        response.status === 400 &&
+        typeof thinkOption === "string" &&
+        requestBody.think
+      ) {
+        const cuerpoError = await response.text().catch(() => "");
+        if (/invalid think value/i.test(cuerpoError)) {
+          console.warn(
+            `⚠️ [SendMessage] ${chat.model}: el servidor no entiende el ` +
+              `nivel de razonamiento "${thinkOption}". Se reintenta con ` +
+              `think=true.`,
           );
-          const combinedSignal = AbortSignal.any([
-            this.abortControllers[chatId].signal,
-            timeoutSignal,
-          ]);
-          return await fetch(`${this.settings.ollamaServer}/api/generate`, {
-            method: "POST",
-            headers: this.getOllamaHeaders(),
-            body: JSON.stringify(requestBody),
-            signal: combinedSignal,
-          });
-        },
-        {
-          priority: "normal",
-          chatId: chatId,
-          model: chat.model,
-          // Solo la cancelacion del usuario: el tiempo de espera no debe
-          // consumir presupuesto mientras la peticion espera en la cola.
-          signal: this.abortControllers[chatId].signal,
-        },
-      );
+          requestBody.think = true;
+          response = await fetchAttempt();
+        }
+      }
 
       if (!response.ok) {
         // Manejar error 401 (Unauthorized) para modelos cloud
@@ -6912,6 +6965,20 @@ class MSNAI {
       modelThinkingEl.value = this.settings.modelThinking || "auto";
     }
 
+    // E30: nivel de esfuerzo del razonamiento. Se deshabilita cuando el
+    // razonamiento esta apagado ("Nunca"): el nivel no aplicaria y un
+    // control ativo engaña al usuario.
+    const reasoningEffortEl = document.getElementById("reasoning-effort-select");
+    if (reasoningEffortEl) {
+      reasoningEffortEl.value = this.getReasoningEffort();
+      const razonamientoApagado =
+        (this.settings.modelThinking || "auto") === "off";
+      reasoningEffortEl.disabled = razonamientoApagado;
+      reasoningEffortEl.title = razonamientoApagado
+        ? this.t("settings.reasoning_effort_disabled")
+        : "";
+    }
+
     // E23: cuantos modelos locales se sirven a la vez.
     const parallelLocalEl = document.getElementById(
       "parallel-local-models-select",
@@ -8333,6 +8400,37 @@ class MSNAI {
           this.settings.modelThinking = mode;
           console.log(`⚙️ [Settings] Razonamiento del modelo: ${mode}`);
         }
+      }
+
+      // E30: guardar el nivel de esfuerzo del razonamiento.
+      const reasoningEffortEl = document.getElementById(
+        "reasoning-effort-select",
+      );
+      if (reasoningEffortEl) {
+        const nivel = reasoningEffortEl.value;
+        if (["", "low", "medium", "high", "max"].includes(nivel)) {
+          this.settings.reasoningEffort = nivel;
+          console.log(
+            `⚙️ [Settings] Nivel de razonamiento: ${nivel || "sin nivel"}`,
+          );
+        }
+      }
+
+      // E30: al cambiar el interruptor de razonamiento, el selector de nivel
+      // se habilita o se deshabilita al instante (sin nivel no tiene sentido
+      // con el razonamiento apagado).
+      const modelThinkingEl2 = document.getElementById("model-thinking-select");
+      const reasoningEffortEl2 = document.getElementById(
+        "reasoning-effort-select",
+      );
+      if (modelThinkingEl2 && reasoningEffortEl2) {
+        modelThinkingEl2.addEventListener("change", () => {
+          const apagado = modelThinkingEl2.value === "off";
+          reasoningEffortEl2.disabled = apagado;
+          reasoningEffortEl2.title = apagado
+            ? this.t("settings.reasoning_effort_disabled")
+            : "";
+        });
       }
 
       // E23: guardar cuantos modelos locales se sirven a la vez.
@@ -12338,11 +12436,79 @@ MSNAI.prototype.isThinkingModel = function (model) {
 };
 
 /**
+ * Nivel de esfuerzo del razonamiento elegido por el usuario (E30).
+ *
+ *   ""         -> sin nivel: el modelo decide (comportamiento de siempre)
+ *   "low"      -> razona muy poco
+ *   "medium"   -> razona lo justo
+ *   "high"     -> razona a fondo
+ *   "max"      -> razona todo lo que pueda
+ *
+ * Ollama 0.40.17 acepta estos cuatro valores EN EL CAMPO "think" (verificado
+ * contra el servidor real). No es un presupuesto de tokens: es una
+ * instruccion semantica de "razona mas o menos".
+ *
+ * El contrato del servidor es EXACTO y no admite variaciones:
+ *
+ *   think="low"|"medium"|"high"|"max"  -> valido
+ *   think=true                          -> valido
+ *   think=false                         -> valido (tambien en modelos que
+ *                                         no razonan)
+ *   think="off"|"on"|"bogus"|"LOW"      -> HTTP 400 "invalid think value"
+ *   think=<nivel> en un modelo SIN la capability "thinking"
+ *                                         -> HTTP 400 "does not support thinking"
+ *
+ * @returns {string} "" o uno de los cuatro niveles
+ */
+MSNAI.prototype.getReasoningEffort = function () {
+  const nivel = String(this.settings?.reasoningEffort || "")
+    .trim()
+    .toLowerCase();
+  if (["low", "medium", "high", "max"].includes(nivel)) return nivel;
+  return "";
+};
+
+/**
+ * Marca un modelo como "hace caso del nivel de razonamiento" (E30).
+ *
+ * No todos los modelos lo implementan: el servidor acepta el valor, pero el
+ * modelo razona igual. Medido el 24/11/2026 con qwen3.5:0.8b (local): con
+ * think="low" genero 9580 caracteres de razonamiento y la respuesta salio
+ * vacia, exactamente igual que sin nivel. En cambio, minimax-m3.1-flash:cloud
+ * con "low" no genero NINGUNO (0 caracteres frente a 144 con "medium").
+ *
+ * Cuando se detecta, la app deja de pedirle el nivel a ese modelo: no sirve
+ * de nada y cuesta un turno entero (el modelo se gasta el presupuesto
+ * razonando y la respuesta llega vacia).
+ *
+ * @param {string} model - Modelo que ignora el nivel
+ */
+MSNAI.prototype.noteModelIgnoresNivel = function (model) {
+  if (!model) return;
+  if (!this.modelIgnoresNivel) this.modelIgnoresNivel = {};
+  if (this.modelIgnoresNivel[model]) return;
+  this.modelIgnoresNivel[model] = true;
+
+  console.warn(
+    `🧠 [Think] ${model}: este modelo acepta el nivel de razonamiento pero ` +
+      `no lo hace caso (razona igual). Se dejara de pedírselo.`,
+  );
+  const texto =
+    typeof this.t === "function"
+      ? this.t("settings.reasoning_effort_ignored", { model })
+      : "";
+  if (texto && !texto.includes("settings.reasoning_effort_ignored")) {
+    this.showNotification(texto, "warning");
+  }
+};
+
+/**
  * Valor del parámetro "think" que se envía a Ollama.
  *
  *   true      -> el modelo razona siempre
  *   false     -> el modelo responde directamente
  *   undefined -> no se envía: decide el modelo
+ *   "low"|"medium"|"high"|"max" -> razonamiento con ese nivel de esfuerzo (E30)
  *
  * Modos (settings.modelThinking):
  *
@@ -12358,21 +12524,49 @@ MSNAI.prototype.isThinkingModel = function (model) {
  *
  *   "off": nunca se pide razonamiento.
  *
- * El modo "on" NUNCA devuelve true para un modelo sin la capability
- * "thinking": Ollama responde HTTP 400 ("does not support thinking") a
- * cualquier modelo al que se le pida razonamiento y no lo tiene. Medido con
- * llama3.2:latest, que declara ['completion','tools'].
+ * E30 (nivel de esfuerzo): si el usuario elige un nivel, se envia ese nivel
+ * en vez de "true" (o de no enviar nada). El nivel "low" es la excepcion:
+ * NO se desactiva nunca por lentitud, porque "razona poco" es justo lo que
+ * se ha pedido.
+ *
+ * El modo "on" NUNCA devuelve true (ni un nivel) para un modelo sin la
+ * capability "thinking": Ollama responde HTTP 400 ("does not support
+ * thinking") a cualquier modelo al que se le pida razonamiento y no lo tiene.
+ * Medido con llama3.2:latest, que declara ['completion','tools'].
  */
 MSNAI.prototype.getThinkOption = function (model, numPredict) {
   const mode = this.settings.modelThinking || "auto";
-  if (mode === "on") {
-    // Pedir razonamiento a un modelo que no razona es un error del servidor.
-    return this.isThinkingModel(model) ? true : undefined;
-  }
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias, donde getReasoningEffort puede no estar definido.
+  const nivel =
+    typeof this.getReasoningEffort === "function"
+      ? this.getReasoningEffort()
+      : "";
+
+  // E30: hay modelos que aceptan el nivel pero no lo hacen caso. Cuando se
+  // ha comprobado que este modelo lo ignora, se deja de pedírselo (no sirve
+  // de nada y cuesta un turno entero).
+  const ignoraNivel =
+    nivel && this.modelIgnoresNivel && this.modelIgnoresNivel[model];
+
+  // E30: pensar=false es lo unico que se puede enviar a un modelo que no
+  // razona. Cualquier otro valor (true o un nivel) es un HTTP 400.
   if (mode === "off") return false;
 
-  // Modo automatico.
+  // Pedir razonamiento a un modelo que no razona es un error del servidor.
   if (!this.isThinkingModel(model)) return undefined;
+
+  // Modo "on": siempre razonamiento. Con nivel, ese nivel.
+  if (mode === "on") return nivel || true;
+
+  // Modo automatico.
+  //
+  // E30: con nivel "low" NO se desactiva el razonamiento por lentitud: el
+  // usuario ha pedido explicitamente "razona poco", que es justo lo que
+  // arregla el problema de los modelos locales que se gastan el presupuesto
+  // pensando. Medido: con "low" el modelo no genera razonamiento (0
+  // caracteres) y la respuesta entra en el presupuesto.
+  if (nivel === "low" && !ignoraNivel) return "low";
 
   // Si ya se ha comprobado que este modelo tarda mas de lo que el presupuesto
   // permite, no se vuelve a perder el tiempo en el intento.
@@ -12395,7 +12589,10 @@ MSNAI.prototype.getThinkOption = function (model, numPredict) {
     return false;
   }
 
-  return undefined;
+  // E30: con un nivel elegido se pide ese nivel; sin nivel (o si el modelo
+  // lo ignora), no se manda nada y decide el modelo (como hasta ahora).
+  if (ignoraNivel) return undefined;
+  return nivel || undefined;
 };
 
 /**
@@ -15668,38 +15865,63 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinkOverride === undefined ? thinkOption : thinkOverride;
     if (think !== undefined) attemptPayload.think = think;
 
-    const response = await this.rateLimiter.makeRequest(
-      async () => {
-        // E23: se apunta cuantas peticiones locales hay en vuelo al
-        // despachar (ver noteModelSpeed).
-        this.noteLocalRequestDispatch(model);
-        dispatchedAt = Date.now();
-        // El reloj del tiempo de espera arranca aqui: cuando la peticion
-        // sale de la cola y empieza a ejecutarse de verdad.
-        timeoutSignal = AbortSignal.timeout(
-          this.getTimeoutMsForModel(model, think !== false, numPredict),
+    const fetchAttempt = async () =>
+      this.rateLimiter.makeRequest(
+        async () => {
+          // E23: se apunta cuantas peticiones locales hay en vuelo al
+          // despachar: despues se compara la velocidad medida con la que
+          // ese modelo da en solitario (ver noteModelSpeed).
+          this.noteLocalRequestDispatch(model);
+          dispatchedAt = Date.now();
+          // El reloj del tiempo de espera arranca aqui: cuando la peticion
+          // sale de la cola y empieza a ejecutarse de verdad.
+          timeoutSignal = AbortSignal.timeout(
+            this.getTimeoutMsForModel(model, think !== false, numPredict),
+          );
+          const combinedSignal = AbortSignal.any([
+            abortController.signal,
+            timeoutSignal,
+          ]);
+          return await fetch(`${this.settings.ollamaServer}/api/chat`, {
+            method: "POST",
+            headers: this.getOllamaHeaders(),
+            body: JSON.stringify(attemptPayload),
+            signal: combinedSignal,
+          });
+        },
+        {
+          priority: "high",
+          model: model,
+          chatId: chatId,
+          // Solo la cancelacion del usuario: el tiempo de espera no debe
+          // consumir presupuesto mientras la peticion espera en la cola.
+          signal: abortController.signal,
+          maxRetries: maxRetries,
+        },
+      );
+
+    let response = await fetchAttempt();
+
+    // E30: el nivel de razonamiento ("low" | "medium" | "high" | "max") solo
+    // lo entiende Ollama 0.40 o posterior. Un servidor mas antiguo
+    // responde HTTP 400 ("invalid think value"). En ese caso se reintenta
+    // con think=true, que todas las versiones entienden: el usuario no se
+    // queda sin respuesta por un detalle de version.
+    if (
+      response.status === 400 &&
+      typeof think === "string" &&
+      attemptPayload.think
+    ) {
+      const cuerpoError = await response.text().catch(() => "");
+      if (/invalid think value/i.test(cuerpoError)) {
+        console.warn(
+          `⚠️ [ExpertRoom] ${model}: el servidor no entiende el nivel de ` +
+            `razonamiento "${think}". Se reintenta con think=true.`,
         );
-        const combinedSignal = AbortSignal.any([
-          abortController.signal,
-          timeoutSignal,
-        ]);
-        return await fetch(`${this.settings.ollamaServer}/api/chat`, {
-          method: "POST",
-          headers: this.getOllamaHeaders(),
-          body: JSON.stringify(attemptPayload),
-          signal: combinedSignal,
-        });
-      },
-      {
-        priority: "high",
-        model: model,
-        chatId: chatId,
-        // Solo la cancelacion del usuario: el tiempo de espera no debe
-        // consumir el presupuesto mientras la peticion espera en la cola.
-        signal: abortController.signal,
-        maxRetries: maxRetries,
-      },
-    );
+        attemptPayload.think = true;
+        response = await fetchAttempt();
+      }
+    }
 
     // Verificar que el rate limiter esté inicializado
   if (!this.rateLimiter) {
@@ -15935,6 +16157,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // para que los turnos siguientes lo pidan sin razonamiento desde el
     // principio, sin pagar este intento de prueba.
     this.noteReasoningDuration(model, Date.now() - (dispatchedAt || callStartedAt), true);
+    // E30: si se habia pedido un nivel de razonamiento y el modelo lo ha
+    // ignorado (razona igual), se deja de pedírselo: no sirve de nada y
+    // cuesta un turno entero. Medido con qwen3.5:0.8b.
+    if (typeof thinkOption === "string") {
+      this.noteModelIgnoresNivel(model);
+    }
     // E29: el presupuesto con el que se cortó se aprende como suelo: el
     // modelo ha demostrado que con N tokens no cabe su respuesta.
     this.noteModelProfile(model, 0, "", "", firstAttemptNumPredict);

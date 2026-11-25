@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "Automatic (recommended)",
     "parallel_local_models_always": "Always (if they fit in RAM)",
     "parallel_local_models_never": "Never (one at a time)",
-    "parallel_local_models_description": "With Ollama on a GPU, serving several local models at once is faster. On CPU, running them in parallel makes each model much slower: the app measures it and warns."
+    "parallel_local_models_description": "With Ollama on a GPU, serving several local models at once is faster. On CPU, running them in parallel makes each model much slower: the app measures it and warns.",
+    "reasoning_effort": "Reasoning effort",
+    "reasoning_effort_default": "No level (the model decides)",
+    "reasoning_effort_low": "Low (barely reasons, very fast)",
+    "reasoning_effort_medium": "Medium (reasons just enough)",
+    "reasoning_effort_high": "High (reasons deeply, slower)",
+    "reasoning_effort_max": "Maximum (as much as it can)",
+    "reasoning_effort_description": "How much the model reasons before answering. It is not a token budget: it is «think more or less». «Low» is the fast option for models that spend the budget thinking. It needs Ollama 0.40 or later; with older versions the app retries without a level. It depends on the model: some ignore it (the app detects that and stops asking for it).",
+    "reasoning_effort_disabled": "Reasoning is off",
+    "reasoning_effort_ignored": "{model}: this model accepts the reasoning level but ignores it. The usual setting will be used."
   },
   "export_import": {
     "export_title": "Export Chats",

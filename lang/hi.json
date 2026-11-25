@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "स्वचालित (अनुशंसित)",
     "parallel_local_models_always": "हमेशा (RAM में आ जाएं)",
     "parallel_local_models_never": "कभी नहीं (एक-एक करके)",
-    "parallel_local_models_description": "Ollama के GPU पर कई स्थानीय मॉडल एक साथ देना तेज़ होता है। CPU पर समानांतर में हर मॉडल बहुत धीमा हो जाता है: ऐप इसे मापकर बताता है।"
+    "parallel_local_models_description": "Ollama के GPU पर कई स्थानीय मॉडल एक साथ देना तेज़ होता है। CPU पर समानांतर में हर मॉडल बहुत धीमा हो जाता है: ऐप इसे मापकर बताता है।",
+    "reasoning_effort": "सोच की तीव्रता",
+    "reasoning_effort_default": "स्तर नहीं (मॉडल तय करे)",
+    "reasoning_effort_low": "कम (लगभग सोचता ही नहीं, बहुत तेज़)",
+    "reasoning_effort_medium": "मध्यम (जितना ज़रूरी उतना सोचता है)",
+    "reasoning_effort_high": "अधिक (गहराई से सोचता है, धीमा)",
+    "reasoning_effort_max": "अधिकतम (जितना हो सके)",
+    "reasoning_effort_description": "उत्तर देने से पहले मॉडल कितना सोचता है। यह टोकन बजट नहीं, बल्कि «कम या ज़्यादा सोचना» है। जो मॉडल सोच-सोच में पूरा बजट खा जाते हैं, उनके लिए «कम» सबसे तेज़ विकल्प है। इसके लिए Ollama 0.40 या उससे नया चाहिए। मॉडल पर निर्भर है: कुछ इसे अनदेखा करते हैं (ऐप इसे पहचानकर आगे नहीं भेजेगी)।",
+    "reasoning_effort_disabled": "सोच बंद है",
+    "reasoning_effort_ignored": "{model}: यह मॉडल सोच का स्तर स्वीकार करता है पर उसका पालन नहीं करता। सामान्य सेटिंग उपयोग की जाएगी।"
   },
   "export_import": {
     "export_title": "चैट निर्यात करें",

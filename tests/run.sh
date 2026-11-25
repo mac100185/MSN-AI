@@ -61,6 +61,7 @@ if [ "$WATCH" = "1" ]; then
     node "$UNIT/test_fixes_E26.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E28.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E29.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E30.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     sleep 5
   done
 fi
@@ -89,7 +90,7 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/21 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/22 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
@@ -99,66 +100,69 @@ fi
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/21 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/22 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/21 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/22 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/21 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/22 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/21 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/22 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/21 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/22 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/21 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/22 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/21 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/22 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/21 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+echo "▸ 9/22 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
 run "E18" "$UNIT/test_fixes_E18.js"
 
-echo "▸ 10/21 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
+echo "▸ 10/22 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
 run "E20-E21" "$UNIT/test_fixes_E20_E21.js"
 
-echo "▸ 11/21 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
+echo "▸ 11/22 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
 run "E22" "$UNIT/test_fixes_E22.js"
 
-echo "▸ 12/21 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
+echo "▸ 12/22 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
 run "E23" "$UNIT/test_fixes_E23.js"
 
-echo "▸ 13/21 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
+echo "▸ 13/22 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
 run "E24" "$UNIT/test_fixes_E24.js"
 
-echo "▸ 14/21 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
+echo "▸ 14/22 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
 run "E25" "$UNIT/test_fixes_E25.js"
 
-echo "▸ 15/21 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
+echo "▸ 15/22 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
 run "E26" "$UNIT/test_fixes_E26.js"
 
-echo "▸ 16/21 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
+echo "▸ 16/22 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
 run "E28" "$UNIT/test_fixes_E28.js"
 
-echo "▸ 17/21 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
+echo "▸ 17/22 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
 run "E29" "$UNIT/test_fixes_E29.js"
 
-echo "▸ 18/21 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 18/22 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
+run "E30" "$UNIT/test_fixes_E30.js"
+
+echo "▸ 19/22 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 19/21 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 20/22 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 20/21 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 21/22 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 21/21 Prueba contra el servidor Ollama real"
+echo "▸ 22/22 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
@@ -201,7 +205,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_PORT="$PUERTO_E2E"
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
-    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs"
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs"
     E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs"
 
     for f in $E2E_RAPIDAS; do

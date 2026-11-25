@@ -13,6 +13,19 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧠 El nivel de esfuerzo del razonamiento (E30)
+- **Nuevo ajuste** en Ajustes → Avanzado: **Nivel de razonamiento** con cuatro niveles (**Bajo**, **Medio**, **Alto**, **Máximo**) más la opción de no poner nivel (que es el comportamiento de siempre: decide el modelo).
+- **No es un presupuesto de tokens**: es una instruccion semantica de "piensa mas o menos". Es justo la palanca que faltaba para los modelos que se gastan el presupuesto razonando y devuelven la respuesta vacia (E29).
+- Medido contra el servidor real (Ollama 0.40.17) con `minimax-m3.1-flash:cloud`: **"low" → 0 caracteres de razonamiento**, "medium" → 144, "high" → 151.
+- **El contrato del servidor es exacto**: solo admite `low`, `medium`, `high`, `max`, `true` y `false`. Cualquier otra cosa es un HTTP 400 ("invalid think value"), asi que la app normaliza el valor y nunca envia uno invalido.
+- **Un modelo que no razona no admite ningun valor de razonamiento** (`false` si; `true` o un nivel, no: HTTP 400 "does not support thinking"). La app lo comprueba antes de enviar nada.
+- **En "Bajo" el modo automatico no desactiva el razonamiento**: "razona poco" es justo lo que se ha pedido, y es lo que arregla los modelos locales que se quedaban sin respuesta.
+- **Aplica a los dos caminos**: chat individual y salas de expertos.
+- **Compatible con servidores antiguos**: si el servidor no reconoce el nivel (Ollama anterior a 0.40), la app reintenta con `think=true` y avisa por consola. El usuario no se queda sin respuesta por un detalle de version.
+- **No todos los modelos hacen caso del nivel** (medido): `minimax-m3.1-flash:cloud` con "low" no genero NINGUNO (0 caracteres de razonamiento frente a 144 con "medium"), pero el local `qwen3.5:0.8b` acepta el valor y **razona igual** (9580 caracteres y la respuesta vacia). Cuando la app detecta que un modelo lo ignora, **deja de pedírselo** y avisa: no sirve de nada y cuesta un turno entero.
+- El selector se **deshabilita** cuando el razonamiento esta apagado ("Nunca"), para no engaar al usuario.
+- Traducido a los 22 idiomas.
+
 #### ➗ Las matemáticas se renderizan en el chat
 - Las formulas en LaTeX (`$...$` y `$$...$$`) **ya no se ven en crudo**: `$\rightarrow$` se muestra como `→`. Antes marked v12 las dejaba tal cual, y el proyecto no usaba KaTeX ni MathJax.
 - Renderizador propio, **sin dependencias nuevas**: cubre simbolos, griegas, flechas, operadores, fracciones, raices, sub y superindices, y deja el texto tal cual cuando no entiende algo (el usuario ve siempre lo que escribio el modelo).

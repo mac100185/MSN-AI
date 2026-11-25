@@ -142,7 +142,16 @@
     "parallel_local_models_auto": "Otomatis (disarankan)",
     "parallel_local_models_always": "Selalu (kalau muat di RAM)",
     "parallel_local_models_never": "Tidak pernah (satu per satu)",
-    "parallel_local_models_description": "Dengan Ollama di GPU, melayani beberapa model lokal sekaligus lebih cepat. Di CPU, secara paralel setiap model jauh lebih lambat: aplikasi mengukurnya dan memberi tahu."
+    "parallel_local_models_description": "Dengan Ollama di GPU, melayani beberapa model lokal sekaligus lebih cepat. Di CPU, secara paralel setiap model jauh lebih lambat: aplikasi mengukurnya dan memberi tahu.",
+    "reasoning_effort": "Level penalasan",
+    "reasoning_effort_default": "Tanpa level (model yang memutuskan)",
+    "reasoning_effort_low": "Rendah (hampir tidak berpikir, sangat cepat)",
+    "reasoning_effort_medium": "Sedang (berpikir secukupnya)",
+    "reasoning_effort_high": "Tinggi (berpikir mendalam, lebih lambat)",
+    "reasoning_effort_max": "Maksimum (sebanyak mungkin)",
+    "reasoning_effort_description": "Seberapa banyak model berpikir sebelum menjawab. Ini bukan anggaran token, melainkan «berpikir lebih atau kurang». «Rendah» adalah pilihan cepat untuk model yang menghabiskan anggaran untuk berpikir. Membutuhkan Ollama 0.40 atau lebih baru; pada versi lama aplikasi mencoba lagi tanpa level. Tergantung model: sebagian mengabaikannya (aplikasi mendeteksi itu dan berhenti menanyakannya).",
+    "reasoning_effort_disabled": "Penreasonan dimatikan",
+    "reasoning_effort_ignored": "{model}: model ini menerima level penalasan tetapi tidak mengikutinya. Pengaturan biasa akan digunakan."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",

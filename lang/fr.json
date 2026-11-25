@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "Automatique (recommandé)",
     "parallel_local_models_always": "Toujours (si la RAM le permet)",
     "parallel_local_models_never": "Jamais (un par un)",
-    "parallel_local_models_description": "Avec Ollama sur un GPU, servir plusieurs modèles locaux à la fois est plus rapide. Sur CPU, en parallèle chaque modèle est bien plus lent : l'application le mesure et vous avertit."
+    "parallel_local_models_description": "Avec Ollama sur un GPU, servir plusieurs modèles locaux à la fois est plus rapide. Sur CPU, en parallèle chaque modèle est bien plus lent : l'application le mesure et vous avertit.",
+    "reasoning_effort": "Effort de raisonnement",
+    "reasoning_effort_default": "Sans niveau (le modèle décide)",
+    "reasoning_effort_low": "Faible (raisonne très peu, très rapide)",
+    "reasoning_effort_medium": "Moyen (raisonne juste ce qu'il faut)",
+    "reasoning_effort_high": "Élevé (raisonne à fond, plus lent)",
+    "reasoning_effort_max": "Maximum (tout ce qu'il peut)",
+    "reasoning_effort_description": "Combien le modèle raisonne avant de répondre. Ce n'est pas un budget de jetons : c'est « raisonner plus ou moins ». « Faible » est l'option rapide pour les modèles qui dépensent leur budget en raisonnant. Nécessite Ollama 0.40 ou plus récent ; avec les versions antérieures, l'application réessaie sans niveau. Cela dépend du modèle : certains l'ignorent (l'application le détecte et cesse de le demander).",
+    "reasoning_effort_disabled": "Le raisonnement est désactivé",
+    "reasoning_effort_ignored": "{model} : ce modèle accepte le niveau de raisonnement mais ne le suit pas. Le réglage habituel sera utilisé."
   },
   "export_import": {
     "export_title": "Exporter les Chats",

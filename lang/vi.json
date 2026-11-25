@@ -143,7 +143,16 @@
     "parallel_local_models_auto": "Tự động (khuyến nghị)",
     "parallel_local_models_always": "Luôn luôn (nếu vừa RAM)",
     "parallel_local_models_never": "Không bao giờ (từng cái một)",
-    "parallel_local_models_description": "Khi Ollama chạy trên GPU, phục vụ nhiều mô hình cục bộ cùng lúc sẽ nhanh hơn. Trên CPU, chạy song song khiến mỗi mô hình chậm hơn nhiều: ứng dụng sẽ đo và báo cho bạn biết."
+    "parallel_local_models_description": "Khi Ollama chạy trên GPU, phục vụ nhiều mô hình cục bộ cùng lúc sẽ nhanh hơn. Trên CPU, chạy song song khiến mỗi mô hình chậm hơn nhiều: ứng dụng sẽ đo và báo cho bạn biết.",
+    "reasoning_effort": "Mức độ suy luận",
+    "reasoning_effort_default": "Không mức độ (mô hình tự quyết)",
+    "reasoning_effort_low": "Thấp (hầu như không suy luận, rất nhanh)",
+    "reasoning_effort_medium": "Vừa (suy luận vừa đủ)",
+    "reasoning_effort_high": "Cao (suy luận kỹ, chậm hơn)",
+    "reasoning_effort_max": "Tối đa (nhiều nhất có thể)",
+    "reasoning_effort_description": "Mô hình suy luận bao nhiêu trước khi trả lời. Đây không phải ngân sách token, mà là «suy luận nhiều hay ít». «Thấp» là lựa chọn nhanh cho các mô hình dùng hết ngân sách để suy luận. Cần Ollama 0.40 trở lên; với bản cũ hơn, ứng dụng thử lại không kèm mức độ. Tùy thuộc về mô hình: một số bỏ qua nó (ứng dụng nhận ra và không hỏi nữa).",
+    "reasoning_effort_disabled": "Đã tắt suy luận",
+    "reasoning_effort_ignored": "{model}: mô hình này chấp nhận mức độ suy luận nhưng không tuân theo. Sẽ dùng thiết lập thông thường."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",

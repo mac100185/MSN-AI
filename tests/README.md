@@ -99,9 +99,13 @@ tests/
 | `test_fixes_E24.js` | System prompt propio de cada sala, viaje en exportar/importar | 20 |
 | `test_fixes_E25.js` | Contexto real de la sala, adjuntos duplicados, reloj del razonamiento, tope por tiempo | 42 |
 | `test_fixes_E26.js` | RAM mínima, reparto justo del contexto, bloqueo de salas inviables | 34 |
+| `test_fixes_E28.js` | Adjuntos duplicados, OCR, contexto ajustado y carril local | 32 |
+| `test_fixes_E29.js` | Presupuesto: respuestas vacías, cortadas y a medias; compactación | 37 |
+| `test_fixes_E30.js` | Nivel de esfuerzo del razonamiento (`think` de Ollama 0.40) | 40 |
+| `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración | ~90 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento | ~100 |
 
 Total de comprobaciones automáticas: **más de 580**.
 

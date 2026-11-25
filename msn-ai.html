@@ -377,6 +377,23 @@
                         </p>
                     </div>
 
+                    <!-- NIVEL DE RAZONAMIENTO (E30) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.reasoning_effort">Nivel de razonamiento</span>:
+                        </label>
+                        <select id="reasoning-effort-select" style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; font-family: Tahoma;">
+                            <option value="" data-i18n="settings.reasoning_effort_default">Sin nivel (decide el modelo)</option>
+                            <option value="low" data-i18n="settings.reasoning_effort_low">Bajo (casi no razona, muy rápido)</option>
+                            <option value="medium" data-i18n="settings.reasoning_effort_medium">Medio (razona lo justo)</option>
+                            <option value="high" data-i18n="settings.reasoning_effort_high">Alto (razona a fondo, más lento)</option>
+                            <option value="max" data-i18n="settings.reasoning_effort_max">Máximo (todo lo que pueda)</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.reasoning_effort_description">Cuánto razona el modelo antes de responder. No es un presupuesto de tokens: es "piensa más o menos". "Bajo" es la opción rápida para los modelos que se gastan el presupuesto pensando. Necesita Ollama 0.40 o posterior; con versiones anteriores la app reintenta sin nivel.</span>
+                        </p>
+                    </div>
+
                     <!-- MODELOS LOCALES EN PARALELO (E23) -->
                     <div style="margin-bottom: 15px;">
                         <label style="display: block; margin-bottom: 6px; font-weight: bold;">

@@ -149,6 +149,7 @@ const methods = [
   "getTimeoutMsForModel",
   "getModelCapabilities",
   "isThinkingModel",
+  "getReasoningEffort",
   "getThinkOption",
   "getModelMemoryBytes",
   "stripParticipantPrefixEcho",
