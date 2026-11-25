@@ -4485,6 +4485,46 @@ class MSNAI {
       }
     }
 
+    // E29: el recorte por documento NO siempre basta. Con un PDF con OCR mas
+    // el historial, el prompt sigue ocup practicamente todo el contexto y el
+    // presupuesto de generacion se queda sin sitio: la respuesta sale con
+    // 256 tokens (inservible) o directamente cortada.
+    //
+    // Medido el 24/11/2026: prompt de 11500 tokens con un contexto local de
+    // 8192 -> el techo caia a 256 tokens. Aqui se sueltan los mensajes mas
+    // antiguos del historial hasta dejar un hueco util para generar. La
+    // pregunta del usuario se conserva SIEMPRE.
+    const espacioParaGenerar = 1024;
+    let historialParaPrompt = context;
+    if (
+      context &&
+      ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
+    ) {
+      const lineas = String(context)
+        .split("\n")
+        .filter((l) => l.trim());
+      while (
+        lineas.length > 1 &&
+        ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
+      ) {
+        lineas.shift();
+        historialParaPrompt = lineas.join("\n");
+        prompt =
+          attachmentsContext || pdfContext
+            ? `${attachmentsContext}${
+                pdfContext ? pdfContext + "\n\n---\n\n" : ""
+              }Historial de conversación:\n${historialParaPrompt}\n\nUsuario: ${message}`
+            : historialParaPrompt
+              ? `${historialParaPrompt}\nUsuario: ${message}`
+              : message;
+      }
+      console.warn(
+        `📐 [SendMessage] el prompt no dejaba sitio para generar ` +
+          `(${this.estimateTokens(prompt)} tokens de ${ctxEfectivo}). Se ` +
+          `soltaron las intervenciones mas antiguas del historial.`,
+      );
+    }
+
     let fullResponse = ""; // Mover fuera del try para que sea accesible en catch
 
     // Estado del razonamiento y del contenido. Estas variables se consultan
@@ -4609,6 +4649,36 @@ class MSNAI {
           : thinkOverride;
       if (thinkOption !== undefined) {
         requestBody.think = thinkOption;
+      }
+
+      // E29: si la peticion va SIN razonamiento (lo elige el usuario o el
+      // modo automatico porque el modelo razona demasiado lento), todo el
+      // presupuesto es para la RESPUESTA: se pide el TECHO, no el dimensionado
+      // optimista.
+      //
+      // Medido el 24/11/2026: qwen3.5:0.8b se cortó con 2048 tokens y
+      // think=false. El dimensionado optimista era justo lo que habia
+      // demostrado que no daba: con el techo, el mismo turno entra.
+      if (thinkOption === false && budgetCeiling > firstAttemptNumPredict) {
+        requestBody.options.num_predict = budgetCeiling;
+        console.log(
+          `📐 [SendMessage] ${chat.model}: peticion sin razonamiento, se ` +
+            `pide el techo completo (${firstAttemptNumPredict} -> ` +
+            `${budgetCeiling} tokens) para que la respuesta no se corte.`,
+        );
+        // El contexto se vuelve a ajustar al uso real (prompt + techo).
+        if (
+          typeof this.ajustarContextoAlUso === "function" &&
+          typeof this.isLocalModel === "function" &&
+          this.isLocalModel(chat.model)
+        ) {
+          effectiveCtx = this.ajustarContextoAlUso(
+            ctxEfectivo,
+            promptTokens,
+            budgetCeiling,
+          );
+          requestBody.options.num_ctx = effectiveCtx;
+        }
       }
 
       // Usar el rate limiter para hacer la solicitud
@@ -12369,6 +12439,54 @@ MSNAI.prototype.isReasoningTooSlow = function (model) {
 };
 
 /**
+ * ¿La respuesta se fue ENTERA al razonamiento? (E29)
+ *
+ * El razonamiento y la respuesta comparten el MISMO presupuesto de tokens
+ * (`num_predict`). Un modelo que razona mucho puede gastarlo TODO pensando:
+ * la respuesta llega VACIA (`done_reason: "length"` con el campo `content`
+ * vacio y el campo `thinking` enorme).
+ *
+ * Medido en la sesion del 24/11/2026:
+ *
+ *   qwen3.5:0.8b  num_predict=2304  content=0 chars  thinking=8446 chars
+ *   qwen3.5:0.8b  num_predict=8000  content=0 chars  thinking=31292 chars
+ *   lfm3-vl        num_predict=2304  content=0 chars  thinking=9612 chars
+ *
+ * En ese caso AUMENTAR el presupuesto no sirve de nada: el modelo volveria a
+ * repartirlo entre el razonamiento y la respuesta. La unica palanca que
+ * funciona es desactivar el razonamiento (`think: false`), y por eso hay que
+ * detectarlo AL MOMENTO y reintentar de inmediato, sin pagar antes un intento
+ * intermedio con mas tokens (que en la sala costaba 150-660 s).
+ *
+ * @param {object} data - Respuesta cruda de Ollama
+ * @returns {boolean} true si el contenido esta vacio y hubo razonamiento
+ */
+MSNAI.prototype.isResponseSpentOnReasoning = function (data) {
+  if (!data) return false;
+  const message = data.message || {};
+  const contenido = String(message.content ?? data.response ?? "").trim();
+  if (contenido) return false;
+  const razonamiento = String(message.thinking || "").trim();
+  return razonamiento.length > 0;
+};
+
+/**
+ * ¿El modelo es de nube (no se ejecuta en esta maquina)? (E29)
+ *
+ * Los modelos cloud NO consumen RAM local y su velocidad es la del
+ * proveedor: no hay ninguna penalizacion por pedir un presupuesto mas
+ * generoso. Al reves, pedir de mas es gratis y pedir de menos obliga a
+ * repetir la peticion (y la repeticion es la que cuesta tiempo y dinero).
+ *
+ * Es la diferencia clave con los modelos locales, donde un presupuesto
+ * generoso significa mas minutos de espera en la CPU.
+ */
+MSNAI.prototype.isCloudModel = function (model) {
+  if (!model) return false;
+  return !this.isLocalModel(model);
+};
+
+/**
  * Registra la velocidad de generacion medida de un modelo (E17).
  *
  * Ollama devuelve eval_count (tokens generados) y eval_duration (ns que
@@ -12612,12 +12730,41 @@ MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0, siblings =
       ? this.getModelBudgetFloor(model)
       : 0;
 
-  // El techo crece con lo que el modelo ha demostrado necesitar, con
+  // E29: el techo crece con lo que el modelo ha demostrado necesitar, con
   // margen: un 60 % por encima de lo observado y un 150 % por encima del
   // suelo (el corte dice "necesita mas", no "necesita esto y poco mas").
-  const necesario = Math.max(base, observado * 1.6, suelo * 1.5);
+  //
+  // E29: para los modelos CLOUD el margen del suelo es mayor. El suelo es
+  // el presupuesto con el que el modelo se CORTÓ: necesita estrictamente
+  // mas que eso. Con un 150 % todavia se cortaba (medido: minimax-cloud se
+  // corto con 8385 tokens y volvio a cortarse con 12578; con 16000
+  // completo). Un 190 % da margen real sin llegar al limite del contexto.
+  const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
+  const factorSuelo = cloud ? 1.9 : 1.5;
+  const necesario = Math.max(
+    base,
+    observado * 1.6,
+    Math.ceil(suelo * factorSuelo),
+  );
 
-  let techo = Math.max(256, Math.min(disponible, Math.ceil(necesario)));
+  // E29: el techo NUNCA puede superar lo que cabe en el contexto. Si lo
+  // superase, Ollama recortaria el historial en silencio y la respuesta
+  // perderia contexto sin avisar.
+  //
+  // Cuando el prompt deja menos sitio que el minimo util, el espacio se
+  // libera recortando el PROMPT (el prompt es recortable, el presupuesto de
+  // generacion no): el recorte se hace ANTES de calcular el presupuesto, en
+  // el chat individual y en la sala.
+  //
+  // Medido el 24/11/2026: con el prompt del chat de PDF ocupando 11500 de los
+  // 8192 tokens de contexto, el presupuesto caia a 256 tokens y la respuesta
+  // salia cortada SIEMPRE. Recortando el prompt, el modelo recibe su
+  // presupuesto y responde completo.
+  const minimoUtil = Math.max(512, Math.ceil(necesario / 4));
+  let techo = Math.max(
+    256,
+    Math.min(disponible, Math.max(minimoUtil, Math.ceil(necesario))),
+  );
 
   // E25: el techo tampoco puede pedir mas tokens de los que el modelo puede
   // generar dentro del tiempo de espera. Sin este tope, un modelo local en
@@ -12689,7 +12836,36 @@ MSNAI.prototype.getMaxTokensForTimeout = function (model) {
  */
 MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
   const perfil = this.modelProfile?.[model];
-  if (!perfil || !Array.isArray(perfil.samples) || perfil.samples.length === 0) {
+  if (
+    !perfil ||
+    !Array.isArray(perfil.samples) ||
+    perfil.samples.length === 0
+  ) {
+    return ceiling;
+  }
+
+  // E29: si el modelo ya se ha CORTADO alguna vez, se pide el techo
+  // completo en el PRIMER intento, no el dimensionado optimista.
+  //
+  // El dimensionado reparte el presupuesto entre razonamiento y respuesta
+  // segun lo medido, pero cuando el modelo se ha cortado significa que
+  // necesita MAS de lo que se le dio. Medido en la sesion del 24/11/2026 con
+  // minimax-m3.1-flash:cloud: se corto con 8385 tokens, se corto otra vez con
+  // 12578 y completo con 16000. Con el dimensionado optimista la sala
+  // pagaba 3 peticiones por turno; con el techo completo, UNA.
+  //
+  // Esto solo aplica a los modelos CLOUD: en los locales pedir mas es pedir
+  // mas minutos de espera en la CPU.
+  const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
+  const sueloPrevio =
+    typeof this.getModelBudgetFloor === "function"
+      ? this.getModelBudgetFloor(model)
+      : 0;
+  if (cloud && sueloPrevio > 0) {
+    console.log(
+      `📐 [Presupuesto] ${model}: se pide el techo completo (${ceiling} tokens) ` +
+        `en el primer intento: el modelo ya se habia cortado con ${sueloPrevio}.`,
+    );
     return ceiling;
   }
 
@@ -12703,10 +12879,7 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
   // E23: el suelo (lo que ya se le ha quedado corto) manda sobre lo medido.
   // La llamada es defensiva porque este metodo tambien se extrae aislado en
   // las pruebas unitarias, donde getModelBudgetFloor puede no estar definido.
-  const suelo =
-    typeof this.getModelBudgetFloor === "function"
-      ? this.getModelBudgetFloor(model)
-      : 0;
+  const suelo = sueloPrevio;
   const base = Math.max(maxReasoning + maxAnswer, suelo * 1.4);
 
   // Un 20 % de margen sobre lo visto hasta ahora.
@@ -12732,11 +12905,29 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
  *
  * E21: la compactacion (como la de Zed) es una capacidad del SERVIDOR, no
  * de la app. Ollama la expone en la API compatible con OpenAI, en
- * POST /v1/responses/compact. Se comprueba ANTES de ofrecer la funcion:
+ * POST /v1/responses/compact.
+ *
+ * E29: el problema es COMO se comprueba. Antes se mandaba un cuerpo
+ * deliberadamente invalido (`{"model":"__probe__"}`) y se miraba la
+ * respuesta:
  *
  *   - 404  -> la ruta no existe: el servidor no la soporta.
- *   - 400  -> la ruta existe pero falta el cuerpo: SI la soporta (es la
- *             respuesta que da Ollama cuando "input" no viene).
+ *   - 400  -> la ruta existe pero falta el cuerpo: SI la soporta.
+ *
+ * El 400 con el cuerpo "input is required" ES la senal correcta en Ollama
+ * 0.40.x (comprobado contra el servidor real: la ruta responde 400 con
+ * `{"error":{"message":"input is required","type":"invalid_request_error"}}`
+ * y una ruta inexistente responde 404 "404 page not found").
+ *
+ * PERO el regex que se usaba era `/input|required|model/i`, que tambien
+ * matchea "model" (casi cualquier error de Ollama lo menciona). Con un
+ * servidor que devolviera 400 por otro motivo, la app anunciaria una
+ * compactacion que luego fallaria.
+ *
+ * Ahora el criterio es EXACTO: 400 con cuerpo JSON de la API de Ollama
+ * (`error.type === "invalid_request_error"`). Si el cuerpo no es JSON con
+ * esa forma, no se puede confirmar y se trata como NO admitido, para no
+ * ofrecer una funcion que va a fallar.
  *
  * La comprobacion es BARATA: no llama a ningun modelo, no genera nada y no
  * cuesta ni un segundo. El resultado se cachea por servidor.
@@ -12764,17 +12955,6 @@ MSNAI.prototype.checkCompactionSupport = async function (force = false) {
     // Se manda un cuerpo deliberadamente invalido: si la ruta existe, el
     // servidor responde 400 ("input is required"); si no existe, 404. No se
     // llama a ningun modelo.
-    //
-    // E22: un 400 NO demuestra por si solo que la ruta existe. Un servidor
-    // que no la tiene tambien puede contestar 400 (por ejemplo, si rechaza
-    // el cuerpo antes deeven llegar a la ruta). Antes, eso se tomaba como
-    // "compactacion admitida" y el usuario accedia a una funcion que luego
-    // fallaba.
-    //
-    // Por eso se mira el CUERPO de la respuesta: si el servidor se queja de
-    // que falta "input" (o de "model"), esta cometiendo el error de
-    // validacion de la RUTA: la ruta existe y la compactacion esta
-    // admitida. Cualquier otro 400 significa que no se puede saber.
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...this.getOllamaHeaders() },
@@ -12786,15 +12966,30 @@ MSNAI.prototype.checkCompactionSupport = async function (force = false) {
       resultado.reason = "endpoint-missing";
     } else if (response.status === 400 || response.status === 422) {
       // Hay que distinguir "la ruta existe y mi cuerpo era invalido" de
-      // "la ruta no existe y el servidor rechazo la peticion".
+      // "la ruta no existe y el servidor rechazo la peticion". La senal
+      // fiable es el FORMATO del cuerpo: la API de Ollama responde con
+      // `{"error":{"message":...,"type":"invalid_request_error"}}`.
+      //
+      // Antes se miraba el texto con un regex laxo (`/input|required|model/i`)
+      // que daba falsos positivos: "model" aparece en casi cualquier error.
       const cuerpo = await response.text().catch(() => "");
-      const hablaDeInput = /input|required|model/i.test(cuerpo);
-      if (hablaDeInput) {
+      let esErrorDeApi = false;
+      try {
+        const json = JSON.parse(cuerpo);
+        esErrorDeApi =
+          !!json &&
+          typeof json === "object" &&
+          json.error &&
+          json.error.type === "invalid_request_error";
+      } catch (parseError) {
+        esErrorDeApi = false;
+      }
+      if (esErrorDeApi) {
         resultado.supported = true;
         resultado.reason = "ok";
       } else {
-        // 400 sin pista: no se puede confirmar. Se trata como no admitido
-        // para no ofrecer una funcion que va a fallar.
+        // 400 sin la forma de la API: no se puede confirmar. Se trata como no
+        // admitido para no ofrecer una funcion que va a fallar.
         resultado.supported = false;
         resultado.reason = "ambiguous-400";
       }
@@ -15277,10 +15472,55 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // E20: el PRIMER intento pide lo que el modelo necesita de verdad (medido
   // en sus ultimas respuestas), no el techo fijo. Si la respuesta llega
   // cortada, los reintentos de E18 piden el techo completo.
-  const firstAttemptNumPredict = this.getDimensionedNumPredict(
+  let firstAttemptNumPredict = this.getDimensionedNumPredict(
     model,
     budgetCeiling,
   );
+
+  // E29: si el prompt ocupa todo el contexto, no queda sitio para generar y
+  // la respuesta sale cortada SIEMPRE. El prompt es recortable (el
+  // presupuesto de generacion no), asi que se recorta el prompt hasta que
+  // quepa el presupuesto que el modelo necesita.
+  //
+  // Medido el 24/11/2026: con un PDF (OCR) ocupando 11500 tokens de un
+  // contexto local de 8192, el presupuesto caia a 256 tokens y la respuesta
+  // era inservible. Recortando el prompt, el modelo recibe su presupuesto
+  // y responde completo.
+  if (promptTokens + firstAttemptNumPredict + 256 > effectiveCtx) {
+    const espacioParaGenerar = Math.max(
+      512,
+      effectiveCtx - Math.floor(effectiveCtx * 0.5) - 256,
+    );
+    const recortado =
+      typeof this.reducePromptForContext === "function"
+        ? this.reducePromptForContext(
+            messages,
+            Math.max(512, espacioParaGenerar - 256),
+          )
+        : false;
+    if (recortado) {
+      const nuevoPrompt = this.estimateTokens(
+        messages.map((m) => m.content).join("\n"),
+      );
+      if (nuevoPrompt < promptTokens) {
+        console.warn(
+          `📐 [ExpertRoom] ${model}: el prompt (${promptTokens} tokens) no dejaba sitio para generar ${firstAttemptNumPredict} tokens. Se recorta a ${nuevoPrompt} tokens.`,
+        );
+        // El prompt recortado cambia el calculo del presupuesto: se recalcula
+        // con el espacio que queda de verdad.
+        const promptRecortado = nuevoPrompt;
+        const techoRecortado = this.getBudgetCeiling(
+          model,
+          promptRecortado,
+          chat.models,
+        );
+        firstAttemptNumPredict = Math.min(
+          this.getDimensionedNumPredict(model, techoRecortado),
+          Math.max(512, effectiveCtx - promptRecortado - 256),
+        );
+      }
+    }
+  }
 
   // E28: el contexto que se PIDE se ajusta al que se va a USAR (prompt +
   // generacion). Medido en la sesion del 24/11/2026: pedir num_ctx=32768
@@ -15634,7 +15874,68 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   const respuestaVacia = !String(rawContent).trim();
   const respuestaTruncada = data.done_reason === "length";
 
-  if (respuestaVacia || respuestaTruncada) {
+  // E29: la respuesta quedo incompleta aunque el ultimo intento terminara
+  // bien (porque un intento anterior se corto). Se aplica el marcador al
+  // final, con el contenido ya limpio de prefijos.
+  let respuestaIncompleta = false;
+
+  // E29: si en algun momento un intento se corta por el limite de generacion,
+  // la respuesta sigue incompleta aunque el ultimo intento termine bien.
+  // Vive fuera de las ramas para que TODOS los caminos lo controlen.
+  let huboCorteReal = false;
+
+  // E29: la respuesta se fue ENTERA al razonamiento. En ese caso pedir MAS
+  // tokens es inútil (el modelo volveria a repartirlos entre el razonamiento
+  // y la respuesta): la unica palanca que funciona es desactivar el
+  // razonamiento. Se detecta aqui, en el primer intento, para reintentar de
+  // INMEDIATO en vez de pagar antes un intento intermedio con mas tokens.
+  //
+  // Medido el 24/11/2026: qwen3.5:0.8b devolvio content vacio con 8446
+  // caracteres de razonamiento; la escalera pagaba un intento de 2560 tokens
+  // (150-660 s) antes de llegar al reintento con think=false, que es el que
+  // funcionaba.
+  const gastadaEnRazonamiento =
+    respuestaVacia && String(data.message?.thinking || "").trim().length > 0;
+
+  if (gastadaEnRazonamiento) {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model} gastó todo el presupuesto en razonamiento ` +
+        `(${String(data.message?.thinking || "").length} caracteres) y no dejó ` +
+        `sitio para la respuesta. Se reintenta sin razonamiento (think=false).`,
+    );
+    // El modelo ha demostrado que con este presupuesto no cabe: se anota
+    // para que los turnos siguientes lo pidan sin razonamiento desde el
+    // principio, sin pagar este intento de prueba.
+    this.noteReasoningDuration(model, Date.now() - (dispatchedAt || callStartedAt), true);
+    // E29: el presupuesto con el que se cortó se aprende como suelo: el
+    // modelo ha demostrado que con N tokens no cabe su respuesta.
+    this.noteModelProfile(model, 0, "", "", firstAttemptNumPredict);
+    // E29: sin razonamiento, todo el presupuesto es para la respuesta, asi
+    // que se pide el TECHO (acotado por el contexto que queda). Con el
+    // presupuesto minimo el modelo se vuelve a cortar: el reintento se
+    // convertia en un segundo intento fallido.
+    const techoSinRazonamiento = Math.min(
+      Math.max(
+        this.getBudgetCeiling(model, promptTokens, chat.models),
+        2048,
+      ),
+      Math.max(512, effectiveCtx - promptTokens),
+    );
+    try {
+      data = await requestOnce(techoSinRazonamiento, false);
+      thinking = data.message?.thinking || "";
+      rawContent = data.message?.content || data.response || "";
+      if (data.done_reason === "length") huboCorteReal = true;
+    } catch (retryError) {
+      console.warn(
+        `⚠️ [ExpertRoom] El reintento sin razonamiento de ${model} falló: ${retryError.message}`,
+      );
+    }
+    // E29: aqui NO se marca la respuesta como incompleta. El intento que se
+    // corto no tenia texto (todo fue razonamiento) y el reintento SIN
+    // razonamiento es la respuesta completa del modelo. Marcarla seria un
+    // falso positivo.
+  } else if (respuestaVacia || respuestaTruncada) {
     // E23: se apunta con que presupuesto se cortó la respuesta. El siguiente
     // turno empezará pidiendo AL MENOS eso, de modo que no se vuelve a
     // repetir el mismo corte (y no se paga la peticion dos veces).
@@ -15645,6 +15946,25 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       "",
       respuestaTruncada ? firstAttemptNumPredict : safeNumPredict,
     );
+
+    // E29: la respuesta se cortó aunque el reintento (con think=false)
+    // devuelva algo. El reintento sin razonamiento puede "terminar" la
+    // respuesta Y DEJARLA CORTA: el modelo, sin razonamiento, escribe mas
+    // corto y se para antes de completar lo que habia planeado.
+    //
+    // Medido el 24/11/2026 con minimax-m3.1-flash:cloud: el primer intento
+    // (12578 tokens, con razonamiento) llego a 39772 caracteres de
+    // razonamiento y se corto; el reintento con think=false devolvio 27278
+    // caracteres y "done: stop", pero el texto acababa a media frase
+    // ("- Informes de estado presented al Directorio."). El usuario leia
+    // una respuesta que PARECIA completa (sin marcador) y que en realidad
+    // estaba cortada.
+    //
+    // Se guarda el hecho de que hubo un corte CON TEXTO: el modelo habia
+    // empezado a escribir y se quedo a medias. Si el intento se corto
+    // teniendo el prompt VACIO (todo fue razonamiento), el reintento sin
+    // razonamiento es la respuesta completa y no hay nada que marcar.
+    huboCorteReal = respuestaTruncada && String(rawContent).trim().length > 0;
 
     const maxPredict = Math.max(512, effectiveCtx - promptTokens);
     // E23: el reintento pide el techo que el modelo ha demostrado necesitar
@@ -15676,6 +15996,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         data = await requestOnce(biggerPredict);
         thinking = data.message?.thinking || "";
         rawContent = data.message?.content || data.response || "";
+        if (data.done_reason === "length") huboCorteReal = true;
       } catch (retryError) {
         console.warn(
           `⚠️ [ExpertRoom] El reintento de ${model} falló: ${retryError.message}`,
@@ -15689,6 +16010,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // asi que el modelo termina de escribirla en vez de cortarse a mitad.
     const sigueVacia = !String(rawContent).trim();
     const sigueCortada = data.done_reason === "length";
+    if (sigueCortada) huboCorteReal = true;
 
     if ((sigueVacia || sigueCortada) && thinkOption !== false) {
       console.warn(
@@ -15703,11 +16025,26 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         data = await requestOnce(sinRazonamiento, false);
         thinking = data.message?.thinking || "";
         rawContent = data.message?.content || data.response || "";
+        if (data.done_reason === "length") huboCorteReal = true;
       } catch (retryError) {
         console.warn(
           `⚠️ [ExpertRoom] El reintento sin razonamiento de ${model} falló: ${retryError.message}`,
         );
       }
+    }
+
+    // E29: un reintento que "termina bien" (done: stop) no demuestra que la
+    // respuesta este completa. Si antes se corto, la respuesta sigue
+    // incompleta: se marca para que el usuario no la lea como definitiva.
+    //
+    // El marcador se aplica DESPUES de limpiar el prefijo (mas abajo), asi
+    // que aqui solo se deja constancia.
+    if (huboCorteReal && data.done_reason !== "length") {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: la respuesta se cortó antes (num_predict) ` +
+          `y el reintento terminó sin completar el contenido. Se marca como incompleta.`,
+      );
+      respuestaIncompleta = true;
     }
   }
 
@@ -15750,7 +16087,10 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // E18: la respuesta sigue cortada aunque se haya reintentado. Se avisa en
   // el propio mensaje: el usuario tiene que saber que lo que lee esta
   // incompleto y por que, y no pensar que el modelo termino asi.
-  if (data.done_reason === "length") {
+  //
+  // E29: tambien se marca cuando un intento ANTERIOR se corto y el
+  // reintento termino "bien" pero sin completar el contenido.
+  if (data.done_reason === "length" || respuestaIncompleta) {
     console.warn(
       `⚠️ [ExpertRoom] ${model}: la respuesta sigue cortada por el limite de generacion (num_predict). Se marca como incompleta.`,
     );
@@ -16300,7 +16640,12 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0, siblings 
   if (available <= 0) {
     // No cabe nada: devolver un minimo y dejar que el modelo responda
     // lo que pueda en el espacio restante.
-    return Math.max(256, Math.floor(ctx * 0.25));
+    //
+    // E29: ese minimo no puede ser 256 tokens. Con el prompt muy grande
+    // (un PDF con OCR) y un contexto local pequeno (8192), 256 tokens
+    // garantizan una respuesta inservible. Se da un minimo util y el
+    // recorte del prompt lo resuelve (ver getBudgetCeiling).
+    return Math.max(1024, Math.floor(ctx * 0.25));
   }
 
   let limite = Math.max(256, Math.min(budget, available));

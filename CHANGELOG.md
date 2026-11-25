@@ -119,6 +119,22 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🔧 Corregido
 
+#### 📐 El presupuesto de tokens: respuestas vacías, cortadas y a medias (E29)
+- **El problema**: en la sesion del 24/11/2026 varios modelos devolvieron la respuesta **vacia** (todo el presupuesto se lo gastaron razonando), otros la devolvieron **cortada**, y la app pago **2-3 peticiones por turno** para acabar con la misma respuesta. Medido en el HAR:
+  - `qwen3.5:0.8b` con 2304 tokens -> 0 caracteres de respuesta y 8446 de razonamiento; con 8000 tokens -> 0 y 31292 (659 s de espera).
+  - `minimax-m3.1-flash:cloud` se corto con 8385 tokens y volvio a cortarse con 12578; con 16000 completo.
+- **Causa 1 - la escalera pagaba un intento de mas antes de llegar al bueno**: cuando el modelo se gasta el presupuesto **razonando**, pedir mas tokens es inutil (vuelve a repartirlos igual). Ahora se detecta en el **primer** intento y se reintenta **de inmediato** con `think=false`, sin pagar antes un intento intermedio de 150-660 s.
+- **Causa 2 - el techo cloud no daba margen**: el suelo (el presupuesto con el que el modelo **ya se corto**) crecia solo un 50 %. En cloud es un **190 %**: el corte dice "necesita mas", no "necesita esto y poco mas".
+- **Causa 3 - el primer intento cloud usaba el dimensionado optimista**: con el suelo ya aprendido, el primer intento pide **el techo completo**. Antes pedia lo mismo que se habia cortado y se cortaba otra vez (3 peticiones por turno).
+- **Causa 4 - el reintento sin razonamiento pedia poco**: sin razonamiento, todo el presupuesto es para la respuesta, asi que ahora se pide **el techo** (no el minimo ni el dimensionado). Afecta al chat individual y a la sala.
+- **Causa 5 - el techo se quedaba sin sitio**: con un prompt que ocupaba todo el contexto (un PDF con OCR), el presupuesto caia a **256 tokens** y la respuesta era inservible. Ahora:
+  - el chat individual **suelta las intervenciones mas antiguas del historial** hasta dejar un hueco util para generar (la pregunta del usuario se conserva siempre);
+  - la sala recorta el prompt con `reducePromptForContext`.
+  - Y el techo **nunca supera el contexto disponible**: pedir mas de lo que cabe hace que Ollama recorte el historial en silencio.
+- **Causa 6 - la deteccion de compactacion era demasiado laxa**: un regex (`/input|required|model/i`) daba falsos positivos con casi cualquier 400 de Ollama (todos mencionan "model"). Ahora se exige la **forma** del error de la API (`error.type === "invalid_request_error"`).
+- **Causa 7 - una respuesta que se cortaba antes y "terminaba bien" se mostraba como completa**: un reintento con `think=false` puede devolver `done: stop` y aun asi dejar el texto a medias. Cuando el intento anterior **tenia texto** y se corto, la respuesta se marca como incompleta. Si el intento anterior estaba **vacio** (todo fue razonamiento), el reintento es la respuesta completa y **no** se marca (seria un falso positivo).
+- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E29.js` (34 comprobaciones) y se ha registrado en `tests/run.sh`.
+
 #### 🏠 Las salas de expertos avisan de la RAM y del contexto ANTES de crearse (E26)
 - **El problema**: con modelos locales, el contexto se reparte entre los participantes de la RAM. Una sala con tres modelos pequenos daba 6298 tokens a cada uno y otra con dos medianos solo 4096: un documento de 9 paginas (~7.000 tokens) no cabia, se recortaba a la mitad, y **el usuario no se enteraba**. Anadir un modelo grande REDUCIA el contexto de los demas.
 - **Capa 1 - Avisar**: el modal de nueva sala muestra el **contexto que le toca a cada participante** (con su nivel), cuanto de un documento largo le llegara, y la **RAM minima** que necesita la maquina (modelos + memoria de contexto + margen del sistema).

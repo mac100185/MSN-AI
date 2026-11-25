@@ -398,7 +398,11 @@ console.log("\n=== E22: la compactacion se comprueba bien ===\n");
   // La comprobacion mira el CUERPO del 400, no solo el codigo.
   check(
     "la comprobacion de compatibilidad mira el cuerpo de la respuesta",
-    src.includes("hablaDeInput") && src.includes("ambiguous-400"),
+    src.includes("invalid_request_error") && src.includes("ambiguous-400"),
+  );
+  check(
+    "la deteccion exige la FORMA del error de la API de Ollama",
+    /json\.error\.type === "invalid_request_error"/.test(src),
   );
   check(
     "un 400 sin pista NO se toma como 'compactacion admitida'",
