@@ -13327,39 +13327,67 @@ MSNAI.prototype.summarizeLocally = async function (
 
   console.log(`🗜️ [Compactar] ${modelo}: resumen propio de la app...`);
 
+  // E29: el resumen NO necesita razonamiento. Con razonamiento, un modelo
+  // que razona se gasta el presupuesto (1200 tokens) pensando y devuelve la
+  // respuesta VACIA: la compactacion falla y la conversacion no se puede
+  // resumir. Se pide sin razonamiento a los modelos que lo soportan (a los
+  // demas, Ollama responde 400 si se lo pides).
+  const cuerpoPeticion = (conThink) => {
+    const cuerpo = {
+      model: modelo,
+      prompt,
+      stream: false,
+      options: {
+        temperature: parseFloat(this.settings.temperature) || 0.7,
+        num_predict: 1200,
+      },
+    };
+    if (conThink !== undefined) cuerpo.think = conThink;
+    return cuerpo;
+  };
+
+  const pedirResumen = async (conThink) => {
+    const res = await fetch(
+      `${this.settings.ollamaServer}/api/generate`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...this.getOllamaHeaders(),
+        },
+        body: JSON.stringify(cuerpoPeticion(conThink)),
+      },
+    );
+    if (!res.ok) {
+      const cuerpo = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status}: ${cuerpo.slice(0, 150)}`);
+    }
+    const datos = await res.json();
+    return datos?.response || "";
+  };
+
   try {
     const texto = await this.rateLimiter.makeRequest(
-      async () => {
-        const res = await fetch(
-          `${this.settings.ollamaServer}/api/generate`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...this.getOllamaHeaders(),
-            },
-            body: JSON.stringify({
-              model: modelo,
-              prompt,
-              stream: false,
-              options: {
-                temperature: parseFloat(this.settings.temperature) || 0.7,
-                num_predict: 1200,
-              },
-            }),
-          },
-        );
-        if (!res.ok) {
-          const cuerpo = await res.text().catch(() => "");
-          throw new Error(`HTTP ${res.status}: ${cuerpo.slice(0, 150)}`);
-        }
-        const datos = await res.json();
-        return datos?.response || "";
-      },
+      async () => pedirResumen(this.isThinkingModel(modelo) ? false : undefined),
       { priority: "normal", chatId: chat.id, model: modelo },
     );
 
-    const resumen = String(texto || "").trim();
+    let resumen = String(texto || "").trim();
+
+    // E29: si aun asi vuelve vacio, se reintenta sin razonamiento (el modelo
+    // puede haber razonado aunque no se lo pidiera explicitamente).
+    if (!resumen && this.isThinkingModel(modelo)) {
+      console.warn(
+        `⚠️ [Compactar] ${modelo}: el resumen propio de la app vino vacio. ` +
+          `Se reintenta sin razonamiento.`,
+      );
+      const reintento = await this.rateLimiter.makeRequest(
+        async () => pedirResumen(false),
+        { priority: "normal", chatId: chat.id, model: modelo },
+      );
+      resumen = String(reintento || "").trim();
+    }
+
     if (!resumen) {
       return { ok: false, summary: "", reason: "no-summary" };
     }

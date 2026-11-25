@@ -420,6 +420,24 @@ console.log("\n=== E29.7: el reintento sin razonamiento pide el techo ===");
   );
 }
 
+console.log("\n=== E29.8: el resumen propio de la app no se gasta razonando ===");
+{
+  const idx = src.indexOf("MSNAI.prototype.summarizeLocally = async function");
+  const zona = src.slice(idx, idx + 5000);
+  check(
+    "el resumen propio pide think=false a los modelos que razonan",
+    /isThinkingModel\(modelo\) \? false : undefined/.test(zona),
+  );
+  check(
+    "el resumen propio reintenta sin razonamiento si vuelve vacio",
+    /pedirResumen\(false\)/.test(zona),
+  );
+  check(
+    "el resumen propio sigue usando el modelo del chat",
+    /model: modelo/.test(zona),
+  );
+}
+
 console.log(
   `\n=== RESULTADO E29: ${passed} pruebas pasadas, ${failed} fallidas ===`,
 );

@@ -133,7 +133,8 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - Y el techo **nunca supera el contexto disponible**: pedir mas de lo que cabe hace que Ollama recorte el historial en silencio.
 - **Causa 6 - la deteccion de compactacion era demasiado laxa**: un regex (`/input|required|model/i`) daba falsos positivos con casi cualquier 400 de Ollama (todos mencionan "model"). Ahora se exige la **forma** del error de la API (`error.type === "invalid_request_error"`).
 - **Causa 7 - una respuesta que se cortaba antes y "terminaba bien" se mostraba como completa**: un reintento con `think=false` puede devolver `done: stop` y aun asi dejar el texto a medias. Cuando el intento anterior **tenia texto** y se corto, la respuesta se marca como incompleta. Si el intento anterior estaba **vacio** (todo fue razonamiento), el reintento es la respuesta completa y **no** se marca (seria un falso positivo).
-- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E29.js` (34 comprobaciones) y se ha registrado en `tests/run.sh`.
+- **El resumen propio de la app** (el que se usa cuando el servidor de Ollama no admite la compactacion) ahora se pide **sin razonamiento**: con razonamiento, un modelo que razona se gastaba los 1200 tokens del resumen pensando y devolvia la respuesta vacia, y la compactacion fallaba. Si aun asi vuelve vacio, se reintenta una vez sin razonamiento.
+- Se ha anadido el grupo de pruebas `tests/unit/test_fixes_E29.js` (37 comprobaciones) y se ha registrado en `tests/run.sh`.
 
 #### 🏠 Las salas de expertos avisan de la RAM y del contexto ANTES de crearse (E26)
 - **El problema**: con modelos locales, el contexto se reparte entre los participantes de la RAM. Una sala con tres modelos pequenos daba 6298 tokens a cada uno y otra con dos medianos solo 4096: un documento de 9 paginas (~7.000 tokens) no cabia, se recortaba a la mitad, y **el usuario no se enteraba**. Anadir un modelo grande REDUCIA el contexto de los demas.
