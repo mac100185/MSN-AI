@@ -306,7 +306,8 @@
     "compaction_reason_server_too_old": "server terlalu lama: perlu Ollama 0.34.0 atau yang lebih baru",
     "compaction_reason_endpoint_missing": "rute kompresi tidak ada di server",
     "compaction_reason_network": "server tidak dapat dihubungi",
-    "compaction_reason_no_server": "tidak ada server yang dikonfigurasi"
+    "compaction_reason_no_server": "tidak ada server yang dikonfigurasi",
+    "attachment_already_read": "Berkas yang sudah dibaca (isinya tidak dikirim ulang)"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

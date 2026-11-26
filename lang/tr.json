@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "sunucu çok eski: Ollama 0.34.0 veya üzeri gerekiyor",
     "compaction_reason_endpoint_missing": "sunucuda sıkıştırma rotası yok",
     "compaction_reason_network": "sunucuya ulaşılamadı",
-    "compaction_reason_no_server": "yapılandırılmış sunucu yok"
+    "compaction_reason_no_server": "yapılandırılmış sunucu yok",
+    "attachment_already_read": "Zaten okunmuş dosya (içeriği tekrar gönderilmez)"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

@@ -227,6 +227,17 @@ await cdp.evaluate(`(() => {
   const chat = app.chats.find(c => c.id === window.__chatId);
   chat.reasoningEffort = 'on';
   app.saveChats();
+  // El final de la respuesta ANTES de continuar: es lo que la app deberia
+  // mandar como prefill. Se quitan las estadisticas que la app se añade (no
+  // forman parte de la respuesta del modelo).
+  const ultimo = chat.messages[chat.messages.length - 1];
+  const sinEstadisticas = String(ultimo.content || '')
+    .split('\\n')
+    .filter(l => !l.includes('Estadísticas de generación'))
+    .join('\\n')
+    .replace(/\\n{3,}/g, '\\n\\n')
+    .trimEnd();
+  window.__colaEsperadaAntes = sinEstadisticas.slice(-60);
   return true;
 })()`);
 
@@ -283,16 +294,13 @@ check(
 const prefill = await cdp.evaluate(`(() => {
   const cap = window.__capturas[1];
   if (!cap) return null;
-  const app = window.msnai;
-  const chat = app.chats.find(c => c.id === window.__chatId);
-  const ultimo = chat.messages[chat.messages.length - 1];
   const prompt = cap.prompt || '';
-  const cola = String(ultimo && ultimo.content || '').slice(-40);
+  const cola = String(window.__colaEsperadaAntes || '').trimEnd();
   return {
     prompt: prompt,
     ultimoRol: cap.ultimoMensaje ? cap.ultimoMensaje.role : null,
     ultimoContenido: cap.ultimoMensaje ? cap.ultimoMensaje.content : null,
-    terminaEnElFinal: cola.length > 0 && prompt.endsWith(cola),
+    terminaEnElFinal: cola.length > 0 && prompt.trimEnd().endsWith(cola),
     hayPrefill: prompt.includes('Asistente: '),
     laParteFinalEsta: cola.length > 0 ? prompt.includes(cola) : false,
   };
@@ -514,7 +522,312 @@ if (salaOk) {
   }
 }
 
+// --- 7: E36: el prompt de la continuacion TIENE QUE CABER ----------------
+// Reproduce el fallo del 26/11/2026: un chat con una respuesta muy larga
+// (o con un PDF de 400 paginas) daba un prompt de 217 976 tokens para un
+// contexto de 32 768 y el modelo no generaba NADA (0 tokens de respuesta).
+console.log("\n--- Continuacion con un historial enorme ---");
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  window.__capturas = [];
+  const ahora = new Date().toISOString();
+  // Una respuesta larguisima, como la de un documento con PDF.
+  const enorme = 'LONGITUD ' + 'contenido del modelo '.repeat(6000);
+  const chat = {
+    id: 'e36-grande-' + Date.now(),
+    title: 'E36 historial enorme',
+    titleManuallySet: true,
+    date: ahora,
+    model: app.availableModels[0].name,
+    reasoningEffort: 'off',
+    messages: [
+      { type: 'user', content: 'Escribe un informe larguisimo', date: ahora },
+      {
+        type: 'ai', model: app.availableModels[0].name, content: enorme,
+        date: ahora, truncated: true, truncatedReason: 'length',
+      },
+    ],
+    attachments: [],
+    isExpertRoom: false,
+  };
+  app.chats.unshift(chat);
+  app.saveChats();
+  app.selectChat(chat.id);
+  window.__chatIdGrande = chat.id;
+  return true;
+})()`);
+await sleep(600);
+
+const hayBoton = await cdp.evaluate(
+  `!!document.querySelector('.message-truncated-btn')`,
+);
+check("la respuesta larga muestra el boton de Continuar", hayBoton === true);
+
+// La cola que la app deberia mandar como prefill: el FINAL de la respuesta
+// tal como estaba ANTES de continuar.
+const colaEsperada = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatIdGrande);
+  const ultimo = chat.messages[chat.messages.length - 1];
+  window.__colaEsperada = String(ultimo.content || '').slice(-60);
+  return String(ultimo.content || '').slice(-60);
+})()`);
+
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatIdGrande);
+  const ultimo = chat.messages[chat.messages.length - 1];
+  window.__colaEsperada = String(ultimo.content || '').slice(-60);
+  return true;
+})()`);
+
+if (hayBoton) {
+  await cdp.evaluate(`(() => {
+    const boton = document.querySelector('.message-truncated-btn');
+    boton.click();
+    return true;
+  })()`);
+  try {
+    await waitFor(cdp, `window.__capturas.length >= 1`, 60000, "continuacion");
+  } catch (e) {
+    check("la continuacion se pide", false, e.message);
+  }
+  await sleep(400);
+
+  const grande = await cdp.evaluate(`(() => {
+    const cap = window.__capturas[0];
+    const app = window.msnai;
+    const chat = app.chats.find(c => c.id === window.__chatIdGrande);
+    const ultimo = chat.messages[chat.messages.length - 1];
+    return {
+      chars: cap && cap.prompt ? cap.prompt.length : 0,
+      tokens: cap && cap.prompt ? Math.ceil(cap.prompt.length / 3.4) : 0,
+      terminaEnPrefill: cap && cap.prompt
+        ? cap.prompt.lastIndexOf('Asistente: ') > 0
+        : false,
+      colaPrompt: cap && cap.prompt ? cap.prompt.slice(-200) : '',
+      acabaEnLaCola: cap && cap.prompt
+        ? cap.prompt.trimEnd().endsWith(String(window.__colaEsperada || '').trimEnd())
+        : false,
+      contenido: ultimo ? String(ultimo.content || '').length : 0,
+      capturas: window.__capturas.length,
+    };
+  })()`);
+
+  // El contexto de un modelo cloud es de 32 768 tokens y la app deja el 70 %
+  // para la entrada: el prompt no puede pasar de ~22 900 tokens.
+  check(
+    "E36: el prompt de la continuacion CABE en el contexto",
+    grande.tokens <= 24000,
+    `tokens=${grande.tokens} (contexto 32 768, presupuesto 22 937)`,
+  );
+  check(
+    "E36: el prompt termina con el prefill (el final de la respuesta)",
+    grande.terminaEnPrefill === true,
+    JSON.stringify(grande.colaPrompt),
+  );
+  check(
+    "E36: el prompt ACABA en la cola exacta de la respuesta anterior",
+    grande.acabaEnLaCola === true,
+    `esperada=${JSON.stringify(colaEsperada.slice(-40))}`,
+  );
+  check(
+    "E36: la respuesta sigue growing (no se pierde lo escrito)",
+    grande.contenido > 6000 * 17,
+    `caracteres=${grande.contenido}`,
+  );
+}
+
+// ===================================================================
+console.log("\n=== E37: los adjuntos no se acumulan entre turnos ===\n");
+// ===================================================================
+{
+  // Se crea un chat con UN adjunto (simulado: no se toca IndexedDB) y se
+  // envian DOS mensajes seguidos.
+  //
+  // Lo que se comprueba:
+  //  - el primer turno manda el CONTENIDO del adjunto;
+  //  - el segundo turno ya NO lo manda entero (solo su referencia), porque
+  //    el modelo ya lo leyo;
+  //  - pero si el usuario NOMBRA el adjunto, se vuelve a mandar entero.
+  const antes = await cdp.evaluate(`window.__capturas.length`);
+  await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const ahora = new Date().toISOString();
+    const contenido =
+      'INICIO_UNICO_DEL_ADJUNTO ' +
+      'relleno que se repite para que el documento tenga cuerpo. '.repeat(30) +
+      'FIN_UNICO_DEL_ADJUNTO';
+
+    // Se simula el adjunto: getAttachment lee de IndexedDB, pero aqui se
+    // sustituye para no depender del almacenamiento del navegador.
+    if (!window.__getAttachmentOriginal) {
+      window.__getAttachmentOriginal = app.getAttachment.bind(app);
+    }
+    app.getAttachment = async (id) => {
+      if (id === 'adj-e37') {
+        return {
+          id: 'adj-e37',
+          name: 'informe-e37.pdf',
+          type: 'application/pdf',
+          pages: 3,
+          content: contenido,
+        };
+      }
+      return window.__getAttachmentOriginal(id);
+    };
+
+    const chat = {
+      id: 'e37-chat-' + Date.now(),
+      title: 'E37 adjuntos',
+      titleManuallySet: true,
+      date: ahora,
+      model: app.availableModels[0].name,
+      messages: [],
+      attachments: [
+        {
+          id: 'adj-e37',
+          name: 'informe-e37.pdf',
+          type: 'application/pdf',
+          pages: 3,
+        },
+      ],
+      isExpertRoom: false,
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(chat.id);
+    window.__chatIdE37 = chat.id;
+    return true;
+  })()`);
+  await sleep(500);
+
+  // --- Turno 1: el adjunto se manda entero -------------------------------
+  await cdp.evaluate(`(() => {
+    document.getElementById('message-input').value = 'Resume el informe adjunto';
+    document.getElementById('send-button').click();
+    return true;
+  })()`);
+  try {
+    await waitFor(
+      cdp,
+      `window.__capturas.length >= ${antes + 1}`,
+      30000,
+      "turno 1 con adjunto",
+    );
+  } catch (e) {
+    check("el primer turno con adjunto se pide", false, e.message);
+  }
+  await sleep(400);
+
+  // --- Turno 2: el adjunto ya se leyo, solo va su referencia --------------
+  await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const chat = app.chats.find(c => c.id === window.__chatIdE37);
+    const entrada = document.getElementById('message-input');
+    entrada.value = 'Y que dice del punto 3?';
+    document.getElementById('send-button').click();
+    return true;
+  })()`);
+  try {
+    await waitFor(
+      cdp,
+      `window.__capturas.length >= ${antes + 2}`,
+      30000,
+      "turno 2 sin adjunto",
+    );
+  } catch (e) {
+    check("el segundo turno se pide", false, e.message);
+  }
+  await sleep(400);
+
+  const adjuntos = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const chat = app.chats.find(c => c.id === window.__chatIdE37);
+    const c1 = window.__capturas[${antes}];
+    const c2 = window.__capturas[${antes + 1}];
+    const meta = (chat.attachments || [])[0];
+    return {
+      turno1MandaElFinal:
+        !!(c1 && c1.prompt && c1.prompt.includes('FIN_UNICO_DEL_ADJUNTO')),
+      turno1MandaElInicio:
+        !!(c1 && c1.prompt && c1.prompt.includes('INICIO_UNICO_DEL_ADJUNTO')),
+      turno2MandaElFinal:
+        !!(c2 && c2.prompt && c2.prompt.includes('FIN_UNICO_DEL_ADJUNTO')),
+      turno2MandaElInicio:
+        !!(c2 && c2.prompt && c2.prompt.includes('INICIO_UNICO_DEL_ADJUNTO')),
+      turno2MandaLaReferencia:
+        !!(c2 && c2.prompt && c2.prompt.includes('informe-e37.pdf')),
+      charsTurno1: c1 && c1.prompt ? c1.prompt.length : 0,
+      charsTurno2: c2 && c2.prompt ? c2.prompt.length : 0,
+      marcadoLeido: !!(meta && meta.leido),
+    };
+  })()`);
+
+  check(
+    "E37: el primer turno manda el CONTENIDO del adjunto",
+    adjuntos.turno1MandaElFinal === true &&
+      adjuntos.turno1MandaElInicio === true,
+    `chars=${adjuntos.charsTurno1}`,
+  );
+  check(
+    "E37: el segundo turno NO vuelve a mandar el documento entero",
+    adjuntos.turno2MandaElFinal === false,
+    `chars=${adjuntos.charsTurno2}`,
+  );
+  check(
+    "E37: el segundo turno si recibe un extracto para distinguirlo",
+    adjuntos.turno2MandaElInicio === true,
+  );
+  check(
+    "E37: el segundo turno si menciona el adjunto (por su nombre)",
+    adjuntos.turno2MandaLaReferencia === true,
+  );
+  check(
+    "E37: el prompt del segundo turno es MUCHO mas corto",
+    adjuntos.charsTurno2 < adjuntos.charsTurno1,
+    `turno1=${adjuntos.charsTurno1} turno2=${adjuntos.charsTurno2}`,
+  );
+  check(
+    "E37: el adjunto queda marcado como ya leido",
+    adjuntos.marcadoLeido === true,
+  );
+
+  // --- Turno 3: si el usuario NOMBRA el adjunto, se vuelve a mandar -------
+  await cdp.evaluate(`(() => {
+    document.getElementById('message-input').value =
+      'Revisa otra vez informe-e37.pdf por favor';
+    document.getElementById('send-button').click();
+    return true;
+  })()`);
+  try {
+    await waitFor(
+      cdp,
+      `window.__capturas.length >= ${antes + 3}`,
+      30000,
+      "turno 3 nombrando el adjunto",
+    );
+  } catch (e) {
+    check("el tercer turno se pide", false, e.message);
+  }
+  await sleep(400);
+
+  const nombrado = await cdp.evaluate(`(() => {
+    const c3 = window.__capturas[${antes + 2}];
+    return {
+      mandaContenido:
+        !!(c3 && c3.prompt && c3.prompt.includes('FIN_UNICO_DEL_ADJUNTO')),
+      chars: c3 && c3.prompt ? c3.prompt.length : 0,
+    };
+  })()`);
+  check(
+    "E37: si el mensaje nombra el adjunto, se vuelve a mandar su contenido",
+    nombrado.mandaContenido === true,
+    `chars=${nombrado.chars}`,
+  );
+}
+
 console.log(
-  `\n${fallos === 0 ? "✅ E35: todas las comprobaciones pasan" : `❌ E35: ${fallos} fallos`}`,
+  `\n${fallos === 0 ? "✅ E35/E36/E37: todas las comprobaciones pasan" : `❌ E35/E36/E37: ${fallos} fallos`}`,
 );
 process.exit(fallos > 0 ? 1 : 0);

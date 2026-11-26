@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "servidormanta unaymana: Ollama 0.34.0 o mas hinaq",
     "compaction_reason_endpoint_missing": "servisormanpi mana compaction ñank'a riyana",
     "compaction_reason_network": "servisormanta manarañ tinkisqachu",
-    "compaction_reason_no_server": "mana servidor imayna"
+    "compaction_reason_no_server": "mana servidor imayna",
+    "attachment_already_read": "Qillqa tit hina wichq'atan (chaypa yachaynin mana kachmanta qillqaspa)"
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

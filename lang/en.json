@@ -390,7 +390,8 @@
     "compaction_reason_server_too_old": "the server is too old: Ollama 0.34.0 or newer is required",
     "compaction_reason_endpoint_missing": "the server is missing the compaction route",
     "compaction_reason_network": "the server could not be reached",
-    "compaction_reason_no_server": "no server is configured"
+    "compaction_reason_no_server": "no server is configured",
+    "attachment_already_read": "Already read file (its content is not sent again)"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

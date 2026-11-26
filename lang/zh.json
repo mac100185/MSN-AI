@@ -390,7 +390,8 @@
     "compaction_reason_server_too_old": "服务器太旧，需要 Ollama 0.34.0 或更高版本",
     "compaction_reason_endpoint_missing": "服务器缺少压缩路由",
     "compaction_reason_network": "无法连接到服务器",
-    "compaction_reason_no_server": "没有配置任何服务器"
+    "compaction_reason_no_server": "没有配置任何服务器",
+    "attachment_already_read": "已读文件（其内容不会再次发送）"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

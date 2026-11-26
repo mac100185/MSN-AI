@@ -390,7 +390,8 @@
     "compaction_reason_server_too_old": "der Server ist zu alt: Ollama 0.34.0 oder neuer wird benötigt",
     "compaction_reason_endpoint_missing": "dem Server fehlt die Kompaktierungs-Route",
     "compaction_reason_network": "der Server war nicht erreichbar",
-    "compaction_reason_no_server": "es ist kein Server konfiguriert"
+    "compaction_reason_no_server": "es ist kein Server konfiguriert",
+    "attachment_already_read": "Bereits gelesene Datei (ihr Inhalt wird nicht erneut gesendet)"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

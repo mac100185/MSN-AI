@@ -4171,6 +4171,17 @@ class MSNAI {
         `✅ [SendMessage] Respuesta recibida en ${sendTime.toFixed(2)}ms`,
       );
 
+      // E37: el turno ha funcionado: los adjuntos que se mandaron enteros se
+      // marcan como ya leidos (en los siguientes turnos solo se manda su
+      // referencia, no el documento entero otra vez). Si el turno falla, el
+      // adjunto sigue pendiente y el usuario no lo tiene que volver a
+      // adjuntar.
+      const idsEnviados = this.adjuntosEnviadosTurno?.[chat.id];
+      this.markTurnAttachmentsAsRead(chat, idsEnviados, [
+        { nombre: originalAttachment?.name, extracto: fileContent },
+        { nombre: pdfContext?.name, extracto: pdfContext?.text },
+      ]);
+
       // Limpiar recursos de streaming
       this.cleanupStreamResources(chat.id);
 
@@ -4584,23 +4595,30 @@ class MSNAI {
       // se manda aparte, como PREFILL (el final de su respuesta), para que
       // el modelo lo continúe en vez de reescribirlo desde el principio.
       .filter((msg) => !(continuation && msg === continuation.excludeMessage));
+
     if (
       historyWindow.length > 0 &&
       historyWindow[historyWindow.length - 1].type === "user"
     ) {
       historyWindow.pop(); // se envía aparte, al final del prompt
     }
-    const context = historyWindow
+
+    // E36: las ESTADISTICAS que la app se añade al final de cada respuesta
+    // ("📊 Estadísticas de generación: ...") NO se le enseñan al modelo: son
+    // datos de la app, no texto del modelo. Ademas inflaban el prompt (en la
+    // prueba del 26/11/2026 el prompt de una continuacion llego a 217 976
+    // tokens para un contexto de 32 768).
+    const entradasHistorial = historyWindow
       .slice(-10)
       .map(
         (msg) =>
-          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${msg.content}` +
+          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(msg.content)}` +
           // El razonamiento solo se reenvia si el usuario lo pide
           // (settings.sendReasoning). Por defecto no: el historial que ve el
           // modelo debe contener respuestas, no razonamientos.
           (msg.type === "ai" ? this.getReasoningForContext(msg, 1200) : ""),
-      )
-      .join("\n");
+      );
+    const context = entradasHistorial.join("\n");
 
     // Cargar todos los archivos adjuntos del chat desde IndexedDB
     let attachmentsContext = "";
@@ -4628,8 +4646,32 @@ class MSNAI {
       /\[Archivo:\s*([^\]]+)\]/i,
     );
     if (marcaArchivo) yaEnElMensaje.add(marcaArchivo[1].trim());
-    if (chat.attachments && chat.attachments.length > 0) {
+    // E37: el contexto efectivo se calcula ANTES de los adjuntos: hace falta
+    // para saber cuanto contenido de documento cabe (ver el tope de abajo).
+    const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models);
+    const presupuestoEntrada = Math.floor(ctxEfectivo * 0.7);
+    // E37: tope de caracteres que se pueden mandar como CONTENIDO de
+    // adjuntos. Es el 60 % del presupuesto de entrada (el resto es para el
+    // historial y la pregunta del usuario).
+    //
+    // Sin este tope, un chat con tres PDF de 405 paginas (691 577
+    // caracteres) se saltaba el presupuesto y el modelo respondia sobre el
+    // documento equivocado. Con el tope, los adjuntos que no caben se
+    // mandan como referencia: el modelo sabe que existen y cual es su
+    // contenido, pero el prompt sigue cabiendo.
+    const topeAdjuntosChars = Math.floor(presupuestoEntrada * 0.6 * 3.4);
+    // E37: al CONTINUAR no se recargan los adjuntos: el modelo ya los leyo
+    // en el turno anterior y el prompt de la continuacion no los usa (se arma
+    // con el historial y el prefill). Releer un PDF de 400 paginas desde
+    // IndexedDB solo para no usarlo ralentiza el turno sin ningun beneficio.
+    if (!continuation && chat.attachments && chat.attachments.length > 0) {
       const attachmentsData = [];
+      // E37: la decision de que adjuntos se mandan COMPLETOS se toma una sola
+      // vez, ANTES de cualquier await: si no, un turno concurrente marcaria
+      // el adjunto como leido y el siguiente solo recibiria la referencia.
+      const idsCompletos = this.getAttachmentsToSendInFull(chat, message);
+      const adjuntosEnviados = new Set();
+      let charsAdjuntos = 0;
       for (const attachmentMeta of chat.attachments) {
         if (yaEnElMensaje.has(attachmentMeta.name)) {
           console.log(
@@ -4638,6 +4680,21 @@ class MSNAI {
           );
           continue;
         }
+        // E37: si el modelo YA leyo este adjunto en un turno anterior, su
+        // contenido NO se vuelve a enviar: solo una linea que le recuerda
+        // que existe (con un extracto para que pueda distinguirlo de los
+        // demas). Sin esto, un chat con tres PDF mandaba 691 577
+        // caracteres de adjuntos en cada turno (el prompt no cabia en el
+        // contexto y los modelos respondian sobre el documento equivocado).
+        if (!idsCompletos.has(attachmentMeta.id)) {
+          attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+          console.log(
+            `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya se leyo ` +
+              `en un turno anterior: se manda solo su referencia.`,
+          );
+          continue;
+        }
+
         try {
           const attachment = await this.getAttachment(attachmentMeta.id);
           if (attachment) {
@@ -4645,15 +4702,40 @@ class MSNAI {
               // IMPORTANTE: Enviar el contenido COMPLETO sin límites del archivo de texto
               // El rate limiter gestiona el flujo para evitar errores 429
               let textContent = attachment.content;
+              // E37: si ya no cabe, se manda la referencia (no el documento).
+              if (charsAdjuntos + textContent.length > topeAdjuntosChars) {
+                attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+                console.warn(
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya no ` +
+                    `cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                    `caracteres): se manda solo su referencia.`,
+                );
+                continue;
+              }
+              charsAdjuntos += textContent.length;
               attachmentsData.push(
                 `[Archivo TXT: ${attachment.name}]\n${textContent}\n`,
               );
+              this.setAttachmentHeadExcerpt(attachmentMeta, textContent);
+              adjuntosEnviados.add(attachmentMeta.id);
             } else if (attachment.type === "application/pdf") {
               // IMPORTANTE: Enviar el contenido COMPLETO sin límites del PDF
               // El rate limiter gestiona el flujo para evitar errores 429
+              if (charsAdjuntos + attachment.content.length > topeAdjuntosChars) {
+                attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+                console.warn(
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya no ` +
+                    `cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                    `caracteres): se manda solo su referencia.`,
+                );
+                continue;
+              }
+              charsAdjuntos += attachment.content.length;
               attachmentsData.push(
                 `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${attachment.content}\n`,
               );
+              this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
+              adjuntosEnviados.add(attachmentMeta.id);
             } else if (
               attachment.type &&
               attachment.type.startsWith("image/")
@@ -4662,6 +4744,8 @@ class MSNAI {
               if (attachment.base64Data) {
                 attachmentImages.push(attachment.base64Data);
                 attachmentsData.push(`[Imagen: ${attachment.name}]\n`);
+                this.setAttachmentHeadExcerpt(attachmentMeta, attachment.name);
+                adjuntosEnviados.add(attachmentMeta.id);
               }
             }
           }
@@ -4675,6 +4759,10 @@ class MSNAI {
       if (attachmentsData.length > 0) {
         attachmentsContext = `\n\n=== ${this.t("chat.attachments_context_header")} ===\n${attachmentsData.join("\n---\n")}\n=== ${this.t("chat.attachments_context_footer")} ===\n\n`;
       }
+      // E37: se guardan los adjuntos enviados para marcarlos como leidos
+      // SOLO si el turno termina bien (lo hace sendMessage).
+      this.adjuntosEnviadosTurno = this.adjuntosEnviadosTurno || {};
+      this.adjuntosEnviadosTurno[chatId] = adjuntosEnviados;
     }
 
     // Construir prompt: Archivos adjuntos + Contexto PDF temporal (si existe) + Historial + Mensaje actual
@@ -4707,8 +4795,8 @@ class MSNAI {
     // prompt is longer than the context length") y el modelo no contesta.
     // Aqui se recorta el documento conservando la cabecera y el pie (donde
     // esta la pregunta del usuario) antes de medir el presupuesto.
-    const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models);
-    const presupuestoEntrada = Math.floor(ctxEfectivo * 0.7);
+    // (E37: ctxEfectivo y presupuestoEntrada se calculan arriba, antes de
+    // los adjuntos, para poder acotar el contenido de los documentos.)
 
     // E36: al CONTINUAR no se recorta el prompt entero: ese recorte parte el
     // prompt por la mitad y se llevaria por delante el PREFILL (el final de
@@ -4716,39 +4804,50 @@ class MSNAI {
     // que se suelta es el historial; y si aun asi no cabe, se reduce la cola
     // del prefill.
     if (continuation) {
-      const reconstruir = (historial) => {
-        const bloqueHistorial = historial
-          ? `Historial de conversación:\n${historial}\n\n`
+      // E36: el prompt de una CONTINUACION se construye por partes para
+      // poder ajustarlo sin tocar el PREFILL (que es lo que el modelo tiene
+      // que continuar).
+      //
+      // Al continuar NO se reenvian los adjuntos ni el PDF: el modelo ya los
+      // leyo en el turno anterior. Reenviarlos era lo que reventaba el
+      // prompt: en la prueba del 26/11/2026 (dos PDF, 405 paginas) el prompt
+      // de la continuacion llego a 217 976 tokens para un contexto de 32 768
+      // y el modelo no genero nada (0 tokens de respuesta).
+      const partes = {
+        documento: "",
+        historial: entradasHistorial.slice(),
+        prefill: continuation.content,
+      };
+
+      const reconstruir = () => {
+        const bloqueHistorial = partes.historial.length
+          ? `Historial de conversación:\n${partes.historial.join("\n")}\n\n`
           : "";
         const instruccion = this.getContinuationInstruction(continuation);
         return (
-          `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}` +
-          `${bloqueHistorial}${instruccion}\n\nAsistente: ${continuation.content}`
+          `${partes.documento}${bloqueHistorial}${instruccion}\n\n` +
+          `Asistente: ${partes.prefill}`
         );
       };
 
+      prompt = reconstruir();
       let tokensPrompt = this.estimateTokens(prompt);
-      if (tokensPrompt > presupuestoEntrada && context) {
-        const lineas = String(context)
-          .split("\n")
-          .filter((l) => l.trim());
-        while (lineas.length > 1 && tokensPrompt > presupuestoEntrada) {
-          lineas.shift();
-          prompt = reconstruir(lineas.join("\n"));
-          tokensPrompt = this.estimateTokens(prompt);
-        }
-        console.warn(
-          `📐 [Continuar] el prompt se ajustó a ${tokensPrompt} tokens ` +
-            `para caber en el contexto (${ctxEfectivo} tokens).`,
-        );
+
+      // 1) Se sueltan las intervenciones MAS ANTIGUAS del historial (por
+      //    intervencion, no por linea: un mensaje puede tener 30 000
+      //    caracteres y quitar lineas sueltas no sirve de nada).
+      while (partes.historial.length > 0 && tokensPrompt > presupuestoEntrada) {
+        partes.historial.shift();
+        prompt = reconstruir();
+        tokensPrompt = this.estimateTokens(prompt);
       }
 
-      // Si aun no cabe, se reduce la cola del prefill (se pierde un poco de
-      // contexto, pero es lo que hace que la continuacion quepa).
+      // 2) Si aun no cabe, se reduce la cola del prefill. El prefill es lo
+      //    ultimo que se recorta: es lo que el modelo tiene que continuar.
       if (tokensPrompt > presupuestoEntrada) {
         const exceso = tokensPrompt - presupuestoEntrada;
         const nuevoMax = Math.max(
-          1200,
+          800,
           this.getContinuationTailChars(chat.model, chat.models) -
             Math.ceil(exceso * 3.4),
         );
@@ -4756,13 +4855,47 @@ class MSNAI {
           continuation.originalText || "",
           nuevoMax,
         );
+        partes.prefill = nuevoPrefill.content;
         continuation.content = nuevoPrefill.content;
         continuation.openFence = nuevoPrefill.openFence;
-        prompt = reconstruir(context);
+        prompt = reconstruir();
         tokensPrompt = this.estimateTokens(prompt);
         console.warn(
-          `📐 [Continuar] la cola del prefill se redujo a ${nuevoPrefill.content.length} ` +
-            `caracteres (${tokensPrompt} tokens) para caber en el contexto.`,
+          `📐 [Continuar] la cola del prefill se redujo a ${partes.prefill.length} ` +
+            `caracteres para caber en el contexto.`,
+        );
+      }
+
+      // 3) GARANTIA: el prompt tiene que caber. Si con el historial fuera y
+      //    el prefill minimo todavia no cabe, se recorta el prefill a la
+      //    medida exacta. Un prompt mayor que el contexto hace que el modelo
+      //    no genere nada (medido: 0 tokens de respuesta).
+      if (tokensPrompt > presupuestoEntrada) {
+        const maxPrefill = Math.max(
+          200,
+          Math.floor((presupuestoEntrada - 600) * 3.4),
+        );
+        const prefillFinal = this.buildContinuationPrefill(
+          continuation.originalText || "",
+          maxPrefill,
+        );
+        partes.prefill = prefillFinal.content;
+        continuation.content = prefillFinal.content;
+        continuation.openFence = prefillFinal.openFence;
+        prompt = reconstruir();
+        tokensPrompt = this.estimateTokens(prompt);
+      }
+
+      if (tokensPrompt > presupuestoEntrada) {
+        console.error(
+          `❌ [Continuar] el prompt sigue sin caber (${tokensPrompt} tokens ` +
+            `para ${ctxEfectivo}). Se envia igual, pero el modelo puede no ` +
+            `continuar.`,
+        );
+      } else {
+        console.log(
+          `📐 [Continuar] prompt: ${tokensPrompt} tokens ` +
+            `(contexto ${ctxEfectivo}, prefill de ${partes.prefill.length} caracteres).`,
         );
       }
     } else if (this.estimateTokens(prompt) > presupuestoEntrada) {
@@ -5374,20 +5507,31 @@ class MSNAI {
 
                 // Mostrar métricas si está habilitado
                 if (this.settings.showMetrics && json.done_reason !== "error") {
+                  // E36: los modelos en la NUBE (los que Ollama sirve como
+                  // proxy) no devuelven "eval_duration": la generacion ocurre
+                  // en remoto y el servidor no mide el tiempo de evaluacion.
+                  // Antes se mostraba "0.00s" y "0 tokens/segundo", que
+                  // parece un fallo (el modelo no era lento: la cifra es
+                  // desconocida). Ahora se muestra "-" cuando el servidor no
+                  // aporta el dato.
+                  const hayDuracion = !!json.eval_duration;
                   const stats = {
                     totalTime: (json.total_duration || 0) / 1e9,
                     promptTokens: json.prompt_eval_count || 0,
                     evalTokens: json.eval_count || 0,
-                    evalTime: (json.eval_duration || 0) / 1e9,
-                    speed:
-                      json.eval_count && json.eval_duration
-                        ? (
-                            json.eval_count /
-                            (json.eval_duration / 1e9)
-                          ).toFixed(1)
-                        : 0,
+                    evalTime: hayDuracion ? json.eval_duration / 1e9 : null,
+                    speed: hayDuracion
+                      ? (
+                          json.eval_count /
+                          (json.eval_duration / 1e9)
+                        ).toFixed(1)
+                      : null,
                   };
-                  const metricsHtml = `\n\n📊 Estadísticas de generación: Tiempo total: ${stats.totalTime.toFixed(2)}s, Tokens de entrada: ${stats.promptTokens}, Tokens de salida: ${stats.evalTokens}, Tiempo de evaluación: ${stats.evalTime.toFixed(2)}s, Velocidad: ${stats.speed} tokens/segundo`;
+                  const metricsHtml =
+                    `\n\n📊 Estadísticas de generación: Tiempo total: ${stats.totalTime.toFixed(2)}s, ` +
+                    `Tokens de entrada: ${stats.promptTokens}, Tokens de salida: ${stats.evalTokens}, ` +
+                    `Tiempo de evaluación: ${stats.evalTime === null ? "-" : stats.evalTime.toFixed(2) + "s"}, ` +
+                    `Velocidad: ${stats.speed === null ? "-" : stats.speed + " tokens/segundo"}`;
                   fullResponse += metricsHtml;
                   onToken(metricsHtml);
                 }
@@ -12793,6 +12937,19 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
   await this.refreshResidentModelSizes();
   this.applyLocalConcurrency(chat.models);
 
+  // E37: la decision de que adjuntos se mandan COMPLETOS se toma UNA VEZ para
+  // toda la ronda y se les pasa a todos los participantes.
+  //
+  // Antes cadaparticipant los decidia por su cuenta: el primero marcaba el
+  // adjunto como leido y el segundo solo recibia la referencia, asi que los
+  // prompts del MISMO turno eran distintos (medido el 26/11/2026: 56 015
+  // caracteres para un participante y 28 401 para el otro) y los dos modelos
+  // respondian sobre documentos distintos.
+  const adjuntosCompletos = this.getAttachmentsToSendInFull(
+    chat,
+    actualMessageToSend,
+  );
+
   const tasks = chat.models.map(async (model, index) => {
     console.log(
       `🤖 [DEBUG] Despachando modelo ${index + 1}/${chat.models.length}:`,
@@ -12828,6 +12985,8 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         pdfContextText,
         imageContext,
         3, // máximo 3 intentos
+        // E37: la decision sobre los adjuntos es COMUN a toda la ronda.
+        { adjuntosCompletos },
       );
 
       // sendToAIWithoutStreaming devuelve { content, thinking }.
@@ -12875,7 +13034,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 
       console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
-      return { model, success: true };
+      return { model, success: true, adjuntosEnviados: result.adjuntosEnviados };
     } catch (error) {
       console.error(`❌ [ExpertRoom] Error con ${model}:`, error);
 
@@ -12995,6 +13154,28 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     if (outcome.status === "fulfilled" && outcome.value) {
       results.push(outcome.value);
     }
+  }
+
+  // E37: si AL MENOS UN participante respondio bien, los adjuntos que se le
+  // mandaron enteros se marcan como ya leidos: en los siguientes turnos se
+  // mandara solo su referencia (no el documento entero otra vez).
+  //
+  // Si la ronda entera fallo, los adjuntos siguen pendientes: el usuario no
+  // tiene que volver a adjuntarlos.
+  const algunExito = results.some((r) => r.success);
+  if (algunExito) {
+    const ids = new Set();
+    for (const r of results) {
+      if (!r || !r.adjuntosEnviados) continue;
+      for (const id of r.adjuntosEnviados) ids.add(id);
+    }
+    // E37: los adjuntos PENDIENTES del turno (el archivo de texto y el PDF
+    // que el usuario acaba de adjuntar) tambien cuentan como leidos: su
+    // contenido viaja en el mensaje, no por el bloque de IndexedDB.
+    this.markTurnAttachmentsAsRead(chat, ids, [
+      { nombre: originalAttachment?.name, extracto: fileContent },
+      { nombre: pdfContext?.name, extracto: pdfContext?.text },
+    ]);
   }
 
   // Marcar sala como NO respondiendo y agregar a no leídos si no es el chat actual
@@ -13155,6 +13336,34 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   }
 
   return history;
+};
+
+/**
+ * Quita las ESTADISTICAS que la app se añade al final de cada respuesta.
+ *
+ * E36: la app concatena al final del mensaje un pie como
+ * "📊 Estadísticas de generación: Tiempo total: 31.70s, Tokens de entrada:
+ * 19066, ...". Es informacion de la APP, no texto del modelo: cuando ese
+ * mensaje se vuelve a enviar (en el historial o en el prefill de una
+ * continuacion) el modelo leeria sus propias estadisticas como parte de su
+ * respuesta.
+ *
+ * Medido el 26/11/2026: la continuacion de un chat con dos PDF (405 paginas)
+ * mando un prompt de 217 976 tokens para un contexto de 32 768 y el modelo
+ * no genero NADA (0 tokens de respuesta, todo razonamiento).
+ *
+ * @param {string} texto - Contenido de un mensaje
+ * @returns {string} Contenido sin las estadisticas
+ */
+MSNAI.prototype.stripMetrics = function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("Estadísticas de generación")) return s;
+  return s
+    .split("\n")
+    .filter((linea) => !linea.includes("Estadísticas de generación"))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trimEnd();
 };
 
 /**
@@ -13581,7 +13790,7 @@ MSNAI.prototype.continuarEnChat = async function (
   // Antes se le reenviaba el historial entero con el turno recortado a los
   // primeros 6000 caracteres: el modelo no veia donde se habia quedado,
   // volvia a abrir el bloque de codigo y rehacia los puntos ya escritos.
-  const fuente = this.stripThinkingBlock(mensaje.content || "");
+  const fuente = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
   const prefill = this.buildContinuationPrefill(
     fuente,
     this.getContinuationTailChars(modelo, chat.models),
@@ -13589,8 +13798,13 @@ MSNAI.prototype.continuarEnChat = async function (
 
   // E35: el buffer arranca con lo que el modelo YA escribio: la
   // continuacion se pega debajo, no lo sustituye.
+  //
+  // E36: se quitan las ESTADISTICAS del turno anterior (la app se las anade
+  // al final del mensaje). Si se dejaran, al continuar el mensaje tendria
+  // dos bloques de estadisticas y el primero quedaria en MEDIO del texto, con
+  // la respuesta partida en dos.
   const turno = {
-    buffer: mensaje.content || "",
+    buffer: this.stripMetrics(mensaje.content || ""),
     aiMessage: mensaje,
     conservarBuffer: true,
   };
@@ -13655,7 +13869,7 @@ MSNAI.prototype.continuarEnSala = async function (
   // E36: PREFILL. Se manda el FINAL (integro) de la respuesta del
   // participante como ultimo turno `assistant` (ver sendToAIWithoutStreaming)
   // para que el modelo lo CONTINUE en vez de empezar de nuevo.
-  const fuente = this.stripThinkingBlock(mensaje.content || "");
+  const fuente = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
   const prefill = this.buildContinuationPrefill(
     fuente,
     this.getContinuationTailChars(modelo, chat.models),
@@ -16469,6 +16683,173 @@ MSNAI.prototype.getAttachmentNamesInMessage = function (
 };
 
 /**
+ * E37: referencia a un adjunto que el modelo YA LEYO.
+ *
+ * Los adjuntos se guardan en el chat, asi que un chat con tres PDF (405
+ * paginas) acababa mandando el contenido de los TRES en cada turno: el
+ * prompt llegó a 691 577 caracteres para un contexto de 32 768 tokens. Dos
+ * cosas pasaban: el prompt no cabia (la respuesta salia cortada o vacia) y
+ * los modelos NO SABIAN de que documento preguntaba el usuario (acababan
+ * respondiendo sobre el documento equivocado: "el archivo es hibrido", "hay
+ * contaminacion de archivos").
+ *
+ * Ahora, el contenido de un adjunto solo se manda la PRIMERA vez; a partir
+ * ahi el modelo recibe una linea que le recuerda que existe.
+ *
+ * @param {object} meta - Metadatos del adjunto
+ * @returns {string} Linea de referencia
+ */
+MSNAI.prototype.getAttachmentReference = function (meta) {
+  if (!meta) return "";
+  const nombre = meta.name || meta.fileName || "";
+  const detalle =
+    meta.type === "application/pdf" && meta.pages
+      ? ` - ${meta.pages} páginas`
+      : "";
+  const extracto = this.getAttachmentHeadExcerpt(meta);
+  const linea =
+    (this.t("chat.attachment_already_read") ||
+      "Archivo ya leído (su contenido no se vuelve a enviar)") +
+    `: ${nombre}${detalle}`;
+  return extracto ? `${linea}\n${extracto}` : linea;
+};
+
+/**
+ * E37: extracto corto del principio de un adjunto.
+ *
+ * Cuando el modelo ya leyo un documento, en los turnos siguientes solo se le
+ * manda una linea de referencia. Sin un extracto, el modelo no puede NI
+ * DISTINGUIR un documento de otro y acababa respondiendo sobre el documento
+ * equivocado (medido el 26/11/2026: con dos PDF, ambos participantes
+ * respondieron sobre el informe de ciberseguridad cuando el usuario preguntaba
+ * por el otro).
+ *
+ * El extracto se cachea en el propio adjunto (meta.cabeza) cuando se lee el
+ * contenido completo, asi que no hace falta volver a IndexedDB.
+ *
+ * @param {object} meta - Metadatos del adjunto
+ * @returns {string} Extracto (maximo 400 caracteres) o cadena vacia
+ */
+MSNAI.prototype.getAttachmentHeadExcerpt = function (meta) {
+  if (!meta) return "";
+  if (typeof meta.cabeza === "string" && meta.cabeza.length > 0) {
+    return meta.cabeza;
+  }
+  return "";
+};
+
+/**
+ * E37: guarda en el adjunto un extracto corto de su contenido.
+ *
+ * @param {object} meta - Metadatos del adjunto
+ * @param {string} contenido - Contenido completo del adjunto
+ */
+MSNAI.prototype.setAttachmentHeadExcerpt = function (meta, contenido) {
+  if (!meta) return;
+  const texto = String(contenido || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!texto) return;
+  meta.cabeza = texto.slice(0, 400);
+};
+
+/**
+ * E37: decide que adjuntos se mandan COMPLETOS en un turno.
+ *
+ * Regla (la misma que usan Open WebUI y LLM Studio):
+ *  - el adjunto RECIEN adjuntado se manda entero (su contenido ya viaja en el
+ *    mensaje o en el contexto PDF del turno);
+ *  - un adjunto ya leido se manda solo como referencia (nombre + extracto);
+ *  - PERO si el usuario nombra de nuevo un adjunto ya leido, se vuelve a
+ *    mandar entero: si no, al preguntar "analiza el punto 3 del informe X" el
+ *    modelo solo tendria una linea de referencia y no podria responder.
+ *
+ * @param {object} chat - Chat actual
+ * @param {string} texto - Texto del mensaje del usuario (para detectar nombres)
+ * @returns {Set<string>} Identificadores de los adjuntos a mandar completos
+ */
+MSNAI.prototype.getAttachmentsToSendInFull = function (chat, texto) {
+  const ids = new Set();
+  if (!chat || !Array.isArray(chat.attachments)) return ids;
+  const mensaje = String(texto || "");
+  for (const meta of chat.attachments) {
+    if (!meta) continue;
+    if (!meta.leido) {
+      ids.add(meta.id);
+      continue;
+    }
+    // Ya leido: solo se vuelve a mandar entero si el usuario lo nombra.
+    const nombre = String(meta.name || meta.fileName || "").trim();
+    if (nombre && mensaje.includes(nombre)) {
+      ids.add(meta.id);
+      console.log(
+        `📎 [Adjuntos] "${nombre}" ya se habia leido pero el mensaje lo ` +
+          `nombra: se vuelve a mandar su contenido.`,
+      );
+    }
+  }
+  return ids;
+};
+
+/**
+ * E37: marca los adjuntos como YA LEIDOS y guarda el chat.
+ *
+ * Se hace DESPUES de que el turno haya funcionado: si la peticion falla, el
+ * adjunto sigue pendiente y el usuario no tiene que volver a adjuntarlo.
+ *
+ * @param {object} chat - Chat actual
+ * @param {Iterable<string>} ids - Identificadores de los adjuntos enviados
+ */
+MSNAI.prototype.markAttachmentsAsRead = function (chat, ids) {
+  if (!chat || !Array.isArray(chat.attachments) || !ids) return;
+  let marcados = 0;
+  for (const meta of chat.attachments) {
+    if (!meta || !ids.has?.(meta.id)) continue;
+    if (meta.leido) continue;
+    meta.leido = true;
+    marcados++;
+  }
+  if (marcados > 0) {
+    console.log(
+      `📎 [Adjuntos] ${marcados} adjunto(s) marcados como ya leidos: ` +
+        `ya no se vuelven a mandar enteros.`,
+    );
+    if (typeof this.saveChats === "function") this.saveChats();
+  }
+};
+
+/**
+ * E37: marca como ya leidos los adjuntos de un turno que ha funcionado.
+ *
+ * Incluye los adjuntos PENDIENTES (los que el usuario acaba de adjuntar):
+ * su contenido viaja dentro del mensaje o del contexto PDF del turno, asi que
+ * no pasan por el bloque de adjuntos de IndexedDB y hay que marcarlos a mano.
+ * Si no, en el turno siguiente se volverian a mandar enteros (duplicados).
+ *
+ * @param {object} chat - Chat actual
+ * @param {Iterable<string>} idsEnviados - Adjuntos mandados enteros
+ * @param {Array<{nombre: string, extracto?: string}>} pendientes - Adjuntos del turno
+ */
+MSNAI.prototype.markTurnAttachmentsAsRead = function (
+  chat,
+  idsEnviados,
+  pendientes,
+) {
+  const ids = new Set(idsEnviados || []);
+  for (const p of pendientes || []) {
+    if (!p || !p.nombre) continue;
+    const nombre = String(p.nombre).trim();
+    const meta = (chat.attachments || []).find(
+      (a) => String(a.name || a.fileName || "").trim() === nombre,
+    );
+    if (!meta) continue;
+    ids.add(meta.id);
+    if (p.extracto) this.setAttachmentHeadExcerpt(meta, p.extracto);
+  }
+  this.markAttachmentsAsRead(chat, ids);
+};
+
+/**
  * Migra los chats antiguos: el razonamiento estaba DENTRO del contenido del
  * mensaje, como HTML <details>.
  *
@@ -17600,6 +17981,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   maxRetries = 3,
   thinkOverride = undefined,
   continuation = null,
+  opciones = null,
 ) {
   const chat = this.chats.find((c) => c.id === chatId);
   if (!chat) throw new Error("Chat no encontrado");
@@ -17667,14 +18049,53 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   );
   if (marcaArchivo) yaEnElMensaje.add(marcaArchivo[1].trim());
 
-  if (chat.attachments && chat.attachments.length > 0) {
+  // E37: el contexto efectivo y el tope de contenido de adjuntos se
+  // calculan ANTES de mandar los adjuntos (ver el tope de abajo).
+  const ctxEfectivoSala = this.getEffectiveContextSize(model, chat.models);
+  const presupuestoEntradaSala = Math.floor(ctxEfectivoSala * 0.7);
+  const topeAdjuntosChars = Math.floor(presupuestoEntradaSala * 0.6 * 3.4);
+
+  // E36: al CONTINUAR no se recargan los adjuntos: el modelo ya los leyo
+  // en el turno anterior y reenviar un PDF de 400 paginas en el prompt de
+  // la continuacion lo reventaba (217 976 tokens para un contexto de
+  // 32 768, y el modelo no generaba nada).
+  if (!continuation && chat.attachments && chat.attachments.length > 0) {
     const attachmentsData = [];
+    // E37: la decision de que adjuntos se mandan COMPLETOS la toma la SALA
+    // (una sola vez para todos los participantes) y se les pasa con
+    // "opciones.adjuntosCompletos".
+    //
+    // Si cada participante la tomara por su cuenta, el primero marcaria el
+    // adjunto como leido y el segundo solo recibiria la referencia: los dos
+    // prompts del MISMO turno eran distintos (medido el 26/11/2026: 56 015
+    // caracteres para uno y 28 401 para el otro) y los dos modelos acababan
+    // respondiendo sobre documentos distintos.
+    const idsCompletos =
+      opciones && opciones.adjuntosCompletos instanceof Set
+        ? opciones.adjuntosCompletos
+        : this.getAttachmentsToSendInFull(chat, message);
+    const adjuntosEnviados = new Set();
+    let charsAdjuntos = 0;
     for (const attachmentMeta of chat.attachments) {
       // E25: si su contenido ya va en el mensaje del usuario, no se repite.
       if (yaEnElMensaje.has(attachmentMeta.name)) {
         console.log(
           `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya va ` +
             `en el mensaje del usuario; no se duplica.`,
+        );
+        continue;
+      }
+      // E37: si el modelo YA leyo este adjunto en un turno anterior, su
+      // contenido NO se vuelve a enviar: solo una linea que le recuerda que
+      // existe (con un extracto para que pueda distinguirlo de los demas).
+      // Medido el 26/11/2026: la sala mandaba 691 577 caracteres de adjuntos
+      // en cada turno y los modelos acababan respondiendo sobre el documento
+      // equivocado.
+      if (!idsCompletos.has(attachmentMeta.id)) {
+        attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+        console.log(
+          `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya se ` +
+            `leyo en un turno anterior; se manda solo su referencia.`,
         );
         continue;
       }
@@ -17685,20 +18106,47 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
             // IMPORTANTE: Enviar contenido COMPLETO sin límites a cada modelo de la sala
             // El rate limiter gestiona el flujo para evitar errores 429
             let textContent = attachment.content;
+            // E37: si ya no cabe, se manda la referencia (no el documento).
+            if (charsAdjuntos + textContent.length > topeAdjuntosChars) {
+              attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+              console.warn(
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya ` +
+                  `no cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                  `caracteres): se manda solo su referencia.`,
+              );
+              continue;
+            }
+            charsAdjuntos += textContent.length;
             attachmentsData.push(
               `[Archivo TXT: ${attachment.name}]\n${textContent}\n`,
             );
+            this.setAttachmentHeadExcerpt(attachmentMeta, textContent);
+            adjuntosEnviados.add(attachmentMeta.id);
           } else if (attachment.type === "application/pdf") {
             // IMPORTANTE: Enviar contenido COMPLETO sin límites a cada modelo de la sala
             // El rate limiter gestiona el flujo para evitar errores 429
+            if (charsAdjuntos + attachment.content.length > topeAdjuntosChars) {
+              attachmentsData.push(this.getAttachmentReference(attachmentMeta));
+              console.warn(
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya ` +
+                  `no cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                  `caracteres): se manda solo su referencia.`,
+              );
+              continue;
+            }
+            charsAdjuntos += attachment.content.length;
             attachmentsData.push(
               `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${attachment.content}\n`,
             );
+            this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
+            adjuntosEnviados.add(attachmentMeta.id);
           } else if (attachment.type && attachment.type.startsWith("image/")) {
             // Para imágenes, agregar al array de imágenes (no al contexto de texto)
             if (attachment.base64Data) {
               attachmentImages.push(attachment.base64Data);
               attachmentsData.push(`[Imagen: ${attachment.name}]\n`);
+              this.setAttachmentHeadExcerpt(attachmentMeta, attachment.name);
+              adjuntosEnviados.add(attachmentMeta.id);
             }
           }
         }
@@ -17709,6 +18157,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     if (attachmentsData.length > 0) {
       attachmentsContext = `\n\n=== ${this.t("chat.attachments_context_header")} ===\n${attachmentsData.join("\n---\n")}\n=== ${this.t("chat.attachments_context_footer")} ===\n\n`;
     }
+    // E37: los adjuntos NO se marcan como leidos aqui: los marca la sala
+    // cuando el turno termina bien (asi, si todos los participantes fallan,
+    // el adjunto sigue pendiente y el usuario no lo tiene que volver a
+    // adjuntar).
+    this.adjuntosEnviadosTurno = this.adjuntosEnviadosTurno || {};
+    this.adjuntosEnviadosTurno[chatId] = adjuntosEnviados;
+    // E37: se guarda el chat con la marca de "ya leido".
+    if (typeof this.saveChats === "function") this.saveChats();
   }
 
   // Construir mensaje final con contextos
@@ -18587,10 +19043,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       content: finalContent,
       thinking,
       truncated: true,
+      adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }
 
-  return { content: finalContent, thinking };
+  return {
+    content: finalContent,
+    thinking,
+    adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
+  };
 };
 
 /**
@@ -19405,6 +19866,7 @@ MSNAI.prototype.sendToAIWithRetry = async function (
   pdfContext = null,
   imageContext = null,
   maxRetries = 3,
+  opciones = null,
 ) {
   // El rate limiter ejecuta los reintentos con backoff exponencial. Antes el
   // parámetro maxRetries se ignoraba por completo (bug E): ahora se propaga al
@@ -19420,6 +19882,9 @@ MSNAI.prototype.sendToAIWithRetry = async function (
       pdfContext,
       imageContext,
       maxRetries,
+      undefined,
+      null,
+      opciones,
     );
     return result;
   } catch (error) {

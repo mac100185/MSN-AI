@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "సర్వర్ చాలా పాతదైంది: Ollama 0.34.0 లేదా కొత్తది అవసరం",
     "compaction_reason_endpoint_missing": "సర్వర్‌లో కంప్రెషన్ మార్గం లేదు",
     "compaction_reason_network": "సర్వర్‌ను చేరుకోలేకపోయాము",
-    "compaction_reason_no_server": "సర్వర్ కన్ఫిగర్ చేయలేదు"
+    "compaction_reason_no_server": "సర్వర్ కన్ఫిగర్ చేయలేదు",
+    "attachment_already_read": "ఇప్పటికే చదివిన ఫైల్ (దాని విషయం మళ్లీ పంపబడదు)"
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",

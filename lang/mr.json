@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "सर्व्हर खूप जुनी आहे: Ollama 0.34.0 किंवा त्याहून नवीन आवश्यक आहे",
     "compaction_reason_endpoint_missing": "सर्व्हरवर compaction मार्ग नाही",
     "compaction_reason_network": "सर्व्हरशी संपर्क साधता आला नाही",
-    "compaction_reason_no_server": "कोणताही सर्व्हर कॉन्फिगर केलेला नाही"
+    "compaction_reason_no_server": "कोणताही सर्व्हर कॉन्फिगर केलेला नाही",
+    "attachment_already_read": "आधी वाचलेली फाइल (त्याची सामग्री पुन्हा पाठवली जात नाही)"
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

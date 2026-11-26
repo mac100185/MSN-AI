@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "সার্ভারটি খুব পুরোনো: Ollama 0.34.0 বা নতুন সংস্করণ প্রয়োজন",
     "compaction_reason_endpoint_missing": "সার্ভারে কম্প্যাকশন রুট নেই",
     "compaction_reason_network": "সার্ভারের সাথে যোগাযোগ করা গেল না",
-    "compaction_reason_no_server": "কোনো সার্ভার কনফিগার করা নেই"
+    "compaction_reason_no_server": "কোনো সার্ভার কনফিগার করা নেই",
+    "attachment_already_read": "ইতিমধ্যে পঠিত ফাইল (এর বিষয়বস্তু আবার পাঠানো হয় না)"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

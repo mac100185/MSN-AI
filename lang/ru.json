@@ -390,7 +390,8 @@
     "compaction_reason_server_too_old": "сервер слишком старый: нужен Ollama 0.34.0 или новее",
     "compaction_reason_endpoint_missing": "на сервере нет маршрута компактификации",
     "compaction_reason_network": "не удалось связаться с сервером",
-    "compaction_reason_no_server": "сервер не настроен"
+    "compaction_reason_no_server": "сервер не настроен",
+    "attachment_already_read": "Уже прочитанный файл (его содержимое не отправляется снова)"
   },
   "messages": {
     "status_changed": "Я изменил свой статус на {status}. {message}",

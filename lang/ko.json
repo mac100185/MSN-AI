@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "서버가 너무 오래되었습니다: Ollama 0.34.0 이상이 필요합니다",
     "compaction_reason_endpoint_missing": "서버에 압축 경로가 없습니다",
     "compaction_reason_network": "서버에 연결할 수 없습니다",
-    "compaction_reason_no_server": "설정된 서버가 없습니다"
+    "compaction_reason_no_server": "설정된 서버가 없습니다",
+    "attachment_already_read": "이미 읽은 파일 (내용은 다시 전송되지 않습니다)"
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

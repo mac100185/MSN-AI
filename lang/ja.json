@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "サーバーが古すぎます: Ollama 0.34.0 以降が必要です",
     "compaction_reason_endpoint_missing": "サーバーに圧縮用のルートがありません",
     "compaction_reason_network": "サーバーに接続できませんでした",
-    "compaction_reason_no_server": "サーバーが設定されていません"
+    "compaction_reason_no_server": "サーバーが設定されていません",
+    "attachment_already_read": "すでに読み込んだファイル（内容は再送されません）"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

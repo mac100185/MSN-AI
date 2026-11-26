@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "سرور بہت پرانا ہے: Ollama 0.34.0 یا اس سے نیا درکار ہے",
     "compaction_reason_endpoint_missing": "سرور میں کمپریشن کا راستہ نہیں ہے",
     "compaction_reason_network": "سرور تک رسائی نہیں ہو سکی",
-    "compaction_reason_no_server": "کوئی سرور ترتیب دیا نہیں گیا"
+    "compaction_reason_no_server": "کوئی سرور ترتیب دیا نہیں گیا",
+    "attachment_already_read": "پہلے پڑھی گئی فائل (اس کا مواد دوبارہ نہیں بھیجا جاتا)"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

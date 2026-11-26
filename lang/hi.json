@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "सर्वर बहुत पुराना है: Ollama 0.34.0 या उससे नया चाहिए",
     "compaction_reason_endpoint_missing": "सर्वर में कंपैक्शन मार्ग नहीं है",
     "compaction_reason_network": "सर्वर तक नहीं पहुँच सके",
-    "compaction_reason_no_server": "कोई सर्वर कॉन्फ़िगर नहीं है"
+    "compaction_reason_no_server": "कोई सर्वर कॉन्फ़िगर नहीं है",
+    "attachment_already_read": "पहले पढ़ी गई फ़ाइल (इसकी सामग्री दोबारा नहीं भेजी जाती)"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",

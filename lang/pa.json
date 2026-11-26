@@ -307,7 +307,8 @@
     "compaction_reason_server_too_old": "ਸਰਵਰ ਬਹੁਤ ਪੁਰਾਣਾ ਹੈ: Ollama 0.34.0 ਜਾਂ ਨਵਾਂ ਚਾਹੀਦਾ ਹੈ",
     "compaction_reason_endpoint_missing": "ਸਰਵਰ ਵਿੱਚ compaction ਰੂਟ ਨਹੀਂ ਹੈ",
     "compaction_reason_network": "ਸਰਵਰ ਨਾਲ ਸੰਪਰਕ ਨਹੀਂ ਹੋ ਸਕਿਆ",
-    "compaction_reason_no_server": "ਕੋਈ ਸਰਵਰ ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ"
+    "compaction_reason_no_server": "ਕੋਈ ਸਰਵਰ ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ",
+    "attachment_already_read": "ਪਹਿਲਾਂ ਪੜ੍ਹੀ ਗਈ ਫ਼ਾਈਲ (ਇਸ ਦੀ ਸਾਮਗਰੀ ਦੁਬਾਰਾ ਨਹੀਂ ਭੇਜੀ ਜਾਂਦੀ)"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",
