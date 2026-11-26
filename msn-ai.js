@@ -471,6 +471,24 @@ class MSNAI {
     this.residentModelSizes = {};
     this.residentSizesFetchedAt = 0;
 
+    // E33: lo que el SERVIDOR dice que admite cada modelo como control de
+    // razonamiento. Se lee de /api/show (campo "thinking"):
+    //
+    //   {"values": [false, true], "default": true}  -> solo encendido/apagado
+    //   {"values": [false, "low", "medium"], ...}    -> admite niveles
+    //
+    // Sin esto, la app mandaba un nivel ("low", "medium"...) a modelos que
+    // solo admiten booleanos. Ollama NO da error: descarta el nivel en
+    // silencio y usa el valor por defecto del modelo, que suele ser "razonar
+    // a tope". Por eso el nivel no tenia ningun efecto (y el razonamiento se
+    // comia el presupuesto de generacion).
+    this.modelThinkingContract = {};
+
+    // E33: modelos que han demostrado que razonan aunque se les pida
+    // think=false. Se deduce de un hechoObservable (razonaron Y no
+    // respondieron con think=false), no de un corte cualquiera.
+    this.modelIgnoraThink = {};
+
     this.init();
     this.startMainThreadMonitor();
   }
@@ -1665,10 +1683,14 @@ class MSNAI {
       const newStatusName = this.t(`status.${newStatus}`);
       const contextPrompt = `El usuario ha cambiado su estado de "${oldStatusName}" a "${newStatusName}". ${userMessage} Responde de manera breve y amigable reconociendo este cambio de estado.`;
 
+      // E33: acumulador por turno (ver sendMessage).
+      const turno = { buffer: "", aiMessage };
+
       const onToken = (token) => {
         // Acumular en el sistema de respuestas
-        this.accumulatedResponses[chat.id] += token;
-        aiMessage.content = this.accumulatedResponses[chat.id];
+        turno.buffer += token;
+        aiMessage.content = turno.buffer;
+        this.accumulatedResponses[chat.id] = turno.buffer;
 
         // Solo renderizar si es el chat actual, con sistema de buffering asíncrono
         if (this.currentChatId === chat.id) {
@@ -1676,7 +1698,7 @@ class MSNAI {
         }
       };
 
-      await this.sendToAI(contextPrompt, chat.id, onToken);
+      await this.sendToAI(contextPrompt, chat.id, onToken, null, null, undefined, turno);
 
       // Limpiar recursos de streaming
       this.cleanupStreamResources(chat.id);
@@ -2042,10 +2064,14 @@ class MSNAI {
     }
 
     try {
+      // E33: acumulador por turno (ver sendMessage).
+      const turno = { buffer: "", aiMessage };
+
       const onToken = (token) => {
         // Acumular en el sistema de respuestas
-        this.accumulatedResponses[chat.id] += token;
-        aiMessage.content = this.accumulatedResponses[chat.id];
+        turno.buffer += token;
+        aiMessage.content = turno.buffer;
+        this.accumulatedResponses[chat.id] = turno.buffer;
 
         // Solo renderizar si es el chat actual, con sistema de buffering asíncrono
         if (this.currentChatId === chat.id) {
@@ -2053,7 +2079,15 @@ class MSNAI {
         }
       };
 
-      await this.sendToAI(this.t("messages.nudge_sent"), chat.id, onToken);
+      await this.sendToAI(
+        this.t("messages.nudge_sent"),
+        chat.id,
+        onToken,
+        null,
+        null,
+        undefined,
+        turno,
+      );
 
       // Limpiar recursos de streaming
       this.cleanupStreamResources(chat.id);
@@ -3945,10 +3979,17 @@ class MSNAI {
         pdfContextText = `[Contexto PDF: ${pdfContext.name} - ${pdfContext.pages} páginas]\n\n${pdfContext.text}`;
       }
 
+      // E33: cada turno tiene su propio acumulador y su propio mensaje de
+      // IA. Con dos turnos a la vez en el mismo chat, el segundo ya no pisa
+      // el texto del primero.
+      const turno = { buffer: "", aiMessage };
+
       const onToken = (token) => {
         // Acumular en el sistema de respuestas
-        this.accumulatedResponses[chat.id] += token;
-        aiMessage.content = this.accumulatedResponses[chat.id];
+        turno.buffer += token;
+        aiMessage.content = turno.buffer;
+        // Espejo por chat (lo usa la UI para saber si hay algo en camino).
+        this.accumulatedResponses[chat.id] = turno.buffer;
 
         // Solo renderizar si es el chat actual, con sistema de buffering asíncrono
         if (this.currentChatId === chat.id) {
@@ -3976,6 +4017,8 @@ class MSNAI {
           onToken,
           pdfContextText,
           imageContext,
+          undefined,
+          turno,
         );
       } catch (error) {
         // E8 (streaming): el modelo consumio todo su presupuesto pensando y
@@ -4041,6 +4084,9 @@ class MSNAI {
             "lento",
           );
           // Reiniciar el acumulado: el primer intento no dejo texto util.
+          // E33: se reinicia el buffer DE ESTE TURNO (no el del chat: otro
+          // turno en marcha no se toca).
+          turno.buffer = "";
           this.accumulatedResponses[chat.id] = "";
           try {
             response = await this.sendToAI(
@@ -4050,6 +4096,7 @@ class MSNAI {
               pdfContextText,
               imageContext,
               false,
+              turno,
             );
           } catch (retryError) {
             // E32: el reintento SIN razonamiento tambien fallo.
@@ -4401,6 +4448,7 @@ class MSNAI {
     pdfContext = null,
     imageContext = null,
     thinkOverride = undefined,
+    turno = null,
   ) {
     if (!this.isConnected) throw new Error(this.t("errors.no_connection"));
     const chat = this.chats.find((c) => c.id === chatId);
@@ -4421,8 +4469,22 @@ class MSNAI {
     // Actualizar UI para mostrar indicador visual en el título del chat
     this.updateChatTitleRespondingState(chatId, true);
 
-    // Inicializar acumulador de respuesta para este chat
-    this.accumulatedResponses[chatId] = "";
+    // E33: el acumulador es POR TURNO, no por chat.
+    //
+    // Antes el buffer vivia en this.accumulatedResponses[chatId] y se
+    // vaciaba al empezar cada peticion. Con dos turnos a la vez en el MISMO
+    // chat (el usuario escribe mientras el modelo responde), el segundo turno
+    // vaciaba el buffer del primero y los dos textos se mezclaban: la
+    // respuesta de un turno se sobreescribia con la del otro.
+    //
+    // Ahora cada turno tiene su propio buffer (objeto "turno") y su propio
+    // mensaje de IA. El acumulado por chat queda como ESPEJO (lo usa la UI
+    // para saber si hay algo en camino), no como fuente de verdad.
+    if (turno) {
+      turno.buffer = "";
+    } else {
+      this.accumulatedResponses[chatId] = "";
+    }
 
     // Mostrar botón de detener solo si estamos en este chat
     this.updateStopButtonVisibility();
@@ -5047,7 +5109,6 @@ class MSNAI {
               if (json.message?.content || json.response) {
                 const tokenContent = json.message?.content || json.response;
                 contentChars += tokenContent.length;
-                fullResponse += tokenContent;
                 tokenBatch += tokenContent;
                 batchCount++;
                 tokenCount++;
@@ -5390,12 +5451,24 @@ class MSNAI {
 
       throw friendlyError;
     } finally {
-      // Asegurar que la respuesta acumulada se guarde en el mensaje
-      const chat = this.chats.find((c) => c.id === chatId);
-      if (chat && chat.messages.length > 0) {
-        const lastMessage = chat.messages[chat.messages.length - 1];
-        if (lastMessage.type === "ai" && this.accumulatedResponses[chatId]) {
-          lastMessage.content = this.accumulatedResponses[chatId];
+      // E33: la respuesta acumulada se guarda en EL MENSAJE DE ESTE TURNO.
+      // Antes se escribia en el ULTIMO mensaje del chat: con dos turnos a la
+      // vez, el segundo turno se llevaba el texto del primero.
+      if (turno) {
+        if (turno.aiMessage && turno.buffer) {
+          turno.aiMessage.content = turno.buffer;
+        }
+        this.accumulatedResponses[chatId] = turno.buffer || "";
+      } else {
+        const chat = this.chats.find((c) => c.id === chatId);
+        if (chat && chat.messages.length > 0) {
+          const lastMessage = chat.messages[chat.messages.length - 1];
+          if (
+            lastMessage.type === "ai" &&
+            this.accumulatedResponses[chatId]
+          ) {
+            lastMessage.content = this.accumulatedResponses[chatId];
+          }
         }
       }
 
@@ -5563,13 +5636,10 @@ class MSNAI {
       { model: chat.model, count: chat.messages.length },
     );
 
-    // Si hay respuesta acumulada pendiente, actualizarla
-    if (this.accumulatedResponses[chatId]) {
-      const lastMessage = chat.messages[chat.messages.length - 1];
-      if (lastMessage && lastMessage.type === "ai") {
-        lastMessage.content = this.accumulatedResponses[chatId];
-      }
-    }
+    // Si hay respuesta acumulada pendiente, NO se toca el ultimo mensaje:
+    // el contenido del mensaje de IA se actualiza en vivo (onToken), asi que
+    // aqui solo se corromperia (E33: con dos turnos a la vez, se escribia el
+    // texto de un turno sobre el mensaje del otro).
 
     this.renderMessages(chat);
     this.renderChatList(); // Re-renderizar para actualizar indicador de no leído
@@ -5650,15 +5720,26 @@ class MSNAI {
 
     select.style.display = "inline-block";
 
-    // E32: la opcion "General" dice que nivel se esta heredando. El texto
-    // se construye en JS porque la traduccion lleva un marcador {value}: el
-    // aplicador generico de data-i18n no sustituye marcadores y dejaba
-    // literally "General ({value})" en pantalla.
-    this.updateReasoningInheritOption(select);
+    // E33: el contrato de razonamiento del modelo se pide al servidor
+    // (/api/show). Mientras no se sepa, se ofrecen los controles de siempre:
+    // al llegar, el selector se rehace con lo que el modelo admite de verdad.
+    //
+    // OJO: el refresco SOLO se pide si el contrato aun no se conoce. Si se
+    // pidiera siempre, el "then" volveria a llamar a este metodo y el
+    // bucle congelaria el hilo principal (el navegador deja de responder).
+    if (!this.getThinkingContract(modelo)) {
+      this.asegurarContratoRazonamiento(modelo).then((contrato) => {
+        if (!contrato) return;
+        const c = this.chats.find((x) => x.id === this.currentChatId);
+        if (c && c.model === modelo) this.updateReasoningEffortUI();
+      });
+    }
 
     const propio =
       typeof chat.reasoningEffort === "string" ? chat.reasoningEffort : null;
-    select.value = propio === null ? "inherit" : propio || "none";
+    this.construirOpcionesNivel(select, modelo, propio);
+
+    select.value = propio === null ? "inherit" : propio || "inherit";
 
     // Un modelo que acepta el nivel pero no lo hace caso: se avisa y no
     // se deja cambiar (no serviria de nada).
@@ -5666,6 +5747,96 @@ class MSNAI {
     select.disabled = ignora;
     select.title = ignora
       ? this.t("chat.reasoning_effort_ignored_model", { model: modelo })
+      : this.t("tooltips.reasoning_effort");
+  }
+
+  /**
+   * E33: pide al servidor el contrato de razonamiento de un modelo (una vez)
+   * y devuelve una promesa con el resultado.
+   *
+   * @param {string} model - Modelo
+   * @returns {Promise<object|null>} Contrato o null
+   */
+  asegurarContratoRazonamiento(model) {
+    if (!model) return Promise.resolve(null);
+    if (this.modelThinkingContract?.[model]) {
+      return Promise.resolve(this.modelThinkingContract[model]);
+    }
+    return this.fetchThinkingContract(model).catch(() => null);
+  }
+
+  /**
+   * E33: monta las opciones del selector de razonamiento segun lo que el
+   * modelo ADMITE.
+   *
+   * Un modelo que solo admite encendido/apagado NO puede recibir un nivel:
+   * Ollama lo descartaria en silencio (y razonaria a tope). Ofrecer niveles
+   * para ese modelo seria mentir: el usuario los elige y no pasa nada.
+   *
+   * @param {HTMLSelectElement} select - Selector a rellenar
+   * @param {string} model - Modelo del chat
+   * @param {string|null} valorActual - Valor elegido (o null si hereda)
+   */
+  construirOpcionesNivel(select, model, valorActual) {
+    if (!select) return;
+
+    const niveles = this.getNivelesAdm(model);
+    const puedeOff = this.puedeDesactivarRazonamiento(model);
+    const contratoConocido = !!this.getThinkingContract(model);
+    const general = this.getReasoningEffort();
+
+    const op = (valor, texto) => {
+      const o = document.createElement("option");
+      o.value = valor;
+      o.textContent = texto;
+      return o;
+    };
+
+    const hereda = op(
+      "inherit",
+      this.t("chat.reasoning_effort_inherit", {
+        value: this.t(
+          `settings.reasoning_effort_${general || "default"}_short`,
+        ),
+      }),
+    );
+
+    select.innerHTML = "";
+    select.appendChild(hereda);
+
+    if (niveles.length > 0) {
+      for (const n of niveles) {
+        select.appendChild(
+          op(n, this.t(`settings.reasoning_effort_${n}_short`) || n),
+        );
+      }
+      if (puedeOff) {
+        select.appendChild(op("off", this.t("chat.reasoning_effort_off")));
+      }
+    } else if (puedeOff) {
+      // Solo admite encendido/apagado.
+      select.appendChild(op("on", this.t("chat.reasoning_effort_on")));
+      select.appendChild(op("off", this.t("chat.reasoning_effort_off")));
+    }
+
+    // El valor guardado puede no existir ya (p.ej. el chat se creo con un
+    // nivel y ahora el modelo no lo admite): se cae a "hereda".
+    const valores = Array.from(select.options).map((o) => o.value);
+    const actual = valorActual === null ? "inherit" : valorActual || "inherit";
+    select.value = valores.includes(actual) ? actual : "inherit";
+
+    // El texto de "hereda" depende del nivel general, que puede cambiar.
+    const opHeredar = select.querySelector('option[value="inherit"]');
+    if (opHeredar) {
+      opHeredar.textContent = this.t("chat.reasoning_effort_inherit", {
+        value: this.t(
+          `settings.reasoning_effort_${general || "default"}_short`,
+        ),
+      });
+    }
+
+    select.title = contratoConocido && niveles.length === 0
+      ? this.t("chat.reasoning_effort_only_on_off", { model })
       : this.t("tooltips.reasoning_effort");
   }
 
@@ -5708,6 +5879,23 @@ class MSNAI {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     if (!chat || !chat.isExpertRoom) return;
 
+    // E33: el contrato de razonamiento de cada participante se pide al
+    // servidor. Se abre el panel con lo que haya y, al llegar, se rehace.
+    //
+    // OJO: solo se pide si falta algun contrato. Si se pidiera siempre, el
+    // "then" volveria a abrir el panel y el bucle congelaria el hilo
+    // principal.
+    const faltaAlguno = (chat.models || []).some(
+      (m) => m && !this.getThinkingContract(m),
+    );
+    if (faltaAlguno) {
+      this.refreshThinkingContracts(chat.models || [])
+        .then(() => {
+          if (this.currentChatId === chat.id) this.openReasoningEffortRoomPanel();
+        })
+        .catch(() => {});
+    }
+
     lista.innerHTML = "";
     const general = this.getReasoningEffort();
 
@@ -5730,6 +5918,11 @@ class MSNAI {
         const sel = document.createElement("select");
         sel.className = "reasoning-effort-select";
         sel.dataset.model = modelo;
+
+        // E33: las opciones son las que el modelo ADMITE (niveles con nombre
+        // solo si los anuncia; si no, encendido/apagado).
+        const niveles = this.getNivelesAdm(modelo);
+        const puedeOff = this.puedeDesactivarRazonamiento(modelo);
         const opciones = [
           [
             "inherit",
@@ -5739,12 +5932,22 @@ class MSNAI {
               ),
             }),
           ],
-          ["none", this.t("chat.reasoning_effort_none")],
-          ["low", this.t("settings.reasoning_effort_low_short")],
-          ["medium", this.t("settings.reasoning_effort_medium_short")],
-          ["high", this.t("settings.reasoning_effort_high_short")],
-          ["max", this.t("settings.reasoning_effort_max_short")],
         ];
+        if (niveles.length > 0) {
+          for (const n of niveles) {
+            opciones.push([
+              n,
+              this.t(`settings.reasoning_effort_${n}_short`) || n,
+            ]);
+          }
+          if (puedeOff) {
+            opciones.push(["off", this.t("chat.reasoning_effort_off")]);
+          }
+        } else if (puedeOff) {
+          opciones.push(["on", this.t("chat.reasoning_effort_on")]);
+          opciones.push(["off", this.t("chat.reasoning_effort_off")]);
+        }
+
         for (const [valor, texto] of opciones) {
           const op = document.createElement("option");
           op.value = valor;
@@ -5753,8 +5956,10 @@ class MSNAI {
         }
         const porModelo = chat.reasoningEffortByModel || {};
         const propio = porModelo[modelo];
-        sel.value =
-          typeof propio === "string" ? propio || "none" : "inherit";
+        const valores = Array.from(sel.options).map((o) => o.value);
+        const actual =
+          typeof propio === "string" ? propio || "inherit" : "inherit";
+        sel.value = valores.includes(actual) ? actual : "inherit";
 
         const ignora = !!(
           this.modelIgnoresNivel && this.modelIgnoresNivel[modelo]
@@ -5762,6 +5967,10 @@ class MSNAI {
         if (ignora) {
           sel.disabled = true;
           sel.title = this.t("chat.reasoning_effort_ignored_model", {
+            model: modelo,
+          });
+        } else if (niveles.length === 0) {
+          sel.title = this.t("chat.reasoning_effort_only_on_off", {
             model: modelo,
           });
         }
@@ -5772,12 +5981,12 @@ class MSNAI {
           if (v === "inherit") {
             delete chat.reasoningEffortByModel[modelo];
           } else {
-            chat.reasoningEffortByModel[modelo] = v === "none" ? "" : v;
+            chat.reasoningEffortByModel[modelo] = v;
           }
           this.saveChats();
           console.log(
-            `🧠 [Razonamiento] ${modelo}: nivel ${
-              v === "inherit" ? "heredado" : v === "none" ? "sin nivel" : v
+            `🧠 [Razonamiento] ${modelo}: ${
+              v === "inherit" ? "heredado" : v === "off" ? "sin razonamiento" : v
             }`,
           );
         });
@@ -8458,16 +8667,21 @@ class MSNAI {
         if (valor === "inherit") {
           delete chat.reasoningEffort;
         } else {
-          chat.reasoningEffort = valor === "none" ? "" : valor;
+          // E33: los valores son "on", "off" o un nivel con nombre. Se
+          // guardan tal cual: "on"/"off" son controles booleanos y valen
+          // para cualquier modelo que razone.
+          chat.reasoningEffort = valor;
         }
         this.saveChats();
         console.log(
-          `🧠 [Razonamiento] ${chat.model}: nivel ${
+          `🧠 [Razonamiento] ${chat.model}: ${
             valor === "inherit"
               ? "heredado"
-              : valor === "none"
-                ? "sin nivel"
-                : valor
+              : valor === "off"
+                ? "sin razonamiento"
+                : valor === "on"
+                  ? "razonamiento siempre"
+                  : `nivel ${valor}`
           }`,
         );
         this.updateReasoningEffortUI();
@@ -12894,22 +13108,35 @@ MSNAI.prototype.getReasoningEffortFor = function (model, chat) {
  * razonando y la respuesta llega vacia).
  *
  * @param {string} model - Modelo que ignora el nivel
+ * @param {string} [motivo] - "no-admite" (el servidor no anuncia ese nivel)
  */
-MSNAI.prototype.noteModelIgnoresNivel = function (model) {
+MSNAI.prototype.noteModelIgnoresNivel = function (model, motivo) {
   if (!model) return;
   if (!this.modelIgnoresNivel) this.modelIgnoresNivel = {};
   if (this.modelIgnoresNivel[model]) return;
   this.modelIgnoresNivel[model] = true;
 
+  // Nota: sin plantillas anidadas (la auditoria de ambito las lee como
+  // identificadores sueltos y da falsos positivos).
+  const motivoTexto =
+    motivo === "no-admite"
+      ? "no admite niveles (admite " +
+        (typeof this.describirNivelesAdm === "function"
+          ? this.describirNivelesAdm(model)
+          : "") +
+        ")"
+      : "acepta el nivel pero no lo hace caso (razona igual)";
+
   console.warn(
-    `🧠 [Think] ${model}: este modelo acepta el nivel de razonamiento pero ` +
-      `no lo hace caso (razona igual). Se dejara de pedírselo.`,
+    `🧠 [Think] ${model}: ${motivoTexto}. Se dejara de pedírselo.`,
   );
   const texto =
     typeof this.t === "function"
-      ? this.t("settings.reasoning_effort_ignored", { model })
+      ? motivo === "no-admite"
+        ? this.t("chat.reasoning_effort_no_levels", { model })
+        : this.t("settings.reasoning_effort_ignored", { model })
       : "";
-  if (texto && !texto.includes("settings.reasoning_effort_ignored")) {
+  if (texto && !texto.includes("reasoning_effort")) {
     this.showNotification(texto, "warning");
   }
 };
@@ -12983,6 +13210,156 @@ MSNAI.prototype.entregarRazonamientoComoRespuesta = function (
 };
 
 /**
+ * E33: contrato de razonamiento de un modelo segun el servidor.
+ *
+ * Ollama publica en /api/show que controles admite cada modelo:
+ *
+ *   {"values": [false, true], "default": true}   -> solo encendido/apagado
+ *   {"values": [false, "low", "medium", ...]}     -> admite niveles
+ *
+ * Si se manda un nivel que no esta en "values", el servidor NO da error:
+ * lo descarta y aplica el valor por defecto del modelo (que suele ser
+ * "razonar a tope"). Por eso, antes de los niveles, el modelo se comia el
+ * presupuesto de generacion pensando y la respuesta salia cortada, y el
+ * usuario creía que el ajuste del nivel no hacia nada.
+ *
+ * @param {string} model - Modelo
+ * @returns {{values: any[], default: any}|null} Contrato o null si no se sabe
+ */
+MSNAI.prototype.getThinkingContract = function (model) {
+  if (!model) return null;
+  const c = this.modelThinkingContract?.[model];
+  if (!c || !Array.isArray(c.values)) return null;
+  // Un descriptor sin valores no dice nada: se trata como "sin descriptor".
+  if (!c.values.length) return null;
+  return c;
+};
+
+/**
+ * E33: niveles CON NOMBRE que el modelo admite de verdad.
+ *
+ * Dos casos (segun server/routes.go y api/types.go de Ollama):
+ *
+ *  - El modelo PUBLICA un descriptor (campo "thinking" de /api/show):
+ *    solo valen los valores que anuncia. Con {"values":[false,true]} los
+ *    niveles con nombre se descartan en silencio y se aplica el valor por
+ *    defecto del modelo: aqui NO se ofrecen.
+ *  - El modelo NO publica descriptor ("thinking" nulo, tipico de los
+ *    modelos en la nube): el servidor acepta "low", "medium", "high" y
+ *    "max" (ValidateLegacyThinking) y los deja pasar. Aqui SI se ofrecen.
+ *
+ * @param {string} model - Modelo
+ * @returns {string[]} Niveles admitidos
+ */
+MSNAI.prototype.getNivelesAdm = function (model) {
+  const c = this.getThinkingContract(model);
+  if (!c) {
+    // Sin descriptor: valen los niveles que el servidor acepta sin metadatos.
+    return ["low", "medium", "high", "max"];
+  }
+  return c.values.filter((v) => typeof v === "string");
+};
+
+/**
+ * E33: el modelo puede responder SIN razonar (valor "false" admitido).
+ *
+ * @param {string} model - Modelo
+ * @returns {boolean} true si se puede desactivar el razonamiento
+ */
+MSNAI.prototype.puedeDesactivarRazonamiento = function (model) {
+  const c = this.getThinkingContract(model);
+  // Sin contrato conocido no se restringe nada (se comporta como hasta ahora).
+  if (!c) return true;
+  return c.values.includes(false);
+};
+
+/**
+ * E33: un nivel con nombre es admisible para este modelo.
+ *
+ * @param {string} model - Modelo
+ * @param {string} nivel - Nivel pedido ("low", "medium"...)
+ * @returns {boolean} true si el modelo lo admite
+ */
+MSNAI.prototype.nivelAdmisiblePorModelo = function (model, nivel) {
+  if (!nivel) return false;
+  const c = this.getThinkingContract(model);
+  // Sin contrato conocido: no se restringe (el servidor decide).
+  if (!c) return true;
+  return c.values.includes(nivel);
+};
+
+/**
+ * E33: texto legible con los controles que admite un modelo.
+ *
+ * @param {string} model - Modelo
+ * @returns {string} Descripcion corta
+ */
+MSNAI.prototype.describirNivelesAdm = function (model) {
+  const c = this.getThinkingContract(model);
+  if (!c) return "low, medium, high, max";
+  const partes = c.values.map((v) =>
+    v === false ? "sin razonamiento" : v === true ? "razonamiento" : String(v),
+  );
+  return partes.join(", ");
+};
+
+/**
+ * E33: lee el contrato de razonamiento de un modelo (/api/show).
+ *
+ * @param {string} model - Modelo
+ * @returns {Promise<object|null>} Contrato o null
+ */
+MSNAI.prototype.fetchThinkingContract = async function (model) {
+  if (!model) return null;
+  if (this.modelThinkingContract?.[model]) {
+    return this.modelThinkingContract[model];
+  }
+  const server = (this.settings.ollamaServer || "").replace(/\/+$/, "");
+  if (!server) return null;
+  try {
+    const res = await fetch(`${server}/api/show`, {
+      method: "POST",
+      headers: this.getOllamaHeaders
+        ? this.getOllamaHeaders()
+        : { "Content-Type": "application/json" },
+      body: JSON.stringify({ model }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const thinking = data?.thinking;
+    if (!thinking || !Array.isArray(thinking.values) || !thinking.values.length) {
+      return null;
+    }
+    if (!this.modelThinkingContract) this.modelThinkingContract = {};
+    this.modelThinkingContract[model] = {
+      values: thinking.values,
+      default: thinking.default,
+    };
+    return this.modelThinkingContract[model];
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * E33: lee el contrato de razonamiento de varios modelos.
+ *
+ * @param {string[]} models - Modelos
+ * @returns {Promise<object>} Mapa modelo -> contrato
+ */
+MSNAI.prototype.refreshThinkingContracts = async function (models) {
+  const lista = (models || []).filter(
+    (m) => m && !this.modelThinkingContract?.[m],
+  );
+  await Promise.all(
+    lista.map((m) =>
+      this.fetchThinkingContract(m).catch(() => null),
+    ),
+  );
+  return this.modelThinkingContract || {};
+};
+
+/**
  * Valor del parámetro "think" que se envía a Ollama.
  *
  *   true      -> el modelo razona siempre
@@ -13009,6 +13386,11 @@ MSNAI.prototype.entregarRazonamientoComoRespuesta = function (
  * NO se desactiva nunca por lentitud, porque "razona poco" es justo lo que
  * se ha pedido.
  *
+ * E33: un nivel solo se manda si el modelo lo ADMITE (ver
+ * /api/show). Un nivel que el servidor descarta en silencio no tendria
+ * ningun efecto, asi que no se manda: se razona como el modelo decida y se
+ * avisa por consola. Los controles booleanos ("on"/"off") si valen siempre.
+ *
  * El modo "on" NUNCA devuelve true (ni un nivel) para un modelo sin la
  * capability "thinking": Ollama responde HTTP 400 ("does not support
  * thinking") a cualquier modelo al que se le pida razonamiento y no lo tiene.
@@ -13024,12 +13406,41 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
   // La llamada es defensiva porque este metodo tambien se extrae aislado en
   // las pruebas unitarias, donde getReasoningEffortFor puede no estar
   // definido.
-  const nivel =
+  let nivel =
     typeof this.getReasoningEffortFor === "function"
       ? this.getReasoningEffortFor(model, chat)
       : typeof this.getReasoningEffort === "function"
         ? this.getReasoningEffort()
         : "";
+
+  // E33: "off" y "on" son controles BOOLEANOS: valen para cualquier modelo
+  // que razone (razonar o no razonar). Los niveles con nombre ("low",
+  // "medium"...) solo valen para los modelos que los anuncian.
+  if (nivel === "off") return false;
+
+  // E33: un nivel que el modelo NO anuncia se descarta en silencio y el
+  // servidor usa su valor por defecto (que suele ser "razonar a tope"): el
+  // nivel no tendria ningun efecto. En ese caso se razona como el modelo
+  // quiera (sin mandarle un nivel que va a ignorar) y se avisa.
+  //
+  // La llamada es defensiva porque este metodo tambien se extrae aislado en
+  // las pruebas unitarias.
+  const admisible =
+    typeof this.nivelAdmisiblePorModelo === "function"
+      ? this.nivelAdmisiblePorModelo(model, nivel)
+      : true;
+  if (nivel && !admisible) {
+    const describe =
+      typeof this.describirNivelesAdm === "function"
+        ? this.describirNivelesAdm(model)
+        : "";
+    console.warn(
+      `🧠 [Think] ${model}: no admite el nivel "${nivel}" ` +
+        `(${describe}). Se razona como el modelo decida.`,
+    );
+    this.noteModelIgnoresNivel(model, "no-admite");
+    nivel = "";
+  }
 
   // E30: hay modelos que aceptan el nivel pero no lo hacen caso. Cuando se
   // ha comprobado que este modelo lo ignora, se deja de pedírselo (no sirve
@@ -13043,6 +13454,10 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
 
   // Pedir razonamiento a un modelo que no razona es un error del servidor.
   if (!this.isThinkingModel(model)) return undefined;
+
+  // E33: "on" es razonamiento SI O SI (control booleano): vale para cualquier
+  // modelo que razone, admita o no niveles.
+  if (nivel === "on") return true;
 
   // Modo "on": siempre razonamiento. Con nivel, ese nivel.
   if (mode === "on") return nivel || true;
@@ -15343,6 +15758,22 @@ MSNAI.prototype.planLocalResidency = function (models) {
 MSNAI.prototype.applyLocalConcurrency = function (models) {
   if (!this.rateLimiter) return null;
   const plan = this.planLocalResidency(models);
+
+  // E33: una sala SOLO CLOUD no depende del hardware local: no hay pesos que
+  // cargar en RAM ni cache KV que repartir. Aplicarle el plan de residencia
+  // local Bajaba el carril local a 1 y frenaba los chats individuales que el
+  // usuario tuviera abiertos a la vez (medido: con 5 chats locales en marcha,
+  // crear una sala de expertos en la nube los ponia en serie).
+  //
+  // Asi que: si la sala no tiene ni un modelo local, no se toca el carril
+  // local. La sala en la nube va tan en paralelo como permita el proveedor.
+  if (plan.localModels.length === 0) {
+    console.log(
+      `☁️ [ExpertRoom] Sala solo en la nube (${models.length} participantes): ` +
+        `no se toca el carril local (no dependen del hardware de este equipo).`,
+    );
+    return plan;
+  }
 
   // E23: el numero de peticiones locales en vuelo lo dicta la RAM
   // disponible, NO el hecho de que el servidor vaya por CPU.

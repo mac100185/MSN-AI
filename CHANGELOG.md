@@ -13,6 +13,13 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🛠️ La ronda E33: el boton de la sala, los turnos que se pisan y el nivel que no hacia nada (E33)
+- **El nivel de razonamiento ahora se ajusta al modelo de verdad**. El fallo era de la **app**, no de los modelos: la app mandaba un nivel (`low`, `medium`...) a modelos que **solo admiten encendido/apagado**. Ollama **no da error**: descarta el nivel en silencio y aplica el valor por defecto del modelo, que suele ser "razonar a tope" (`model/renderers/thinking.go`, `ResolveThinking`). Por eso el nivel no tenia ningun efecto y el razonamiento se comia el presupuesto de generacion.
+  - Ahora la app **lee el contrato de cada modelo** en `/api/show` (campo `thinking`) y **solo ofrece y solo manda lo que el modelo admite**.
+  - Verificado contra el servidor real (Ollama 0.40.17): `qwen3-vl:2b`, `qwen3.5:0.8b`, `qwen3.5:4b`, `bonsai-2:4b`, `gemma4:latest` y `gemma4:31b-cloud` declaran `{"values":[false,true]}` (**ninguno admite niveles**) y `llama3.2:latest` declara `{"values":[false]}`. Para esos modelos el selector ofrece **"Razona" / "Sin razonamiento"**, que si funcionan.
+  - Si el usuario ha elegido un nivel que su modelo no admite, la app **no se lo manda** (seria descartarlo en silencio): razona como el modelo decida y **avisa** de por que.
+- **Los ids `left` y `right` estaban duplicados** en el HTML (uno en la lista de chats y otro en la barra del chat). Se han separado (`iconbar-left` / `iconbar-right`), porque `getElementById` solo devolvia uno de los dos.
+
 #### 🛠️ La ronda E32: el texto ya no parpadea y la RAM se dice bien (E32)
 - **El texto ya no parpadea** al escribir en una sala de expertos. La causa: `renderMessages()` reconstruía el area de mensajes con **cualquier** chat, no solo con el que estaba abierto. Una sala que terminaba de responder en segundo plano (o un chat individual que se actualizaba) tapaba lo que el usuario estaba leyendo y lo volvía a pintar. Ahora **solo se pinta el chat abierto**; el estado vive en `chat.messages` y se ve al volver al chat.
 - **La RAM de la sala se dice bien** (el cálculo anterior era incoherente):
@@ -25,6 +32,23 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Traducido a los 22 idiomas.
 
 ### 🐛 Corregido
+
+#### 🎨 El boton de nivel por participante no aparecia en las salas de expertos (E33)
+- **La causa**: la barra de acciones del chat se alineaba con `float: right` y su `ul` (84 px) era **mas estrecho que sus tres botones** (114 px). El tercero —el de nivel— **se caia a la linea siguiente** (medido: `y=85` en vez de `y=52`) y quedaba fuera de la barra, debajo del area de mensajes: el usuario no lo veia.
+- **La solucion**: la barra ahora es **flex** (el orden del DOM es el orden en pantalla, el boton no se cae nunca) y el boton de nivel queda **a la izquierda del de limpiar**, en el mismo renglon. Ademas se corrigieron los **ids duplicados** `left`/`right` (el panel de chats y la barra del chat los compartian).
+
+#### 💬 Las respuestas de los chats individuales se sobreescribian (E33)
+- **La causa**: el acumulador de texto era **por chat**. Con dos turnos a la vez en el mismo chat, el segundo vaciaba el buffer del primero y los dos textos se mezclaban: la respuesta de un turno se pisaba con la del otro.
+- **La solucion**: cada turno tiene **su propio acumulador y su propio mensaje de IA**. El acumulado por chat queda como simple espejo para la interfaz.
+
+#### ☁️ Una sala solo en la nube no se trata como una local (E33)
+- Una sala **sin modelos locales** no depende del hardware de este equipo, pero la app le aplicaba el plan de residencia local y **le bajaba el carril local a 1**: los chats individuales locales que el usuario tuviera abiertos a la vez se ponian en serie. Ahora una sala solo-cloud **no toca el carril local**.
+
+#### 🧊 La app se congelaba al recalcular el nivel (E33)
+- Al pedir el contrato del modelo y rehacer el selector al llegar, el refresco **se llamaba a si mismo en bucle**: la peticion ya cacheada resolvia al instante, y cada repeticion pedia otra. El hilo principal se quedaba bloqueado y **la APP dejaba de responder**. Ahora el contrato **solo se pide si aun no se conoce**, asi que el refresco ocurre una vez.
+
+#### 🧮 La respuesta se media dos veces (E33)
+- El contenido generado se sumaba **dos veces** al acumulado (`+= tokenContent` y luego `+= tokenBatch`). El perfil del modelo aprendia respuestas **el doble de largas**, y con el se calculaba el presupuesto del turno siguiente.
 
 #### 🎨 La interfaz del nivel de razonamiento (E32)
 - El selector de nivel mostraba literalmente **"General ({value})"**: el aplicador genérico de `data-i18n` no sustituye marcadores. Ahora el texto se monta en JS y dice **qué nivel se hereda** ("General: Alto", "General: Sin nivel").

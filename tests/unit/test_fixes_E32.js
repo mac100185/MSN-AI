@@ -87,8 +87,15 @@ console.log("\n=== E32.1: el selector de nivel dice que nivel hereda ===\n");
     !/<option value="inherit"[^>]*data-i18n=/.test(opcion ? opcion[0] : ""),
   );
   check(
-    "las demas opciones del selector si se traducen",
-    /<option value="low"[^>]*data-i18n=/.test(opcion ? opcion[0] : ""),
+    "las demas opciones las monta el JS (E33)",
+    !/<option value="low"/.test(opcion ? opcion[0] : ""),
+    "las opciones dependen de lo que admita cada modelo",
+  );
+
+  check(
+    "existe la funcion que monta las opciones del selector",
+    src.includes("construirOpcionesNivel(select, modelo, propio)") &&
+      src.includes("construirOpcionesNivel(select, model, valorActual) {"),
   );
 
   check(
@@ -119,15 +126,15 @@ console.log("\n=== E32.2: nombres cortos del nivel ===\n");
 {
   // El selector es estrecho: las etiquetas largas ("Bajo (casi no razona,
   // muy rapido)") no caben. Se usan nombres cortos.
+  const construir = extractMethod("construirOpcionesNivel");
   check(
     "el selector usa las etiquetas cortas",
-    /<option value="low"[^>]*settings\.reasoning_effort_low_short/.test(html),
+    construir.includes("settings.reasoning_effort_${n}_short"),
   );
   const fn = extractMethod("openReasoningEffortRoomPanel");
   check(
     "el panel de la sala tambien usa las etiquetas cortas",
-    fn.includes("settings.reasoning_effort_low_short") &&
-      fn.includes("settings.reasoning_effort_max_short"),
+    fn.includes("settings.reasoning_effort_${n}_short"),
   );
 }
 
@@ -154,14 +161,22 @@ console.log("\n=== E32.3: el boton de la sala esta en la barra de la derecha ===
     ),
   );
 
-  // Los botones de esa barra se alinean con float: right, asi que el
-  // ULTIMO del DOM queda mas a la izquierda.
+  // E33: la barra derecha es FLEX, no float. Con float, el tercer boton se
+  // caia a la linea siguiente (el "ul" no cabia) y el boton de nivel
+  // aparecia debajo de la barra, fuera de la vista: el usuario no lo veia.
+  // Con flex, el orden del DOM es el orden en pantalla.
   const posBoton = barra.indexOf('id="reasoning-effort-room-btn"');
   const posLimpiar = barra.indexOf('id="clear-current-chat-btn"');
   check(
     "queda a la IZQUIERDA del boton de limpiar",
-    posBoton > posLimpiar && posLimpiar !== -1,
+    posBoton !== -1 && posLimpiar !== -1 && posBoton < posLimpiar,
     `limpiar en ${posLimpiar}, razonamiento en ${posBoton}`,
+  );
+
+  check(
+    "la barra derecha es flex (no float): el boton no se cae de linea",
+    /\.chatnav\s*\{[^}]*display:\s*flex/.test(css) &&
+      !/\.chatnav#right > \.chat-nav-action\s*\{\s*float/.test(css),
   );
 
   check(

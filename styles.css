@@ -226,11 +226,11 @@ a {
     margin: 0 2px;
 }
 
-#left > .chataction {
+#iconbar-left > .chataction {
     float: left;
 }
 
-#right > .chataction {
+#iconbar-right > .chataction {
     float: right;
 }
 
@@ -484,35 +484,43 @@ a {
     justify-content: space-between;
 }
 
+/* E33: la barra de acciones del chat es FLEX.
+   Antes se alineaba con "float: right" y el "ul" (#right) era mas estrecho
+   que los tres botones: el tercero se caia a la linea siguiente y quedaba
+   fuera de la barra (el boton de nivel por participante no se veia).
+   Con flex el orden del DOM es el orden en pantalla y la barra nunca se
+   desborda. */
 .chatnav {
     list-style: none;
     margin: 0;
     height: 33px;
     padding: 0;
+    display: flex;
+    align-items: center;
 }
 
 .chat-nav-action {
     height: 100%;
     width: 33px;
     margin-left: 5px;
+    flex: 0 0 auto;
+}
+
+/* Ningun elemento de la barra se encoge: los separadores (.textoption) son
+   estrechos y si dejaran de encogerse, el "ul" se desbordaria. */
+.chatnav > * {
+    flex: 0 0 auto;
 }
 
 .chatnav#left {
-    width: 100%;
+    flex: 1 1 auto;
     min-width: 230px;
+    justify-content: flex-start;
 }
 
 .chatnav#right {
-    width: 10%;
-    min-width: 84px;
-}
-
-.chatnav#left > .chat-nav-action {
-    float: left;
-}
-
-.chatnav#right > .chat-nav-action {
-    float: right;
+    flex: 0 0 auto;
+    justify-content: flex-end;
 }
 
 /* Área de conversación */

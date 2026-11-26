@@ -63,13 +63,13 @@
             </div>
 
             <div id="chats-nav">
-                <ul class="iconbar" id="left">
+                <ul class="iconbar" id="iconbar-left">
                     <button class="aerobutton chataction" id="new-chat-btn" data-i18n-title="tooltips.new_chat" title="Nuevo Chat" style="background:url(assets/contacts-window/1131.png) no-repeat center;"></button>
                     <button class="aerobutton chataction" id="new-room-btn" data-i18n-title="tooltips.new_room" title="Crear Sala" style="background:url(assets/contacts-window/1490.png) no-repeat center;"></button>
                     <button class="aerobutton chataction" id="import-btn" data-i18n-title="tooltips.chats_import" title="Importar Todos los Chats" style="background:url(assets/contacts-window/978.png) no-repeat center;"></button>
                     <button class="aerobutton chataction" id="export-btn" data-i18n-title="tooltips.chats_export" title="Exportar Todos los Chats" style="background:url(assets/contacts-window/1484.png) no-repeat center;"></button>
                 </ul>
-                <ul class="iconbar" id="right">
+                <ul class="iconbar" id="iconbar-right">
                     <button class="aerobutton chataction smallarrowbtn" id="settings-btn" data-i18n-title="tooltips.settings" title="Configuración del modelo IA">
                         <img src="assets/contacts-window/1489.png" style="height: 16px;">
                         <img class="arrowdown" src="assets/general/small_arrow.svg">
@@ -132,16 +132,19 @@
                         <button class="textoption" style="background: url(assets/chat-window/20204.png) no-repeat center; border: none;"></button>
                     </ul>
                     <ul class="chatnav" id="right">
+                        <!-- E33: la barra derecha es FLEX (no float): con
+                             float, el tercer boton se caia a la siguiente
+                             linea (el "ul" no cabia) y el boton de nivel
+                             aparecia debajo de la barra, fuera de la vista.
+                             Con flex el orden del DOM es el orden en
+                             pantalla, asi que el boton de nivel va a la
+                             IZQUIERDA del de limpiar. -->
+                        <button class="aerobutton chat-nav-action" id="reasoning-effort-room-btn" data-i18n-title="tooltips.reasoning_effort_room" title="Razonamiento por participante" style="background:url(assets/chat-window/1539.png) no-repeat center; display: none;"></button>
+                        <button class="aerobutton chat-nav-action" id="clear-current-chat-btn" data-i18n-title="buttons.clear_chat" title="Limpiar chat" style="background:url(assets/chat-window/329.png) no-repeat center;"></button>
                         <button class="aerobutton chat-nav-action smallarrowbtn" id="info-btn" data-i18n-title="menu.info" title="Información">
                             <img src="assets/chat-window/1489.png" style="height: 16px;">
                             <img class="arrowdown" src="assets/general/small_arrow_black.svg">
                         </button>
-                        <button class="aerobutton chat-nav-action" id="clear-current-chat-btn" data-i18n-title="buttons.clear_chat" title="Limpiar chat" style="background:url(assets/chat-window/329.png) no-repeat center;"></button>
-                        <!-- OJO: los botones de la barra derecha se alinean
-                             con "float: right", asi que el ULTIMO del DOM es
-                             el que queda mas a la izquierda. Este va DESPUES
-                             del de limpiar para quedar a su izquierda. -->
-                        <button class="aerobutton chat-nav-action" id="reasoning-effort-room-btn" data-i18n-title="tooltips.reasoning_effort_room" title="Razonamiento por participante" style="background:url(assets/chat-window/1539.png) no-repeat center; display: none;"></button>
                     </ul>
                 </div>
             </div>
@@ -184,17 +187,18 @@
                             <button class="aerobutton textoption noarrow" id="gestor-prompts-btn" data-i18n-title="tooltips.manage_prompts" title="Gestor de Prompts" style="background: url(assets/chat-window/1491.png) no-repeat center;"></button>
                             <button class="textoption" style="background: url(assets/chat-window/20204.png) no-repeat center; border: none;"></button>
 
-                            <!-- NIVEL DE RAZONAMIENTO DE ESTE CHAT (E31) -->
+                            <!-- NIVEL DE RAZONAMIENTO DE ESTE CHAT (E31)
+                                 E33: las opciones las monta el JS segun lo
+                                 que el modelo ADMITE de verdad (ver
+                                 /api/show). Un modelo que solo admite
+                                 encendido/apagado no ofrece niveles: ofrecerlos
+                                 seria mentir, porque Ollama los descarta en
+                                 silencio. -->
                             <select id="reasoning-effort-chat-select" class="reasoning-effort-select" data-i18n-title="tooltips.reasoning_effort" title="Nivel de razonamiento" style="display: none;">
                                 <!-- E32: el texto de "inherit" lo monta el JS
                                      (lleva el marcador {value}: el nivel
                                      general que se hereda). -->
                                 <option value="inherit">General</option>
-                                <option value="none" data-i18n="chat.reasoning_effort_none">Sin nivel</option>
-                                <option value="low" data-i18n="settings.reasoning_effort_low_short">Bajo</option>
-                                <option value="medium" data-i18n="settings.reasoning_effort_medium_short">Medio</option>
-                                <option value="high" data-i18n="settings.reasoning_effort_high_short">Alto</option>
-                                <option value="max" data-i18n="settings.reasoning_effort_max_short">Máximo</option>
                             </select>
 
                             <button class="aerobutton textoption noarrow" id="detener-respuesta-ia-btn" data-i18n-title="buttons.stop_response" title="Detener Respuesta IA" style="background:url(assets/chat-window/330.png) no-repeat center; display: none;"></button>

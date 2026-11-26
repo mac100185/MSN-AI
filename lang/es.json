@@ -152,7 +152,7 @@
     "reasoning_effort_medium": "Medio (razona lo justo)",
     "reasoning_effort_high": "Alto (razona a fondo, más lento)",
     "reasoning_effort_max": "Máximo (todo lo que pueda)",
-    "reasoning_effort_description": "Cuánto razona el modelo antes de responder. No es un presupuesto de tokens: es «piensa más o menos». «Bajo» es la opción rápida para los modelos que se gastan el presupuesto pensando. Necesita Ollama 0.40 o posterior; con versiones anteriores la app reintenta sin nivel. Depende del modelo: algunos lo ignoran (la app lo detecta y deja de pedirlo).",
+    "reasoning_effort_description": "Cuánto razona el modelo antes de responder. No es un presupuesto de tokens: es «piensa más o menos». El nivel solo se aplica a los modelos que lo admiten: Ollama declara qué controles acepta cada modelo y, si no acepta el nivel, lo descarta en silencio. Para los que solo admiten encendido y apagado, la app ofrece esa opción. Necesita Ollama 0.40 o posterior.",
     "reasoning_effort_disabled": "El razonamiento está apagado",
     "reasoning_effort_ignored": "{model}: este modelo acepta el nivel de razonamiento pero no lo hace caso. Se usará el ajuste habitual.",
     "reasoning_effort_default_short": "Sin nivel",
@@ -364,12 +364,16 @@
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior.",
     "reasoning_effort_inherit": "General : {value}",
-    "reasoning_effort_none": "Sin nivel",
+    "reasoning_effort_none": "Sin nivel (decide el modelo)",
     "reasoning_effort_not_supported": "Este modelo no razona",
     "reasoning_effort_ignored_model": "{model}: no hace caso del nivel",
     "reasoning_effort_room_title": "Razonamiento por participante",
     "reasoning_effort_room_hint": "Elige cuánto razona cada participante antes de responder.",
-    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Esto es lo que generó:"
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Esto es lo que generó:",
+    "reasoning_effort_on": "Razona",
+    "reasoning_effort_off": "Sin razonamiento",
+    "reasoning_effort_only_on_off": "{model} solo admite razonamiento activado o desactivado.",
+    "reasoning_effort_no_levels": "{model} no admite niveles de razonamiento: solo se puede activar o desactivar."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",
