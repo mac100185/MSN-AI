@@ -298,10 +298,16 @@
     "reasoning_effort_level_ignored_short": "무시됨",
     "reasoning_effort_general_not_admitted": "{model}은(는) 일반 레벨 «{level}»을 지원하지 않습니다: 여기서는 «레벨 없음»을 사용합니다.",
     "continue_response": "이어서 쓰기",
-    "continue_prompt": "이전 답변이 끊긴 지점부터 이미 쓴 내용을 반복하지 않고 이어서 작성하세요.",
+    "continue_prompt": "이전 답변이 잘린 지점부터 정확히 이어서, 이미 쓴 내용을 반복하지 않고 번호 매기기와 형식을 유지해 이어 쓰세요(코드 블록 안에 있었다면 그 블록 안에서 계속하세요).",
     "continue_busy": "답변이 진행 중입니다: 끝날 때까지 기다려 주세요.",
     "continue_failed": "답변을 이어 쓸 수 없습니다.",
-    "continue_response_hint": "답변이 끊긴 지점부터 이어 쓰며, 이 채팅에서 선택한 추론 수준을 따릅니다."
+    "continue_response_hint": "답변이 끊긴 지점부터 이어 쓰며, 이 채팅에서 선택한 추론 수준을 따릅니다.",
+    "continue_instruction": "중요: 이번 턴에서는 새로운 질문에 답하는 것이 아닙니다. 이전 답변이 공간 부족으로 잘렸습니다. 아래에 있는 내용은 이전 답변의 끝부분(끝부분만)이며, 앞부분은 여기 표시되지 않습니다. 그 글자가 끊긴 지점에서 정확히 이어서 쓰세요. 다시 답하지 말고, 무엇도 반복하지 말고, 이전 제목이나 번호를 다시 만들지 말고, 쓰고 있던 번호 매기기를 유지하고 형식을 바꾸지 마세요. 코드 블록 안에 있었다면 그대로 블록 안에 머물러요, 다 쓰기 전까지 블록을 닫지 마세요. 빠진 부분만 쓰세요.",
+    "continue_instruction_open_fence": "열어 둔 코드 블록은 그대로 열려 있습니다. 그 내용을 계속 쓰고, 다 쓴 뒤에 ``` 로 닫으세요.",
+    "compaction_reason_server_too_old": "서버가 너무 오래되었습니다: Ollama 0.34.0 이상이 필요합니다",
+    "compaction_reason_endpoint_missing": "서버에 압축 경로가 없습니다",
+    "compaction_reason_network": "서버에 연결할 수 없습니다",
+    "compaction_reason_no_server": "설정된 서버가 없습니다"
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

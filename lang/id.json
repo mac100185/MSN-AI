@@ -297,10 +297,16 @@
     "reasoning_effort_level_ignored_short": "diabaikan",
     "reasoning_effort_general_not_admitted": "{model} tidak mendukung level umum «{level}»: di sini dipakai «tanpa level».",
     "continue_response": "Lanjutkan",
-    "continue_prompt": "Lanjutkan jawaban sebelumnya tepat dari tempat yang terpotong, tanpa mengulang apa yang sudah ditulis.",
+    "continue_prompt": "Lanjutkan jawaban sebelumnya tepat dari tempat terpotong, tanpa mengulang apa yang sudah ditulis, dengan mempertahankan penomoran dan formatnya (dan, jika kamu berada di dalam blok kode, tetaplah di sana).",
     "continue_busy": "Ada jawaban yang sedang berjalan: tunggu sampai selesai.",
     "continue_failed": "Jawaban tidak dapat dilanjutkan.",
-    "continue_response_hint": "Melanjutkan jawaban dari tempat yang terpotong, dan mengikuti level penalaran yang dipilih untuk obrolan ini."
+    "continue_response_hint": "Melanjutkan jawaban dari tempat yang terpotong, dan mengikuti level penalaran yang dipilih untuk obrolan ini.",
+    "continue_instruction": "PENTING: pada giliran ini kamu TIDAK menjawab pertanyaan baru. Jawaban sebelumnya terpotong karena kehabisan tempat. Yang ditampilkan di bawah ini adalah AKHIR (hanya akhir) dari jawaban sebelumnya; awalannya tidak ditampilkan di sini. Kamu harus MELANJUTKAN teks itu tepat dari tempat berhenti: jangan menjawab lagi, jangan mengulang apa pun, jangan membuat ulang judul atau nomor sebelumnya, pertahankan penomoran yang sedang kamu pakai dan jangan mengubah formatnya. Jika kamu berada di dalam blok kode, tetaplah di dalam blok itu dan jangan menutupnya sampai selesai. Tulis HANYA bagian yang kurang.",
+    "continue_instruction_open_fence": "Blok kode yang masih kamu buka masih terbuka: teruskan menulis isinya dan tutup dengan ``` baru setelah selesai.",
+    "compaction_reason_server_too_old": "server terlalu lama: perlu Ollama 0.34.0 atau yang lebih baru",
+    "compaction_reason_endpoint_missing": "rute kompresi tidak ada di server",
+    "compaction_reason_network": "server tidak dapat dihubungi",
+    "compaction_reason_no_server": "tidak ada server yang dikonfigurasi"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

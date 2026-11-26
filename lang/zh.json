@@ -381,10 +381,16 @@
     "reasoning_effort_level_ignored_short": "不支持",
     "reasoning_effort_general_not_admitted": "{model} 不支持通用级别「{level}」：此处使用「无级别」。",
     "continue_response": "继续",
-    "continue_prompt": "从上次被截断的地方继续写完你的回答，不要重复已经写过的内容。",
+    "continue_prompt": "从上一条回答被截断处准确续写，不重复已写内容，保持编号与格式（如果你之前在代码块内，则继续留在该代码块内）。",
     "continue_busy": "已有回答正在进行中：请等待它结束。",
     "continue_failed": "无法继续该回答。",
-    "continue_response_hint": "从被截断处继续回答，并遵循你在此聊天中选择的推理级别。"
+    "continue_response_hint": "从被截断处继续回答，并遵循你在此聊天中选择的推理级别。",
+    "continue_instruction": "重要：此轮你不是在回答新问题。你上一条回答因空间不足而被截断。下面给出的是你上一条回答的结尾（仅结尾），开头并未在此显示。你必须从它停下的位置准确续写：不要重新回答，不要重复任何内容，不要重写此前的标题或编号，保持你一直在用的编号方式，也不要改变格式。如果你之前在代码块里，请继续留在该代码块内，写完之前不要关闭它。只写缺失的部分。",
+    "continue_instruction_open_fence": "你之前打开的代码块仍然处于打开状态：继续写它的内容，只有写完后才用 ``` 关闭。",
+    "compaction_reason_server_too_old": "服务器太旧，需要 Ollama 0.34.0 或更高版本",
+    "compaction_reason_endpoint_missing": "服务器缺少压缩路由",
+    "compaction_reason_network": "无法连接到服务器",
+    "compaction_reason_no_server": "没有配置任何服务器"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

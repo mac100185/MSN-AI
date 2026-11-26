@@ -298,10 +298,16 @@
     "reasoning_effort_level_ignored_short": "mana qichan",
     "reasoning_effort_general_not_admitted": "{model} mana qichan llapan kullakata «{level}»: kaypi mana kullaka llamk'achisqa.",
     "continue_response": "Kachamañ chayta",
-    "continue_prompt": "Chaymanta qichaykipas, may chaymanta qichaykita qichayta, mana chaymanta ruraykipas.",
+    "continue_prompt": "Chaymanta qichaykipas, may chaymanta qichaykita qichayta, mana chaymanta ruraykipas, tachuri qicharquy rikuch'aykama ruraykipas (kodigo wark'ana ukha ruraykapti, chayllapi ruraykullaychu).",
     "continue_busy": "Kachamañ icha kaqlla rikuchisqa: suyuchiy manaraq tukuy.",
     "continue_failed": "Mana kachamañ qichayta atiñ.",
-    "continue_response_hint": "Chayta chaymanta kachamañ qichayta, may chaypi akllasqa yachayta rikuchin."
+    "continue_response_hint": "Chayta chaymanta kachamañ qichayta, may chaypi akllasqa yachayta rikuchin.",
+    "continue_instruction": "YUYATA: kay uta turnopi mana kachamañ qichayta atiñchu. Qayna kachamañyki mana k'itiñakuy uta qicharxkapunu. Chaymanta qhipa iskayllapi (iskayllamanta) qayna kachamañki qhaqsimu; qayllara mana churarquktu. Chayta chimpaykullaspa chimpaylla: mana kutichaymanta kachamañachu, mana mayta ruraykipas, mana ñawpaq qillqaqk'ayk'uman mana ruraykipas, qayna kachamañkima uyariwchasqan tachuri qicharquy, rikuch'ayk'ama mana tikraykipas. Kodigo wark'ana ukha llama ruraykapti, chayllapi ukha ruraykullaychu, usqanchaymanta mana wiñaykullaspa. Mayllapa qillqanllapa qillqanki.",
+    "continue_instruction_open_fence": "Kodigo wark'ana wich'qataq wich'qa qayllu: chayllapi qillqanki, usqanchaymanta ``` wichq'aytaq ruraykullaychu.",
+    "compaction_reason_server_too_old": "servidor too old: Ollama 0.34.0 o mas qhawaytañ",
+    "compaction_reason_endpoint_missing": "servisorpi mana compaction ñank'a riyana",
+    "compaction_reason_network": "servisora mana tinkichisqa",
+    "compaction_reason_no_server": "mana servidor imayna"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

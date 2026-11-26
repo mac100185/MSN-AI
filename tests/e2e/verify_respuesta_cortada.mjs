@@ -73,6 +73,17 @@ await cdp.evaluate(`(() => {
         url: url,
         model: body.model,
         think: Object.prototype.hasOwnProperty.call(body, 'think') ? body.think : '__ausente__',
+        // E36: para comprobar el PREFILL de la continuacion hace falta ver
+        // el prompt plano (chat individual) y el ultimo turno de la lista de
+        // mensajes (sala de expertos).
+        prompt: typeof body.prompt === 'string' ? body.prompt : null,
+        ultimoMensaje: Array.isArray(body.messages) && body.messages.length
+          ? {
+              role: body.messages[body.messages.length - 1].role,
+              content: String(body.messages[body.messages.length - 1].content || ''),
+            }
+          : null,
+        numeroMensajes: Array.isArray(body.messages) ? body.messages.length : 0,
       });
       const n = window.__capturas.length;
       const texto = n === 1 ? 'PRIMERA PARTE de la respuesta.' : 'SEGUNDA PARTE, la continuacion.';
@@ -264,6 +275,42 @@ check(
   `capturas=${trasContinuar.capturas.length}`,
 );
 
+// --- 5c: E36: la continuacion se manda como PREFILL ----------------------
+// El modelo tiene que VER el final de su propia respuesta para continuarla.
+// Antes se le reenviaba el historial con el turno recortado a 6000 caracteres:
+// el modelo no veia donde se habia quedado, reabria el bloque de codigo y
+// rehacia los titulos ya escritos.
+const prefill = await cdp.evaluate(`(() => {
+  const cap = window.__capturas[1];
+  if (!cap) return null;
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatId);
+  const ultimo = chat.messages[chat.messages.length - 1];
+  const prompt = cap.prompt || '';
+  const cola = String(ultimo && ultimo.content || '').slice(-40);
+  return {
+    prompt: prompt,
+    ultimoRol: cap.ultimoMensaje ? cap.ultimoMensaje.role : null,
+    ultimoContenido: cap.ultimoMensaje ? cap.ultimoMensaje.content : null,
+    terminaEnElFinal: cola.length > 0 && prompt.endsWith(cola),
+    hayPrefill: prompt.includes('Asistente: '),
+    laParteFinalEsta: cola.length > 0 ? prompt.includes(cola) : false,
+  };
+})()`);
+
+check(
+  "E36: la continuacion se manda con el PREFILL (el prompt termina en el final de la respuesta)",
+  prefill && prefill.hayPrefill && prefill.terminaEnElFinal,
+  prefill ? `terminaEnElFinal=${prefill.terminaEnElFinal}` : "sin captura",
+);
+check(
+  "E36: el prompt incluye la instruccion de continuar (no repetir, mantener la numeracion)",
+  prefill &&
+    prefill.prompt &&
+    /no (repitas|rehagas|respondas de nuevo)/i.test(prefill.prompt),
+  prefill ? prefill.prompt.slice(-260) : "",
+);
+
 // --- 5b: con el interruptor en "sin razonamiento" tampoco razona ---------
 console.log("\n--- Con el razonamiento apagado ---");
 await cdp.evaluate(`(() => {
@@ -450,6 +497,19 @@ if (salaOk) {
         sala2.contenido.includes("PRIMERA PARTE de la respuesta.") &&
         sala2.contenido.includes("SEGUNDA PARTE, la continuacion."),
       JSON.stringify(sala2.contenido),
+    );
+    // E36: en la sala el prefill va como ULTIMO turno assistant (asi es
+    // como el renderizador de Ollama hace que el modelo continue).
+    check(
+      "E36: la sala manda el prefill como ultimo turno assistant",
+      sala2.capturas[1] &&
+        sala2.capturas[1].ultimoMensaje &&
+        sala2.capturas[1].ultimoMensaje.role === "assistant" &&
+        String(sala2.capturas[1].ultimoMensaje.content || "").length > 0,
+      `rol=${JSON.stringify(sala2.capturas[1]?.ultimoMensaje?.role)} ` +
+        `len=${String(sala2.capturas[1]?.ultimoMensaje?.content || "").length} ` +
+        `mensajes=${sala2.capturas[1]?.numeroMensajes} ` +
+        `urls=${sala2.capturas.map((c) => c.url).join(",")}`,
     );
   }
 }

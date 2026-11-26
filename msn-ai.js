@@ -4503,6 +4503,7 @@ class MSNAI {
     imageContext = null,
     thinkOverride = undefined,
     turno = null,
+    continuation = null,
   ) {
     if (!this.isConnected) throw new Error(this.t("errors.no_connection"));
     const chat = this.chats.find((c) => c.id === chatId);
@@ -4578,7 +4579,11 @@ class MSNAI {
       // El marcador de posición vacío que se crea para el streaming no
       // aporta nada al contexto (y solo genera una línea "Asistente:" vacía).
       .filter((msg) => !(msg.type === "ai" && !msg.content))
-      .filter((msg) => !msg.isError);
+      .filter((msg) => !msg.isError)
+      // E36: el mensaje que se esta continuando NO entra en el historial:
+      // se manda aparte, como PREFILL (el final de su respuesta), para que
+      // el modelo lo continúe en vez de reescribirlo desde el principio.
+      .filter((msg) => !(continuation && msg === continuation.excludeMessage));
     if (
       historyWindow.length > 0 &&
       historyWindow[historyWindow.length - 1].type === "user"
@@ -4674,7 +4679,23 @@ class MSNAI {
 
     // Construir prompt: Archivos adjuntos + Contexto PDF temporal (si existe) + Historial + Mensaje actual
     let prompt = "";
-    if (attachmentsContext || pdfContext) {
+    if (continuation) {
+      // E36: CONTINUACION por PREFILL. El prompt plano termina con el FINAL
+      // de la respuesta del modelo (su "Asistente: <final>"), de modo que el
+      // modelo lo continua en vez de empezar otra respuesta.
+      //
+      // Medido el 26/11/2026 (minimax-m3.1-flash:cloud): con esta forma el
+      // modelo sigue dentro del bloque de codigo, no lo reabre y no rehace
+      // los titulos ya escritos. Con la forma anterior (la instruccion como
+      // un turno "Usuario:" mas) los repetia todos.
+      const bloqueHistorial = context
+        ? `Historial de conversación:\n${context}\n\n`
+        : "";
+      const instruccion = this.getContinuationInstruction(continuation);
+      prompt =
+        `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}` +
+        `${bloqueHistorial}${instruccion}\n\nAsistente: ${continuation.content}`;
+    } else if (attachmentsContext || pdfContext) {
       prompt = `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}Historial de conversación:\n${context}\n\nUsuario: ${message}`;
     } else {
       prompt = context ? `${context}\nUsuario: ${message}` : message;
@@ -4688,7 +4709,63 @@ class MSNAI {
     // esta la pregunta del usuario) antes de medir el presupuesto.
     const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models);
     const presupuestoEntrada = Math.floor(ctxEfectivo * 0.7);
-    if (this.estimateTokens(prompt) > presupuestoEntrada) {
+
+    // E36: al CONTINUAR no se recorta el prompt entero: ese recorte parte el
+    // prompt por la mitad y se llevaria por delante el PREFILL (el final de
+    // la respuesta), que es justo lo que el modelo tiene que continuar. Lo
+    // que se suelta es el historial; y si aun asi no cabe, se reduce la cola
+    // del prefill.
+    if (continuation) {
+      const reconstruir = (historial) => {
+        const bloqueHistorial = historial
+          ? `Historial de conversación:\n${historial}\n\n`
+          : "";
+        const instruccion = this.getContinuationInstruction(continuation);
+        return (
+          `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}` +
+          `${bloqueHistorial}${instruccion}\n\nAsistente: ${continuation.content}`
+        );
+      };
+
+      let tokensPrompt = this.estimateTokens(prompt);
+      if (tokensPrompt > presupuestoEntrada && context) {
+        const lineas = String(context)
+          .split("\n")
+          .filter((l) => l.trim());
+        while (lineas.length > 1 && tokensPrompt > presupuestoEntrada) {
+          lineas.shift();
+          prompt = reconstruir(lineas.join("\n"));
+          tokensPrompt = this.estimateTokens(prompt);
+        }
+        console.warn(
+          `📐 [Continuar] el prompt se ajustó a ${tokensPrompt} tokens ` +
+            `para caber en el contexto (${ctxEfectivo} tokens).`,
+        );
+      }
+
+      // Si aun no cabe, se reduce la cola del prefill (se pierde un poco de
+      // contexto, pero es lo que hace que la continuacion quepa).
+      if (tokensPrompt > presupuestoEntrada) {
+        const exceso = tokensPrompt - presupuestoEntrada;
+        const nuevoMax = Math.max(
+          1200,
+          this.getContinuationTailChars(chat.model, chat.models) -
+            Math.ceil(exceso * 3.4),
+        );
+        const nuevoPrefill = this.buildContinuationPrefill(
+          continuation.originalText || "",
+          nuevoMax,
+        );
+        continuation.content = nuevoPrefill.content;
+        continuation.openFence = nuevoPrefill.openFence;
+        prompt = reconstruir(context);
+        tokensPrompt = this.estimateTokens(prompt);
+        console.warn(
+          `📐 [Continuar] la cola del prefill se redujo a ${nuevoPrefill.content.length} ` +
+            `caracteres (${tokensPrompt} tokens) para caber en el contexto.`,
+        );
+      }
+    } else if (this.estimateTokens(prompt) > presupuestoEntrada) {
       const tokensPrompt = this.estimateTokens(prompt);
       const excesoChars = Math.ceil((tokensPrompt - presupuestoEntrada) * 3.4);
       const recortado = this.truncateDocumentForContext(
@@ -4716,6 +4793,7 @@ class MSNAI {
     const espacioParaGenerar = 1024;
     let historialParaPrompt = context;
     if (
+      !continuation &&
       context &&
       ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
     ) {
@@ -4752,6 +4830,13 @@ class MSNAI {
     // try interno, al terminar el stream salta un ReferenceError y el chat
     // entero falla con "No se pudo obtener respuesta".
     let accumulatedThinking = ""; // Acumular thinking del modelo para display
+    // E36: al continuar, el razonamiento NUEVO se SUMA al que ya tinha el
+    // mensaje (no lo sustituye). Antes publishStreamingThinking reemplazaba
+    // el bloque de razonamiento por el de la continuacion y se perdia el
+    // del turno anterior.
+    if (turno && turno.conservarBuffer && turno.aiMessage) {
+      accumulatedThinking = String(turno.aiMessage.thinking || "");
+    }
     let contentChars = 0; // Caracteres de RESPUESTA (sin contar el razonamiento)
     // E18: la respuesta llego cortada (el modelo agoto el presupuesto de
     // generacion). Vive fuera del bucle para poder revisarla al terminar.
@@ -4788,10 +4873,15 @@ class MSNAI {
       // optimista: si la respuesta llega cortada, el reintento de E18 pide
       // el techo completo. Asi los turnos normales van rapidos y los
       // excepcionalmente largos conservan su presupuesto entero.
-      const firstAttemptNumPredict = this.getDimensionedNumPredict(
-        chat.model,
-        budgetCeiling,
-      );
+      //
+      // E36: al CONTINUAR se pide el TECHO, no el dimensionado optimista:
+      // el objetivo es terminar la respuesta, y con el dimensionado la
+      // continuacion se volvia a cortar en el mismo sitio (el usuario
+      // tenia que pulsar "Continuar" una y otra vez: la medicijo 4 veces
+      // seguidas con minimax-m3.1-flash:cloud).
+      const firstAttemptNumPredict = continuation
+        ? budgetCeiling
+        : this.getDimensionedNumPredict(chat.model, budgetCeiling);
 
       // E28: el contexto que se PIDE se ajusta al que se va a USAR (prompt +
       // generacion). Pedir 32k de contexto para generar 2304 tokens reserva
@@ -5401,7 +5491,12 @@ class MSNAI {
       // Ahora se lanza un error REIDENTIFICABLE para que el llamante pueda
       // reintentar sin razonamiento (el razonamiento ya esta publicado y se
       // conserva: solo falta la respuesta).
-      if (contentChars === 0 && accumulatedThinking.trim()) {
+      // E36: en una CONTINUACION el mensaje ya tiene texto (es lo que se
+      // esta completando): que el turno nuevo no traiga contenido no es una
+      // respuesta vacia.
+      const textoEnElTurno =
+        turno && turno.conservarBuffer && String(turno.buffer || "").trim();
+      if (contentChars === 0 && !textoEnElTurno && accumulatedThinking.trim()) {
         console.warn(
           `⚠️ [Stream] ${chat.model} devolvió respuesta vacía (solo razonamiento): ${accumulatedThinking.length} caracteres de razonamiento, 0 de respuesta`,
         );
@@ -9613,7 +9708,9 @@ class MSNAI {
         const soporte = await this.checkCompactionSupport();
         if (!soporte.supported) {
           this.showNotification(
-            this.t("chat.compaction_unsupported", { reason: soporte.reason }),
+            this.t("chat.compaction_unsupported", {
+              reason: this.describeCompactionReason(soporte.reason, soporte.version),
+            }),
             "warning",
           );
           return;
@@ -12974,9 +13071,16 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
  *
  * @param {object} chat - La sala de expertos
  * @param {string} model - El modelo que va a recibir el historial
+ * @param {object} [excludeMessage] - Mensaje que NO se incluye (E36: el
+ *   mensaje que se esta continuando se manda aparte, integro y como turno
+ *   assistant, para que el modelo lo continúe)
  * @returns {Array<{role: string, content: string}>} Historial listo para Ollama
  */
-MSNAI.prototype.buildExpertRoomHistory = function (chat, model) {
+MSNAI.prototype.buildExpertRoomHistory = function (
+  chat,
+  model,
+  excludeMessage = null,
+) {
   const MAX_FOREIGN_CHARS = 1500;
   const MAX_OWN_CHARS = 6000;
   const MAX_FOREIGN_TURNS = 3;
@@ -13004,6 +13108,12 @@ MSNAI.prototype.buildExpertRoomHistory = function (chat, model) {
   const history = [];
   for (let i = 0; i < chat.messages.length; i++) {
     const m = chat.messages[i];
+
+    // E36: el mensaje que se esta continuando NO va en el historial: se
+    // manda aparte, integro y sin recortar, como turno assistant final
+    // (prefill). Si aqui se metiera recortado, el modelo no veria el final
+    // de su propia respuesta y la rehacia desde el principio.
+    if (excludeMessage && m === excludeMessage) continue;
 
     if (m.type === "user") {
       if (i === lastUserIndex) continue; // se envía aparte, al final
@@ -13235,6 +13345,222 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
 };
 
 /**
+ * E36: instruccion de CONTINUACION (el prefill).
+ *
+ * Va en el prompt de sistema (en la sala) o justo antes del prefill (en el
+ * chat individual). Es explicita a proposito: medida el 26/11/2026, con
+ * minimax-m3.1-flash:cloud, una instruccion vaga ("continua donde se corto")
+ * no era suficiente y el modelo se negaba a continuar (creia que le habian
+ * pegado un fragmento de CSS suelto y pedia el proyecto completo). Con la
+ * instruccion explicita ("el ultimo turno assistant es el FINAL de tu
+ * respuesta anterior") el modelo continua dentro del bloque de codigo, sin
+ * reabrirlo y sin rehacer la numeracion.
+ *
+ * @param {object} continuation - Datos de la continuacion
+ * @returns {string} Texto de la instruccion
+ */
+MSNAI.prototype.getContinuationInstruction = function (continuation) {
+  const datos = continuation || {};
+  const base =
+    this.t("chat.continue_instruction") ||
+    "IMPORTANTE: en este turno NO estas respondiendo a una pregunta nueva. " +
+      "Tu respuesta anterior se corto porque se acabo el espacio. " +
+      "Lo que hay a continuacion es el FINAL (solo el final) de tu respuesta " +
+      "anterior; el principio no se muestra aqui. Debes CONTINUAR ese texto " +
+      "exactamente donde termina: no respondas de nuevo, no repitas nada, no " +
+      "rehagas titulos ni numeros anteriores, mantén la numeracion que estabas " +
+      "usando y no cambies el formato. Si estabas dentro de un bloque de " +
+      "codigo, sigue dentro de el y no lo cierres hasta terminarlo. " +
+      "Escribe SOLO la parte que falta.";
+
+  let extra = "";
+  if (datos.openFence !== null && datos.openFence !== undefined) {
+    const lang = datos.openFence ? ` (${datos.openFence})` : "";
+    extra =
+      this.t("chat.continue_instruction_open_fence") ||
+      `El bloque de codigo\`\`\`${lang} que tenias abierto sigue abierto: ` +
+        "sigue escribiendo su contenido y cierralo con ``` solo cuando lo " +
+        "termines.";
+  }
+
+  return extra ? `${base}\n${extra}` : base;
+};
+
+/**
+ * Explica en lenguaje claro por que no se puede compactar (E36).
+ *
+ * Antes se mostraba el motivo tecnico tal cual ("endpoint-missing",
+ * "http-404"...). Con el nuevo chequeo por version hay un motivo mas que
+ * explicar: el servidor es demasiado antiguo.
+ *
+ * @param {string} reason - Motivo tecnico
+ * @param {string} version - Version del servidor (si se conoce)
+ * @returns {string} Texto para el usuario
+ */
+MSNAI.prototype.describeCompactionReason = function (motivo, version) {
+  switch (motivo) {
+    case "server-too-old":
+      return (
+        this.t("chat.compaction_reason_server_too_old") ||
+        `el servidor (v${version || "?"}) es demasiado antiguo: hace falta Ollama 0.34.0 o superior`
+      );
+    case "endpoint-missing":
+      return (
+        this.t("chat.compaction_reason_endpoint_missing") ||
+        "al servidor le falta la ruta de compactación"
+      );
+    case "network":
+      return (
+        this.t("chat.compaction_reason_network") ||
+        "no se pudo contactar con el servidor"
+      );
+    case "no-server":
+      return (
+        this.t("chat.compaction_reason_no_server") ||
+        "no hay ningún servidor configurado"
+      );
+    default:
+      return String(motivo || "");
+  }
+};
+
+/**
+ * E36: PREPARA el texto para que el modelo CONTINUE su respuesta.
+ *
+ * El problema (medido el 26/11/2026 con minimax-m3.1-flash:cloud en una sala
+ * de expertos): al continuar, la app reenviaba el historial con el turno
+ * parcial recortado a los primeros 6000 caracteres y con el prefijo
+ * "[modelo]: ". El modelo NO veia el final de su propia respuesta, asi que:
+ *
+ *   - no sabia que estaba dentro de un bloque ```css y volvia a abrirlo;
+ *   - no sabia que el punto 7 ya estaba escrito y rehacia el punto 6;
+ *   - no sabia por donde iba y no concatenaba limpio.
+ *
+ * La solucion (la misma que usa Open WebUI) es un PREFILL: al modelo se le
+ * da su propio final como turno assistant y el modelo sigue escribiendo.
+ * Pero el final completo puede no caber en el contexto (una respuesta de
+ * 130.000 caracteres son ~38.000 tokens), asi que se manda la COLA.
+ *
+ * @param {string} texto - Respuesta completa del modelo
+ * @param {number} maxChars - Tamaño máximo de la cola
+ * @returns {{content: string, cutIndex: number, openFence: string|null}}
+ */
+MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
+  const original = String(texto || "");
+  if (!original) return { content: "", cutIndex: 0, openFence: null };
+
+  const limite = Math.max(500, Number(maxChars) || 8000);
+  if (original.length <= limite) {
+    return { content: original, cutIndex: 0, openFence: null };
+  }
+
+  // Cola: se corta en un salto de linea para no partir una linea por la
+  // mitad (el modelo la repetiria tal cual al continuar).
+  let cola = original.slice(-limite);
+  const salto = cola.indexOf("\n");
+  if (salto >= 0 && salto < 400) cola = cola.slice(salto + 1);
+
+  const puntoCorte = original.length - cola.length;
+
+  // ¿Habia un bloque de codigo ABIERTO al final de la respuesta?
+  //
+  // El estado de las vallas se cuenta sobre el texto COMPLETO: si el numero
+  // de "```" es impar, el ultimo es el que ABRE el bloque pendiente. (Contar
+  // solo los que hay antes del corte daria un numero distinto y el detector
+  // fallaria: medido el 26/11/2026 con una respuesta real.)
+  const totalVallas = (original.match(/```/g) || []).length;
+  const vallasCola = (cola.match(/```/g) || []).length;
+  let vallaAbierta = null;
+
+  if (totalVallas % 2 === 1) {
+    const ultimo = original.lastIndexOf("```");
+    const despues = original.slice(ultimo + 3);
+    const lenguaje = (despues.match(/^[A-Za-z0-9_+#.-]*/) || [""])[0];
+    vallaAbierta = lenguaje || "";
+
+    // Si la cola NO tiene ninguna valla, el modelo no ve que el bloque sigue
+    // abierto: se reconstruye la valla de apertura. Solo cuando la cola esta
+    // limpia: si ya trae vallas propias, anadir una por fuera las deja
+    // anidadas y confunde al modelo (en ese caso se le explica en la
+    // instruccion, que es lo bastante claro).
+    if (vallasCola === 0) {
+      return {
+        content: "```" + vallaAbierta + "\n" + cola,
+        cutIndex: puntoCorte,
+        openFence: vallaAbierta,
+      };
+    }
+  }
+
+  return { content: cola, cutIndex: puntoCorte, openFence: vallaAbierta };
+};
+
+/**
+ * E36: concatenacion INTELIGENTE de la continuacion.
+ *
+ * Al continuar, el modelo a veces repite la ultima linea o el ultimo bloque
+ * que ya estaba escrito (el prefill le dice "continua desde aqui", pero
+ * reescribe el final para tener contexto). Pegar el texto a pelo dejaria
+ * lineas duplicadas.
+ *
+ * Se busca el solapamiento mas largo entre el FINAL de lo ya escrito y el
+ * PRINCIPIO de lo nuevo y se elimina SOLO esa parte. Si no hay solapamiento,
+ * se concatena normal (con un salto de linea si hace falta).
+ *
+ * @param {string} existente - Texto ya escrito
+ * @param {string} nuevo - Texto que devuelve el modelo
+ * @param {number} maxSolape - Tamaño máximo del solapamiento a buscar
+ * @returns {string} Texto concatenado sin duplicados
+ */
+MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000) {
+  const previo = String(existente || "");
+  const added = String(nuevo || "");
+  if (!previo) return added;
+  if (!added) return previo;
+
+  const limite = Math.min(
+    maxSolape,
+    previo.length,
+    added.length,
+  );
+
+  for (let n = limite; n > 0; n--) {
+    const final = previo.slice(-n);
+    const inicio = added.slice(0, n);
+    if (final === inicio) {
+      return previo + added.slice(n);
+    }
+  }
+
+  // Sin solapamiento: se une con un salto de linea si el texto previo no
+  // termina ya en uno (para no partir una linea al pegar).
+  if (!/\n$/.test(previo) && !/^\n/.test(added)) {
+    return previo + "\n" + added;
+  }
+  return previo + added;
+};
+
+/**
+ * E36: cuanto texto del final se le reenvia al modelo al continuar.
+ *
+ * Se calcula con el contexto real que se va a usar: la cola tiene que caber
+ * junto al historial y dejar sitio para la generacion. Con un contexto de
+ * 4096 tokens (modelo local) la cola es pequena; con 32768 (modelo cloud)
+ * puede ser bastante mayor.
+ *
+ * @param {string} model - Modelo
+ * @param {string[]} siblings - Otros participantes (para el contexto compartido)
+ * @returns {number} Número de caracteres
+ */
+MSNAI.prototype.getContinuationTailChars = function (model, siblings = null) {
+  const ctx = this.getEffectiveContextSize(model, siblings);
+  // Un cuarto del contexto, en caracteres (3,4 caracteres por token).
+  const tokens = Math.max(512, Math.floor(ctx * 0.25));
+  const chars = Math.floor(tokens * 3.4);
+  return Math.max(1500, Math.min(14000, chars));
+};
+
+/**
  * E35: continuar una respuesta en un chat individual.
  *
  * @param {object} chat - Chat
@@ -13248,6 +13574,19 @@ MSNAI.prototype.continuarEnChat = async function (
   modelo,
   instruccion,
 ) {
+  // E36: el modelo tiene que CONTINUAR su respuesta, no contestarla otra
+  // vez. Para eso se le da el FINAL de lo que ya escribio (el "prefill"): el
+  // prompt plano termina con ese texto y el modelo lo sigue.
+  //
+  // Antes se le reenviaba el historial entero con el turno recortado a los
+  // primeros 6000 caracteres: el modelo no veia donde se habia quedado,
+  // volvia a abrir el bloque de codigo y rehacia los puntos ya escritos.
+  const fuente = this.stripThinkingBlock(mensaje.content || "");
+  const prefill = this.buildContinuationPrefill(
+    fuente,
+    this.getContinuationTailChars(modelo, chat.models),
+  );
+
   // E35: el buffer arranca con lo que el modelo YA escribio: la
   // continuacion se pega debajo, no lo sustituye.
   const turno = {
@@ -13283,6 +13622,13 @@ MSNAI.prototype.continuarEnChat = async function (
     null,
     undefined,
     turno,
+    {
+      content: prefill.content,
+      instruction: instruccion,
+      excludeMessage: mensaje,
+      originalText: fuente,
+      openFence: prefill.openFence,
+    },
   );
 
   this.cleanupStreamResources(chat.id);
@@ -13306,6 +13652,15 @@ MSNAI.prototype.continuarEnSala = async function (
     `🔄 [Continuar] ${modelo} (sala): se continua la respuesta (${String(mensaje.content || "").length} caracteres ya escritos)`,
   );
 
+  // E36: PREFILL. Se manda el FINAL (integro) de la respuesta del
+  // participante como ultimo turno `assistant` (ver sendToAIWithoutStreaming)
+  // para que el modelo lo CONTINUE en vez de empezar de nuevo.
+  const fuente = this.stripThinkingBlock(mensaje.content || "");
+  const prefill = this.buildContinuationPrefill(
+    fuente,
+    this.getContinuationTailChars(modelo, chat.models),
+  );
+
   const res = await this.sendToAIWithoutStreaming(
     instruccion,
     chat.id,
@@ -13317,11 +13672,21 @@ MSNAI.prototype.continuarEnSala = async function (
     // getThinkOption, que respeta el interruptor DEL PARTICIPANTE (el boton
     // de nivel de la sala) y, si no hay, el ajuste general.
     undefined,
+    {
+      content: prefill.content,
+      instruction: instruccion,
+      excludeMessage: mensaje,
+      originalText: fuente,
+      openFence: prefill.openFence,
+    },
   );
 
   if (!res || !res.content) return;
 
-  mensaje.content = String(mensaje.content || "") + res.content;
+  // E36: pegado inteligente: el modelo a veces reescribe la ultima linea
+  // que ya estaba escrita (para tener contexto). Se elimina el solapamiento
+  // para no duplicar lineas.
+  mensaje.content = this.appendWithOverlap(mensaje.content || "", res.content);
   if (res.thinking) {
     mensaje.thinking = String(mensaje.thinking || "") + res.thinking;
   }
@@ -14714,6 +15079,65 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
 };
 
 /**
+ * Version del servidor de Ollama (E36).
+ *
+ * `GET /api/version` responde 200 con `{"version":"0.40.17"}`. Es una
+ * peticion barata, sin efectos, que NO ensucia la consola del navegador
+ * (a diferencia del probe POST de /v1/responses/compact, que provoke un
+ * 400 visible). Se cachea por servidor.
+ *
+ * @param {string} server - URL base del servidor (sin barra final)
+ * @returns {Promise<string|null>} La version o null si no se pudo obtener
+ */
+MSNAI.prototype.getServerVersion = async function (server) {
+  if (!server) return null;
+  if (!this.serverVersionCache) this.serverVersionCache = {};
+  if (this.serverVersionCache[server] !== undefined) {
+    return this.serverVersionCache[server];
+  }
+  let version = null;
+  try {
+    const response = await fetch(`${server}/api/version`, {
+      method: "GET",
+      headers: { Accept: "application/json", ...this.getOllamaHeaders() },
+    });
+    if (response.ok) {
+      const json = await response.json().catch(() => null);
+      if (json && typeof json.version === "string" && json.version.trim()) {
+        version = json.version.trim();
+      }
+    }
+  } catch (error) {
+    version = null;
+  }
+  this.serverVersionCache[server] = version;
+  return version;
+};
+
+/**
+ * Compara dos versiones "x.y.z" (E36). Devuelve -1, 0 o 1.
+ * Los segmentos no numericos se comparan como texto.
+ */
+MSNAI.prototype.compareVersions = function (a, b) {
+  const partes = (v) =>
+    String(v || "")
+      .replace(/^v/, "")
+      .split(/[.\-+]/)
+      .map((p) => (/^\d+$/.test(p) ? parseInt(p, 10) : p));
+  const pa = partes(a);
+  const pb = partes(b);
+  const largo = Math.max(pa.length, pb.length);
+  for (let i = 0; i < largo; i++) {
+    const x = pa[i] === undefined ? 0 : pa[i];
+    const y = pb[i] === undefined ? 0 : pb[i];
+    if (x === y) continue;
+    if (typeof x === "number" && typeof y === "number") return x < y ? -1 : 1;
+    return String(x) < String(y) ? -1 : 1;
+  }
+  return 0;
+};
+
+/**
  * Evalua si el servidor de Ollama admite compactacion de la conversacion.
  *
  * E21: la compactacion (como la de Zed) es una capacidad del SERVIDOR, no
@@ -14745,6 +15169,21 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
  * La comprobacion es BARATA: no llama a ningun modelo, no genera nada y no
  * cuesta ni un segundo. El resultado se cachea por servidor.
  *
+ * E36: el probe anterior provocaba un 400 VISIBLE en la consola del
+ * navegador cada vez que se abria el menu contextual (y otra vez al
+ * compactar). El 400 era la senal correcta, pero ensuciaba la consola y el
+ * usuario lo reportaba como error. Ahora se consulta primero
+ * `GET /api/version` (que responde 200 y NO ensucia nada) y se decide por
+ * version:
+ *
+ *   - la ruta POST /v1/responses/compact existe desde Ollama v0.34.0
+ *     (commit 3f77cb6df "openai: add Codex compaction support", 2026-09-04),
+ *     asi que >= 0.34.0 =>Compactacion admitida.
+ *   - version < 0.34.0 => el servidor es anterior y NO la tiene.
+ *   - si /api/version no responde (servidor que no es Ollama, o error de
+ *     red) se recurre al probe POST de siempre, que en ese caso es la unica
+ *     forma de averiguarlo.
+ *
  * @param {boolean} force - Ignorar la cache y volver a comprobar
  * @returns {Promise<{supported: boolean, endpoint: string, reason: string}>}
  */
@@ -14764,6 +15203,30 @@ MSNAI.prototype.checkCompactionSupport = async function (force = false) {
     return resultado;
   }
 
+  // 1) Version del servidor: si es Ollama, decide sin provocar errores.
+  const version = await this.getServerVersion(server);
+  if (version) {
+    const mayor = this.compareVersions(version, "0.34.0");
+    if (mayor >= 0) {
+      resultado.supported = true;
+      resultado.reason = "ok";
+    } else {
+      resultado.supported = false;
+      resultado.reason = "server-too-old";
+    }
+    resultado.version = version;
+    this.compactionSupport = resultado;
+    console.log(
+      `🗜️ [Compactar] ${server} (v${version}): ${
+        resultado.supported
+          ? "el servidor ADMITE compactación"
+          : `el servidor NO admite compactación (${resultado.reason})`
+      }`,
+    );
+    return resultado;
+  }
+
+  // 2) Sin version (servidor que no es Ollama): probe POST de siempre.
   try {
     // Se manda un cuerpo deliberadamente invalido: si la ruta existe, el
     // servidor responde 400 ("input is required"); si no existe, 404. No se
@@ -17136,6 +17599,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   imageContext = null,
   maxRetries = 3,
   thinkOverride = undefined,
+  continuation = null,
 ) {
   const chat = this.chats.find((c) => c.id === chatId);
   if (!chat) throw new Error("Chat no encontrado");
@@ -17160,7 +17624,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // intervención etiquetada como `[modelo]:` para que se sepa quién habló y
   // qué es propio y qué es ajeno.
   const history = chat.isExpertRoom
-    ? this.buildExpertRoomHistory(chat, model)
+    ? this.buildExpertRoomHistory(chat, model, continuation?.excludeMessage)
     : chat.messages
         .filter(
           (m) => m.type === "user" || (m.type === "ai" && m.model === model),
@@ -17293,12 +17757,57 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
   }
 
-  // Agregar historial y mensaje actual
-  messages.push(...history);
-  messages.push({
-    role: "user",
-    content: finalMessage,
-  });
+  // E36: CONTINUACION de una respuesta cortada.
+  //
+  // El mecanismo es un PREFILL: el FINAL de la respuesta del modelo se envia
+  // como ultimo turno `assistant` y el modelo lo continua (asi funciona el
+  // renderizador de Ollama: un ultimo turno assistant se escribe SIN cerrar,
+  // de modo que la generacion sigue ese texto). Es lo mismo que hace Open
+  // WebUI (`form_data['messages'] = [...messages, assistant_message]`).
+  //
+  // Antes la app mandaba la instruccion como un turno `user` mas y el
+  // historial con el turno propio recortado a 6000 caracteres: el modelo no
+  // veia el final de su respuesta, la reabria desde el principio, volvia a
+  // abrir el bloque de codigo y rehacia los titulos ya escritos.
+  //
+  // La instruccion va en el prompt de sistema porque el ultimo turno tiene
+  // que ser el `assistant` (si no, el prefill deja de funcionar).
+  if (continuation) {
+    const instruccionContinuacion =
+      typeof this.getContinuationInstruction === "function"
+        ? this.getContinuationInstruction(continuation)
+        : continuation.instruction || "";
+
+    if (instruccionContinuacion) {
+      const conSystem = messages.find((m) => m.role === "system");
+      if (conSystem) {
+        conSystem.content = `${conSystem.content}\n\n${instruccionContinuacion}`;
+      } else {
+        messages.unshift({
+          role: "system",
+          content: instruccionContinuacion,
+        });
+      }
+    }
+
+    messages.push(...history);
+    // El prefill: el FINAL de la respuesta del modelo, integro.
+    messages.push({
+      role: "assistant",
+      content: continuation.content,
+    });
+    console.log(
+      `🔄 [ExpertRoom] ${model}: continuación por prefill ` +
+        `(${String(continuation.content || "").length} caracteres del final)`,
+    );
+  } else {
+    // Agregar historial y mensaje actual
+    messages.push(...history);
+    messages.push({
+      role: "user",
+      content: finalMessage,
+    });
+  }
 
   // E25: el prompt tiene que CABER en el contexto que se envia.
   //

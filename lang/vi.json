@@ -298,10 +298,16 @@
     "reasoning_effort_level_ignored_short": "bỏ qua",
     "reasoning_effort_general_not_admitted": "{model} không hỗ trợ mức chung «{level}»: ở đây dùng «không mức».",
     "continue_response": "Tiếp tục",
-    "continue_prompt": "Tiếp tục câu trả lời trước của bạn đúng từ chỗ bị cắt, mà không lặp lại phần đã viết.",
+    "continue_prompt": "Tiếp tục câu trả lời trước của bạn đúng chỗ nó bị cắt, không lặp lại những gì đã viết, giữ nguyên cách đánh số và định dạng (và nếu bạn đang ở trong một khối mã thì hãy ở lại trong khối đó).",
     "continue_busy": "Đang có một câu trả lời chạy: hãy đợi nó xong.",
     "continue_failed": "Không thể tiếp tục câu trả lời.",
-    "continue_response_hint": "Tiếp tục câu trả lời từ chỗ bị cắt và tuân theo mức suy luận bạn đã chọn cho cuộc trò chuyện này."
+    "continue_response_hint": "Tiếp tục câu trả lời từ chỗ bị cắt và tuân theo mức suy luận bạn đã chọn cho cuộc trò chuyện này.",
+    "continue_instruction": "QUAN TRỌNG: ở lượt này bạn KHÔNG đang trả lời một câu hỏi mới. Câu trả lời trước của bạn đã bị cắt vì hết chỗ. Những gì đưa ra dưới đây là PHẦN CUỐI (chỉ phần cuối) của câu trả lời trước; phần đầu không được hiển thị ở đây. Bạn phải TIẾP TỤC đoạn văn bán đúng chỗ nó dừng lại: đừng trả lời lại, đừng lặp lại bất cứ điều gì, đừng làm lại các tiêu đề hay số đã viết, giữ nguyên cách đánh số bạn đang dùng và đừng đổi định dạng. Nếu bạn đang ở trong một khối mã thì hãy ở lại trong khối đó và đừng đóng nó cho tới khi viết xong. Chỉ viết phần còn thiếu.",
+    "continue_instruction_open_fence": "Khối mã bạn đang mở vẫn còn mở: hãy tiếp tục viết nội dung của nó và chỉ đóng lại bằng ``` khi đã viết xong.",
+    "compaction_reason_server_too_old": "máy chủ quá cũ: cần Ollama 0.34.0 trở lên",
+    "compaction_reason_endpoint_missing": "máy chủ thiếu tuyến nén",
+    "compaction_reason_network": "không liên lạc được với máy chủ",
+    "compaction_reason_no_server": "chưa cấu hình máy chủ nào"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

@@ -298,10 +298,16 @@
     "reasoning_effort_level_ignored_short": "無視される",
     "reasoning_effort_general_not_admitted": "{model} は一般レベル「{level}」に対応していません: ここでは「レベルなし」を使います。",
     "continue_response": "続きを書く",
-    "continue_prompt": "先ほどの回答が切れた地点から、書いた部分を繰り返さずに続けてください。",
+    "continue_prompt": "前の回答が切れた場所からちょうど続けて、すでに書いた内容を繰り返さずに、採番と書式を保って続きを書いてください（コードブロックの中にいた場合はそのままブロックの中に続けてください）。",
     "continue_busy": "回答が進行中です。完了までお待ちください。",
     "continue_failed": "回答を続けられませんでした。",
-    "continue_response_hint": "切れた地点から回答を続けます。このチャットで選んだ推論のレベルに従います。"
+    "continue_response_hint": "切れた地点から回答を続けます。このチャットで選んだ推論のレベルに従います。",
+    "continue_instruction": "重要: このターンでは新しい質問に答えないでください。前回の回答は空間が足りず途中で切れています。以下に示されるのは前回の回答の末尾（末尾のみ）です。先頭部分はここには表示されていません。その文章が途切れている場所から厳密に続けてください。新たな回答をし直すこと、何かを繰り返すこと、以前の見出しや番号を作り直すこと、系列产品番号の採番を保つこと、書式を変えることは禁止です。コードブロックの中にいた場合はそのままブロックの中に残り、書き終えるまでブロックを閉じないでください。欠けている部分だけを書いてください。",
+    "continue_instruction_open_fence": "開いていたコードブロックはそのまま開いています。その内容を書き続けて、書き終えてから ``` で閉じてください。",
+    "compaction_reason_server_too_old": "サーバーが古すぎます: Ollama 0.34.0 以降が必要です",
+    "compaction_reason_endpoint_missing": "サーバーに圧縮用のルートがありません",
+    "compaction_reason_network": "サーバーに接続できませんでした",
+    "compaction_reason_no_server": "サーバーが設定されていません"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

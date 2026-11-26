@@ -105,6 +105,9 @@ tests/
 | `test_fixes_E31.js` | Nivel de razonamiento por chat y por participante de sala | 21 |
 | `test_fixes_E32.js` | Nivel legible, estilos de los botones, parpadeo del texto y RAM de la sala | 50 |
 | `test_fixes_E33.js` | Botón de nivel en la sala, turnos que no se pisan, salas solo-cloud, contrato de razonamiento y bucle de refresco | 42 |
+| `test_fixes_E34.js` | Niveles de razonamiento honestos por modelo (lo que el servidor admite de verdad) | 62 |
+| `test_fixes_E35.js` | La respuesta cortada se conserva, se marca y se puede continuar (sin tirarla) | 29 |
+| `test_fixes_E36.js` | La continuación por prefill (el modelo ve el final de su respuesta), pegada sin duplicar lineas, 404 del asset inexistente y 400 del probe de compactación | 39 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |

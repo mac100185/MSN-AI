@@ -13,6 +13,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E36: la continuacion ahora CONTINUA de verdad (E36)
+- **La continuacion se manda como PREFILL**, no como una peticion mas. Antes la app reenviaba el turno parcial del propio modelo **recortado a los primeros 6000 caracteres** y con el prefijo `"[modelo]: "`, asi que el modelo **no veia el final de su propia respuesta**. De ahi los tres sintomas que vio el usuario: volvia a abrir el bloque de codigo (`class="language-css"`), rehacia el punto 6 cuando el 7 ya estaba escrito, y no concatenaba limpio.
+  - Ahora, en la **sala**, el final de la respuesta se envia como **ultimo turno `assistant`** (prefill): es lo que hace el renderizador de Ollama (`model/renderers/qwen35.go`: `prefill := lastMessage && message.Role == "assistant"`, que escribe el turno SIN cerrarlo para que la generacion lo siga) y es lo mismo que hace Open WebUI (`backend/open_webui/utils/middleware.py`: `form_data['messages'] = [...messages, assistant_message]`).
+  - En el **chat individual** (que usa `/api/generate`) el prompt plano termina con `"Asistente: <final de la respuesta>"`, que es el prefill de `/api/generate`.
+  - Si el final completo no cabe en el contexto (una respuesta de 130 000 caracteres son ~38 000 tokens) se envia solo la **cola** (el 25 % del contexto), cortada en un salto de linea. Medido contra `minimax-m3.1-flash:cloud` con la respuesta real de las pruebas: el modelo **sigue dentro del bloque de codigo**, **no lo reabre** y **no rehace los titulos**.
+- **La instruccion de continuacion es explicita** (`chat.continue_instruction`, en los 22 idiomas): deja claro que no es una pregunta nueva, que lo que va a continuacion es el final de su respuesta anterior, que no repita nada, que no rehaga titulos ni numeros, que mantenga la numeracion y que, si estaba dentro de un bloque de codigo, siga dentro. Con una instruccion vaga el modelo se negaba a continuar (`minimax-m3.1-flash:cloud` pedia el proyecto completo en vez de seguir escribiendo).
+- **La pegada ya no duplica lineas**: si el modelo reescribe la ultima linea que ya estaba escrita (para tener contexto), se busca el solapamiento mas largo entre el final de lo escrito y el principio de lo nuevo y se elimina solo esa parte (`appendWithOverlap`).
+- **La continuacion pide el techo del presupuesto**, no el dimensionado optimista: con el dimensionado se volvia a cortar en el mismo sitio y el usuario tenia que pulsar "Continuar" una y otra vez (medido: 4 pulsaciones seguidas).
+- **El razonamiento de la continuacion se SUMA** al del turno anterior en vez de sustituirlo.
+
 #### 🆘 La ronda E35: la respuesta cortada deja de ser un error (E35)
 - **Boton "Continuar"** en las respuestas que llegan cortadas (chat individual y sala de expertos): el modelo ve su respuesta parcial en el historial y **sigue escribiendo donde lo dejo**, sin razonar (`think=false`). Es lo que hacen Open WebUI ("Continuar") y el resto de apps de referencia; la app oficial de Ollama no impone `num_predict` en el chat (`DefaultOptions()` deja `NumPredict: -1`) y simply no reintenta.
 - El aviso de "respuesta incompleta" se pinta **aparte del texto** (debaixo, con su boton) y no dentro: el texto es lo que el modelo dijo y lo que se le reenvia en los turnos siguientes (si el aviso fuera parte del texto, el modelo leeria "⚠️ Respuesta incompleta" como parte de su respuesta).
@@ -51,6 +61,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Traducido a los 22 idiomas.
 
 ### 🐛 Corregido
+
+#### 🔇 Errores 400 y 404 en la consola al cargar la app (E36)
+- **404**: `.msn-button:active` referenciaba `assets/general/button_border_down.png`, que **no existe** en el proyecto (los assets reales son `button_border.png`, `button_border_focus.png` y `button_border_disabled.png`, todos de 21x21). Cada pulsacion de un boton de ese estilo pedia un asset inexistente. Ahora usa `button_border_focus.png` y marca la pulsacion con el desplazamiento clasico de Windows.
+- **400**: el probe de compactacion mandaba a proposito un cuerpo invalido a `POST /v1/responses/compact` para ver si la ruta existia. Funcionaba, pero **dejaba un 400 rojo en la consola del navegador** cada vez que se abria el menu contextual. Ahora se consulta primero `GET /api/version` (que responde 200 y no ensucia nada) y se decide por version: la ruta compacta existe desde **Ollama v0.34.0** (commit `3f77cb6df`, 2026-09-04). Si el servidor no responde a `/api/version` (no es Ollama), se recurre al probe POST de siempre.
+- El motivo por el que no se puede compactar **se explica en palabras**: antes se veia el motivo tecnico tal cual ("endpoint-missing", "http-404"...).
+
+#### 🎨 El boton "Continuar" tenia un aspecto raro (E36)
+- Combinaba un fondo amarillo plano (`#ffe9a8`) con un `border-image` de 21x21 y un `border-radius` de 3 px: el borde no encajaba con el fondo y rompia la armonia de los botones del proyecto. Ahora usa el mismo lenguaje visual que el resto (`.msn-button`: `button_inside.png` + `button_border.png` con `border-image`), con su estado de hover y de pulsacion.
 
 #### ✂️ El streaming se cortaba y salia un mensaje de error (E35)
 - **Medido con el HAR de las pruebas del 26/11/2026** (modelos en la nube): la app hacia **tres peticiones por turno** y el texto ya escrito desaparecia. Secuencia real de `minimax-m3.1-flash:cloud` con un PDF de 361 paginas:

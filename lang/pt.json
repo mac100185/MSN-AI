@@ -381,10 +381,16 @@
     "reasoning_effort_level_ignored_short": "ignorado",
     "reasoning_effort_general_not_admitted": "{model} não suporta o nível geral «{level}»: aqui usa-se «sem nível».",
     "continue_response": "Continuar",
-    "continue_prompt": "Continue a sua resposta anterior exatamente onde ela foi cortada, sem repetir o que já escreveu.",
+    "continue_prompt": "Continua a tua resposta anterior exatamente onde foi cortada, sem repetir o que já escreveste, mantendo a numeração e o formato (e, se estavas dentro de um bloco de código, continua dentro dele).",
     "continue_busy": "Já há uma resposta em curso: aguarde que termine.",
     "continue_failed": "Não foi possível continuar a resposta.",
-    "continue_response_hint": "Continua a resposta onde ela foi cortada e respeita o nível de raciocínio escolhido para esta conversa."
+    "continue_response_hint": "Continua a resposta onde ela foi cortada e respeita o nível de raciocínio escolhido para esta conversa.",
+    "continue_instruction": "IMPORTANTE: neste turno NÃO estás a responder a uma pergunta nova. A tua resposta anterior foi cortada por falta de espaço. O que se segue é o FIM (apenas o fim) da tua resposta anterior; o início não é mostrado aqui. Deves CONTINUAR esse texto exatamente onde parou: não respondas de novo, não repitas nada, não refaças títulos nem números anteriores, mantém a numeração que estavas a usar e não alteres o formato. Se estavas dentro de um bloco de código, continua dentro dele e não o feches até o terminares. Escreve APENAS a parte em falta.",
+    "continue_instruction_open_fence": "O bloco de código que tinhas aberto continua aberto: continua a escrever o seu conteúdo e fecha-o com ``` só quando o terminares.",
+    "compaction_reason_server_too_old": "o servidor é demasiado antigo: é preciso Ollama 0.34.0 ou mais recente",
+    "compaction_reason_endpoint_missing": "ao servidor falta a rota de compactação",
+    "compaction_reason_network": "não foi possível contactar o servidor",
+    "compaction_reason_no_server": "não há nenhum servidor configurado"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

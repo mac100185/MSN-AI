@@ -169,18 +169,21 @@ run "E34" "$UNIT/test_fixes_E34.js"
 echo "▸ 23/27 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
 run "E35" "$UNIT/test_fixes_E35.js"
 
-echo "▸ 24/27 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 24/28 Pruebas de las correcciones E36 (la continuacion por prefill)"
+run "E36" "$UNIT/test_fixes_E36.js"
+
+echo "▸ 25/28 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 25/27 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 26/28 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 26/27 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 27/28 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 27/27 Prueba contra el servidor Ollama real"
+echo "▸ 28/28 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"

@@ -108,10 +108,13 @@ console.log("\n=== E35.1: la respuesta cortada NO es un error ===\n");
 console.log("\n=== E35.2: la sala tampoco lo tira ===\n");
 // ===================================================================
 {
+  // E36: la funcion ha crecido (la continuacion por prefill anade el bloque
+  // de instruccion y el prefill), asi que la ventana de analisis tiene que
+  // llegar hasta el final de la respuesta.
   const sala = src.slice(
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      40000,
+      60000,
   );
 
   check(

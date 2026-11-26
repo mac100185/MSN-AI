@@ -1857,8 +1857,16 @@ a {
     border-image: url("assets/general/button_border_focus.png") 3;
 }
 
+/* E36: "assets/general/button_border_down.png" NO existe en el proyecto
+   (los assets reales son button_border.png, button_border_focus.png y
+   button_border_disabled.png, todos de 21x21). Referenciarlo producia un
+   404 en consola cada vez que se pulsaba un boton .msn-button. Se usa el
+   asset de la misma familia y se marca la pulsacion con el desplazamiento
+   clasico de Windows. */
 .msn-button:active {
-    border-image: url("assets/general/button_border_down.png") 3;
+    border-image: url("assets/general/button_border_focus.png") 3;
+    position: relative;
+    top: 1px;
 }
 
 .reasoning-effort-panel {
@@ -2083,24 +2091,32 @@ a {
   min-width: 160px;
 }
 
+/* E36: el boton usa el mismo lenguaje visual que el resto de botones MSN
+   (button_inside.png + borde de 21x21 con border-image). Antes combinaba un
+   fondo amarillo plano con un border-image de 21x21, lo que producia un
+   aspecto raro (borde descentrado y fondo que tapaba el borde). */
 .message-truncated-btn {
   flex: 0 0 auto;
   cursor: pointer;
-  font-family: Tahoma, "Segoe UI", sans-serif;
+  font-family: Tahoma, Geneva, sans-serif;
   font-size: 8pt;
-  padding: 3px 10px;
-  color: #3d2f05;
-  background: #ffe9a8 url("assets/general/button_border.png") no-repeat center;
-  border: 1px solid #c9a227;
-  border-radius: 3px;
+  color: #001563;
+  min-height: 21px;
+  padding: 2px 12px;
+  background-image: url("assets/general/button_inside.png");
+  background-size: 100% auto;
+  border: 3px solid transparent;
+  border-image: url("assets/general/button_border.png") 3;
 }
 
 .message-truncated-btn:hover {
-  background-color: #ffdf7a;
+  border-image: url("assets/general/button_border_focus.png") 3;
 }
 
 .message-truncated-btn:active {
-  background-color: #f7d164;
+  border-image: url("assets/general/button_border_focus.png") 3;
+  position: relative;
+  top: 1px;
 }
 
 /* Al imprimir no tiene sentido un boton. */
