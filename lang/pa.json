@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} ਸਿਰਫ ਸੋਚ ਚਾਲੂ ਜਾਂ ਬੰਦ ਨੂੰ ਮੰਜ਼ੂਰ ਕਰਦਾ ਹੈ।",
     "reasoning_effort_no_levels": "{model} ਸੋਚ ਪੱਧਰ ਨਹੀਂ ਮੰਜ਼ੂਰ ਕਰਦਾ: ਸਿਰਫ ਚਾਲੂ ਜਾਂ ਬੰਦ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।",
     "reasoning_effort_level_ignored_short": "ਨਜਿਰਤਾ ਹੈ",
-    "reasoning_effort_general_not_admitted": "{model} ਆਮ ਪੱਧਰ «{level}» ਸਹਿਰਦ ਨਹੀਂ ਕਰਦਾ: ਇੱਥੇ «ਬਿਨਾਂ ਪੱਧਰ» ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।"
+    "reasoning_effort_general_not_admitted": "{model} ਆਮ ਪੱਧਰ «{level}» ਸਹਿਰਦ ਨਹੀਂ ਕਰਦਾ: ਇੱਥੇ «ਬਿਨਾਂ ਪੱਧਰ» ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।",
+    "continue_response": "ਅੱਗੇ ਲਿਖੋ",
+    "continue_prompt": "ਆਪਣੇ ਪਿਛਲੇ ਜਵਾਬ ਨੂੰ ਉੱਥੇ ਹੀ ਤੋੜੋ ਜਿੱਥੇ ਉਹ ਕੱਟਿਆ ਗਿਆ ਸੀ, ਪਹਿਲਾਂ ਲਿਖੀ ਗਈ ਗੱਲ ਦੁਹਰਾਉਣ ਬਿਨਾਂ।",
+    "continue_busy": "ਇੱਕ ਜਵਾਬ ਚੱਲ ਰਿਹਾ ਹੈ: ਮੁੱਕ ਹੋਣ ਤੱਕ ਰੁਕੋ।",
+    "continue_failed": "ਜਵਾਬ ਅੱਗੇ ਨਹੀਂ ਲਿਖਿਆ ਜਾ ਸਕਿਆ।"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

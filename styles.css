@@ -2059,6 +2059,57 @@ a {
 /* Las formulas ($...$ y $$...$$) se renderizan en el chat, en la impresion y
    en la vista previa. Se usa la tipografia clasica de las matematicas para
    que las variables se distingan del texto normal. */
+/* E35: aviso de "respuesta incompleta" con el boton de "Continuar".
+   Va DEBAJO del contenido: el texto es lo que el modelo dijo y se le
+   reenvia al modelo en los turnos siguientes (si el aviso fuera parte del
+   texto, el modelo leeria "Respuesta incompleta" como parte de su
+   respuesta). */
+.message-truncated {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px dashed #c9a227;
+  border-radius: 3px;
+  background: #fffdf0;
+  font-size: 8pt;
+  color: #6b5410;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.message-truncated-text {
+  flex: 1 1 auto;
+  min-width: 160px;
+}
+
+.message-truncated-btn {
+  flex: 0 0 auto;
+  cursor: pointer;
+  font-family: Tahoma, "Segoe UI", sans-serif;
+  font-size: 8pt;
+  padding: 3px 10px;
+  color: #3d2f05;
+  background: #ffe9a8 url("assets/general/button_border.png") no-repeat center;
+  border: 1px solid #c9a227;
+  border-radius: 3px;
+}
+
+.message-truncated-btn:hover {
+  background-color: #ffdf7a;
+}
+
+.message-truncated-btn:active {
+  background-color: #f7d164;
+}
+
+/* Al imprimir no tiene sentido un boton. */
+@media print {
+  .message-truncated-btn {
+    display: none;
+  }
+}
+
 .math-inline {
     font-family: "Times New Roman", Times, serif;
     font-style: italic;

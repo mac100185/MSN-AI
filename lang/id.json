@@ -295,7 +295,11 @@
     "reasoning_effort_only_on_off": "{model} hanya mendukung penalaran nyala atau mati.",
     "reasoning_effort_no_levels": "{model} tidak mendukung tingkat penalaran: hanya bisa dinyalakan atau dimatikan.",
     "reasoning_effort_level_ignored_short": "diabaikan",
-    "reasoning_effort_general_not_admitted": "{model} tidak mendukung level umum «{level}»: di sini dipakai «tanpa level»."
+    "reasoning_effort_general_not_admitted": "{model} tidak mendukung level umum «{level}»: di sini dipakai «tanpa level».",
+    "continue_response": "Lanjutkan",
+    "continue_prompt": "Lanjutkan jawaban sebelumnya tepat dari tempat yang terpotong, tanpa mengulang apa yang sudah ditulis.",
+    "continue_busy": "Ada jawaban yang sedang berjalan: tunggu sampai selesai.",
+    "continue_failed": "Jawaban tidak dapat dilanjutkan."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

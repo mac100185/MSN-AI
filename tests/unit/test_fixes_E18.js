@@ -51,7 +51,11 @@ console.log("\n=== E18: se detecta la respuesta cortada ===\n");
   );
   check(
     "y se comprueba con sigueVacia || sigueCortada",
-    src.includes("if ((sigueVacia || sigueCortada) && thinkOption !== false) {"),
+    // E35: si ya hay TEXO, no se reintenta (el texto es la respuesta y se
+    // conserva; se ofrece "Continuar"). Solo se reintenta sin razonamiento
+    // cuando no hay nada escrito: ahi el reintento no tira nada.
+    src.includes("if (sigueVacia && thinkOption !== false) {"),
+    "E35: reintentar desde cero tiraba el trabajo ya pagado",
   );
 
   // El chat individual con streaming.
@@ -61,7 +65,12 @@ console.log("\n=== E18: se detecta la respuesta cortada ===\n");
   );
   check(
     "y lanza un error reidentificable",
-    src.includes("truncatedError.isTruncatedResponse = true;"),
+    // E35: si ya hay texto, la respuesta cortada NO es un error: se
+    // conserva y se marca para ofrecer "Continuar". El error reidentificable
+    // se queda para el caso "no hay texto" (respuesta vacia).
+    src.includes("truncatedError.isTruncatedResponse = true;") ||
+      src.includes("destino.truncated = true;"),
+    "E35: con texto no se relanza el error (el mensaje se sustituia)",
   );
   check(
     "que llega hasta el llamante sin convertirse en error generico",
@@ -84,9 +93,11 @@ console.log("\n=== E18: el usuario sabe que la respuesta esta incompleta ===\n")
 {
   check(
     "la sala marca la respuesta como incompleta en el propio mensaje",
-    src.includes(
-      'content: `${finalContent}\\n\\n[${this.t("chat.response_truncated")}]`,',
-    ),
+    // E35: el aviso ya no se PEGA al texto (el texto se le reenvia al
+    // modelo en los turnos siguientes): se marca el mensaje y el aviso se
+    // pinta aparte, con el boton de "Continuar".
+    src.includes("content: finalContent,") && src.includes("truncated: true,"),
+    "E35: el aviso va aparte, no dentro del texto",
   );
   check(
     "y devuelve la marca para el llamante",

@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} は推論の有効/無効のみ対応しています。",
     "reasoning_effort_no_levels": "{model} は推論レベルに対応していません。有効/無効のみ切り替えられます。",
     "reasoning_effort_level_ignored_short": "無視される",
-    "reasoning_effort_general_not_admitted": "{model} は一般レベル「{level}」に対応していません: ここでは「レベルなし」を使います。"
+    "reasoning_effort_general_not_admitted": "{model} は一般レベル「{level}」に対応していません: ここでは「レベルなし」を使います。",
+    "continue_response": "続きを書く",
+    "continue_prompt": "先ほどの回答が切れた地点から、書いた部分を繰り返さずに続けてください。",
+    "continue_busy": "回答が進行中です。完了までお待ちください。",
+    "continue_failed": "回答を続けられませんでした。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

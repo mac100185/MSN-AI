@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} केवल तर्क चालू या बंद स्वीकारता है।",
     "reasoning_effort_no_levels": "{model} तर्क स्तर स्वीकार नहीं करता: उसे केवल चालू या बंद किया जा सकता है।",
     "reasoning_effort_level_ignored_short": "अनदेखा करता है",
-    "reasoning_effort_general_not_admitted": "{model} सामान्य स्तर «{level}» स्वीकार नहीं करता: यहाँ «स्तर रहित» उपयोग होता है।"
+    "reasoning_effort_general_not_admitted": "{model} सामान्य स्तर «{level}» स्वीकार नहीं करता: यहाँ «स्तर रहित» उपयोग होता है।",
+    "continue_response": "जारी रखें",
+    "continue_prompt": "अपने पिछले उत्तर को ठीक वहीं से जारी रखें जहाँ वह कटा था, जो लिख चुके हैं उसे दोहराए बिना।",
+    "continue_busy": "एक उत्तर पहले से चल रहा है: समाप्त होने तक प्रतीक्षा करें।",
+    "continue_failed": "उत्तर जारी रखा नहीं जा सका।"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",

@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} يدعم فقط تشغيل التفكير أو إيقافه.",
     "reasoning_effort_no_levels": "{model} لا يدعم مستويات التفكير: يمكن فقط تشغيله أو إيقافه.",
     "reasoning_effort_level_ignored_short": "يتجاهله",
-    "reasoning_effort_general_not_admitted": "{model} لا يدعم المستوى العام «{level}»: يُستخدم «بلا مستوى» هنا."
+    "reasoning_effort_general_not_admitted": "{model} لا يدعم المستوى العام «{level}»: يُستخدم «بلا مستوى» هنا.",
+    "continue_response": "متابعة",
+    "continue_prompt": "أكمل إجابتك السابقة من النقطة التي توقفت عندها بالضبط، دون إعادة ما كتبته.",
+    "continue_busy": "هناك رد قيد التقدم: انتظر حتى ينتهي.",
+    "continue_failed": "تعذّرت متابعة الرد."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

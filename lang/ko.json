@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model}은(는) 추론 켜기/끄기만 지원합니다.",
     "reasoning_effort_no_levels": "{model}은(는) 추론 수준을 지원하지 않습니다: 켜기/끄기만 가능합니다.",
     "reasoning_effort_level_ignored_short": "무시됨",
-    "reasoning_effort_general_not_admitted": "{model}은(는) 일반 레벨 «{level}»을 지원하지 않습니다: 여기서는 «레벨 없음»을 사용합니다."
+    "reasoning_effort_general_not_admitted": "{model}은(는) 일반 레벨 «{level}»을 지원하지 않습니다: 여기서는 «레벨 없음»을 사용합니다.",
+    "continue_response": "이어서 쓰기",
+    "continue_prompt": "이전 답변이 끊긴 지점부터 이미 쓴 내용을 반복하지 않고 이어서 작성하세요.",
+    "continue_busy": "답변이 진행 중입니다: 끝날 때까지 기다려 주세요.",
+    "continue_failed": "답변을 이어 쓸 수 없습니다."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

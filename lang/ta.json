@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} சிந்திப்பை இயக்கு அல்லது அணை மட்டுமே ஏற்கிறது.",
     "reasoning_effort_no_levels": "{model} சிந்திப்பு நிலைகளை ஏற்காது: இயக்கவோ அணையவோ மட்டுமே செய்யலாம்.",
     "reasoning_effort_level_ignored_short": "புறக்கணிக்கிறது",
-    "reasoning_effort_general_not_admitted": "{model} பொதுவான «{level}» நிலையை ஏற்காது: இங்கே «நிலை இல்லை» பயன்படுத்தப்படுகிறது."
+    "reasoning_effort_general_not_admitted": "{model} பொதுவான «{level}» நிலையை ஏற்காது: இங்கே «நிலை இல்லை» பயன்படுத்தப்படுகிறது.",
+    "continue_response": "தொடரவும்",
+    "continue_prompt": "உங்கள் முந்தைய பதிலை அது வெட்டப்பட்ட இடத்திலிருந்தே, எழுதியதைத் திரளாமல் தொடரவும்.",
+    "continue_busy": "ஒரு பதில் நடக்கிறது: முடியும் வரை காத்திருங்கள்.",
+    "continue_failed": "பதிலைத் தொடர முடியவில்லை."
   },
   "messages": {
     "status_changed": "நான் என் நிலையை {status} க்கு மாற்றியுள்ளேன். {message}",

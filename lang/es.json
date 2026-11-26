@@ -379,7 +379,11 @@
     "reasoning_effort_only_on_off": "{model} solo admite razonamiento activado o desactivado.",
     "reasoning_effort_no_levels": "{model} no admite niveles de razonamiento: solo se puede activar o desactivar.",
     "reasoning_effort_level_ignored_short": "no lo respeta",
-    "reasoning_effort_general_not_admitted": "{model} no admite el nivel general «{level}»: aquí se usa «sin nivel»."
+    "reasoning_effort_general_not_admitted": "{model} no admite el nivel general «{level}»: aquí se usa «sin nivel».",
+    "continue_response": "Continuar",
+    "continue_prompt": "Continúa tu respuesta anterior exactamente donde se cortó, sin repetir lo ya escrito.",
+    "continue_busy": "Ya hay una respuesta en marcha: espera a que termine.",
+    "continue_failed": "No se pudo continuar la respuesta."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

@@ -3636,7 +3636,12 @@ class MSNAI {
         const reasoning = m.thinking
           ? `\n[Razonamiento]\n${m.thinking}\n[/Razonamiento]\n`
           : "";
-        return `${sender}:${reasoning}${m.content}`;
+        // E35: si la respuesta quedo cortada, se marca igual que en
+        // pantalla (el aviso ya no va dentro del texto).
+        const truncado = m.truncated
+          ? `\n[${m.truncatedNotice || this.t("chat.response_truncated")}]\n`
+          : "";
+        return `${sender}:${reasoning}${m.content}${truncado}`;
       })
       .join("\n\n");
 
@@ -4070,6 +4075,10 @@ class MSNAI {
 
         const sePuedeReintentar =
           falloDeContenido &&
+          // E35: una respuesta CORTA ya tiene texto: reintentar desde cero
+          // tira el trabajo ya pagado. Se conserva lo escrito y se ofrece
+          // "Continuar" (ver continuarRespuesta).
+          !error.isTruncatedResponse &&
           this.isThinkingModel(chat.model) &&
           this.getThinkOption(chat.model, 4000, chat) !== false &&
           // E32: si ya se sabe que el modelo razona aunque se le pida
@@ -4210,12 +4219,20 @@ class MSNAI {
           errorMsg = this.t("chat.response_truncated");
         }
 
-        // E15: la respuesta PARCIAL ya se mostro al usuario mientras se
+        // E15/E35: la respuesta PARCIAL ya se mostro al usuario mientras se
         // generaba. Antes el mensaje de error la sustituye por completo y
         // el usuario se queda sin nada (medido: 112 tokens generados y
         // perdidos al agotarse el tiempo de espera). Ahora la respuesta
-        // parcial se conserva y el aviso del error se anade al final.
-        if (aiMessage.content) {
+        // parcial se conserva.
+        //
+        // E35: si la respuesta quedo CORTA, el aviso NO se pega al texto
+        // (el texto es lo que el modelo dijo y lo que se le reenvia al
+        // modelo en los turnos siguientes): se marca el mensaje y el aviso
+        // se pinta aparte, con el boton de "Continuar".
+        if (error.isTruncatedResponse && aiMessage.content) {
+          aiMessage.truncated = true;
+          aiMessage.truncatedReason = "length";
+        } else if (aiMessage.content) {
           aiMessage.content += `\n\n---\n\n${errorMsg}`;
           // No se marca como error: el contenido es real y forma parte de
           // la conversacion (el modelo debe saber lo que ya dijo).
@@ -4528,8 +4545,14 @@ class MSNAI {
     // Ahora cada turno tiene su propio buffer (objeto "turno") y su propio
     // mensaje de IA. El acumulado por chat queda como ESPEJO (lo usa la UI
     // para saber si hay algo en camino), no como fuente de verdad.
+    //
+    // E35: una CONTINUACION conserva lo que ya habia escrito (el buffer
+    // llega con el texto parcial): si se vaciara aqui, la respuesta
+    // anterior se perderia y solo quedaria la parte nueva.
     if (turno) {
-      turno.buffer = "";
+      if (!turno.conservarBuffer) {
+        turno.buffer = "";
+      }
     } else {
       this.accumulatedResponses[chatId] = "";
     }
@@ -5390,21 +5413,27 @@ class MSNAI {
         throw emptyError;
       }
 
-      // E18: la respuesta llego CORTA: el modelo se agoto el presupuesto de
-      // generacion (done_reason "length") y la entrega a medias. Se lanza un
-      // error REIDENTIFICABLE, igual que el de respuesta vacia, para que el
-      // llamante pueda reintentar sin razonamiento: sin el, todo el
-      // presupuesto es para la respuesta y el modelo termina de escribirla.
+      // E18/E35: la respuesta llego CORTA: el modelo se agoto el presupuesto
+      // de generacion (done_reason "length") y la entrega a medias.
+      //
+      // E35: si YA hay texto, esto NO es un error. El texto escrito es la
+      // respuesta: se entrega tal cual y se marca para ofrecer "Continuar".
+      // Antes se lanzaba un error y el llamante (a) sustituia el mensaje por
+      // un aviso y (b) reintentaba la peticion DESDE CERO: otra peticion
+      // pagada (y 30-90 s mas de espera) para volver a escribir lo mismo.
+      // Medido el 26/11/2026 con minimax-m3.1-flash:cloud: 8000 tokens de
+      // razonamiento + 1631 de respuesta (51 s), luego 9828 (57 s) y por
+      // fin think=false (18 s): tres peticiones para un turno.
       if (respuestaTruncada && contentChars > 0) {
         console.warn(
-          `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación).`,
+          `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación). Se conserva lo escrito y se ofrece continuar.`,
         );
-        const truncatedError = new Error(
-          `El modelo ${chat.model} agotó su presupuesto de generación y la respuesta quedó incompleta.`,
-        );
-        truncatedError.isTruncatedResponse = true;
-        truncatedError.model = chat.model;
-        throw truncatedError;
+        const destino = turno && turno.aiMessage;
+        if (destino) {
+          destino.truncated = true;
+          destino.truncatedReason = "length";
+        }
+        return fullResponse;
       }
 
       return fullResponse;
@@ -6791,6 +6820,14 @@ class MSNAI {
     // El mensaje ya está completo: el bloque pasa a llamarse "Razonamiento".
     this.syncThinkingBlock(lastMessageElement, lastMessage);
 
+    // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
+    this.attachTruncatedNotice(
+      lastMessageElement,
+      lastMessage,
+      chat,
+      chat.messages.length - 1,
+    );
+
     // Configurar botones de código
     this.setupCodeBlockButtons();
 
@@ -7022,6 +7059,9 @@ class MSNAI {
     // Bloque de razonamiento plegado, fuera del pipeline de Markdown: se
     // muestra minimizado y el texto del modelo no se malformatea.
     this.attachThinkingBlock(messageElement, message);
+
+    // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
+    this.attachTruncatedNotice(messageElement, message, chat, messageIndex);
 
     messagesArea.appendChild(messageElement);
 
@@ -7341,6 +7381,9 @@ class MSNAI {
 
       // Bloque de razonamiento plegado, fuera del pipeline de Markdown.
       this.attachThinkingBlock(messageElement, message);
+
+      // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
+      this.attachTruncatedNotice(messageElement, message, chat, index);
 
       messagesArea.appendChild(messageElement);
     });
@@ -12709,6 +12752,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         model: model,
         timestamp: new Date().toISOString(),
       };
+      // E35: si la respuesta llego cortada, se MARCA (el aviso y el boton de
+      // "Continuar" se pintan aparte del texto, que es lo que el modelo dijo).
+      if (result.truncated) {
+        aiMessage.truncated = true;
+        aiMessage.truncatedReason = "length";
+      }
       // E5: el razonamiento del modelo se conserva para poder mostrarlo, pero
       // en un campo PROPIO y no dentro del contenido. Asi no se malformatea al
       // pasar por el renderizador de Markdown, no se exporta como HTML crudo y
@@ -13043,6 +13092,231 @@ MSNAI.prototype.buildThinkingDetails = function (thinking, label) {
   details.appendChild(body);
 
   return details;
+};
+
+/**
+ * E35: crea o actualiza el aviso de "respuesta incompleta" de un mensaje.
+ *
+ * Cuando el modelo alcanza su limite de generacion, la respuesta llega
+ * cortada. NO es un error: el texto escrito es real y se conserva tal cual.
+ * El aviso va DEBAJO del contenido (no dentro: el texto se le reenvia al
+ * modelo en los turnos siguientes) y ofrece "Continuar", que pide al modelo
+ * que siga escribiendo donde lo dejo.
+ *
+ * @param {HTMLElement} messageElement - Elemento .message del chat
+ * @param {object} message - Mensaje (usa message.truncated)
+ * @param {object} chat - Chat al que pertenece
+ * @param {number} index - Indice del mensaje en chat.messages
+ */
+MSNAI.prototype.attachTruncatedNotice = function (
+  messageElement,
+  message,
+  chat,
+  index,
+) {
+  if (!messageElement || !message) return;
+
+  const existing = messageElement.querySelector(".message-truncated");
+  const truncado = !!message.truncated;
+
+  if (!truncado) {
+    if (existing) existing.remove();
+    return;
+  }
+
+  const aviso =
+    message.truncatedNotice ||
+    this.t("chat.response_truncated") ||
+    "Respuesta incompleta";
+
+  if (existing) {
+    const texto = existing.querySelector(".message-truncated-text");
+    if (texto && texto.textContent !== aviso) texto.textContent = aviso;
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "message-truncated";
+
+  const texto = document.createElement("span");
+  texto.className = "message-truncated-text";
+  texto.textContent = aviso;
+  div.appendChild(texto);
+
+  const boton = document.createElement("button");
+  boton.className = "message-truncated-btn";
+  boton.type = "button";
+  boton.textContent = this.t("chat.continue_response") || "Continuar";
+  boton.addEventListener("click", () => {
+    this.continuarRespuesta(chat.id, index);
+  });
+  div.appendChild(boton);
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+  contentDiv.parentNode.insertBefore(div, contentDiv.nextSibling);
+};
+
+/**
+ * E35: continua una respuesta que llego cortada.
+ *
+ * El modelo se quedo sin presupuesto de generacion a mitad de la respuesta.
+ * En vez de tirar lo escrito y reintentar desde cero (otra peticion pagada
+ * y otra espera de 30-90 s), se le pide que CONTINUE: el modelo ve su
+ * respuesta parcial en el historial y sigue escribiendo.
+ *
+ * La continuation se pide SIN razonamiento (think=false): el objetivo es
+ * que escriba, no que piense. Medido el 26/11/2026 con
+ * minimax-m3.1-flash:cloud: con think=false la respuesta completa tardo 18 s
+ * (2634 tokens), mientras que con razonamiento se gastaba el presupuesto
+ * pensando (34 881 caracteres de razonamiento para 1631 de respuesta).
+ *
+ * @param {string} chatId - Id del chat
+ * @param {number} index - Indice del mensaje a continuar
+ */
+MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
+  const chat = this.chats.find((c) => c.id === chatId);
+  if (!chat) return;
+  const mensaje = chat.messages[index];
+  if (!mensaje || !mensaje.truncated) return;
+
+  if (this.respondingChats && this.respondingChats.has(chatId)) {
+    if (typeof this.showNotification === "function") {
+      this.showNotification(this.t("chat.continue_busy") || "", "warning");
+    }
+    return;
+  }
+
+  const modelo = mensaje.model || chat.model;
+  if (!modelo) return;
+
+  // El aviso desaparece mientras se continua. Si vuelve a cortarse, se
+  // vuelve a marcar.
+  mensaje.truncated = false;
+  delete mensaje.truncatedNotice;
+  this.saveChats();
+  if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
+    this.renderMessages(chat);
+  }
+
+  const instruccion =
+    this.t("chat.continue_prompt") ||
+    "Continúa la respuesta anterior exactamente donde se cortó, sin repetir lo ya escrito.";
+
+  try {
+    if (chat.isExpertRoom) {
+      await this.continuarEnSala(chat, mensaje, modelo, instruccion);
+    } else {
+      await this.continuarEnChat(chat, mensaje, modelo, instruccion);
+    }
+  } catch (error) {
+    console.warn(`⚠️ [Continuar] no se pudo continuar la respuesta:`, error);
+    if (typeof this.showNotification === "function") {
+      this.showNotification(
+        this.t("chat.continue_failed") ||
+          "No se pudo continuar la respuesta.",
+        "error",
+      );
+    }
+    // El mensaje vuelve a quedar marcado: el usuario puede reintentarlo.
+    mensaje.truncated = true;
+    mensaje.truncatedReason = mensaje.truncatedReason || "length";
+  } finally {
+    this.saveChats();
+    if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
+      this.renderMessages(chat);
+    }
+  }
+};
+
+/**
+ * E35: continuar una respuesta en un chat individual.
+ *
+ * @param {object} chat - Chat
+ * @param {object} mensaje - Mensaje de IA a continuar
+ * @param {string} modelo - Modelo que responde
+ * @param {string} instruccion - Texto para pedir la continuacion
+ */
+MSNAI.prototype.continuarEnChat = async function (
+  chat,
+  mensaje,
+  modelo,
+  instruccion,
+) {
+  // E35: el buffer arranca con lo que el modelo YA escribio: la
+  // continuacion se pega debajo, no lo sustituye.
+  const turno = {
+    buffer: mensaje.content || "",
+    aiMessage: mensaje,
+    conservarBuffer: true,
+  };
+
+  const onToken = (token) => {
+    turno.buffer += token;
+    mensaje.content = turno.buffer;
+    this.accumulatedResponses[chat.id] = turno.buffer;
+    if (this.currentChatId === chat.id) {
+      this.scheduleStreamUpdate(chat);
+    }
+  };
+
+  console.log(
+    `🔄 [Continuar] ${modelo}: se continua la respuesta (${turno.buffer.length} caracteres ya escritos)`,
+  );
+
+  await this.sendToAI(
+    instruccion,
+    chat.id,
+    onToken,
+    null,
+    null,
+    // Sin razonamiento: el objetivo es que siga escribiendo.
+    false,
+    turno,
+  );
+
+  this.cleanupStreamResources(chat.id);
+};
+
+/**
+ * E35: continuar la respuesta de un participante de una sala de expertos.
+ *
+ * @param {object} chat - Sala
+ * @param {object} mensaje - Mensaje de IA a continuar
+ * @param {string} modelo - Participante
+ * @param {string} instruccion - Texto para pedir la continuacion
+ */
+MSNAI.prototype.continuarEnSala = async function (
+  chat,
+  mensaje,
+  modelo,
+  instruccion,
+) {
+  console.log(
+    `🔄 [Continuar] ${modelo} (sala): se continua la respuesta (${String(mensaje.content || "").length} caracteres ya escritos)`,
+  );
+
+  const res = await this.sendToAIWithoutStreaming(
+    instruccion,
+    chat.id,
+    modelo,
+    null,
+    null,
+    3,
+    // Sin razonamiento: el objetivo es que siga escribiendo.
+    false,
+  );
+
+  if (!res || !res.content) return;
+
+  mensaje.content = String(mensaje.content || "") + res.content;
+  if (res.thinking) {
+    mensaje.thinking = String(mensaje.thinking || "") + res.thinking;
+  }
+  if (res.truncated) {
+    mensaje.truncated = true;
+    mensaje.truncatedReason = "length";
+  }
 };
 
 /**
@@ -13405,12 +13679,17 @@ MSNAI.prototype.entregarRazonamientoComoRespuesta = function (
       `(razonó ${razonamiento.length} caracteres). Se entrega lo que hay.`,
   );
 
-  aiMessage.content = parcial
-    ? `${parcial}\n\n${aviso} ${incompleta}`
-    : `${aviso}\n\n${razonamiento}\n\n${incompleta}`;
+  // E35: el aviso NO se pega al texto. El contenido es lo que el modelo dijo
+  // (y lo que se le reenvia al modelo en los turnos siguientes): si el aviso
+  // va dentro, el modelo lee "⚠️ Respuesta incompleta" como parte de su
+  // respuesta. Se marca el mensaje y el aviso se pinta aparte.
+  aiMessage.content = parcial || razonamiento;
   // El razonamiento ya va dentro del contenido: no se duplica en el bloque
   // plegable.
   aiMessage.thinking = "";
+  aiMessage.truncated = true;
+  aiMessage.truncatedReason = parcial ? "length" : "solo-razonamiento";
+  aiMessage.truncatedNotice = parcial ? incompleta : `${aviso} ${incompleta}`;
   return true;
 };
 
@@ -16837,6 +17116,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   pdfContext = null,
   imageContext = null,
   maxRetries = 3,
+  thinkOverride = undefined,
 ) {
   const chat = this.chats.find((c) => c.id === chatId);
   if (!chat) throw new Error("Chat no encontrado");
@@ -17202,7 +17482,13 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   //
   // E22: se le pasa el presupuesto REAL de la peticion para que la decision
   // se tome sobre los tokens que de verdad se van a pedir.
-  const thinkOption = this.getThinkOption(model, firstAttemptNumPredict, chat);
+  // E35: `thinkOverride` permite pedir la respuesta SIN razonamiento (lo usa
+  // la continuacion de una respuesta cortada: el objetivo es que siga
+  // escribiendo, no que piense).
+  const thinkOption =
+    thinkOverride === undefined
+      ? this.getThinkOption(model, firstAttemptNumPredict, chat)
+      : thinkOverride;
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
   }
@@ -17649,42 +17935,44 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       ),
       maxPredict,
     );
-    // E17: solo se reintenta con MAS presupuesto si ese presupuesto sigue
-    // cabiendo en el tiempo de espera. Con un modelo lento (Ollama en CPU) pedir
-    // mas tokens solo garantiza el corte por tiempo de espera: es mejor ir
-    // directos al reintento sin razonamiento, que cabe en el presupuesto.
+    // E35: ya no se reintenta la respuesta CORTA con MAS presupuesto.
+    //
+    // Antes: si la respuesta venia cortada, se hacia una peticion mas con
+    // mas tokens y, si tambien se cortaba, otra sin razonamiento: tres
+    // peticiones por turno (medido el 26/11/2026 con
+    // minimax-m3.1-flash:cloud: 51 s + 57 s + 18 s) y el texto ya escrito
+    // desaparecia bajo el aviso de error.
+    //
+    // Ahora: si hay TEXO, se conserva tal cual y se marca para ofrecer
+    // "Continuar" (el modelo sigue escribiendo donde lo dejo, sin
+    // razonar). Si NO hay texto, el reintento sin razonamiento de mas abajo
+    // es el que toca: sin razonamiento todo el presupuesto es para la
+    // respuesta.
+    //
+    // `biggerPredict` se sigue calculando: es el techo que se pide en el
+    // reintento sin razonamiento (mas sitio para la respuesta).
     const biggerIsFeasible =
       this.getEstimatedTokensPerSecond(model) <= 0 ||
       (biggerPredict / this.getEstimatedTokensPerSecond(model)) * 1000 <=
         this.getTimeoutMsForModel(model, true);
 
-    if (biggerPredict > safeNumPredict && biggerIsFeasible) {
-      console.warn(
-        `⚠️ [ExpertRoom] ${model} devolvió una respuesta ${
-          respuestaVacia ? "vacía" : "cortada"
-        }. Reintentando con num_predict ${safeNumPredict} -> ${biggerPredict}`,
-      );
-      try {
-        data = await requestOnce(biggerPredict);
-        thinking = data.message?.thinking || "";
-        rawContent = data.message?.content || data.response || "";
-        if (data.done_reason === "length") huboCorteReal = true;
-      } catch (retryError) {
-        console.warn(
-          `⚠️ [ExpertRoom] El reintento de ${model} falló: ${retryError.message}`,
-        );
-      }
-    }
-
-    // Segundo nivel de proteccion: sin razonamiento, directo a la respuesta.
-    // E18: tambien entra aqui la respuesta CORTA. Es la palanca que mejor
-    // funciona: sin razonamiento todo el presupuesto es para la respuesta,
-    // asi que el modelo termina de escribirla en vez de cortarse a mitad.
+    // E35: la respuesta llego CORTA. Si ya hay TEXTO, NO se reintenta: el
+    // texto escrito es la respuesta (casi todo) y se conserva tal cual. Se
+    // marca para ofrecer "Continuar", que la completa sin razonar.
+    //
+    // Antes se reintentaba DOS veces (con mas presupuesto y luego sin
+    // razonamiento): tres peticiones por turno (medido el 26/11/2026 con
+    // minimax-m3.1-flash:cloud: 51 s + 57 s + 18 s) y el texto se veia
+    // cortarse y desaparecer bajo el aviso de error.
+    //
+    // Si NO hay texto (el modelo se gasto todo el presupuesto razonando), si
+    // se reintenta: sin razonamiento todo el presupuesto es para la
+    // respuesta, que es lo que funciona (E18).
     const sigueVacia = !String(rawContent).trim();
     const sigueCortada = data.done_reason === "length";
     if (sigueCortada) huboCorteReal = true;
 
-    if ((sigueVacia || sigueCortada) && thinkOption !== false) {
+    if (sigueVacia && thinkOption !== false) {
       console.warn(
         `⚠️ [ExpertRoom] ${model} ${
           sigueVacia ? "sigue sin responder" : "sigue con la respuesta cortada"
@@ -17756,18 +18044,19 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     throw error;
   }
 
-  // E18: la respuesta sigue cortada aunque se haya reintentado. Se avisa en
-  // el propio mensaje: el usuario tiene que saber que lo que lee esta
-  // incompleto y por que, y no pensar que el modelo termino asi.
+  // E18/E35: la respuesta sigue cortada. Se avisa en el propio mensaje: el
+  // usuario tiene que saber que lo que lee esta incompleto y por que, y no
+  // pensar que el modelo termino asi.
   //
-  // E29: tambien se marca cuando un intento ANTERIOR se corto y el
-  // reintento termino "bien" pero sin completar el contenido.
+  // E35: el aviso NO se pega al texto (el texto es lo que el modelo dijo y
+  // lo que se le reenvia en los turnos siguientes): se marca el mensaje y el
+  // aviso se pinta aparte, con el boton de "Continuar".
   if (data.done_reason === "length" || respuestaIncompleta) {
     console.warn(
       `⚠️ [ExpertRoom] ${model}: la respuesta sigue cortada por el limite de generacion (num_predict). Se marca como incompleta.`,
     );
     return {
-      content: `${finalContent}\n\n[${this.t("chat.response_truncated")}]`,
+      content: finalContent,
       thinking,
       truncated: true,
     };

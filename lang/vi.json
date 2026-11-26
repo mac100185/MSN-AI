@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} chỉ hỗ trợ bật hoặc tắt suy nghĩ.",
     "reasoning_effort_no_levels": "{model} không hỗ trợ mức suy nghĩ: chỉ có thể bật hoặc tắt.",
     "reasoning_effort_level_ignored_short": "bỏ qua",
-    "reasoning_effort_general_not_admitted": "{model} không hỗ trợ mức chung «{level}»: ở đây dùng «không mức»."
+    "reasoning_effort_general_not_admitted": "{model} không hỗ trợ mức chung «{level}»: ở đây dùng «không mức».",
+    "continue_response": "Tiếp tục",
+    "continue_prompt": "Tiếp tục câu trả lời trước của bạn đúng từ chỗ bị cắt, mà không lặp lại phần đã viết.",
+    "continue_busy": "Đang có một câu trả lời chạy: hãy đợi nó xong.",
+    "continue_failed": "Không thể tiếp tục câu trả lời."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

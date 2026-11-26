@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} yalnızca akıl yürütmenin açık veya kapalı olmasını destekler.",
     "reasoning_effort_no_levels": "{model} akıl yürütme düzeylerini desteklemez: yalnızca açılıp kapatılabilir.",
     "reasoning_effort_level_ignored_short": "yok sayılır",
-    "reasoning_effort_general_not_admitted": "{model} genel «{level}» seviyesini desteklemiyor: burada «seviyesiz» kullanılır."
+    "reasoning_effort_general_not_admitted": "{model} genel «{level}» seviyesini desteklemiyor: burada «seviyesiz» kullanılır.",
+    "continue_response": "Devam et",
+    "continue_prompt": "Önceki yanıtını, kesildiği yerden ve daha önce yazdıklarını tekrarlamadan devam ettir.",
+    "continue_busy": "Zaten bir yanıt sürüyor: bitmesini bekleyin.",
+    "continue_failed": "Yanıt sürdürülemedi."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

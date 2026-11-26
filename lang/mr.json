@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} फक्त विचार चालू किंवा बंद स्वीकारते.",
     "reasoning_effort_no_levels": "{model} विचार पातळी स्वीकारत नाही: फक्त चालू किंवा बंद करता येते.",
     "reasoning_effort_level_ignored_short": "दुर्लक्ष करते",
-    "reasoning_effort_general_not_admitted": "{model} सामान्य पातळी «{level}» स्वीकारत नाही: येथे «पातळीशिवाय» वापरले जाते."
+    "reasoning_effort_general_not_admitted": "{model} सामान्य पातळी «{level}» स्वीकारत नाही: येथे «पातळीशिवाय» वापरले जाते.",
+    "continue_response": "पुढे चालू",
+    "continue_prompt": "तुमच्या आधीच्या उत्तराच्या ठिकाणेपासून, आधीच लिहिलेले न दोहरावता पुढे लिहा.",
+    "continue_busy": "एक उत्तर सुरू आहे: ते पूर्ण होईपर्यंत थांबा.",
+    "continue_failed": "उत्तर पुढे चालू करता आले नाही."
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

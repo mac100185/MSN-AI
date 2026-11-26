@@ -379,7 +379,11 @@
     "reasoning_effort_only_on_off": "{model} 只支持开启或关闭推理。",
     "reasoning_effort_no_levels": "{model} 不支持推理级别：只能开启或关闭。",
     "reasoning_effort_level_ignored_short": "不支持",
-    "reasoning_effort_general_not_admitted": "{model} 不支持通用级别「{level}」：此处使用「无级别」。"
+    "reasoning_effort_general_not_admitted": "{model} 不支持通用级别「{level}」：此处使用「无级别」。",
+    "continue_response": "继续",
+    "continue_prompt": "从上次被截断的地方继续写完你的回答，不要重复已经写过的内容。",
+    "continue_busy": "已有回答正在进行中：请等待它结束。",
+    "continue_failed": "无法继续该回答。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

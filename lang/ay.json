@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} llapanmanta yachayta qichayta, wichayta utaq tinkichqata llamk'achisq.",
     "reasoning_effort_no_levels": "{model} mana yachaypa rankinata chaskin: llapanmanta wichayta utaq tinkichqata llamk'achisq.",
     "reasoning_effort_level_ignored_short": "mana qichan",
-    "reasoning_effort_general_not_admitted": "{model} mana qichan llapan kullakata «{level}»: kaypi mana kullaka llamk'achisqa."
+    "reasoning_effort_general_not_admitted": "{model} mana qichan llapan kullakata «{level}»: kaypi mana kullaka llamk'achisqa.",
+    "continue_response": "Kachamañ chayta",
+    "continue_prompt": "Chaymanta qichaykipas, may chaymanta qichaykita qichayta, mana chaymanta ruraykipas.",
+    "continue_busy": "Kachamañ icha kaqlla rikuchisqa: suyuchiy manaraq tukuy.",
+    "continue_failed": "Mana kachamañ qichayta atiñ."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

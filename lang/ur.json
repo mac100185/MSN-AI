@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} صرف سوچ کو آن یا آف قبول کرتا ہے۔",
     "reasoning_effort_no_levels": "{model} سوچ کی درجے قبول نہیں کرتا: اسے صرف آن یا آف کیا جا سکتا ہے۔",
     "reasoning_effort_level_ignored_short": "نظرانداز کرتا ہے",
-    "reasoning_effort_general_not_admitted": "{model} عمومی درجہ «{level}» سپورٹ نہیں کرتا: یہاں «درجہ کے بغیر» استعمال ہوتا ہے۔"
+    "reasoning_effort_general_not_admitted": "{model} عمومی درجہ «{level}» سپورٹ نہیں کرتا: یہاں «درجہ کے بغیر» استعمال ہوتا ہے۔",
+    "continue_response": "جاری رکھیں",
+    "continue_prompt": "اپنے پچھلے جواب کو اُسی جگہ سے جاری رکھیں جہاں سے کٹا گیا تھا، بغیر پہلے لکھی گئی بات دہرائے۔",
+    "continue_busy": "ایک جواب جاری ہے: ختم ہونے تک انتظار کریں۔",
+    "continue_failed": "جواب جاری نہیں کیا جا سکا۔"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

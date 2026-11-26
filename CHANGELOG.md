@@ -13,6 +13,12 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E35: la respuesta cortada deja de ser un error (E35)
+- **Boton "Continuar"** en las respuestas que llegan cortadas (chat individual y sala de expertos): el modelo ve su respuesta parcial en el historial y **sigue escribiendo donde lo dejo**, sin razonar (`think=false`). Es lo que hacen Open WebUI ("Continuar") y el resto de apps de referencia; la app oficial de Ollama no impone `num_predict` en el chat (`DefaultOptions()` deja `NumPredict: -1`) y simply no reintenta.
+- El aviso de "respuesta incompleta" se pinta **aparte del texto** (debaixo, con su boton) y no dentro: el texto es lo que el modelo dijo y lo que se le reenvia en los turnos siguientes (si el aviso fuera parte del texto, el modelo leeria "⚠️ Respuesta incompleta" como parte de su respuesta).
+- La exportacion a `.txt` marca tambien la respuesta incompleta, y al imprimir el boton no sale.
+- La continuacion se pide **sin razonamiento**: con `think=false` la respuesta completa tardo 18 s (2634 tokens) frente a 51 s de razonamiento que no cabian en el presupuesto.
+
 #### 🧠 La ronda E34: los niveles de razonamiento se ofrecen donde de verdad sirven (E34)
 - **El ajuste general de nivel ya no puede mentir.** Antes ofrecia siempre los cuatro niveles (`Bajo`, `Medio`, `Alto`, `Máximo`) aunque **ningun modelo disponible los admitiera**. Medido contra el servidor real (Ollama 0.40.17, `/api/show`): **ningun modelo local admite niveles** — su contrato es `{"values":[false,true]}`, es decir, solo encender y apagar — y de los de la nube, `gemma4:31b-cloud` tambien solo admite encender/apagar; solo `minimax-m3.1-flash:cloud` (sin descriptor propio) acepta los niveles legacy del servidor.
   - Ahora la app **consulta el contrato de razonamiento de todos los modelos al conectar** (~0,1 s por modelo, tambien en la nube) y **deshabilita los niveles que ningun modelo admite**, con una nota que explica el alcance. Si el nivel general elegido ya no lo admite nadie, se limpia y se avisa.
@@ -40,6 +46,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Traducido a los 22 idiomas.
 
 ### 🐛 Corregido
+
+#### ✂️ El streaming se cortaba y salia un mensaje de error (E35)
+- **Medido con el HAR de las pruebas del 26/11/2026** (modelos en la nube): la app hacia **tres peticiones por turno** y el texto ya escrito desaparecia. Secuencia real de `minimax-m3.1-flash:cloud` con un PDF de 361 paginas:
+  - 1) `num_predict: 8000` -> `done_reason: length`, **34 881 caracteres de razonamiento** y solo 1631 de respuesta (51 s).
+  - 2) `num_predict: 9828` -> `done_reason: length` otra vez, 37 395 de razonamiento y 7680 de respuesta (57 s).
+  - 3) `think: false` -> `done_reason: stop`, 11 887 caracteres de respuesta (18 s).
+  - El texto de la respuesta se sustitutia por el aviso de error y el usuario veia el corte "de golpe", aunque el modelo siguiera trabajando.
+- **Ahora la respuesta cortada con texto NO es un error**: se conserva tal cual, se marca y se ofrece "Continuar". No hay reintento automatico (tres peticiones por turno era el coste) ni mensaje de error.
+- **La sala tambien**: antes reintentaba con mas presupuesto y luego sin razonamiento (tres peticiones). Ahora solo reintenta cuando **no hay texto** (ahi no se tira nada); con texto, se conserva y se ofrece "Continuar".
+- El presupuesto ya no crece a lo bruto por el camino: el perfil del modelo se sigue aprendiendo, pero una respuesta cortada no dispara una escalada de peticiones.
 
 #### 🧊 La app se congelaba al pedir el contrato de un modelo sin descriptor (E34)
 - Un modelo que el servidor declara **sin descriptor** (los de la nube sin contrato propio) se guarda en el mapa de contratos. La app preguntaba por el descriptor usando "¿tiene descriptor?" en vez de "¿ya se ha consultado?", asi que volvia a pedirlo, la peticion cacheada resolvia al instante y el refresco **se llamaba a si mismo en bucle**: el hilo principal se quedaba bloqueado y **la APP dejaba de responder** (la E2E se colgaba sin poder ni imprimir un resultado). Ahora la comprobacion es "**ya se ha consultado**", que es lo unico que evita el bucle.

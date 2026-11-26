@@ -379,7 +379,11 @@
     "reasoning_effort_only_on_off": "{model} only supports reasoning turned on or off.",
     "reasoning_effort_no_levels": "{model} does not support reasoning levels: it can only be turned on or off.",
     "reasoning_effort_level_ignored_short": "ignored",
-    "reasoning_effort_general_not_admitted": "{model} does not support the general level «{level}»: «no level» is used here."
+    "reasoning_effort_general_not_admitted": "{model} does not support the general level «{level}»: «no level» is used here.",
+    "continue_response": "Continue",
+    "continue_prompt": "Continue your previous answer exactly where it was cut off, without repeating what you already wrote.",
+    "continue_busy": "A response is already in progress: wait for it to finish.",
+    "continue_failed": "The response could not be continued."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

@@ -1,0 +1,256 @@
+/**
+ * Pruebas de la ronda E35: la respuesta cortada deja de ser un error.
+ *
+ * E35 responde a lo que el usuario vio en las pruebas del 26/11/2026
+ * (modelos en la nube, chats individuales y salas de expertos):
+ *
+ *  1. El streaming se cortaba y SALIA UN MENSAJE DE ERROR, aunque el modelo
+ *     siguiera dando su respuesta. Con el HAR de las pruebas se ve que la
+ *     app hacia TRES peticiones por turno (51 s + 57 s + 18 s) y sustituia
+ *     el texto ya escrito por el aviso de error.
+ *  2. El texto que el modelo YA HABIA escrito se tiraba: la app reintentaba
+ *     desde cero.
+ *  3. El aviso de "respuesta incompleta" iba PEGADO dentro del texto: el
+ *     modelo lo releia como parte de su respuesta en los turnos siguientes.
+ *
+ * Ahora: la respuesta cortada con texto se conserva tal cual, se marca y se
+ * ofrece "Continuar" (el modelo sigue escribiendo donde lo dejo).
+ */
+const fs = require("fs");
+const path = require("path");
+
+const REPO = path.join(__dirname, "..", "..");
+const src = fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8");
+const html = fs.readFileSync(path.join(REPO, "msn-ai.html"), "utf8");
+const css = fs.readFileSync(path.join(REPO, "styles.css"), "utf8");
+
+let passed = 0,
+  failed = 0;
+function check(name, cond, detail = "") {
+  if (cond) {
+    passed++;
+    console.log(`  ✅ ${name}${detail ? ` — ${detail}` : ""}`);
+  } else {
+    failed++;
+    console.log(`  ❌ ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+function matchBrace(openIdx) {
+  let depth = 0;
+  for (let i = openIdx; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  throw new Error("no se encontro la llave de cierre");
+}
+
+function extractFn(name) {
+  const idx = src.indexOf(`MSNAI.prototype.${name} = function`);
+  const idxAsync = src.indexOf(`MSNAI.prototype.${name} = async function`);
+  const i = idx === -1 ? idxAsync : idx;
+  if (i === -1) throw new Error(`no existe la funcion ${name}`);
+  const braceIdx = src.indexOf("{", i);
+  return src.slice(i, matchBrace(braceIdx) + 1);
+}
+
+function extractMethod(name) {
+  const re = new RegExp(`\\n  (async )?${name}\\s*\\([^)]*\\)\\s*\\{`);
+  const m = src.match(re);
+  if (!m) throw new Error(`no existe el metodo ${name}`);
+  const braceIdx = src.indexOf("{", m.index + m[0].length - 1);
+  return src.slice(m.index, matchBrace(braceIdx) + 1);
+}
+
+// ===================================================================
+console.log("\n=== E35.1: la respuesta cortada NO es un error ===\n");
+// ===================================================================
+{
+  const stream = extractMethod("sendToAI");
+
+  check(
+    "el streaming detecta la respuesta cortada",
+    stream.includes('respuestaTruncada = json.done_reason === "length";'),
+  );
+  check(
+    "pero NO lanza un error si ya hay texto",
+    /if \(respuestaTruncada && contentChars > 0\) \{[\s\S]{0,900}?destino\.truncated = true;/.test(
+      stream,
+    ),
+    "E35: el error sustituia el texto ya escrito",
+  );
+  check(
+    "el mensaje queda marcado como incompleto",
+    stream.includes("destino.truncatedReason = \"length\";"),
+  );
+  check(
+    "y el texto se devuelve tal cual",
+    stream.includes("return fullResponse;"),
+  );
+  check(
+    "la respuesta VACIA (todo razonamiento) si se relanza como error",
+    stream.includes("emptyError.isEmptyResponse = true;"),
+    "ahi si se reintenta sin razonamiento: no hay nada que perder",
+  );
+
+  const enviar = extractMethod("sendMessage");
+  check(
+    "el chat individual no reintenta una respuesta que ya tiene texto",
+    /!error\.isTruncatedResponse &&/.test(enviar),
+    "E35: reintentar desde cero tiraba el trabajo ya pagado",
+  );
+}
+
+// ===================================================================
+console.log("\n=== E35.2: la sala tampoco lo tira ===\n");
+// ===================================================================
+{
+  const sala = src.slice(
+    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
+    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
+      40000,
+  );
+
+  check(
+    "la sala comprueba la respuesta cortada",
+    sala.includes('respuestaTruncada = data.done_reason === "length";'),
+  );
+  check(
+    "NO reintenta con mas presupuesto (una peticion waste)",
+    !/Reintentando con num_predict/.test(sala),
+    "E35: tres peticiones por turno (51 s + 57 s + 18 s)",
+  );
+  check(
+    "solo reintenta sin razonamiento si NO hay texto",
+    sala.includes("if (sigueVacia && thinkOption !== false) {"),
+  );
+  check(
+    "el contenido vuelve LIMPIO (sin el aviso pegado)",
+    sala.includes("content: finalContent,"),
+  );
+  check(
+    "y se marca como incompleta para el llamante",
+    sala.includes("truncated: true,"),
+  );
+
+  check(
+    "la sala marca el mensaje del participante",
+    /if \(result\.truncated\) \{[\s\S]{0,200}?aiMessage\.truncated = true;/.test(
+      src,
+    ),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E35.3: el aviso va aparte del texto ===\n");
+// ===================================================================
+{
+  check(
+    "el aviso no se pega al contenido",
+    !/content = parcial\s*\n?\s*\?\s*`\$\{parcial\}\\n\\n\$\{aviso\}/.test(src),
+    "E35: el modelo releia el aviso como parte de su respuesta",
+  );
+  check(
+    "el texto que se entrega es el texto del modelo",
+    src.includes("aiMessage.content = parcial || razonamiento;"),
+  );
+  check(
+    "el aviso se guarda aparte",
+    src.includes("aiMessage.truncatedNotice ="),
+  );
+
+  const exportar = extractMethod("exportCurrentChat");
+  check(
+    "la exportacion a .txt marca la respuesta incompleta",
+    exportar.includes("m.truncated") &&
+      exportar.includes('this.t("chat.response_truncated")'),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E35.4: el boton de 'Continuar' ===\n");
+// ===================================================================
+{
+  check(
+    "existe el aviso con boton",
+    /attachTruncatedNotice = function/.test(src),
+  );
+  check(
+    "el boton llama a continuarRespuesta",
+    /this\.continuarRespuesta\(chat\.id, index\)/.test(src),
+  );
+  check(
+    "existe continuarRespuesta",
+    /continuarRespuesta = async function/.test(src),
+  );
+  check(
+    "y continua en el chat y en la sala",
+    /continuarEnChat = async function/.test(src) &&
+      /continuarEnSala = async function/.test(src),
+  );
+  check(
+    "la continuacion se pide SIN razonamiento",
+    /continuarEnChat[\s\S]{0,3000}?false,/.test(src),
+    "E35: con think=false la respuesta completa tardo 18 s (2634 tokens)",
+  );
+  check(
+    "el aviso se pinta en los tres renderizadores",
+    (src.match(/attachTruncatedNotice\(/g) || []).length >= 3,
+    "render completo, mensaje anadido y actualizacion del final",
+  );
+  check(
+    "el CSS tiene el bloque del aviso",
+    css.includes(".message-truncated {") && css.includes(".message-truncated-btn"),
+  );
+  check(
+    "y al imprimir el boton no sale",
+    css.includes("@media print") &&
+      /\.message-truncated-btn \{\s*display: none;/.test(css),
+  );
+  check(
+    "el HTML no necesita cambios (el bloque se crea al vuelo)",
+    !html.includes("message-truncated-btn"),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E35.5: los textos existen en los 22 idiomas ===\n");
+// ===================================================================
+{
+  const claves = [
+    "continue_response",
+    "continue_prompt",
+    "continue_busy",
+    "continue_failed",
+  ];
+  const dir = path.join(REPO, "lang");
+  const idiomas = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && f !== "index.json")
+    .sort();
+
+  check("hay 22 idiomas", idiomas.length === 22, `${idiomas.length}`);
+
+  const faltan = [];
+  for (const f of idiomas) {
+    const datos = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+    for (const clave of claves) {
+      if (!datos.chat || typeof datos.chat[clave] !== "string") {
+        faltan.push(`${f}:chat.${clave}`);
+      }
+    }
+  }
+  check(
+    "las claves nuevas estan en todos los idiomas",
+    faltan.length === 0,
+    faltan.slice(0, 4).join(", "),
+  );
+}
+
+console.log(
+  `\n=== RESULTADO E35: ${passed} pruebas pasadas, ${failed} fallidas ===`,
+);
+process.exit(failed > 0 ? 1 : 0);

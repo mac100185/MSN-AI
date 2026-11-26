@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} llamk'achiyata utaq tinkichiyatam llamk'achisqallatipas.",
     "reasoning_effort_no_levels": "{model} mana rikuchiqta apachiyta: llamk'achiyata utaq tinkichiyatam llamk'achisqallatipas.",
     "reasoning_effort_level_ignored_short": "mana qichan",
-    "reasoning_effort_general_not_admitted": "{model} mana apachisqachu «{level}» nisqanta: kaypi «mana rikuchiq» nisqawan apachisqa."
+    "reasoning_effort_general_not_admitted": "{model} mana apachisqachu «{level}» nisqanta: kaypi «mana rikuchiq» nisqawan apachisqa.",
+    "continue_response": "Kachamañ chayta",
+    "continue_prompt": "Chaymanta qichaykipas, may chaymanta qichaykita qichayta, mana chaymanta ruraykipas.",
+    "continue_busy": "Kachamañ icha kaqlla rikuchisqa: suyuchiy manaraq tukuy.",
+    "continue_failed": "Mana kachamañ qichayta atiñ."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

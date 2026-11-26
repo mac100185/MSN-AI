@@ -296,7 +296,11 @@
     "reasoning_effort_only_on_off": "{model} শুধু চালু বা বন্ধ চিন্তা গ্রহণ করে।",
     "reasoning_effort_no_levels": "{model} চিন্তার স্তর গ্রহণ করে না: শুধু চালু বা বন্ধ করা যায়।",
     "reasoning_effort_level_ignored_short": "উপেক্ষা করে",
-    "reasoning_effort_general_not_admitted": "{model} সাধারণ স্তর «{level}» সমর্থন করে না: এখানে «স্তরহীন» ব্যবহার হয়।"
+    "reasoning_effort_general_not_admitted": "{model} সাধারণ স্তর «{level}» সমর্থন করে না: এখানে «স্তরহীন» ব্যবহার হয়।",
+    "continue_response": "চালিয়ে যান",
+    "continue_prompt": "আগের উত্তর যেখানে থেমে গিয়েছিল ঠিক সেখান থেকেই চালিয়ে যান, আগে যা লিখেছেন তা পুনরায় লিখবেন না।",
+    "continue_busy": "একটি উত্তর চলছে: শেষ হওয়া পর্যন্ত অপেক্ষা করুন।",
+    "continue_failed": "উত্তর চালিয়ে যাওয়া যায়নি।"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",
