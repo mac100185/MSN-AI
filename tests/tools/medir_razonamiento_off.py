@@ -18,35 +18,39 @@ OFF), con un contexto realista (documento + pregunta):
 
 Uso: python3 tests/tools/medir_razonamiento_off.py [modelo ...]
 """
-import functools
+
+from __future__ import annotations
+
 import functools
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
 # La salida se vacia al momento: la medicion puede tardar media hora y
 # se lee en vivo mientras corre.
-print = functools.partial(print, flush=True)
+#
+# E34: se reasigna `print` (el builtin) para que cada linea salga ya. El
+# analizador lo marca como "print queda tapado por otra declaracion del
+# mismo nombre": es deliberado (y no cambia el comportamiento).
+print = functools.partial(print, flush=True)  # noqa: A001
 
 OLLAMA = "http://127.0.0.1:11434"
 
 # Contexto realista: el usuario resumia un PDF de 9 paginas. Se usa un texto
 # de tamano parecido para que el prompt pese lo mismo que en las pruebas.
-CONTEXTO = (
-    "Contexto PDF: AlgoritmoModeloPrompt.pdf - 9 paginas\n\n"
-    + (
-        "El documento explica un algoritmo para construir prompts efectivos "
-        "que permitan comunicarse con una IA. Define los pasos: analizar el "
-        "objetivo, identificar la audiencia, definir el rol, establecer el "
-        "contexto, indicar el formato de salida, poner ejemplos, iterar sobre "
-        "el resultado, medirlo y refinarlo. Clasifica los prompts en "
-        "instructivos, creativos, exploratorios, modulares, estructurados y "
-        "colaborativos. Explica ademas cuando conviene usar un rol, como "
-        "evitar la ambiguedad, como dar constraints, y como validar la "
-        "respuesta. " * 12
-    )
+CONTEXTO = "Contexto PDF: AlgoritmoModeloPrompt.pdf - 9 paginas\n\n" + (
+    "El documento explica un algoritmo para construir prompts efectivos "
+    "que permitan comunicarse con una IA. Define los pasos: analizar el "
+    "objetivo, identificar la audiencia, definir el rol, establecer el "
+    "contexto, indicar el formato de salida, poner ejemplos, iterar sobre "
+    "el resultado, medirlo y refinarlo. Clasifica los prompts en "
+    "instructivos, creativos, exploratorios, modulares, estructurados y "
+    "colaborativos. Explica ademas cuando conviene usar un rol, como "
+    "evitar la ambiguedad, como dar constraints, y como validar la "
+    "respuesta. " * 12
 )
 
 PREGUNTA = (
@@ -86,7 +90,7 @@ def contrato(modelo):
     return data.get("thinking")
 
 
-def pedir(modelo, think, timeout=1800):
+def pedir(modelo, think, timeout=1800) -> dict[str, Any]:
     """Una peticion a /api/chat en streaming. Devuelve las medidas."""
     cuerpo = {
         "model": modelo,
@@ -180,10 +184,7 @@ def linea(m, etiqueta):
 def main():
     args = sys.argv[1:]
     disponibles = modelos_disponibles()
-    if args:
-        modelos = args
-    else:
-        modelos = [m for m in MODELOS_POR_DEFECTO if m in disponibles]
+    modelos = args or [m for m in MODELOS_POR_DEFECTO if m in disponibles]
 
     print("=" * 100)
     print("MEDICION: apagar el razonamiento en los modelos LOCALES (Ollama en CPU)")

@@ -427,23 +427,53 @@ console.log("\n=== I: herramientas Python (tests/tools) ===\n");
   check("hay scripts Python en tests/tools/", pyFiles.length > 0, `${pyFiles.length}`);
 
   // Orden de imports (regla I001 de ruff / isort): dentro del bloque de la
-  // biblioteca estandar, "import X" va en orden alfabetico.
+  // biblioteca estandar, "import X" va en orden alfabetico; los "from X
+  // import" tambien, y en su propio grupo.
   const sinOrdenar = [];
   for (const f of pyFiles) {
     const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
-    const bloque = src
-      .split("\n")
+    const lineas = src.split("\n");
+    const rectas = lineas
       .filter((l) => /^import \w/.test(l))
       .map((l) => l.replace(/^import /, "").trim());
-    const ordenado = [...bloque].sort();
-    if (JSON.stringify(bloque) !== JSON.stringify(ordenado)) {
-      sinOrdenar.push(`${f}: ${bloque.join(", ")}`);
+    const desde = lineas
+      .filter((l) => /^from \w/.test(l))
+      .map((l) => l.replace(/^from /, "").replace(/ import .*/, "").trim());
+    for (const [tipo, bloque] of [
+      ["import", rectas],
+      ["from", desde],
+    ]) {
+      const ordenado = [...bloque].sort();
+      if (JSON.stringify(bloque) !== JSON.stringify(ordenado)) {
+        sinOrdenar.push(`${f} (${tipo}): ${bloque.join(", ")}`);
+      }
     }
   }
   check(
     "los imports estan ordenados (isort)",
     sinOrdenar.length === 0,
     sinOrdenar.join(" | "),
+  );
+
+  // Imports duplicados (regla F811 de ruff: "redefinition of unused ...").
+  //
+  // El 26/11/2026 `medir_razonamiento_off.py` tenia "import functools" DOS
+  // veces: el editor (Zed) lo marcaba y ruff lo bloqueaba (F811 + I001).
+  const duplicados = [];
+  for (const f of pyFiles) {
+    const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
+    const vistos = new Set();
+    for (const linea of src.split("\n")) {
+      const m = /^import\s+([\w.]+)/.exec(linea);
+      if (!m) continue;
+      if (vistos.has(m[1])) duplicados.push(`${f}: ${m[1]}`);
+      vistos.add(m[1]);
+    }
+  }
+  check(
+    "no hay imports duplicados",
+    duplicados.length === 0,
+    duplicados.join(" | "),
   );
 
   // Con shebang debe ser ejecutable.

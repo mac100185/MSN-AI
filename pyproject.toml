@@ -50,3 +50,25 @@ combine-as-imports = true
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+# ---------------------------------------------------------------------------
+# Analizador de Python del editor (Zed usa basedpyright).
+#
+# Los scripts de tests/tools son scripts de mantenimiento SIN tipos: con la
+# configuracion por defecto, el analizador avisaba de cada parametro sin
+# anotar y de cada "Any" (cientos de avisos que tapaban los problemas de
+# verdad, como un import duplicado). Se desactivan esas reglas de estilo y
+# se dejan las que SI detectan fallos: redeclaraciones, imports duplicados,
+# imports sin usar, variables sin usar y errores de tipo en el uso de la API.
+# ---------------------------------------------------------------------------
+[tool.basedpyright]
+include = ["tests/tools"]
+typeCheckingMode = "standard"
+reportMissingParameterType = "none"
+reportMissingTypeArgument = "none"
+reportUnknownParameterType = "none"
+reportUnknownVariableType = "none"
+reportUnknownMemberType = "none"
+reportAny = "none"
+reportImplicitStringConcatenation = "none"
+reportUnusedCallResult = "none"

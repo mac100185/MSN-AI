@@ -56,6 +56,11 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Los elementos del DOM que se usan como `<input>`/`<textarea>` (`selectionStart`, `select()`) llevan su tipo, para que el editor no los marque como `HTMLElement`.
 - El shell sigue limpio (`shellcheck` sin avisos) y los 22 idiomas siguen siendo JSON valido.
 
+#### 🐍 Los scripts de Python (tests/tools) no dan avisos (E34)
+- `medir_razonamiento_off.py` tenia **`import functools` DOS veces**: el editor lo marcaba ("functools is imported more than once") y ruff lo bloqueaba (F811 + I001, "Import block is un-sorted or un-formatted"). Ademas `pedir()` devolve un diccionario con valores de tipos distintos y la resta de tiempos (`off["t_total"] - on["t_total"]`) no se podia comprobar.
+- Los **333 avisos de basedpyright** (parametros sin anotar, tipos `Any`) que el editor (Zed) mostraba en los scripts de mantenimiento se eliminan con una seccion `[tool.basedpyright]` en `pyproject.toml`, igual que ya se hacia con ruff: se desactivan las reglas de estilo de codigo sin tipos y **se dejan las que detectan fallos** (redeclaraciones, imports duplicados, imports sin usar, errores de tipo en el uso de la API).
+- La bateria comprueba ahora que **no haya imports duplicados** (sin depender de ruff: se detecta con un recorrido del propio fichero), que los `from X import` tambien esten ordenados, y el fichero marcado queda formateado con el estilo que declara el proyecto (`ruff format`).
+
 #### 🎨 El boton de nivel por participante no aparecia en las salas de expertos (E33)
 - **La causa**: la barra de acciones del chat se alineaba con `float: right` y su `ul` (84 px) era **mas estrecho que sus tres botones** (114 px). El tercero —el de nivel— **se caia a la linea siguiente** (medido: `y=85` en vez de `y=52`) y quedaba fuera de la barra, debajo del area de mensajes: el usuario no lo veia.
 - **La solucion**: la barra ahora es **flex** (el orden del DOM es el orden en pantalla, el boton no se cae nunca) y el boton de nivel queda **a la izquierda del de limpiar**, en el mismo renglon. Ademas se corrigieron los **ids duplicados** `left`/`right` (el panel de chats y la barra del chat los compartian).
