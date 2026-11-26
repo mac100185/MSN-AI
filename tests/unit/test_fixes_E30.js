@@ -245,9 +245,8 @@ console.log("\n=== E30.4: la UI ===");
   );
   check(
     "la UI lee el ajuste guardado",
-    /getElementById\("reasoning-effort-select"\)[\s\S]{0,200}getReasoningEffort\(\)/.test(
-      src,
-    ),
+    /sel\.value = this\.getReasoningEffort\(\)/.test(src),
+    "E34: el ajuste general lo pinta `actualizarSelectorNivelGlobal()`",
   );
   check(
     "la UI guarda el nivel elegido",
@@ -255,7 +254,7 @@ console.log("\n=== E30.4: la UI ===");
   );
   check(
     "la UI deshabilita el nivel cuando el razonamiento esta apagado",
-    /reasoningEffortEl\.disabled = razonamientoApagado/.test(src),
+    /sel\.disabled = razonamientoApagado/.test(src),
   );
   check(
     "el ajuste tiene valor por defecto (sin nivel): no cambia a los usuarios",
@@ -387,7 +386,7 @@ console.log("\n=== E30.8: hay modelos que ignoran el nivel ===");
   );
   check(
     "la sala marca el modelo que ignora el nivel",
-    /noteModelIgnoresNivel\(model\)/.test(sala),
+    /noteModelIgnoresNivel\(model[,)]/.test(sala),
   );
 
   const chat = src.slice(
@@ -396,7 +395,7 @@ console.log("\n=== E30.8: hay modelos que ignoran el nivel ===");
   );
   check(
     "el chat individual marca el modelo que ignora el nivel",
-    /noteModelIgnoresNivel\(chat\.model\)/.test(chat),
+    /noteModelIgnoresNivel\(chat\.model[,)]/.test(chat),
   );
 }
 

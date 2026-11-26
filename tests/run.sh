@@ -160,21 +160,24 @@ run "E31" "$UNIT/test_fixes_E31.js"
 echo "▸ 20/25 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
 run "E32" "$UNIT/test_fixes_E32.js"
 
-echo "▸ 21/25 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
+echo "▸ 21/26 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
 run "E33" "$UNIT/test_fixes_E33.js"
 
-echo "▸ 22/25 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 22/26 Pruebas de las correcciones E34 (niveles honestos por modelo)"
+run "E34" "$UNIT/test_fixes_E34.js"
+
+echo "▸ 23/26 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 23/25 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 24/26 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 24/25 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 25/26 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 25/25 Prueba contra el servidor Ollama real"
+echo "▸ 26/26 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
@@ -217,7 +220,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_PORT="$PUERTO_E2E"
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
-    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs"
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs"
     E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs"
 
     for f in $E2E_RAPIDAS; do

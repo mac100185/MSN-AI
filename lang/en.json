@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Low",
     "reasoning_effort_medium_short": "Medium",
     "reasoning_effort_high_short": "High",
-    "reasoning_effort_max_short": "Maximum"
+    "reasoning_effort_max_short": "Maximum",
+    "reasoning_effort_scope_all": "Levels only apply to the models that support them.",
+    "reasoning_effort_scope_some": "Levels supported by your models: {levels}",
+    "reasoning_effort_scope_none": "None of your models support levels: reasoning can only be switched on or off.",
+    "reasoning_effort_reset": "The «{level}» level is no longer supported by any model: it has been reset to «no level»."
   },
   "export_import": {
     "export_title": "Export Chats",
@@ -373,7 +377,9 @@
     "reasoning_effort_on": "Thinks",
     "reasoning_effort_off": "No reasoning",
     "reasoning_effort_only_on_off": "{model} only supports reasoning turned on or off.",
-    "reasoning_effort_no_levels": "{model} does not support reasoning levels: it can only be turned on or off."
+    "reasoning_effort_no_levels": "{model} does not support reasoning levels: it can only be turned on or off.",
+    "reasoning_effort_level_ignored_short": "ignored",
+    "reasoning_effort_general_not_admitted": "{model} does not support the general level «{level}»: «no level» is used here."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

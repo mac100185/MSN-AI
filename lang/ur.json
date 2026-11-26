@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "کم",
     "reasoning_effort_medium_short": "درمیانہ",
     "reasoning_effort_high_short": "زیادہ",
-    "reasoning_effort_max_short": "زیادہ سے زیادہ"
+    "reasoning_effort_max_short": "زیادہ سے زیادہ",
+    "reasoning_effort_scope_all": "درجے صرف اُنہی ماڈلز پر لاگو ہوتے ہیں جو اِنہیں سپورٹ کرتے ہیں۔",
+    "reasoning_effort_scope_some": "آپ کے ماڈلز کے سپورٹ کردہ درجے: {levels}",
+    "reasoning_effort_scope_none": "آپ کا کوئی بھی ماڈل درجے سپورٹ نہیں کرتا: سوچ صرف آن یا آف کی جا سکتی ہے۔",
+    "reasoning_effort_reset": "«{level}» درجہ اب کسی ماڈل کے ذریعے سپورٹ نہیں ہوتا: اسے «درجہ کے بغیر» پر ری سیٹ کر دیا گیا۔"
   },
   "export_import": {
     "export_title": "چیٹس برآمد کریں",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "سوچتا ہے",
     "reasoning_effort_off": "بغیر سوچے",
     "reasoning_effort_only_on_off": "{model} صرف سوچ کو آن یا آف قبول کرتا ہے۔",
-    "reasoning_effort_no_levels": "{model} سوچ کی درجے قبول نہیں کرتا: اسے صرف آن یا آف کیا جا سکتا ہے۔"
+    "reasoning_effort_no_levels": "{model} سوچ کی درجے قبول نہیں کرتا: اسے صرف آن یا آف کیا جا سکتا ہے۔",
+    "reasoning_effort_level_ignored_short": "نظرانداز کرتا ہے",
+    "reasoning_effort_general_not_admitted": "{model} عمومی درجہ «{level}» سپورٹ نہیں کرتا: یہاں «درجہ کے بغیر» استعمال ہوتا ہے۔"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "কম",
     "reasoning_effort_medium_short": "মাঝারি",
     "reasoning_effort_high_short": "বেশি",
-    "reasoning_effort_max_short": "সর্বোচ্চ"
+    "reasoning_effort_max_short": "সর্বোচ্চ",
+    "reasoning_effort_scope_all": "স্তরগুলো কেবল সেই মডেলেই প্রযোজ্য যেগুলো সেগুলোকে সমর্থন করে।",
+    "reasoning_effort_scope_some": "আপনার মডেল সমর্থিত স্তর: {levels}",
+    "reasoning_effort_scope_none": "আপনার কোনো মডেল স্তর সমর্থন করে না: যুক্তি শুধু চালু বা বন্ধ করা যায়।",
+    "reasoning_effort_reset": "«{level}» স্তরটি আর কোনো মডেল সমর্থন করে না: এটি «স্তরহীন»-এ ফিরিয়ে আনা হয়েছে।"
   },
   "export_import": {
     "export_title": "চ্যাট রপ্তানি করুন",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "ভাবে",
     "reasoning_effort_off": "ভাবে না",
     "reasoning_effort_only_on_off": "{model} শুধু চালু বা বন্ধ চিন্তা গ্রহণ করে।",
-    "reasoning_effort_no_levels": "{model} চিন্তার স্তর গ্রহণ করে না: শুধু চালু বা বন্ধ করা যায়।"
+    "reasoning_effort_no_levels": "{model} চিন্তার স্তর গ্রহণ করে না: শুধু চালু বা বন্ধ করা যায়।",
+    "reasoning_effort_level_ignored_short": "উপেক্ষা করে",
+    "reasoning_effort_general_not_admitted": "{model} সাধারণ স্তর «{level}» সমর্থন করে না: এখানে «স্তরহীন» ব্যবহার হয়।"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

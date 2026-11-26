@@ -489,6 +489,20 @@ class MSNAI {
     // respondieron con think=false), no de un corte cualquiera.
     this.modelIgnoraThink = {};
 
+    // E34: niveles que un modelo ACEPTA pero no hace caso. Ahora es por
+    // NIVEL (modelo -> { low: true }), no por modelo: un modelo puede
+    // respetar "low" e ignorar "high" (medido: minimax-m3.1-flash:cloud con
+    // "low" no genero razonamiento y con "medium" genero 144 caracteres).
+    // Antes era una marca por modelo que jamas se quitaba y que ademas
+    // bloqueaba el selector entero, dejando al usuario sin poder encender ni
+    // apagar el razonamiento.
+    this.modelIgnoresNivel = {};
+
+    // E34: aviso ya mostrado para (modelo, nivel) que el modelo NO admite.
+    // No es sticky en el modelo: el contrato del servidor ya lo dice, asi que
+    // no se marca el modelo entero, solo se avisa una vez.
+    this.avisoNivelNoAdmitido = {};
+
     this.init();
     this.startMainThreadMonitor();
   }
@@ -4073,14 +4087,13 @@ class MSNAI {
         }
 
         if (sePuedeReintentar) {
-          // E30: si se habia pedido un nivel de razonamiento y el modelo lo
+          // E30/E34: si se habia pedido un nivel de razonamiento y el modelo lo
           // ha ignorado (se gasto todo el presupuesto razonando), se deja de
-          // pedírselo: no sirve de nada y cuesta un turno entero.
-          if (
-            error.isEmptyResponse &&
-            typeof this.getThinkOption(chat.model, 4000, chat) === "string"
-          ) {
-            this.noteModelIgnoresNivel(chat.model);
+          // pedírselo: no sirve de nada y cuesta un turno entero. La marca es
+          // POR NIVEL: con otro nivel se puede volver a probar.
+          const nivelEnviado = this.getThinkOption(chat.model, 4000, chat);
+          if (error.isEmptyResponse && typeof nivelEnviado === "string") {
+            this.noteModelIgnoresNivel(chat.model, nivelEnviado);
           }
 
           console.warn(
@@ -4442,6 +4455,10 @@ class MSNAI {
           const sizeGB = (model.size / 1024 / 1024 / 1024).toFixed(1);
           console.log(`📦 - ${model.name} (${sizeGB}GB)`);
         });
+        // E34: el contrato de razonamiento de cada modelo se consulta una
+        // vez (~0,1 s por modelo) para poder ofrecer SOLO los controles que
+        // cada modelo admite de verdad.
+        this.refrescarContratosRazonamiento().catch(() => {});
         return true;
       }
     } catch (error) {
@@ -5737,9 +5754,10 @@ class MSNAI {
     if (botonSala) {
       botonSala.style.display = esSala ? "inline-block" : "none";
       if (esSala && chat) {
-        const ignorados = (chat.models || []).filter(
-          (m) => this.modelIgnoresNivel && this.modelIgnoresNivel[m],
-        );
+        const ignorados = (chat.models || []).filter((m) => {
+          const niveles = this.modelIgnoresNivel?.[m];
+          return !!(niveles && Object.keys(niveles).length);
+        });
         botonSala.title = ignorados.length
           ? this.t("chat.reasoning_effort_ignored_model", {
               model: ignorados.join(", "),
@@ -5767,10 +5785,15 @@ class MSNAI {
     // (/api/show). Mientras no se sepa, se ofrecen los controles de siempre:
     // al llegar, el selector se rehace con lo que el modelo admite de verdad.
     //
-    // OJO: el refresco SOLO se pide si el contrato aun no se conoce. Si se
-    // pidiera siempre, el "then" volveria a llamar a este metodo y el
+    // OJO: el refresco SOLO se pide si el contrato aun NO se ha CONSULTADO.
+    // Si se pidiera siempre, el "then" volveria a llamar a este metodo y el
     // bucle congelaria el hilo principal (el navegador deja de responder).
-    if (!this.getThinkingContract(modelo)) {
+    //
+    // E34: la comprobacion es "se ha consultado", NO "hay descriptor": un
+    // modelo que el servidor declara SIN descriptor (los de la nube sin
+    // contrato propio) queda guardado igual, asi que asking por el
+    // descriptor otra vez entraba en bucle.
+    if (!this.thinkingContractConsultado(modelo)) {
       this.asegurarContratoRazonamiento(modelo).then((contrato) => {
         if (!contrato) return;
         const c = this.chats.find((x) => x.id === this.currentChatId);
@@ -5782,15 +5805,21 @@ class MSNAI {
       typeof chat.reasoningEffort === "string" ? chat.reasoningEffort : null;
     this.construirOpcionesNivel(select, modelo, propio);
 
-    select.value = propio === null ? "inherit" : propio || "inherit";
+    // E34: "" (sin nivel) es un valor propio: se muestra como tal, no como
+    // "heredado".
+    select.value =
+      propio === null
+        ? "inherit"
+        : propio === ""
+          ? "none"
+          : propio || "inherit";
 
-    // Un modelo que acepta el nivel pero no lo hace caso: se avisa y no
-    // se deja cambiar (no serviria de nada).
-    const ignora = !!(this.modelIgnoresNivel && this.modelIgnoresNivel[modelo]);
-    select.disabled = ignora;
-    select.title = ignora
-      ? this.t("chat.reasoning_effort_ignored_model", { model: modelo })
-      : this.t("tooltips.reasoning_effort");
+    // E34: el selector NUNCA se bloquea entero. Antes, cuando un modelo se
+    // marcaba como "ignora el nivel", el select quedaba deshabilitado y el
+    // usuario no podia ni encender ni apagar el razonamiento de ese chat.
+    // Lo que se marca ahora es el nivel concreto que el modelo no respeta.
+    select.disabled = false;
+    select.title = this.t("tooltips.reasoning_effort");
   }
 
   /**
@@ -5806,6 +5835,26 @@ class MSNAI {
       return Promise.resolve(this.modelThinkingContract[model]);
     }
     return this.fetchThinkingContract(model).catch(() => null);
+  }
+
+  /**
+   * E34: el nivel general que se hereda PARA ESTE MODELO.
+   *
+   * El ajuste general es un valor por defecto, pero un modelo que no admite
+   * ese nivel lo descartaria en silencio. Para no mentir en el selector, el
+   * valor heredado se calcula por modelo: si el modelo no admite el nivel
+   * general, lo que hereda es "sin nivel" (decide el modelo).
+   *
+   * @param {string} model - Modelo
+   * @returns {string} "" o el nivel general
+   */
+  nivelEfectivoGeneral(model) {
+    const nivel = this.getReasoningEffort();
+    if (!nivel) return "";
+    // Con el contrato desconocido no se recorta nada (el servidor decide).
+    if (!this.getThinkingContract(model)) return nivel;
+    if (!this.nivelAdmisiblePorModelo(model, nivel)) return "";
+    return nivel;
   }
 
   /**
@@ -5826,7 +5875,7 @@ class MSNAI {
     const niveles = this.getNivelesAdm(model);
     const puedeOff = this.puedeDesactivarRazonamiento(model);
     const contratoConocido = !!this.getThinkingContract(model);
-    const general = this.getReasoningEffort();
+    const general = this.nivelEfectivoGeneral(model);
 
     const op = (valor, texto) => {
       const o = document.createElement("option");
@@ -5847,10 +5896,29 @@ class MSNAI {
     select.innerHTML = "";
     select.appendChild(hereda);
 
+    // E34: "sin nivel" (decide el modelo) es una opcion MAS: sin ella, si el
+    // ajuste general tiene un nivel, el usuario no puede quitarlo en un chat
+    // concreto (solo heredarlo). La E31 la tenia y la E33 la perdio al rehacer
+    // el selector.
+    select.appendChild(
+      op("none", this.t("chat.reasoning_effort_none") || "Sin nivel"),
+    );
+
     if (niveles.length > 0) {
       for (const n of niveles) {
+        // E34: un nivel que este modelo ha demostrado ignorar se marca en la
+        // propia lista (no se esconde): el usuario ve POR QUE no tiene
+        // efecto. Antes el selector entero quedaba bloqueado y no se podia
+        // ni encender ni apagar el razonamiento.
+        const ignorado = this.ignoraNivel(model, n);
+        const etiqueta = this.t(`settings.reasoning_effort_${n}_short`) || n;
         select.appendChild(
-          op(n, this.t(`settings.reasoning_effort_${n}_short`) || n),
+          op(
+            n,
+            ignorado
+              ? `${etiqueta} (${this.t("chat.reasoning_effort_level_ignored_short")})`
+              : etiqueta,
+          ),
         );
       }
       if (puedeOff) {
@@ -5865,7 +5933,12 @@ class MSNAI {
     // El valor guardado puede no existir ya (p.ej. el chat se creo con un
     // nivel y ahora el modelo no lo admite): se cae a "hereda".
     const valores = Array.from(select.options).map((o) => o.value);
-    const actual = valorActual === null ? "inherit" : valorActual || "inherit";
+    const actual =
+      valorActual === null
+        ? "inherit"
+        : valorActual === ""
+          ? "none"
+          : valorActual || "inherit";
     select.value = valores.includes(actual) ? actual : "inherit";
 
     // El texto de "hereda" depende del nivel general, que puede cambiar.
@@ -5878,9 +5951,19 @@ class MSNAI {
       });
     }
 
-    select.title = contratoConocido && niveles.length === 0
-      ? this.t("chat.reasoning_effort_only_on_off", { model })
-      : this.t("tooltips.reasoning_effort");
+    // E34: el titulo explica el motivo cuando el nivel general no le sirve a
+    // este modelo, o cuando solo admite encendido/apagado.
+    const nivelGeneral = this.getReasoningEffort();
+    if (nivelGeneral && !general && contratoConocido) {
+      select.title = this.t("chat.reasoning_effort_general_not_admitted", {
+        model,
+        level: this.t(`settings.reasoning_effort_${nivelGeneral}_short`),
+      });
+    } else if (contratoConocido && niveles.length === 0) {
+      select.title = this.t("chat.reasoning_effort_only_on_off", { model });
+    } else {
+      select.title = this.t("tooltips.reasoning_effort");
+    }
   }
 
   /**
@@ -5928,8 +6011,13 @@ class MSNAI {
     // OJO: solo se pide si falta algun contrato. Si se pidiera siempre, el
     // "then" volveria a abrir el panel y el bucle congelaria el hilo
     // principal.
+    //
+    // E34: la comprobacion es "se ha consultado" (no "hay descriptor"): los
+    // modelos que el servidor declara sin descriptor (nube sin contrato
+    // propio) se guardan igual yasking por el descriptor otra vez entraba en
+    // bucle.
     const faltaAlguno = (chat.models || []).some(
-      (m) => m && !this.getThinkingContract(m),
+      (m) => m && !this.thinkingContractConsultado(m),
     );
     if (faltaAlguno) {
       this.refreshThinkingContracts(chat.models || [])
@@ -5940,7 +6028,6 @@ class MSNAI {
     }
 
     lista.innerHTML = "";
-    const general = this.getReasoningEffort();
 
     for (const modelo of chat.models || []) {
       const fila = document.createElement("div");
@@ -5966,6 +6053,9 @@ class MSNAI {
         // solo si los anuncia; si no, encendido/apagado).
         const niveles = this.getNivelesAdm(modelo);
         const puedeOff = this.puedeDesactivarRazonamiento(modelo);
+        // E34: el nivel heredado se calcula POR MODELO (un modelo puede no
+        // admitir el nivel general: heredaria "sin nivel").
+        const general = this.nivelEfectivoGeneral(modelo);
         const opciones = [
           [
             "inherit",
@@ -5975,12 +6065,19 @@ class MSNAI {
               ),
             }),
           ],
+          // E34: "sin nivel" (decide el modelo) tambien por participante.
+          ["none", this.t("chat.reasoning_effort_none") || "Sin nivel"],
         ];
         if (niveles.length > 0) {
           for (const n of niveles) {
+            // E34: el nivel que este modelo ignora se marca en la lista.
+            const ignorado = this.ignoraNivel(modelo, n);
+            const etiqueta = this.t(`settings.reasoning_effort_${n}_short`) || n;
             opciones.push([
               n,
-              this.t(`settings.reasoning_effort_${n}_short`) || n,
+              ignorado
+                ? `${etiqueta} (${this.t("chat.reasoning_effort_level_ignored_short")})`
+                : etiqueta,
             ]);
           }
           if (puedeOff) {
@@ -6001,14 +6098,17 @@ class MSNAI {
         const propio = porModelo[modelo];
         const valores = Array.from(sel.options).map((o) => o.value);
         const actual =
-          typeof propio === "string" ? propio || "inherit" : "inherit";
+          typeof propio === "string"
+            ? propio === ""
+              ? "none"
+              : propio
+            : "inherit";
         sel.value = valores.includes(actual) ? actual : "inherit";
 
-        const ignora = !!(
-          this.modelIgnoresNivel && this.modelIgnoresNivel[modelo]
-        );
+        const ignora = this.ignoraNivel(modelo, actual);
         if (ignora) {
-          sel.disabled = true;
+          // E34: el selector no se bloquea: solo se explica que ese nivel no
+          // tiene efecto con este modelo.
           sel.title = this.t("chat.reasoning_effort_ignored_model", {
             model: modelo,
           });
@@ -6023,13 +6123,22 @@ class MSNAI {
           const v = sel.value;
           if (v === "inherit") {
             delete chat.reasoningEffortByModel[modelo];
+          } else if (v === "none") {
+            // E34: "sin nivel" = decide el modelo (no se manda nivel).
+            chat.reasoningEffortByModel[modelo] = "";
           } else {
             chat.reasoningEffortByModel[modelo] = v;
           }
           this.saveChats();
           console.log(
             `🧠 [Razonamiento] ${modelo}: ${
-              v === "inherit" ? "heredado" : v === "off" ? "sin razonamiento" : v
+              v === "inherit"
+                ? "heredado"
+                : v === "none"
+                  ? "sin nivel"
+                  : v === "off"
+                    ? "sin razonamiento"
+                    : v
             }`,
           );
         });
@@ -7517,19 +7626,11 @@ class MSNAI {
       modelThinkingEl.value = this.settings.modelThinking || "auto";
     }
 
-    // E30: nivel de esfuerzo del razonamiento. Se deshabilita cuando el
-    // razonamiento esta apagado ("Nunca"): el nivel no aplicaria y un
-    // control ativo engaña al usuario.
-    const reasoningEffortEl = document.getElementById("reasoning-effort-select");
-    if (reasoningEffortEl) {
-      reasoningEffortEl.value = this.getReasoningEffort();
-      const razonamientoApagado =
-        (this.settings.modelThinking || "auto") === "off";
-      reasoningEffortEl.disabled = razonamientoApagado;
-      reasoningEffortEl.title = razonamientoApagado
-        ? this.t("settings.reasoning_effort_disabled")
-        : "";
-    }
+    // E30/E34: nivel de esfuerzo del razonamiento. El selector se pinta con
+    // `actualizarSelectorNivelGlobal()`, que ademas deshabilita los niveles
+    // que ningun modelo disponible admite (antes se ofrecian siempre y el
+    // servidor los descartaba en silencio).
+    this.actualizarSelectorNivelGlobal();
 
     // E23: cuantos modelos locales se sirven a la vez.
     const parallelLocalEl = document.getElementById(
@@ -8709,6 +8810,9 @@ class MSNAI {
         const valor = razonamientoChatEl.value;
         if (valor === "inherit") {
           delete chat.reasoningEffort;
+        } else if (valor === "none") {
+          // E34: "sin nivel" (decide el modelo) es un valor propio del chat.
+          chat.reasoningEffort = "";
         } else {
           // E33: los valores son "on", "off" o un nivel con nombre. Se
           // guardan tal cual: "on"/"off" son controles booleanos y valen
@@ -8720,11 +8824,13 @@ class MSNAI {
           `🧠 [Razonamiento] ${chat.model}: ${
             valor === "inherit"
               ? "heredado"
-              : valor === "off"
-                ? "sin razonamiento"
-                : valor === "on"
-                  ? "razonamiento siempre"
-                  : `nivel ${valor}`
+              : valor === "none"
+                ? "sin nivel"
+                : valor === "off"
+                  ? "sin razonamiento"
+                  : valor === "on"
+                    ? "razonamiento siempre"
+                    : `nivel ${valor}`
           }`,
         );
         this.updateReasoningEffortUI();
@@ -13138,50 +13244,94 @@ MSNAI.prototype.getReasoningEffortFor = function (model, chat) {
 };
 
 /**
- * Marca un modelo como "hace caso del nivel de razonamiento" (E30).
+ * Marca un nivel de razonamiento como "no lo hace caso" (E34).
  *
- * No todos los modelos lo implementan: el servidor acepta el valor, pero el
- * modelo razona igual. Medido el 24/11/2026 con qwen3.5:0.8b (local): con
- * think="low" genero 9580 caracteres de razonamiento y la respuesta salio
- * vacia, exactamente igual que sin nivel. En cambio, minimax-m3.1-flash:cloud
- * con "low" no genero NINGUNO (0 caracteres frente a 144 con "medium").
+ * Hay dos motivos distintos y NO se mezclan:
  *
- * Cuando se detecta, la app deja de pedirle el nivel a ese modelo: no sirve
- * de nada y cuesta un turno entero (el modelo se gasta el presupuesto
- * razonando y la respuesta llega vacia).
+ *  - "no-admite": el servidor declara que ese modelo no acepta ese nivel.
+ *    NO se marca el modelo entero: el contrato ya lo dice, el nivel se
+ *    descarta en ese turno y ya esta. Antes esta marca era permanente y
+ *    bloqueaba el selector ENTERO, dejando al usuario sin poder encender ni
+ *    apagar el razonamiento de ese chat (fallo grave de UX).
  *
- * @param {string} model - Modelo que ignora el nivel
+ *  - "no-hace-caso": el modelo acepta el nivel pero razona igual. Aqui si
+ *    tiene sentido no volver a pedirlo (cuesta un turno entero), pero solo
+ *    para ESE nivel: el usuario puede probar con otro.
+ *
+ * @param {string} model - Modelo
+ * @param {string} [nivel] - Nivel pedido ("low", "medium"...)
  * @param {string} [motivo] - "no-admite" (el servidor no anuncia ese nivel)
  */
-MSNAI.prototype.noteModelIgnoresNivel = function (model, motivo) {
+MSNAI.prototype.noteModelIgnoresNivel = function (model, nivel, motivo) {
   if (!model) return;
-  if (!this.modelIgnoresNivel) this.modelIgnoresNivel = {};
-  if (this.modelIgnoresNivel[model]) return;
-  this.modelIgnoresNivel[model] = true;
+  if (!this.avisoNivelNoAdmitido) this.avisoNivelNoAdmitido = {};
 
-  // Nota: sin plantillas anidadas (la auditoria de ambito las lee como
-  // identificadores sueltos y da falsos positivos).
-  const motivoTexto =
-    motivo === "no-admite"
-      ? "no admite niveles (admite " +
-        (typeof this.describirNivelesAdm === "function"
-          ? this.describirNivelesAdm(model)
-          : "") +
-        ")"
-      : "acepta el nivel pero no lo hace caso (razona igual)";
+  if (motivo === "no-admite") {
+    const clave = model + "|" + (nivel || "");
+    if (this.avisoNivelNoAdmitido[clave]) return;
+    this.avisoNivelNoAdmitido[clave] = true;
+
+    console.warn(
+      `🧠 [Think] ${model}: no admite el nivel "${nivel}". Se razona como el modelo decida.`,
+    );
+    const texto =
+      typeof this.t === "function"
+        ? this.t("chat.reasoning_effort_no_levels", { model })
+        : "";
+    if (texto && !texto.includes("reasoning_effort")) {
+      this.showNotification(texto, "warning");
+    }
+    return;
+  }
+
+  if (!nivel) {
+    // Llamada sin nivel: se marca el modelo entero (no se sabe que nivel
+    // concreto ignora). Es el caso antiguo, que se conserva por
+    // compatibilidad.
+    if (!this.modelIgnoresNivel) this.modelIgnoresNivel = {};
+    if (this.modelIgnoresNivel[model]?.["*"]) return;
+    if (!this.modelIgnoresNivel[model]) this.modelIgnoresNivel[model] = {};
+    this.modelIgnoresNivel[model]["*"] = true;
+    console.warn(
+      `🧠 [Think] ${model}: no hace caso de los niveles. No se le volveran a pedir.`,
+    );
+    return;
+  }
+  if (!this.modelIgnoresNivel) this.modelIgnoresNivel = {};
+  if (!this.modelIgnoresNivel[model]) this.modelIgnoresNivel[model] = {};
+  if (this.modelIgnoresNivel[model][nivel]) return;
+  this.modelIgnoresNivel[model][nivel] = true;
 
   console.warn(
-    `🧠 [Think] ${model}: ${motivoTexto}. Se dejara de pedírselo.`,
+    `🧠 [Think] ${model}: acepta el nivel "${nivel}" pero no lo hace caso ` +
+      `(razona igual). No se le volvera a pedir ese nivel.`,
   );
   const texto =
     typeof this.t === "function"
-      ? motivo === "no-admite"
-        ? this.t("chat.reasoning_effort_no_levels", { model })
-        : this.t("settings.reasoning_effort_ignored", { model })
+      ? this.t("settings.reasoning_effort_ignored", { model })
       : "";
   if (texto && !texto.includes("reasoning_effort")) {
     this.showNotification(texto, "warning");
   }
+};
+
+/**
+ * E34: ¿este modelo ha demostrado que ignora ESTE nivel concreto?
+ *
+ * Antes la marca era por modelo: un solo fallo dejaba al modelo marcado para
+ * siempre y el selector bloqueado. Ahora es por nivel: se puede probar con
+ * otro nivel sin pagar otra vez el turno de prueba.
+ *
+ * @param {string} model - Modelo
+ * @param {string} nivel - Nivel
+ * @returns {boolean} true si el modelo ignora ese nivel
+ */
+MSNAI.prototype.ignoraNivel = function (model, nivel) {
+  if (!model || !nivel) return false;
+  const niveles = this.modelIgnoresNivel?.[model];
+  if (!niveles) return false;
+  // "*" = el modelo no hace caso de NINGUN nivel (marca antigua).
+  return !!(niveles[nivel] || niveles["*"]);
 };
 
 /**
@@ -13279,6 +13429,25 @@ MSNAI.prototype.getThinkingContract = function (model) {
 };
 
 /**
+ * E34: ¿ya se ha preguntado al servidor por el contrato de este modelo?
+ *
+ * Distingue "el modelo no admite niveles" (el servidor lo dijo: no hay
+ * descriptor) de "todavia no se ha preguntado" (aun no se sabe). Sin esa
+ * distincion la app ofrecia niveles a un modelo local que no los admite y
+ * luego los descartaba en silencio.
+ *
+ * @param {string} model - Modelo
+ * @returns {boolean} true si el servidor ya respondio
+ */
+MSNAI.prototype.thinkingContractConsultado = function (model) {
+  if (!model) return false;
+  return !!(
+    this.modelThinkingContract &&
+    Object.prototype.hasOwnProperty.call(this.modelThinkingContract, model)
+  );
+};
+
+/**
  * E33: niveles CON NOMBRE que el modelo admite de verdad.
  *
  * Dos casos (segun server/routes.go y api/types.go de Ollama):
@@ -13296,11 +13465,14 @@ MSNAI.prototype.getThinkingContract = function (model) {
  */
 MSNAI.prototype.getNivelesAdm = function (model) {
   const c = this.getThinkingContract(model);
-  if (!c) {
-    // Sin descriptor: valen los niveles que el servidor acepta sin metadatos.
+  if (c) return c.values.filter((v) => typeof v === "string");
+  // E34: sin descriptor PERO ya preguntado: el servidor acepta los niveles
+  // legacy (tipico de los modelos en la nube).
+  if (this.thinkingContractConsultado(model)) {
     return ["low", "medium", "high", "max"];
   }
-  return c.values.filter((v) => typeof v === "string");
+  // Todavia no se ha preguntado: no se ofrece nada (se ofrecera al llegar).
+  return [];
 };
 
 /**
@@ -13339,11 +13511,14 @@ MSNAI.prototype.nivelAdmisiblePorModelo = function (model, nivel) {
  */
 MSNAI.prototype.describirNivelesAdm = function (model) {
   const c = this.getThinkingContract(model);
-  if (!c) return "low, medium, high, max";
-  const partes = c.values.map((v) =>
-    v === false ? "sin razonamiento" : v === true ? "razonamiento" : String(v),
-  );
-  return partes.join(", ");
+  if (c) {
+    const partes = c.values.map((v) =>
+      v === false ? "sin razonamiento" : v === true ? "razonamiento" : String(v),
+    );
+    return partes.join(", ");
+  }
+  if (this.thinkingContractConsultado(model)) return "low, medium, high, max";
+  return "todavia sin consultar";
 };
 
 /**
@@ -13359,6 +13534,11 @@ MSNAI.prototype.fetchThinkingContract = async function (model) {
   }
   const server = (this.settings.ollamaServer || "").replace(/\/+$/, "");
   if (!server) return null;
+  // E34: el servidor puede tardar (o no responder) con un modelo en la nube.
+  // Sin limite, la promesa se queda pendiente para siempre y el selector nunca
+  // se actualiza.
+  const abortCtrl = new AbortController();
+  const timeoutId = setTimeout(() => abortCtrl.abort(), 8000);
   try {
     const res = await fetch(`${server}/api/show`, {
       method: "POST",
@@ -13366,14 +13546,24 @@ MSNAI.prototype.fetchThinkingContract = async function (model) {
         ? this.getOllamaHeaders()
         : { "Content-Type": "application/json" },
       body: JSON.stringify({ model }),
+      signal: abortCtrl.signal,
     });
     if (!res.ok) return null;
     const data = await res.json();
     const thinking = data?.thinking;
+    if (!this.modelThinkingContract) this.modelThinkingContract = {};
     if (!thinking || !Array.isArray(thinking.values) || !thinking.values.length) {
+      // E34: el servidor NO publica descriptor ("thinking" nulo). Se guarda la
+      // marca para distinguir "el modelo no admite niveles" de "todavia no se
+      // ha preguntado": los modelos en la nube sin descriptor aceptan los
+      // niveles legacy del servidor.
+      this.modelThinkingContract[model] = {
+        values: [],
+        default: null,
+        sinDescriptor: true,
+      };
       return null;
     }
-    if (!this.modelThinkingContract) this.modelThinkingContract = {};
     this.modelThinkingContract[model] = {
       values: thinking.values,
       default: thinking.default,
@@ -13381,6 +13571,8 @@ MSNAI.prototype.fetchThinkingContract = async function (model) {
     return this.modelThinkingContract[model];
   } catch (e) {
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
@@ -13400,6 +13592,161 @@ MSNAI.prototype.refreshThinkingContracts = async function (models) {
     ),
   );
   return this.modelThinkingContract || {};
+};
+
+/**
+ * E34: consulta el contrato de razonamiento de TODOS los modelos disponibles
+ * y actualiza los selectores.
+ *
+ * /api/show responde en ~0,1 s por modelo (tambien para los de la nube), asi
+ * que consultarlos todos al conectar es barato y evita la carrera en la que la
+ * app ofrecia niveles a un modelo local que no los admite y luego los
+ * descartaba en silencio.
+ *
+ * @returns {Promise<object>} Mapa modelo -> contrato
+ */
+MSNAI.prototype.refrescarContratosRazonamiento = async function () {
+  const nombres = (this.availableModels || [])
+    .map((m) => m.name || m.model)
+    .filter(Boolean);
+  if (nombres.length) {
+    await this.refreshThinkingContracts(nombres);
+  }
+  this.actualizarSelectorNivelGlobal();
+  this.updateReasoningEffortUI();
+  return this.modelThinkingContract || {};
+};
+
+/**
+ * E34: niveles con nombre que admiten AL MENOS UNO de los modelos disponibles.
+ *
+ * Si no se ha consultado a nadie, no se recorta nada: no se afirma lo que no
+ * se sabe.
+ *
+ * @returns {string[]} Niveles disponibles
+ */
+MSNAI.prototype.nivelesAdmitidosGlobal = function () {
+  const niveles = new Set();
+  let consultados = 0;
+  for (const m of this.availableModels || []) {
+    const nombre = m.name || m.model;
+    if (!nombre) continue;
+    const c = this.getThinkingContract(nombre);
+    if (c) {
+      consultados++;
+      for (const v of c.values) {
+        if (typeof v === "string") niveles.add(v);
+      }
+      continue;
+    }
+    if (this.thinkingContractConsultado(nombre)) {
+      consultados++;
+      for (const v of ["low", "medium", "high", "max"]) niveles.add(v);
+    }
+  }
+  if (!consultados) return ["low", "medium", "high", "max"];
+  return Array.from(niveles);
+};
+
+/**
+ * E34: ¿se ha consultado YA el contrato de TODOS los modelos disponibles?
+ *
+ * Importa: mientras falte uno, el panorama esta incompleto y no se puede
+ * afirmar que "ningun modelo admite este nivel" (un modelo de la nube sin
+ * descriptor podria admitirlo). Con el panorama incompleto no se recorta
+ * nada: se espera a tener la respuesta de todos.
+ *
+ * @returns {boolean} true si estan todos consultados
+ */
+MSNAI.prototype.contratosRazonamientoCompletos = function () {
+  const nombres = (this.availableModels || [])
+    .map((m) => m.name || m.model)
+    .filter(Boolean);
+  if (!nombres.length) return false;
+  return nombres.every((n) => this.thinkingContractConsultado(n));
+};
+
+/**
+ * E34: el selector GENERAL de nivel no puede mentir.
+ *
+ * Antes ofrecia los cuatro niveles siempre. Con solo modelos locales (que no
+ * admiten niveles: su contrato es solo encendido/apagado) el usuario elegia
+ * "Alto" y no pasaba nada, porque el servidor lo descartaba en silencio.
+ *
+ * Ahora los niveles que ningun modelo disponible admite quedan DESHABILITADOS
+ * (no se esconden: se ve que existen) y se explica por que en una nota.
+ *
+ * @returns {boolean} true si se ha podido actualizar
+ */
+MSNAI.prototype.actualizarSelectorNivelGlobal = function () {
+  const sel = document.getElementById("reasoning-effort-select");
+  if (!sel) return false;
+  const nota = document.getElementById("reasoning-effort-scope-note");
+
+  const admitidos = this.contratosRazonamientoCompletos()
+    ? this.nivelesAdmitidosGlobal()
+    : ["low", "medium", "high", "max"];
+  const completos = this.contratosRazonamientoCompletos();
+  const todos = ["low", "medium", "high", "max"];
+  let algunoDesactivado = false;
+
+  for (const op of Array.from(sel.options)) {
+    const v = op.value;
+    if (!v || !todos.includes(v)) continue;
+    // E34: mientras no se sepa el panorama completo no se deshabilita nada:
+    // un modelo de la nube puede admitir lo que los locales no admiten.
+    const ok = !completos || admitidos.includes(v);
+    op.disabled = !ok;
+    if (!ok) algunoDesactivado = true;
+  }
+
+  // Si el nivel general elegido ya no lo admite ningun modelo, se limpia (no
+  // se aplica a nadie) y se avisa una vez.
+  const actual = this.getReasoningEffort();
+  if (completos && actual && !admitidos.includes(actual)) {
+    this.settings.reasoningEffort = "";
+    // E34: se guarda DIRECTO en localStorage (no con saveSettings(): esa
+    // funcion vuelve a pintar los ajustes y entraria en bucle).
+    try {
+      localStorage.setItem("msnai-settings", JSON.stringify(this.settings));
+    } catch (e) {
+      /* sin persistencia: el ajuste sigue valiendo en memoria */
+    }
+    console.warn(
+      `🧠 [Think] el nivel general "${actual}" ya no lo admite ningun ` +
+        `modelo disponible. Se vuelve a "sin nivel".`,
+    );
+    const texto = this.t("settings.reasoning_effort_reset", {
+      level: this.t(`settings.reasoning_effort_${actual}_short`),
+    });
+    if (texto && !texto.includes("reasoning_effort")) {
+      this.showNotification(texto, "warning");
+    }
+  }
+
+  if (nota) {
+    if (algunoDesactivado && admitidos.length === 0) {
+      nota.textContent = this.t("settings.reasoning_effort_scope_none");
+    } else if (algunoDesactivado) {
+      const etiquetas = admitidos.map(
+        (n) => this.t(`settings.reasoning_effort_${n}_short`) || n,
+      );
+      nota.textContent = this.t("settings.reasoning_effort_scope_some", {
+        levels: etiquetas.join(", "),
+      });
+    } else {
+      nota.textContent = this.t("settings.reasoning_effort_scope_all");
+    }
+  }
+
+  // El ajuste general no aplica si el razonamiento esta apagado.
+  const razonamientoApagado = (this.settings.modelThinking || "auto") === "off";
+  sel.disabled = razonamientoApagado;
+  sel.title = razonamientoApagado
+    ? this.t("settings.reasoning_effort_disabled")
+    : "";
+  sel.value = this.getReasoningEffort();
+  return true;
 };
 
 /**
@@ -13461,6 +13808,11 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
   // "medium"...) solo valen para los modelos que los anuncian.
   if (nivel === "off") return false;
 
+  // E34: si el razonamiento esta apagado en Ajustes, el nivel es irrelevante:
+  // se sale antes de comprobar nada (asi no se avisa de niveles que no
+  // valen).
+  if (mode === "off") return false;
+
   // E33: un nivel que el modelo NO anuncia se descarta en silencio y el
   // servidor usa su valor por defecto (que suele ser "razonar a tope"): el
   // nivel no tendria ningun efecto. En ese caso se razona como el modelo
@@ -13481,19 +13833,27 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
       `🧠 [Think] ${model}: no admite el nivel "${nivel}" ` +
         `(${describe}). Se razona como el modelo decida.`,
     );
-    this.noteModelIgnoresNivel(model, "no-admite");
+    this.noteModelIgnoresNivel(model, nivel, "no-admite");
     nivel = "";
   }
 
-  // E30: hay modelos que aceptan el nivel pero no lo hacen caso. Cuando se
-  // ha comprobado que este modelo lo ignora, se deja de pedírselo (no sirve
-  // de nada y cuesta un turno entero).
+  // E30/E34: hay modelos que aceptan el nivel pero no lo hacen caso. Cuando se
+  // ha comprobado que este modelo ignora ESE nivel, se deja de pedírselo (no
+  // sirve de nada y cuesta un turno entero). La marca es por nivel: con otro
+  // nivel se puede volver a probar.
   const ignoraNivel =
-    nivel && this.modelIgnoresNivel && this.modelIgnoresNivel[model];
+    nivel && typeof this.ignoraNivel === "function"
+      ? this.ignoraNivel(model, nivel)
+      : !!(
+          nivel &&
+          this.modelIgnoresNivel &&
+          (this.modelIgnoresNivel[model]?.[nivel] ||
+            this.modelIgnoresNivel[model]?.["*"])
+        );
 
   // E30: pensar=false es lo unico que se puede enviar a un modelo que no
   // razona. Cualquier otro valor (true o un nivel) es un HTTP 400.
-  if (mode === "off") return false;
+  // (el modo "off" ya se ha resuelto mas arriba)
 
   // Pedir razonamiento a un modelo que no razona es un error del servidor.
   if (!this.isThinkingModel(model)) return undefined;
@@ -17200,11 +17560,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       true,
       "presupuesto",
     );
-    // E30: si se habia pedido un nivel de razonamiento y el modelo lo ha
+    // E30/E34: si se habia pedido un nivel de razonamiento y el modelo lo ha
     // ignorado (razona igual), se deja de pedírselo: no sirve de nada y
-    // cuesta un turno entero. Medido con qwen3.5:0.8b.
+    // cuesta un turno entero. Medido con qwen3.5:0.8b. La marca es POR
+    // NIVEL, no por modelo.
     if (typeof thinkOption === "string") {
-      this.noteModelIgnoresNivel(model);
+      this.noteModelIgnoresNivel(model, thinkOption);
     }
     // E29: el presupuesto con el que se cortó se aprende como suelo: el
     // modelo ha demostrado que con N tokens no cabe su respuesta.

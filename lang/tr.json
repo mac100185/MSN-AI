@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Düşük",
     "reasoning_effort_medium_short": "Orta",
     "reasoning_effort_high_short": "Yüksek",
-    "reasoning_effort_max_short": "En fazla"
+    "reasoning_effort_max_short": "En fazla",
+    "reasoning_effort_scope_all": "Seviyeler yalnızca destekleyen modellerde uygulanır.",
+    "reasoning_effort_scope_some": "Modellerinizin desteklediği seviyeler: {levels}",
+    "reasoning_effort_scope_none": "Modellerinizin hiçbiri seviyeleri desteklemiyor: akıl yürütme yalnızca açılıp kapatılabilir.",
+    "reasoning_effort_reset": "«{level}» seviyesini artık hiçbir model desteklemiyor: «seviyesiz» durumuna sıfırlandı."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "Düşünür",
     "reasoning_effort_off": "Düşünme yok",
     "reasoning_effort_only_on_off": "{model} yalnızca akıl yürütmenin açık veya kapalı olmasını destekler.",
-    "reasoning_effort_no_levels": "{model} akıl yürütme düzeylerini desteklemez: yalnızca açılıp kapatılabilir."
+    "reasoning_effort_no_levels": "{model} akıl yürütme düzeylerini desteklemez: yalnızca açılıp kapatılabilir.",
+    "reasoning_effort_level_ignored_short": "yok sayılır",
+    "reasoning_effort_general_not_admitted": "{model} genel «{level}» seviyesini desteklemiyor: burada «seviyesiz» kullanılır."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

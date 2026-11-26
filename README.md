@@ -95,7 +95,8 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Resumir conversación** - Sustituye los mensajes antiguos por un resumen para dejar sitio al resto de la conversación (como el `/compact` de Zed). Solo aparece si el servidor de Ollama lo admite.
 
 ### 🤖 Inteligencia Artificial
-- **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se lo pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
+- **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se le pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
+- **Niveles de razonamiento que no mienten** - El interruptor de encendido y apagado del razonamiento funciona con cualquier modelo. Los **niveles** (`Bajo`, `Medio`, `Alto`, `Máximo`) solo se ofrecen donde sirven: la app lee en `/api/show` qué controles admite cada modelo y **solo ofrece y solo manda lo que ese modelo admite**. Con solo modelos locales (que solo aceptan encender y apagar) el ajuste general muestra los niveles **deshabilitados** y explica por que; con un chat concreto el selector ofrece `Razona` / `Sin razonamiento` / `Sin nivel (decide el modelo)`. Si un modelo acepta el nivel pero no lo hace caso, se marca en la propia lista (no se bloquea el selector) y la app deja de pedir ese nivel en concreto.
 
 ### 📁 Gestión de Archivos
 - **Subir archivos TXT** - Carga archivos de texto directamente.

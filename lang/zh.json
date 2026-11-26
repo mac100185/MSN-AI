@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "低",
     "reasoning_effort_medium_short": "中",
     "reasoning_effort_high_short": "高",
-    "reasoning_effort_max_short": "最高"
+    "reasoning_effort_max_short": "最高",
+    "reasoning_effort_scope_all": "级别仅适用于支持该级别的模型。",
+    "reasoning_effort_scope_some": "你的模型支持的级别：{levels}",
+    "reasoning_effort_scope_none": "你的模型都不支持级别：只能开启或关闭推理。",
+    "reasoning_effort_reset": "已没有模型支持「{level}」级别：已重置为「无级别」。"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -373,7 +377,9 @@
     "reasoning_effort_on": "进行推理",
     "reasoning_effort_off": "不推理",
     "reasoning_effort_only_on_off": "{model} 只支持开启或关闭推理。",
-    "reasoning_effort_no_levels": "{model} 不支持推理级别：只能开启或关闭。"
+    "reasoning_effort_no_levels": "{model} 不支持推理级别：只能开启或关闭。",
+    "reasoning_effort_level_ignored_short": "不支持",
+    "reasoning_effort_general_not_admitted": "{model} 不支持通用级别「{level}」：此处使用「无级别」。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "منخفض",
     "reasoning_effort_medium_short": "متوسط",
     "reasoning_effort_high_short": "عالٍ",
-    "reasoning_effort_max_short": "الأقصى"
+    "reasoning_effort_max_short": "الأقصى",
+    "reasoning_effort_scope_all": "لا تُطبَّق المستويات إلا على النماذج التي تدعمها.",
+    "reasoning_effort_scope_some": "المستويات التي تدعمها نماذجك: {levels}",
+    "reasoning_effort_scope_none": "لا يدعم أي من نماذجك المستويات: يمكن تشغيل التفكير أو إيقافه فقط.",
+    "reasoning_effort_reset": "لم يعد أي نموذج يدعم المستوى «{level}»: أُعيد إلى «بلا مستوى»."
   },
   "export_import": {
     "export_title": "تصدير المحادثات",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "يفكّر",
     "reasoning_effort_off": "بلا تفكير",
     "reasoning_effort_only_on_off": "{model} يدعم فقط تشغيل التفكير أو إيقافه.",
-    "reasoning_effort_no_levels": "{model} لا يدعم مستويات التفكير: يمكن فقط تشغيله أو إيقافه."
+    "reasoning_effort_no_levels": "{model} لا يدعم مستويات التفكير: يمكن فقط تشغيله أو إيقافه.",
+    "reasoning_effort_level_ignored_short": "يتجاهله",
+    "reasoning_effort_general_not_admitted": "{model} لا يدعم المستوى العام «{level}»: يُستخدم «بلا مستوى» هنا."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

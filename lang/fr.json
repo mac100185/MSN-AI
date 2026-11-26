@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Bas",
     "reasoning_effort_medium_short": "Moyen",
     "reasoning_effort_high_short": "Élevé",
-    "reasoning_effort_max_short": "Maximum"
+    "reasoning_effort_max_short": "Maximum",
+    "reasoning_effort_scope_all": "Les niveaux ne s'appliquent qu'aux modèles qui les prennent en charge.",
+    "reasoning_effort_scope_some": "Niveaux pris en charge par vos modèles : {levels}",
+    "reasoning_effort_scope_none": "Aucun de vos modèles ne prend en charge les niveaux : le raisonnement ne peut être qu'activé ou désactivé.",
+    "reasoning_effort_reset": "Le niveau « {level} » n'est plus pris en charge par aucun modèle : retour à « aucun niveau »."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -373,7 +377,9 @@
     "reasoning_effort_on": "Raisonne",
     "reasoning_effort_off": "Sans raisonnement",
     "reasoning_effort_only_on_off": "{model} n'accepte que le raisonnement activé ou désactivé.",
-    "reasoning_effort_no_levels": "{model} n'accepte pas de niveaux de raisonnement : seule l'activation est possible."
+    "reasoning_effort_no_levels": "{model} n'accepte pas de niveaux de raisonnement : seule l'activation est possible.",
+    "reasoning_effort_level_ignored_short": "ignoré",
+    "reasoning_effort_general_not_admitted": "{model} ne prend pas en charge le niveau général « {level} » : « aucun niveau » est utilisé ici."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

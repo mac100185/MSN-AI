@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "낮음",
     "reasoning_effort_medium_short": "중간",
     "reasoning_effort_high_short": "높음",
-    "reasoning_effort_max_short": "최대"
+    "reasoning_effort_max_short": "최대",
+    "reasoning_effort_scope_all": "레벨은 이를 지원하는 모델에만 적용됩니다.",
+    "reasoning_effort_scope_some": "모델이 지원하는 레벨: {levels}",
+    "reasoning_effort_scope_none": "어떤 모델도 레벨을 지원하지 않습니다: 추론은 켜거나 끌 수만 있습니다.",
+    "reasoning_effort_reset": "«{level}» 레벨을 지원하는 모델이 없습니다: «레벨 없음»으로 되돌렸습니다."
   },
   "export_import": {
     "export_title": "대화 내보내기",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "추론함",
     "reasoning_effort_off": "추론 안 함",
     "reasoning_effort_only_on_off": "{model}은(는) 추론 켜기/끄기만 지원합니다.",
-    "reasoning_effort_no_levels": "{model}은(는) 추론 수준을 지원하지 않습니다: 켜기/끄기만 가능합니다."
+    "reasoning_effort_no_levels": "{model}은(는) 추론 수준을 지원하지 않습니다: 켜기/끄기만 가능합니다.",
+    "reasoning_effort_level_ignored_short": "무시됨",
+    "reasoning_effort_general_not_admitted": "{model}은(는) 일반 레벨 «{level}»을 지원하지 않습니다: 여기서는 «레벨 없음»을 사용합니다."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

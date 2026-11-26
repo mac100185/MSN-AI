@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Pisi",
     "reasoning_effort_medium_short": "Chawpi",
     "reasoning_effort_high_short": "Hatun",
-    "reasoning_effort_max_short": "Hatunmanta"
+    "reasoning_effort_max_short": "Hatunmanta",
+    "reasoning_effort_scope_all": "Kullakaypi llamk'achisqa kullaka yachaykullata qichay qichanta rikuchisqa llapanmantaw mana apachisqachu.",
+    "reasoning_effort_scope_some": "Kullakayniklla yachaykullata qichan: {levels}",
+    "reasoning_effort_scope_none": "Kullakayniklla mana yachaykullata qichan: llamk'achisqa llamk'achiyata utaq tinkichiyata llamk'achisqallatipas.",
+    "reasoning_effort_reset": "Kullaka «{level}» mana achka llapanmantaw mana qichan chayta: mana kullakaspa ruwarpas."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "Yuyachisq",
     "reasoning_effort_off": "Mana yuyachisq",
     "reasoning_effort_only_on_off": "{model} llapanmanta yachayta qichayta, wichayta utaq tinkichqata llamk'achisq.",
-    "reasoning_effort_no_levels": "{model} mana yachaypa rankinata chaskin: llapanmanta wichayta utaq tinkichqata llamk'achisq."
+    "reasoning_effort_no_levels": "{model} mana yachaypa rankinata chaskin: llapanmanta wichayta utaq tinkichqata llamk'achisq.",
+    "reasoning_effort_level_ignored_short": "mana qichan",
+    "reasoning_effort_general_not_admitted": "{model} mana qichan llapan kullakata «{level}»: kaypi mana kullaka llamk'achisqa."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

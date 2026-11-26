@@ -13,6 +13,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧠 La ronda E34: los niveles de razonamiento se ofrecen donde de verdad sirven (E34)
+- **El ajuste general de nivel ya no puede mentir.** Antes ofrecia siempre los cuatro niveles (`Bajo`, `Medio`, `Alto`, `Máximo`) aunque **ningun modelo disponible los admitiera**. Medido contra el servidor real (Ollama 0.40.17, `/api/show`): **ningun modelo local admite niveles** — su contrato es `{"values":[false,true]}`, es decir, solo encender y apagar — y de los de la nube, `gemma4:31b-cloud` tambien solo admite encender/apagar; solo `minimax-m3.1-flash:cloud` (sin descriptor propio) acepta los niveles legacy del servidor.
+  - Ahora la app **consulta el contrato de razonamiento de todos los modelos al conectar** (~0,1 s por modelo, tambien en la nube) y **deshabilita los niveles que ningun modelo admite**, con una nota que explica el alcance. Si el nivel general elegido ya no lo admite nadie, se limpia y se avisa.
+  - El nivel que hereda un chat se calcula **por modelo**: un modelo que no admite el nivel general hereda "sin nivel" (decide el modelo) en vez de recibir un nivel que el servidor descartaria en silencio.
+- **"Sin nivel (decide el modelo)" vuelve a existir** en el selector del chat y en el de cada participante de una sala. La E31 lo ofrecia y la E33 lo perdio al rehacer el selector: con un nivel general puesto, el usuario **no podia quitarlo** en un chat concreto.
+- **El selector del chat ya no se bloquea nunca.** Antes, cuando un modelo se marcaba como "ignora el nivel", el selector **entero** quedaba deshabilitado: el usuario no podia ni encender ni apagar el razonamiento de ese chat. Ahora la marca es **por nivel** (un modelo puede respetar `low` e ignorar `high`: medido con `minimax-m3.1-flash:cloud`, "low" -> 0 caracteres de razonamiento y "medium" -> 144) y el nivel que no se respeta se **marca en la propia lista** en vez de desaparecer.
+- La consulta a `/api/show` tiene **limite de tiempo** (8 s): un modelo en la nube que no respondia dejaba la promesa pendiente para siempre.
+
 #### 🛠️ La ronda E33: el boton de la sala, los turnos que se pisan y el nivel que no hacia nada (E33)
 - **El nivel de razonamiento ahora se ajusta al modelo de verdad**. El fallo era de la **app**, no de los modelos: la app mandaba un nivel (`low`, `medium`...) a modelos que **solo admiten encendido/apagado**. Ollama **no da error**: descarta el nivel en silencio y aplica el valor por defecto del modelo, que suele ser "razonar a tope" (`model/renderers/thinking.go`, `ResolveThinking`). Por eso el nivel no tenia ningun efecto y el razonamiento se comia el presupuesto de generacion.
   - Ahora la app **lee el contrato de cada modelo** en `/api/show` (campo `thinking`) y **solo ofrece y solo manda lo que el modelo admite**.
@@ -32,6 +40,9 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - Traducido a los 22 idiomas.
 
 ### 🐛 Corregido
+
+#### 🧊 La app se congelaba al pedir el contrato de un modelo sin descriptor (E34)
+- Un modelo que el servidor declara **sin descriptor** (los de la nube sin contrato propio) se guarda en el mapa de contratos. La app preguntaba por el descriptor usando "¿tiene descriptor?" en vez de "¿ya se ha consultado?", asi que volvia a pedirlo, la peticion cacheada resolvia al instante y el refresco **se llamaba a si mismo en bucle**: el hilo principal se quedaba bloqueado y **la APP dejaba de responder** (la E2E se colgaba sin poder ni imprimir un resultado). Ahora la comprobacion es "**ya se ha consultado**", que es lo unico que evita el bucle.
 
 #### 🎨 El boton de nivel por participante no aparecia en las salas de expertos (E33)
 - **La causa**: la barra de acciones del chat se alineaba con `float: right` y su `ul` (84 px) era **mas estrecho que sus tres botones** (114 px). El tercero —el de nivel— **se caia a la linea siguiente** (medido: `y=85` en vez de `y=52`) y quedaba fuera de la barra, debajo del area de mensajes: el usuario no lo veia.

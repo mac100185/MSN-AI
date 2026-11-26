@@ -158,7 +158,11 @@
     "reasoning_effort_low_short": "Rendah",
     "reasoning_effort_medium_short": "Sedang",
     "reasoning_effort_high_short": "Tinggi",
-    "reasoning_effort_max_short": "Maksimal"
+    "reasoning_effort_max_short": "Maksimal",
+    "reasoning_effort_scope_all": "Level hanya berlaku pada model yang mendukungnya.",
+    "reasoning_effort_scope_some": "Level yang didukung model Anda: {levels}",
+    "reasoning_effort_scope_none": "Tidak ada model Anda yang mendukung level: penalaran hanya bisa dinyalakan atau dimatikan.",
+    "reasoning_effort_reset": "Level «{level}» tidak lagi didukung model mana pun: sudah disetel ulang ke «tanpa level»."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -289,7 +293,9 @@
     "reasoning_effort_on": "Berpikir",
     "reasoning_effort_off": "Tanpa berpikir",
     "reasoning_effort_only_on_off": "{model} hanya mendukung penalaran nyala atau mati.",
-    "reasoning_effort_no_levels": "{model} tidak mendukung tingkat penalaran: hanya bisa dinyalakan atau dimatikan."
+    "reasoning_effort_no_levels": "{model} tidak mendukung tingkat penalaran: hanya bisa dinyalakan atau dimatikan.",
+    "reasoning_effort_level_ignored_short": "diabaikan",
+    "reasoning_effort_general_not_admitted": "{model} tidak mendukung level umum «{level}»: di sini dipakai «tanpa level»."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

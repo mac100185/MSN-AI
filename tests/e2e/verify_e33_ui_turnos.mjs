@@ -133,6 +133,9 @@ check(
   niveles.valores.every(
     (v) =>
       v === "inherit" ||
+      // E34: "none" es "sin nivel (decide el modelo)": no es un nivel con
+      // nombre, vale para cualquier modelo.
+      v === "none" ||
       v === "on" ||
       v === "off" ||
       niveles.admitidos.includes(v),

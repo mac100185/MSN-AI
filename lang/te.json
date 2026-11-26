@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "తక్కువ",
     "reasoning_effort_medium_short": "మధ్యస్థం",
     "reasoning_effort_high_short": "ఎక్కువ",
-    "reasoning_effort_max_short": "గరిష్టం"
+    "reasoning_effort_max_short": "గరిష్టం",
+    "reasoning_effort_scope_all": "స్థాయులు దానిని అందుకునే మోడల్లో మాత్రమే వర్తిస్తాయి.",
+    "reasoning_effort_scope_some": "మీ మోడలు అందుకునే స్థాయులు: {levels}",
+    "reasoning_effort_scope_none": "మీ ఏ మోడల్ స్థాయులను అందుకుంటుంది: ఆలోచన ఆన్ లేదా ఆఫ్ మాత్రమే.",
+    "reasoning_effort_reset": "«{level}» స్థాయిని ఇకపై ఏ మోడల్ అందుకుంటుంది: «స్థాయి లేకుండా»కు రీసెట్ చేయబడింది."
   },
   "export_import": {
     "export_title": "చాట్‌లను ఎగుమతి చేయండి",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "ఆలోచిస్తుంది",
     "reasoning_effort_off": "ఆలోచించదు",
     "reasoning_effort_only_on_off": "{model} ఆలోచను ఆన్ లేదా ఆఫ్ మాత్రమే అందుకుంటుంది.",
-    "reasoning_effort_no_levels": "{model} ఆలోచన స్థాయులను అందుకుంటుంది: ఆన్ లేదా ఆఫ్ మాత్రమే."
+    "reasoning_effort_no_levels": "{model} ఆలోచన స్థాయులను అందుకుంటుంది: ఆన్ లేదా ఆఫ్ మాత్రమే.",
+    "reasoning_effort_level_ignored_short": "విస్మరిస్తుంది",
+    "reasoning_effort_general_not_admitted": "{model} సాధారణ «{level}» స్థాయిని అందుకుంటుంది: ఇక్కడ «స్థాయి లేకుండా» ఉపయోగిస్తారు."
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",

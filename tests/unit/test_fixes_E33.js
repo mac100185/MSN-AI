@@ -227,9 +227,15 @@ console.log("\n=== E33.4: el nivel de razonamiento se ajusta al modelo ===\n");
     niveles.includes('typeof v === "string"'),
   );
   check(
-    "si el modelo NO publica descriptor, valen los niveles que el servidor acepta",
-    /if \(!c\) \{[\s\S]{0,120}"low", "medium", "high", "max"/.test(niveles),
+    "si el modelo NO publica descriptor pero ya se ha preguntado, valen los niveles que el servidor acepta",
+    /thinkingContractConsultado\(model\)/.test(niveles) &&
+      /"low", "medium", "high", "max"/.test(niveles),
     "ValidateLegacyThinking de Ollama acepta low/medium/high/max sin metadatos",
+  );
+  check(
+    "si aun no se ha preguntado, no se ofrece ningun nivel",
+    /return \[\];/.test(niveles),
+    "E34: ofrecer niveles sin saber si el modelo los admite era mentir",
   );
 
   const puedeOff = extractFn("puedeDesactivarRazonamiento");
@@ -294,10 +300,13 @@ console.log("\n=== E33.5: el refresco del nivel no puede congelar la app ===\n")
   // llegar, el "then" volvia a llamar al metodo, que pedia el contrato
   // otra vez (ya cacheado, pero resolvia al instante) -> bucle infinito que
   // congelaba el hilo principal y dejaba la APP sin responder.
+  // E34: la comprobacion es "se ha CONSULTADO", no "tiene descriptor". Un
+  // modelo que el servidor declara sin descriptor (nube sin contrato propio)
+  // se guarda igual: preguntar por el descriptor otra vez entraba en bucle.
   const ui = extractMethod("updateReasoningEffortUI");
   check(
-    "el contrato solo se pide si aun NO se conoce",
-    /if \(!this\.getThinkingContract\(modelo\)\)/.test(ui),
+    "el contrato solo se pide si aun NO se ha consultado",
+    /if \(!this\.thinkingContractConsultado\(modelo\)\)/.test(ui),
   );
   check(
     "y el refresco vuelve a pintar el selector (una sola vez)",
@@ -310,7 +319,7 @@ console.log("\n=== E33.5: el refresco del nivel no puede congelar la app ===\n")
   check(
     "el panel solo pide los contratos que faltan",
     /faltaAlguno/.test(panel) &&
-      /some\(\s*\(m\) => m && !this\.getThinkingContract\(m\)/.test(panel),
+      /some\(\s*\(m\) => m && !this\.thinkingContractConsultado\(m\)/.test(panel),
   );
   check(
     "y el panel no se reabre en bucle",

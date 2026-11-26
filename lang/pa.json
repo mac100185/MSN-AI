@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "ਘੱਟ",
     "reasoning_effort_medium_short": "ਮੱਧਮ",
     "reasoning_effort_high_short": "ਵੱਧ",
-    "reasoning_effort_max_short": "ਵੱਧ ਤੋਂ"
+    "reasoning_effort_max_short": "ਵੱਧ ਤੋਂ",
+    "reasoning_effort_scope_all": "ਪੱਧਰ ਸਿਰਫ਼ ਉਨ੍ਹਾਂ ਮਾਡਲਾਂ ਵਿੱਚ ਲਾਗੂ ਹੁੰਦੇ ਹਨ ਜੋ ਉਹਨ੍ਹਾਂ ਨੂੰ ਸਹਿਰਦ ਕਰਦੇ ਹਨ।",
+    "reasoning_effort_scope_some": "ਤੁਹਾਡੇ ਮਾਡਲ ਸਹਿਰਦ ਕਰਦੇ ਪੱਧਰ: {levels}",
+    "reasoning_effort_scope_none": "ਤੁਹਾਡੇ ਕੋਈ ਵੀ ਮਾਡਲ ਪੱਧਰ ਸਹਿਰਦ ਨਹੀਂ ਕਰਦਾ: ਸੋਚ ਸਿਰਫ਼ ਚਾਲੂ ਜਾਂ ਬੰਦ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।",
+    "reasoning_effort_reset": "«{level}» ਪੱਧਰ ਹੁਣ ਕਿਸੇ ਮਾਡਲ ਦੁਆਰਾ ਸਹਿਰਦ ਨਹੀਂ: ਇਹ «ਬਿਨਾਂ ਪੱਧਰ» ਵੱਲ ਮੋੜ ਸੈਟ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।"
   },
   "export_import": {
     "export_title": "ਚੈਟਾਂ ਐਕਸਪੋਰਟ ਕਰੋ",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "ਸੋਚਦਾ ਹੈ",
     "reasoning_effort_off": "ਬਿਨਾਂ ਸੋਚੇ",
     "reasoning_effort_only_on_off": "{model} ਸਿਰਫ ਸੋਚ ਚਾਲੂ ਜਾਂ ਬੰਦ ਨੂੰ ਮੰਜ਼ੂਰ ਕਰਦਾ ਹੈ।",
-    "reasoning_effort_no_levels": "{model} ਸੋਚ ਪੱਧਰ ਨਹੀਂ ਮੰਜ਼ੂਰ ਕਰਦਾ: ਸਿਰਫ ਚਾਲੂ ਜਾਂ ਬੰਦ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।"
+    "reasoning_effort_no_levels": "{model} ਸੋਚ ਪੱਧਰ ਨਹੀਂ ਮੰਜ਼ੂਰ ਕਰਦਾ: ਸਿਰਫ ਚਾਲੂ ਜਾਂ ਬੰਦ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।",
+    "reasoning_effort_level_ignored_short": "ਨਜਿਰਤਾ ਹੈ",
+    "reasoning_effort_general_not_admitted": "{model} ਆਮ ਪੱਧਰ «{level}» ਸਹਿਰਦ ਨਹੀਂ ਕਰਦਾ: ਇੱਥੇ «ਬਿਨਾਂ ਪੱਧਰ» ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

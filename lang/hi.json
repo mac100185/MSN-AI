@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "कम",
     "reasoning_effort_medium_short": "मध्यम",
     "reasoning_effort_high_short": "अधिक",
-    "reasoning_effort_max_short": "अधिकतम"
+    "reasoning_effort_max_short": "अधिकतम",
+    "reasoning_effort_scope_all": "स्तर केवल उन मॉडल पर लागू होते हैं जो उन्हें समर्थित करते हैं।",
+    "reasoning_effort_scope_some": "आपके मॉडल द्वारा समर्थित स्तर: {levels}",
+    "reasoning_effort_scope_none": "आपका कोई भी मॉडल स्तर समर्थित नहीं करता: तर्क केवल चालू या बंद किया जा सकता है।",
+    "reasoning_effort_reset": "«{level}» स्तर अब किसी मॉडल द्वारा समर्थित नहीं है: इसे «स्तर रहित» पर रीसेट कर दिया गया।"
   },
   "export_import": {
     "export_title": "चैट निर्यात करें",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "सोचता है",
     "reasoning_effort_off": "बिना सोचे",
     "reasoning_effort_only_on_off": "{model} केवल तर्क चालू या बंद स्वीकारता है।",
-    "reasoning_effort_no_levels": "{model} तर्क स्तर स्वीकार नहीं करता: उसे केवल चालू या बंद किया जा सकता है।"
+    "reasoning_effort_no_levels": "{model} तर्क स्तर स्वीकार नहीं करता: उसे केवल चालू या बंद किया जा सकता है।",
+    "reasoning_effort_level_ignored_short": "अनदेखा करता है",
+    "reasoning_effort_general_not_admitted": "{model} सामान्य स्तर «{level}» स्वीकार नहीं करता: यहाँ «स्तर रहित» उपयोग होता है।"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",

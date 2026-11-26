@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "कमी",
     "reasoning_effort_medium_short": "मध्यम",
     "reasoning_effort_high_short": "जास्त",
-    "reasoning_effort_max_short": "कमाल"
+    "reasoning_effort_max_short": "कमाल",
+    "reasoning_effort_scope_all": "पातळी फक्त त्या मॉडेलवर लागू होते जे ती समर्थित करतात.",
+    "reasoning_effort_scope_some": "तुमच्या मॉडेलांनी समर्थित पातळी: {levels}",
+    "reasoning_effort_scope_none": "तुमच्या कोणत्याही मॉडेलमध्ये पातळी समर्थित नाहीत: विचार करणे फक्त चालू किंवा बंद करता येते.",
+    "reasoning_effort_reset": "«{level}» पातळी आता कोणत्याही मॉडेलकडून समर्थित नाही: ती «पातळीशिवाय» केले आहे."
   },
   "export_import": {
     "export_title": "चॅट निर्यात करा",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "विचार करते",
     "reasoning_effort_off": "विचार नाही",
     "reasoning_effort_only_on_off": "{model} फक्त विचार चालू किंवा बंद स्वीकारते.",
-    "reasoning_effort_no_levels": "{model} विचार पातळी स्वीकारत नाही: फक्त चालू किंवा बंद करता येते."
+    "reasoning_effort_no_levels": "{model} विचार पातळी स्वीकारत नाही: फक्त चालू किंवा बंद करता येते.",
+    "reasoning_effort_level_ignored_short": "दुर्लक्ष करते",
+    "reasoning_effort_general_not_admitted": "{model} सामान्य पातळी «{level}» स्वीकारत नाही: येथे «पातळीशिवाय» वापरले जाते."
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Bajo",
     "reasoning_effort_medium_short": "Medio",
     "reasoning_effort_high_short": "Alto",
-    "reasoning_effort_max_short": "Máximo"
+    "reasoning_effort_max_short": "Máximo",
+    "reasoning_effort_scope_all": "Los niveles solo se aplican a los modelos que los admiten.",
+    "reasoning_effort_scope_some": "Niveles que admiten tus modelos: {levels}",
+    "reasoning_effort_scope_none": "Ninguno de tus modelos admite niveles: el razonamiento solo se enciende o se apaga.",
+    "reasoning_effort_reset": "El nivel «{level}» ya no lo admite ningún modelo: se ha vuelto a «sin nivel»."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -373,7 +377,9 @@
     "reasoning_effort_on": "Razona",
     "reasoning_effort_off": "Sin razonamiento",
     "reasoning_effort_only_on_off": "{model} solo admite razonamiento activado o desactivado.",
-    "reasoning_effort_no_levels": "{model} no admite niveles de razonamiento: solo se puede activar o desactivar."
+    "reasoning_effort_no_levels": "{model} no admite niveles de razonamiento: solo se puede activar o desactivar.",
+    "reasoning_effort_level_ignored_short": "no lo respeta",
+    "reasoning_effort_general_not_admitted": "{model} no admite el nivel general «{level}»: aquí se usa «sin nivel»."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

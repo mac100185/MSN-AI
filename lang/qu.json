@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Pisi",
     "reasoning_effort_medium_short": "Chawpi",
     "reasoning_effort_high_short": "Hatun",
-    "reasoning_effort_max_short": "Hatunmanta"
+    "reasoning_effort_max_short": "Hatunmanta",
+    "reasoning_effort_scope_all": "Kay niy hina rikuchiqkunaqa llapanmanta apachisqachu.",
+    "reasoning_effort_scope_some": "Kay rikuchiqkuna llapanmanta apachisqakuna: {levels}",
+    "reasoning_effort_scope_none": "Llapanmi mana rikuchiqkunaqa mana apachisqachu: yuyayninata llamk'achiyata utaq tinkichiyatanam llamk'achisqallatipas.",
+    "reasoning_effort_reset": "«{level}» rikuchiqkuna mana apachisqachu chaymanta: «mana rikuchiq» nisqaman kutikipas."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",
@@ -289,8 +293,10 @@
     "reasoning_only_answer": "{model} mana chaynatapaq mana rurayqan chinkaqtaq manaraq rurichisqa: payllamanta ruraylla. Payllaykama:",
     "reasoning_effort_on": "Yuyay",
     "reasoning_effort_off": "Mana yuyay",
-    "reasoning_effort_only_on_off": "{model} chỉ接受点的开或关。",
-    "reasoning_effort_no_levels": "{model} mana接受点的等级：只能开或关。"
+    "reasoning_effort_only_on_off": "{model} llamk'achiyata utaq tinkichiyatam llamk'achisqallatipas.",
+    "reasoning_effort_no_levels": "{model} mana rikuchiqta apachiyta: llamk'achiyata utaq tinkichiyatam llamk'achisqallatipas.",
+    "reasoning_effort_level_ignored_short": "mana qichan",
+    "reasoning_effort_general_not_admitted": "{model} mana apachisqachu «{level}» nisqanta: kaypi «mana rikuchiq» nisqawan apachisqa."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

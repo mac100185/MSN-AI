@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "Низкий",
     "reasoning_effort_medium_short": "Средний",
     "reasoning_effort_high_short": "Высокий",
-    "reasoning_effort_max_short": "Максимум"
+    "reasoning_effort_max_short": "Максимум",
+    "reasoning_effort_scope_all": "Уровни применяются только к моделям, которые их поддерживают.",
+    "reasoning_effort_scope_some": "Уровни, поддерживаемые вашими моделями: {levels}",
+    "reasoning_effort_scope_none": "Ни одна из ваших моделей не поддерживает уровни: рассуждение можно только включить или выключить.",
+    "reasoning_effort_reset": "Уровень «{level}» больше не поддерживается ни одной моделью: сброшено в «без уровня»."
   },
   "export_import": {
     "export_title": "Экспорт чатов",
@@ -373,7 +377,9 @@
     "reasoning_effort_on": "Размышляет",
     "reasoning_effort_off": "Без размышления",
     "reasoning_effort_only_on_off": "{model} поддерживает только включённое или выключенное размышление.",
-    "reasoning_effort_no_levels": "{model} не поддерживает уровни размышления: его можно только включить или выключить."
+    "reasoning_effort_no_levels": "{model} не поддерживает уровни размышления: его можно только включить или выключить.",
+    "reasoning_effort_level_ignored_short": "не учитывает",
+    "reasoning_effort_general_not_admitted": "{model} не поддерживает общий уровень «{level}»: здесь используется «без уровня»."
   },
   "messages": {
     "status_changed": "Я изменил свой статус на {status}. {message}",

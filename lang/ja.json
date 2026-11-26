@@ -159,7 +159,11 @@
     "reasoning_effort_low_short": "低",
     "reasoning_effort_medium_short": "中",
     "reasoning_effort_high_short": "高",
-    "reasoning_effort_max_short": "最大"
+    "reasoning_effort_max_short": "最大",
+    "reasoning_effort_scope_all": "レベルは対応しているモデルにのみ適用されます。",
+    "reasoning_effort_scope_some": "モデルが対応しているレベル: {levels}",
+    "reasoning_effort_scope_none": "どのモデルもレベルに対応していません: 推論は有効／無効のみ切り替えられます。",
+    "reasoning_effort_reset": "レベル「{level}」はどのモデルも対応しなくなりました: 「レベルなし」に戻しました。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -290,7 +294,9 @@
     "reasoning_effort_on": "推論する",
     "reasoning_effort_off": "推論しない",
     "reasoning_effort_only_on_off": "{model} は推論の有効/無効のみ対応しています。",
-    "reasoning_effort_no_levels": "{model} は推論レベルに対応していません。有効/無効のみ切り替えられます。"
+    "reasoning_effort_no_levels": "{model} は推論レベルに対応していません。有効/無効のみ切り替えられます。",
+    "reasoning_effort_level_ignored_short": "無視される",
+    "reasoning_effort_general_not_admitted": "{model} は一般レベル「{level}」に対応していません: ここでは「レベルなし」を使います。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",
