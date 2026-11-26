@@ -127,20 +127,6 @@ const QWEN = {
   capabilities: ["completion", "vision", "tools", "thinking"],
   details: { context_length: 262144, parameter_size: "4B" },
 };
-const LLAMA = {
-  name: "llama3.2:latest",
-  model: "llama3.2:latest",
-  size: 2000000000,
-  capabilities: ["completion", "tools"],
-  details: { context_length: 131072, parameter_size: "3B" },
-};
-const CLOUD = {
-  name: "minimax-m3.1-flash:cloud",
-  model: "minimax-m3.1-flash:cloud",
-  size: 0,
-  capabilities: ["completion", "tools", "thinking"],
-  details: { context_length: 1000000, parameter_size: "0B" },
-};
 
 function makeApp(extra = {}) {
   const app = new MSNAI();

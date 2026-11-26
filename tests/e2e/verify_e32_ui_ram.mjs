@@ -20,7 +20,6 @@ import {
   connect,
   findTarget,
   launchChrome,
-  sleep,
   waitFor,
 } from "./helper_cdp.mjs";
 

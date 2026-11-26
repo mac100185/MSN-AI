@@ -275,7 +275,11 @@ console.log("\n=== E28.5: las bases de reloj no se mezclan ===\n");
   );
   check(
     "sendToAI calcula el presupuesto con los hermanos de la sala",
-    /getSafeNumPredict\(\s*chat\.model,\s*promptTokens,\s*chat\.models,?\s*\)/.test(
+    // E34: el calculo con los hermanos vive en el camino de SALA
+    // (sendToAIWithoutStreaming: el modelo es el participante y la lista de
+    // hermanos es chat.models). En el chat individual el presupuesto se
+    // pedia con getBudgetCeiling (abajo).
+    /getSafeNumPredict\(\s*model,\s*promptTokens,\s*chat\.models,?\s*\)/.test(
       src,
     ),
   );

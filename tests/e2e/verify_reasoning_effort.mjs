@@ -19,7 +19,6 @@ import {
   connect,
   findTarget,
   launchChrome,
-  sleep,
   waitFor,
 } from "./helper_cdp.mjs";
 
@@ -80,7 +79,7 @@ if (select) {
 
 // --- 2. Se guarda y se deshabilita con el razonamiento apagado -----------
 console.log("\n--- El ajuste ---");
-const guardado = await cdp.evaluate(`(() => {
+await cdp.evaluate(`(() => {
   const s = JSON.parse(localStorage.getItem('msnai-settings') || '{}');
   s.reasoningEffort = 'low';
   localStorage.setItem('msnai-settings', JSON.stringify(s));
@@ -101,7 +100,7 @@ const leido = await cdp.evaluate(`(() => ({
 check("el nivel guardado se recupera", leido.ajuste === "low", `ajuste=${leido.ajuste}`);
 check("el selector muestra el nivel guardado", leido.select === "low", `select=${leido.select}`);
 
-const conOff = await cdp.evaluate(`(() => {
+await cdp.evaluate(`(() => {
   const s = JSON.parse(localStorage.getItem('msnai-settings') || '{}');
   s.modelThinking = 'off';
   localStorage.setItem('msnai-settings', JSON.stringify(s));

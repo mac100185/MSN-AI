@@ -1,6 +1,9 @@
 // ===================
 // SISTEMA MSN-AI (EXTENDIDO CON FUNCIONALIDADES COMPLETAS)
 // ===================
+
+/// <reference path="./types/globals.d.ts" />
+
 // ÚLTIMA ACTUALIZACIÓN: Mejoras críticas para evitar errores 429 y soporte completo de salas de expertos
 // - Rate limiting mejorado: 3s intervalo mínimo, backoff exponencial más agresivo
 // - Botón "enviar-sumbido-btn" ahora funciona en salas de expertos
@@ -1791,7 +1794,12 @@ class MSNAI {
 
   //----------------------------------------
   insertEmojiAtCursor(emoji) {
-    const input = document.getElementById("message-input");
+    // E34: el elemento es un <textarea>: se declara el tipo para que el
+    // editor de Zed no lo marque como HTMLElement (y avise de que
+    // `selectionStart` no existe en ese tipo).
+    const input = /** @type {HTMLTextAreaElement} */ (
+      document.getElementById("message-input")
+    );
     if (input.disabled) return;
     const start = input.selectionStart;
     const end = input.selectionEnd;
@@ -3393,7 +3401,9 @@ class MSNAI {
     picker.querySelectorAll("span").forEach((span) => {
       span.addEventListener("click", () => {
         const action = span.textContent;
-        const input = document.getElementById("message-input");
+        const input = /** @type {HTMLTextAreaElement} */ (
+          document.getElementById("message-input")
+        );
         const start = input.selectionStart;
         const end = input.selectionEnd;
         const selected = input.value.substring(start, end);
@@ -3904,7 +3914,7 @@ class MSNAI {
       if (match) {
         displayedMessage = match[1] || "";
       }
-      fileContent = this.pendingFileAttachment.content;
+      fileContent = /** @type {string} */ (this.pendingFileAttachment.content);
     }
 
     // Manejar contexto PDF (no se guarda en historial)
@@ -4036,9 +4046,11 @@ class MSNAI {
       // segunda ronda.
       const sendStartWall = Date.now();
 
-      let response;
       try {
-        response = await this.sendToAI(
+        // E34: el resultado no se guardaba en ninguna variable (la respuesta
+        // vive en aiMessage.content y el texto se fue pintando durante el
+        // streaming). Se deja la llamada sin asignar.
+        await this.sendToAI(
           actualMessageToSend,
           chat.id,
           onToken,
@@ -4076,11 +4088,7 @@ class MSNAI {
               aiMessage,
               error,
             );
-            if (entregado) {
-              response = aiMessage.content;
-            } else {
-              throw error;
-            }
+            if (!entregado) throw error;
           } else {
             throw error;
           }
@@ -4115,7 +4123,7 @@ class MSNAI {
           turno.buffer = "";
           this.accumulatedResponses[chat.id] = "";
           try {
-            response = await this.sendToAI(
+            await this.sendToAI(
               actualMessageToSend,
               chat.id,
               onToken,
@@ -4145,7 +4153,6 @@ class MSNAI {
               retryError,
             );
             if (!entregado) throw retryError;
-            response = aiMessage.content;
           }
         }
       }
@@ -4739,11 +4746,9 @@ class MSNAI {
       // envia.
       let effectiveCtx = ctxEfectivo;
       const promptTokens = this.estimateTokens(prompt);
-      const safeNumPredict = this.getSafeNumPredict(
-        chat.model,
-        promptTokens,
-        chat.models,
-      );
+      // E34: `safeNumPredict` se calculaba aqui y no se usaba (el intento
+      // pide lo que el modelo necesita de verdad: ver firstAttemptNumPredict
+      // y el reintento de E18). Se elimina el calculo muerto.
 
       // E23: el techo del intento NO es el del usuario, sino el que el modelo
       // ha demostrado necesitar (ver getBudgetCeiling). Con el techo del
@@ -7366,11 +7371,10 @@ class MSNAI {
     }
 
     // Scroll inteligente: solo auto-scroll si el usuario estaba al final o no ha scrolleado manualmente
-    const scrollStart = performance.now();
+    // E34: el tiempo de scroll se media y no se usaba (codigo muerto).
     if (!this.userScrolledUp || wasAtBottom) {
       messagesArea.scrollTop = messagesArea.scrollHeight;
     }
-    const scrollTime = performance.now() - scrollStart;
 
     // Configurar event listeners para botones de código
     const setupStart = performance.now();
@@ -8716,7 +8720,8 @@ class MSNAI {
 
     // Ordenar mensajes por timestamp
     existingChat.messages.sort(
-      (a, b) => new Date(a.timestamp) - new Date(b.timestamp),
+      (a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     );
 
     // Actualizar fecha si el chat importado es más reciente
@@ -8924,7 +8929,9 @@ class MSNAI {
 
       if (ctrlOrCmd && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        const searchInput = document.getElementById("chat-search-input");
+        const searchInput = /** @type {HTMLInputElement} */ (
+          document.getElementById("chat-search-input")
+        );
         if (searchInput) {
           searchInput.focus();
           searchInput.select();
@@ -10095,7 +10102,12 @@ class MSNAI {
     if (!chat) return;
 
     this.chatToEdit = chatId;
-    const input = document.getElementById("new-title-input");
+    // E34: el elemento es un <input>: se declara el tipo (el editor de Zed
+    // lo marca como HTMLElement y avisa de que `select` no existe en ese
+    // tipo).
+    const input = /** @type {HTMLInputElement} */ (
+      document.getElementById("new-title-input")
+    );
     input.value = chat.title;
 
     // Aplicar traducciones directamente al modal
@@ -12460,7 +12472,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     if (match) {
       displayedMessage = match[1] || "";
     }
-    fileContent = this.pendingFileAttachment.content;
+    fileContent = /** @type {string} */ (this.pendingFileAttachment.content);
   }
 
   // Manejar contexto PDF
@@ -18565,7 +18577,9 @@ MSNAI.prototype.getKeepAliveForModel = function (model, chat) {
  * @param {object} pdfContext - Contexto PDF opcional
  * @param {object} imageContext - Contexto de imagen opcional
  * @param {number} maxRetries - Número máximo de reintentos (default: 3)
- * @returns {Promise<string>} - Respuesta completa del modelo
+ * @returns {Promise<{content: string, thinking: string, truncated?: boolean}>} -
+ *   Respuesta completa del modelo. OJO: desde E12 no es un string: el
+ *   razonamiento va en su propio campo (lo consume `sendToAIWithoutStreaming`).
  */
 MSNAI.prototype.sendToAIWithRetry = async function (
   message,

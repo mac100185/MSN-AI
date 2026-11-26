@@ -44,6 +44,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 #### 🧊 La app se congelaba al pedir el contrato de un modelo sin descriptor (E34)
 - Un modelo que el servidor declara **sin descriptor** (los de la nube sin contrato propio) se guarda en el mapa de contratos. La app preguntaba por el descriptor usando "¿tiene descriptor?" en vez de "¿ya se ha consultado?", asi que volvia a pedirlo, la peticion cacheada resolvia al instante y el refresco **se llamaba a si mismo en bucle**: el hilo principal se quedaba bloqueado y **la APP dejaba de responder** (la E2E se colgaba sin poder ni imprimir un resultado). Ahora la comprobacion es "**ya se ha consultado**", que es lo unico que evita el bucle.
 
+#### 🔎 Los diagnosticos del editor (Zed) quedan limpios (E34)
+- **Cuatro avisos reales** en `msn-ai.js`:
+  - `sendToAIWithRetry` documentaba `@returns {Promise<string>}` pero **devuelve un objeto** (`{content, thinking, truncated?}`) desde la E12: el JSDoc mentia y el editor lo marcaba.
+  - `sendMessage` guardaba la respuesta en una variable (`response`) que **no se leia nunca**, y calculaba un presupuesto (`safeNumPredict`) que **no se usaba**: codigo muerto.
+  - `renderMessages` media el tiempo del scroll y **no lo usaba**: codigo muerto.
+  - Se restaban dos `Date` directamente (`new Date(a) - new Date(b)`): funciona en JS, pero el editor lo avisa. Ahora se comparan con `getTime()`.
+- **21 avisos de "variable declarada y nunca usada"** en los scripts de pruebas (imports de `CDP` y `sleep` sin usar, constantes de fixtures): eliminados.
+- **Las librerias del CDN** (`marked`, `hljs`, `DOMPurify`, `pdfjsLib`, `Tesseract`) y los **globales de Node** de los scripts de pruebas se declaran en `types/globals.d.ts` (sin efecto en tiempo de ejecucion): asi el editor no las marca como "no encontradas" y el aviso deja de tapar los problemas de verdad.
+- Se anade **`jsconfig.json`** para que el analizador use el lenguaje del proyecto (ES2022 + DOM) en vez de deducirlo: el proyecto es JavaScript puro y no se compila.
+- Los elementos del DOM que se usan como `<input>`/`<textarea>` (`selectionStart`, `select()`) llevan su tipo, para que el editor no los marque como `HTMLElement`.
+- El shell sigue limpio (`shellcheck` sin avisos) y los 22 idiomas siguen siendo JSON valido.
+
 #### 🎨 El boton de nivel por participante no aparecia en las salas de expertos (E33)
 - **La causa**: la barra de acciones del chat se alineaba con `float: right` y su `ul` (84 px) era **mas estrecho que sus tres botones** (114 px). El tercero —el de nivel— **se caia a la linea siguiente** (medido: `y=85` en vez de `y=52`) y quedaba fuera de la barra, debajo del area de mensajes: el usuario no lo veia.
 - **La solucion**: la barra ahora es **flex** (el orden del DOM es el orden en pantalla, el boton no se cae nunca) y el boton de nivel queda **a la izquierda del de limpiar**, en el mismo renglon. Ademas se corrigieron los **ids duplicados** `left`/`right` (el panel de chats y la barra del chat los compartian).

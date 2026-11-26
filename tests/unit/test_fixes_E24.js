@@ -187,7 +187,6 @@ console.log("\n=== E24: el prompt viaja con la sala ===\n");
     src.includes("chats: this.chats,") && src.includes("chats: selectedChats,"),
   );
 
-  const app = makeApp();
   const sala = {
     id: "room-1",
     isExpertRoom: true,

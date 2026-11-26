@@ -5,7 +5,6 @@
  */
 
 import {
-  CDP,
   APP_URL,
   connect,
   findTarget,

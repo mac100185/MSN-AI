@@ -1,0 +1,22 @@
+{
+  "//": "Ajustes del analizador estatico (Zed / vtsls). El proyecto es JavaScript puro: no hay tsconfig porque no se compila (el navegador carga msn-ai.js tal cual). Este fichero solo fija el lenguaje y las librerias para que el editor no avise de cosas que no son errores. Los globales de las librerias del CDN y los de Node estan en types/globals.d.ts.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "msn-ai.js",
+    "tools/**/*.mjs",
+    "tests/**/*.js",
+    "tests/**/*.mjs",
+    "types/**/*.d.ts"
+  ],
+  "exclude": ["tmp_msn", "node_modules"]
+}

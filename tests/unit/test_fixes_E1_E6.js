@@ -226,7 +226,6 @@ console.log("\n=== E3 / E6: limpieza del prefijo de auto-identificación ===");
 console.log("\n=== E2: el modelo no se re-presenta ===");
 // =======================================================================
 {
-  const app = makeApp();
   // El historial que recibe el modelo ya NO lleva prefijo (porque se limpia
   // al almacenar), asi que el modelo no ve su propia firma y no re-emite.
   const app2 = makeApp();

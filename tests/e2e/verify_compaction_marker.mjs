@@ -16,12 +16,10 @@
  */
 
 import {
-  CDP,
   APP_URL,
   connect,
   findTarget,
   launchChrome,
-  sleep,
   waitFor,
 } from "./helper_cdp.mjs";
 

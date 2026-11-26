@@ -145,7 +145,6 @@ console.log("\n=== E11: los errores NO entran en el historial del modelo ===\n")
 
   // --- Los errores del chat individual se marcan --------------------------
   // sendMessage: rama de error (no abort).
-  const idxSend = src.indexOf("Error enviando mensaje:", src.indexOf("async sendMessage"));
   check(
     "el error del chat individual se marca con isError",
     src.includes("aiMessage.isError = true;"),
@@ -314,7 +313,6 @@ console.log("\n=== E14: los modelos retirados se persisten ===\n");
     t4.updateModelSelect = () => avisos.push("select");
     t4.showNotification = () => avisos.push("aviso");
 
-    const fn = app.retireModel;
     // eslint-disable-next-line no-new-func
     new Function("MSNAI", `${extractMethod("retireModel")};`)(MSNAI);
 

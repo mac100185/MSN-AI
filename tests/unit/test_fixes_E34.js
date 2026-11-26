@@ -231,6 +231,9 @@ console.log("\n=== E34.4: la marca 'ignora el nivel' es por nivel ===\n");
   };
   eval(cuerpo);
   const app = new MSNAI();
+  // E34: el arnés se construye con `eval`, asi que el analizador no ve los
+  // metodos que se añaden al prototipo: se usa una vista sin tipo.
+  const appAny = /** @type {any} */ (app);
   app.t = function () {
     return "";
   };
@@ -238,7 +241,7 @@ console.log("\n=== E34.4: la marca 'ignora el nivel' es por nivel ===\n");
     app.avisos.push(txt);
   };
 
-  app.noteModelIgnoresNivel("qwen3.5:0.8b", "low");
+  appAny.noteModelIgnoresNivel("qwen3.5:0.8b", "low");
   check(
     "el nivel ignorado se marca",
     app.ignoraNivel("qwen3.5:0.8b", "low") === true,
@@ -253,7 +256,7 @@ console.log("\n=== E34.4: la marca 'ignora el nivel' es por nivel ===\n");
   );
 
   // "no admite" NO marca el modelo: el contrato ya lo dice.
-  app.noteModelIgnoresNivel("qwen3.5:4b", "high", "no-admite");
+  appAny.noteModelIgnoresNivel("qwen3.5:4b", "high", "no-admite");
   check(
     "un nivel no admitido NO bloquea el modelo entero",
     app.ignoraNivel("qwen3.5:4b", "high") === false,
@@ -261,7 +264,7 @@ console.log("\n=== E34.4: la marca 'ignora el nivel' es por nivel ===\n");
   );
 
   // Compatibilidad con la llamada antigua (sin nivel).
-  app.noteModelIgnoresNivel("legacy:1b");
+  appAny.noteModelIgnoresNivel("legacy:1b");
   check(
     "la llamada sin nivel marca el modelo entero (compatibilidad)",
     app.ignoraNivel("legacy:1b", "low") === true &&
@@ -494,6 +497,63 @@ console.log("\n=== E34.10: pedir el contrato NO puede congelar la app ===\n");
       /!this\.modelThinkingContract\?\.\[m\]/.test(
         extractFn("refreshThinkingContracts"),
       ),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E34.11: los diagnosticos del editor estan limpios ===\n");
+// ===================================================================
+{
+  // El usuario ve el panel de problemas de Zed. Estos avisos eran ruido que
+  // tapaba los problemas de verdad.
+  const sendMessage = extractMethod("sendMessage");
+  check(
+    "sendMessage no guarda la respuesta en una variable que no se leia",
+    !/let response;/.test(sendMessage) &&
+      !/response = await this\.sendToAI/.test(sendMessage),
+    "E34: 'response' no se leia nunca",
+  );
+  check(
+    "sendMessage no calcula el presupuesto que no usaba",
+    !/const safeNumPredict = this\.getSafeNumPredict/.test(sendMessage),
+    "E34: codigo muerto",
+  );
+
+  const render = extractMethod("renderMessages");
+  check(
+    "renderMessages no mide un tiempo de scroll que no usaba",
+    !/scrollTime/.test(render),
+    "E34: codigo muerto",
+  );
+
+  check(
+    "las fechas se comparan con getTime (restar Dates marca aviso)",
+    /new Date\(a\.timestamp\)\.getTime\(\) - new Date\(b\.timestamp\)\.getTime\(\)/.test(
+      src,
+    ),
+  );
+
+  check(
+    "sendToAIWithRetry documenta que devuelve un objeto, no un string",
+    /@returns \{Promise<\{content: string, thinking: string/.test(src),
+    "E34: el JSDoc mentia (por eso el aviso de tipo)",
+  );
+
+  check(
+    "los elementos del DOM que se usan como input llevan su tipo",
+    (src.match(/@type \{HTMLInputElement\}/g) || []).length >= 2 &&
+      (src.match(/@type \{HTMLTextAreaElement\}/g) || []).length >= 2,
+  );
+
+  check(
+    "las librerias del CDN estan declaradas para el analizador",
+    fs.existsSync(path.join(REPO, "types", "globals.d.ts")) &&
+      src.includes('/// <reference path="./types/globals.d.ts" />'),
+  );
+  check(
+    "y hay un jsconfig.json que fija el lenguaje del proyecto",
+    fs.existsSync(path.join(REPO, "jsconfig.json")),
+    "sin el, el editor deduce el proyecto y avisa de cosas que no son errores",
   );
 }
 
