@@ -299,7 +299,8 @@
     "continue_response": "Lanjutkan",
     "continue_prompt": "Lanjutkan jawaban sebelumnya tepat dari tempat yang terpotong, tanpa mengulang apa yang sudah ditulis.",
     "continue_busy": "Ada jawaban yang sedang berjalan: tunggu sampai selesai.",
-    "continue_failed": "Jawaban tidak dapat dilanjutkan."
+    "continue_failed": "Jawaban tidak dapat dilanjutkan.",
+    "continue_response_hint": "Melanjutkan jawaban dari tempat yang terpotong, dan mengikuti level penalaran yang dipilih untuk obrolan ini."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

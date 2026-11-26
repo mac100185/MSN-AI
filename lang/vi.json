@@ -300,7 +300,8 @@
     "continue_response": "Tiếp tục",
     "continue_prompt": "Tiếp tục câu trả lời trước của bạn đúng từ chỗ bị cắt, mà không lặp lại phần đã viết.",
     "continue_busy": "Đang có một câu trả lời chạy: hãy đợi nó xong.",
-    "continue_failed": "Không thể tiếp tục câu trả lời."
+    "continue_failed": "Không thể tiếp tục câu trả lời.",
+    "continue_response_hint": "Tiếp tục câu trả lời từ chỗ bị cắt và tuân theo mức suy luận bạn đã chọn cho cuộc trò chuyện này."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

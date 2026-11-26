@@ -16,8 +16,13 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 #### 🆘 La ronda E35: la respuesta cortada deja de ser un error (E35)
 - **Boton "Continuar"** en las respuestas que llegan cortadas (chat individual y sala de expertos): el modelo ve su respuesta parcial en el historial y **sigue escribiendo donde lo dejo**, sin razonar (`think=false`). Es lo que hacen Open WebUI ("Continuar") y el resto de apps de referencia; la app oficial de Ollama no impone `num_predict` en el chat (`DefaultOptions()` deja `NumPredict: -1`) y simply no reintenta.
 - El aviso de "respuesta incompleta" se pinta **aparte del texto** (debaixo, con su boton) y no dentro: el texto es lo que el modelo dijo y lo que se le reenvia en los turnos siguientes (si el aviso fuera parte del texto, el modelo leeria "⚠️ Respuesta incompleta" como parte de su respuesta).
+- La continuacion **respeta el interruptor de razonamiento** del chat (y, en las salas, el del participante): si el usuario ha puesto "Razona" o un nivel, la continuacion razona igual que el resto del turno; si ha puesto "Sin razonamiento", no razona. El boton lo explica en su ayuda.
 - La exportacion a `.txt` marca tambien la respuesta incompleta, y al imprimir el boton no sale.
 - La continuacion se pide **sin razonamiento**: con `think=false` la respuesta completa tardo 18 s (2634 tokens) frente a 51 s de razonamiento que no cabian en el presupuesto.
+
+#### 🔘 El interruptor de "Razona" se descartaba en silencio (E35)
+- El valor "on" (Razona) y "off" (Sin razonamiento) son **controles booleanos**, no niveles con nombre, pero se filtraban como si lo fueran: en cuanto el modelo publicaba su contrato (`{"values":[false,true]}`), "on" no estaba en la lista y se descartaba **sin avisar**. Efecto: la continuacion de una respuesta cortada se quedaba sin razonamiento aunque el usuario hubiera pedido razonar, y el boton "Razona" no hacia nada en los modelos con contrato.
+- Ahora `nivelAdmisiblePorModelo` acepta siempre "on" y "off"; el filtro de admisibilidad solo se aplica a los niveles con nombre (low, medium, high, max).
 
 #### 🧠 La ronda E34: los niveles de razonamiento se ofrecen donde de verdad sirven (E34)
 - **El ajuste general de nivel ya no puede mentir.** Antes ofrecia siempre los cuatro niveles (`Bajo`, `Medio`, `Alto`, `Máximo`) aunque **ningun modelo disponible los admitiera**. Medido contra el servidor real (Ollama 0.40.17, `/api/show`): **ningun modelo local admite niveles** — su contrato es `{"values":[false,true]}`, es decir, solo encender y apagar — y de los de la nube, `gemma4:31b-cloud` tambien solo admite encender/apagar; solo `minimax-m3.1-flash:cloud` (sin descriptor propio) acepta los niveles legacy del servidor.

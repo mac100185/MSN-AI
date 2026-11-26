@@ -300,7 +300,8 @@
     "continue_response": "続きを書く",
     "continue_prompt": "先ほどの回答が切れた地点から、書いた部分を繰り返さずに続けてください。",
     "continue_busy": "回答が進行中です。完了までお待ちください。",
-    "continue_failed": "回答を続けられませんでした。"
+    "continue_failed": "回答を続けられませんでした。",
+    "continue_response_hint": "切れた地点から回答を続けます。このチャットで選んだ推論のレベルに従います。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

@@ -300,7 +300,8 @@
     "continue_response": "Kachamañ chayta",
     "continue_prompt": "Chaymanta qichaykipas, may chaymanta qichaykita qichayta, mana chaymanta ruraykipas.",
     "continue_busy": "Kachamañ icha kaqlla rikuchisqa: suyuchiy manaraq tukuy.",
-    "continue_failed": "Mana kachamañ qichayta atiñ."
+    "continue_failed": "Mana kachamañ qichayta atiñ.",
+    "continue_response_hint": "Chayta chaymanta kachamañ qichayta, may chaypi akllasqa yachayta rikuchin."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

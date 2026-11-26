@@ -300,7 +300,8 @@
     "continue_response": "Devam et",
     "continue_prompt": "Önceki yanıtını, kesildiği yerden ve daha önce yazdıklarını tekrarlamadan devam ettir.",
     "continue_busy": "Zaten bir yanıt sürüyor: bitmesini bekleyin.",
-    "continue_failed": "Yanıt sürdürülemedi."
+    "continue_failed": "Yanıt sürdürülemedi.",
+    "continue_response_hint": "Yanıtı kesildiği yerden sürdürür ve bu sohbet için seçtiğiniz akıl yürütme düzeyine uyar."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

@@ -383,7 +383,8 @@
     "continue_response": "Fortsetzen",
     "continue_prompt": "Setze deine vorherige Antwort genau dort fort, wo sie abgeschnitten wurde, ohne das bereits Geschriebene zu wiederholen.",
     "continue_busy": "Es läuft bereits eine Antwort: warte, bis sie fertig ist.",
-    "continue_failed": "Die Antwort konnte nicht fortgesetzt werden."
+    "continue_failed": "Die Antwort konnte nicht fortgesetzt werden.",
+    "continue_response_hint": "Setzt die Antwort dort fort, wo sie abgeschnitten wurde. Es gilt die für diesen Chat gewählte Denkstufe."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

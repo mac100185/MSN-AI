@@ -13147,6 +13147,11 @@ MSNAI.prototype.attachTruncatedNotice = function (
   boton.className = "message-truncated-btn";
   boton.type = "button";
   boton.textContent = this.t("chat.continue_response") || "Continuar";
+  // E35 (QA): el boton explica que la continuacion respeta el interruptor
+  // de razonamiento del chat (si el usuario quiere que razone, razona).
+  boton.title =
+    this.t("chat.continue_response_hint") ||
+    "Continua la respuesta donde se corto (se respeta el nivel de razonamiento del chat).";
   boton.addEventListener("click", () => {
     this.continuarRespuesta(chat.id, index);
   });
@@ -13264,14 +13269,19 @@ MSNAI.prototype.continuarEnChat = async function (
     `🔄 [Continuar] ${modelo}: se continua la respuesta (${turno.buffer.length} caracteres ya escritos)`,
   );
 
+  // E35 (QA): la continuacion RESPETA el interruptor de razonamiento del
+  // chat. No se fuerza think=false: si el usuario ha puesto "Razona" o un
+  // nivel, la continuacion razona igual que el resto del turno; si ha
+  // puesto "Sin razonamiento", no razona. El propio getThinkOption decide
+  // (ademas, si el modelo no cabe en el tiempo de espera, lo desactiva y
+  // avisa, que es justo lo que hay que hacer cuando se cortó pensando).
   await this.sendToAI(
     instruccion,
     chat.id,
     onToken,
     null,
     null,
-    // Sin razonamiento: el objetivo es que siga escribiendo.
-    false,
+    undefined,
     turno,
   );
 
@@ -13303,8 +13313,10 @@ MSNAI.prototype.continuarEnSala = async function (
     null,
     null,
     3,
-    // Sin razonamiento: el objetivo es que siga escribiendo.
-    false,
+    // E35 (QA): sin forzar el razonamiento. sendToAIWithoutStreaming usa
+    // getThinkOption, que respeta el interruptor DEL PARTICIPANTE (el boton
+    // de nivel de la sala) y, si no hay, el ajuste general.
+    undefined,
   );
 
   if (!res || !res.content) return;
@@ -13788,6 +13800,13 @@ MSNAI.prototype.puedeDesactivarRazonamiento = function (model) {
  */
 MSNAI.prototype.nivelAdmisiblePorModelo = function (model, nivel) {
   if (!nivel) return false;
+  // E35: "on" y "off" son controles BOOLEANOS (encendido/apagado), no
+  // niveles con nombre: valen para cualquier modelo que razone. Antes se
+  // filtraban como si fueran niveles y el "Razona" se descartaba en
+  // silencio en cuanto el modelo publicaba un contrato (sus valores son
+  // [false, true]): la continuacion de una respuesta cortada se quedaba sin
+  // razonamiento aunque el usuario hubiera pedido razonar.
+  if (nivel === "on" || nivel === "off") return true;
   const c = this.getThinkingContract(model);
   // Sin contrato conocido: no se restringe (el servidor decide).
   if (!c) return true;

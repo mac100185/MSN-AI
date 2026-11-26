@@ -192,9 +192,25 @@ console.log("\n=== E35.4: el boton de 'Continuar' ===\n");
       /continuarEnSala = async function/.test(src),
   );
   check(
-    "la continuacion se pide SIN razonamiento",
-    /continuarEnChat[\s\S]{0,3000}?false,/.test(src),
-    "E35: con think=false la respuesta completa tardo 18 s (2634 tokens)",
+    "la continuacion RESPETA el interruptor de razonamiento",
+    // E35 (QA): no se fuerza think=false. La continuacion usa el mismo
+    // control que el resto del turno (getThinkOption): si el usuario ha
+    // puesto "Razona" o un nivel, razona; si ha puesto "Sin
+    // razonamiento", no razona.
+    /continuarEnChat[\s\S]{0,3000}?undefined,/.test(src) &&
+      /continuarEnSala[\s\S]{0,2000}?undefined,/.test(src),
+    "E35: antes se forzaba think=false (QA lo pidio al reves)",
+  );
+  check(
+    "los controles booleanos 'on' y 'off' no se filtran como niveles",
+    /if \(nivel === "on" \|\| nivel === "off"\) return true;/.test(
+      extractFn("nivelAdmisiblePorModelo"),
+    ),
+    "E35: el 'Razona' se descartaba en silencio si el modelo publicaba contrato",
+  );
+  check(
+    "el boton explica que se respeta el nivel del chat",
+    src.includes("chat.continue_response_hint"),
   );
   check(
     "el aviso se pinta en los tres renderizadores",
@@ -225,6 +241,7 @@ console.log("\n=== E35.5: los textos existen en los 22 idiomas ===\n");
     "continue_prompt",
     "continue_busy",
     "continue_failed",
+    "continue_response_hint",
   ];
   const dir = path.join(REPO, "lang");
   const idiomas = fs

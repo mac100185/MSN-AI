@@ -132,8 +132,15 @@ console.log("\n=== E34.2: solo se ofrece lo que el modelo admite ===\n");
 
   const admisible = extractFn("nivelAdmisiblePorModelo");
   check(
-    "con descriptor, solo valen los valores anunciados",
+    "un nivel es admisible si el modelo lo anuncia",
     admisible.includes("c.values.includes(nivel)"),
+  );
+  check(
+    "los controles booleanos 'on' y 'off' SIEMPRE son admisibles",
+    // E35: son el interruptor de encendido/apagado, no niveles con nombre.
+    // Filtrarlos como si lo fueran hacia que "Razona" se descartara en
+    // silencio en cuanto el modelo publicaba un contrato.
+    admisible.includes('nivel === "on" || nivel === "off"'),
   );
   check(
     "sin contrato no se recorta nada",

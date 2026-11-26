@@ -383,7 +383,8 @@
     "continue_response": "Continue",
     "continue_prompt": "Continue your previous answer exactly where it was cut off, without repeating what you already wrote.",
     "continue_busy": "A response is already in progress: wait for it to finish.",
-    "continue_failed": "The response could not be continued."
+    "continue_failed": "The response could not be continued.",
+    "continue_response_hint": "Continues the answer where it was cut off. It follows the reasoning level you have chosen for this chat."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

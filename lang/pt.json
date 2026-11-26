@@ -383,7 +383,8 @@
     "continue_response": "Continuar",
     "continue_prompt": "Continue a sua resposta anterior exatamente onde ela foi cortada, sem repetir o que já escreveu.",
     "continue_busy": "Já há uma resposta em curso: aguarde que termine.",
-    "continue_failed": "Não foi possível continuar a resposta."
+    "continue_failed": "Não foi possível continuar a resposta.",
+    "continue_response_hint": "Continua a resposta onde ela foi cortada e respeita o nível de raciocínio escolhido para esta conversa."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

@@ -209,6 +209,16 @@ check(
 );
 
 // --- 5: pulsar "Continuar" ----------------------------------------------
+// E35 (QA): la continuacion RESPETA el interruptor de razonamiento del
+// chat. Este chat tiene "razona" (on): la continuacion debe razonar.
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatId);
+  chat.reasoningEffort = 'on';
+  app.saveChats();
+  return true;
+})()`);
+
 await cdp.evaluate(`(() => {
   const boton = document.querySelector('.message-truncated-btn');
   boton.click();
@@ -236,9 +246,9 @@ const trasContinuar = await cdp.evaluate(`(() => {
 })()`);
 
 check(
-  "la continuacion se pide SIN razonamiento",
+  "la continuacion RESPETA el interruptor del chat (razona)",
   trasContinuar.capturas[1] &&
-    trasContinuar.capturas[1].think === false,
+    trasContinuar.capturas[1].think === true,
   `think=${JSON.stringify(trasContinuar.capturas[1]?.think)}`,
 );
 check(
@@ -253,6 +263,69 @@ check(
   trasContinuar.capturas.length === 2,
   `capturas=${trasContinuar.capturas.length}`,
 );
+
+// --- 5b: con el interruptor en "sin razonamiento" tampoco razona ---------
+console.log("\n--- Con el razonamiento apagado ---");
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  window.__capturas = [];
+  const ahora = new Date().toISOString();
+  const chat = {
+    id: 'e35-sin-razon-' + Date.now(),
+    title: 'E35 sin razonamiento',
+    titleManuallySet: true,
+    date: ahora,
+    model: app.availableModels[0].name,
+    reasoningEffort: 'off',
+    messages: [],
+    attachments: [],
+    isExpertRoom: false,
+  };
+  app.chats.unshift(chat);
+  app.saveChats();
+  app.selectChat(chat.id);
+  window.__chatId2 = chat.id;
+  return true;
+})()`);
+await sleep(400);
+await cdp.evaluate(`(() => {
+  document.getElementById('message-input').value = 'Otro informe';
+  document.getElementById('send-button').click();
+  return true;
+})()`);
+try {
+  await waitFor(
+    cdp,
+    `(() => {
+       const app = window.msnai;
+       const chat = app.chats.find(c => c.id === window.__chatId2);
+       if (!chat) return false;
+       const ultimo = chat.messages[chat.messages.length - 1];
+       return !!(ultimo && ultimo.type === 'ai' && ultimo.truncated);
+     })()`,
+    30000,
+    "respuesta cortada (sin razonamiento)",
+  );
+  await cdp.evaluate(`(() => {
+    const boton = document.querySelector('.message-truncated-btn');
+    boton.click();
+    return true;
+  })()`);
+  await waitFor(cdp, `window.__capturas.length >= 2`, 30000, "continuacion sin razonamiento");
+  const sinRazon = await cdp.evaluate(`JSON.stringify(window.__capturas)`);
+  const caps = JSON.parse(sinRazon);
+  check(
+    "con el interruptor en 'sin razonamiento', la continuacion no razona",
+    caps[1] && caps[1].think === false,
+    `think=${JSON.stringify(caps[1]?.think)}`,
+  );
+} catch (e) {
+  check(
+    "con el interruptor en 'sin razonamiento', la continuacion no razona",
+    false,
+    e.message,
+  );
+}
 
 // --- 6: la misma cosa en una sala de expertos ----------------------------
 console.log("\n--- Sala de expertos ---");
@@ -270,6 +343,8 @@ await cdp.evaluate(`(() => {
     date: ahora,
     models: [modelo],
     model: modelo,
+    // E35 (QA): el participante tiene "razona" (on).
+    reasoningEffortByModel: { [modelo]: 'on' },
     messages: [],
     attachments: [],
   };
@@ -365,8 +440,8 @@ if (salaOk) {
       };
     })()`);
     check(
-      "la sala pide la continuacion SIN razonamiento",
-      sala2.capturas[1] && sala2.capturas[1].think === false,
+      "la sala respeta el interruptor del participante",
+      sala2.capturas[1] && sala2.capturas[1].think === true,
       `think=${JSON.stringify(sala2.capturas[1]?.think)}`,
     );
     check(

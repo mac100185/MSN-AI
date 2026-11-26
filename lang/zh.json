@@ -383,7 +383,8 @@
     "continue_response": "继续",
     "continue_prompt": "从上次被截断的地方继续写完你的回答，不要重复已经写过的内容。",
     "continue_busy": "已有回答正在进行中：请等待它结束。",
-    "continue_failed": "无法继续该回答。"
+    "continue_failed": "无法继续该回答。",
+    "continue_response_hint": "从被截断处继续回答，并遵循你在此聊天中选择的推理级别。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",
