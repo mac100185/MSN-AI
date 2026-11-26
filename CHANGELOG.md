@@ -50,6 +50,30 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 #### 🧮 La respuesta se media dos veces (E33)
 - El contenido generado se sumaba **dos veces** al acumulado (`+= tokenContent` y luego `+= tokenBatch`). El perfil del modelo aprendia respuestas **el doble de largas**, y con el se calculaba el presupuesto del turno siguiente.
 
+#### 📐 El tiempo de carga en RAM se mide tambien en el chat individual (E33)
+- La app solo cronometraba la **primera llamada a un modelo en las salas**. En el chat individual se usaba siempre una heuristica de tamano (3,5 s por GB), que en un MacBook Pro **Intel** con Ollama en **CPU** era **79 veces mas optimista** que la realidad: cargar `qwen3.5:4b` tardo **905 s** y la app anunciaba **11 s**. Ahora la primera llamada tambien se mide en el chat individual (y se guarda), y el modal de sala avisa de que la primera carga puede tardar bastante mas de lo estimado si el modelo no esta en RAM.
+
+#### 💤 El monitor ya no confunde la suspension con un fallo (E33)
+- El aviso "**HILO PRINCIPAL BLOQUEADO por 6819330ms**" (113 minutos) que aparecio en las pruebas **no era un fallo de la app**: la laptop se habia dormido y el navegador no pudo ejecutar el temporizador del monitor. En Javascript no hay ninguna operacion de la app que tarde eso. Ahora un hueco de **varios segundos** se informa como "el equipo se suspendio", y los huecos de 1 a 5 s siguen siendo fallos reales.
+
+#### 🧠 El razonamiento de los modelos locales, medido (E33)
+- Con un documento de 9 paginas de contexto y `num_predict: 3000`, en un MacBook Pro **Intel** con Ollama 0.40.17 **en CPU** (16 GB de RAM):
+
+| Modelo | Razonamiento ON | Razonamiento OFF |
+|---|---|---|
+| `qwen3.5:0.8b` | 310,8 s — 11 389 chars de razonamiento, **0** de respuesta, cortada | **66,3 s** — **4 918 chars de respuesta, completa** |
+| `qwen3.5:4b` | 819,2 s — 7 505 de razonamiento + 4 359 de respuesta | 793,7 s — **11 578 chars de respuesta** (2,7 veces mas) |
+| `gemma4:latest` | 624,4 s — **25,3 s hasta el primer token** | 602,6 s — **0,7 s hasta el primer token**, 10 653 chars |
+| `llama3.2:latest` | **HTTP 400** (no puede razonar: `{"values":[false]}`) | 291,2 s — 4 062 chars, completa |
+| `qwen3-vl:2b` | 471,6 s — 10 092 de razonamiento, **0** de respuesta | 457,5 s — **11 010 de razonamiento, 0 de respuesta** (ignora `think=false`) |
+
+- **Apagar el razonamiento no es una comodidad**: con el razonamiento activo, `qwen3.5:0.8b` tarda 310 s en **no entregar nada**. Apagado, el mismo modelo responde en 66 s.
+- El presupuesto de generacion es **compartido**: el razonamiento se come los tokens de la respuesta, asi que el mismo techo da 2,7 veces mas de respuesta con el razonamiento apagado.
+- El primer token con razonamiento tarda **25 s** (el usuario ve la burbuja vacia); apagado, **0,7 s**. Eso explica el "aparece de golpe" del razonamiento.
+- **`qwen3-vl:2b` razona SIEMPRE**, se le pida `think=false` (11 010 chars de razonamiento y 0 de respuesta en los dos casos). No es un fallo de la app: la variante instalada es la de *thinking* y su plantilla no admite `/no_think` (`model/renderers/qwen3vl.go`: `isThinking: true`). La app lo detecta (`modelIgnoraThink`), deja de pagar un reintento inutil y **entrega el razonamiento como respuesta** para que el turno no quede en blanco.
+- Herramienta reproducible: `python3 tests/tools/medir_razonamiento_off.py`.
+- Verificado **por la app de verdad** (navegador + Ollama real): el selector ofrece "Sin razonamiento", la peticion llega al servidor con `think=false` y la respuesta llega completa (`tests/e2e/verify_razonamiento_off.mjs`).
+
 #### 🎨 La interfaz del nivel de razonamiento (E32)
 - El selector de nivel mostraba literalmente **"General ({value})"**: el aplicador genérico de `data-i18n` no sustituye marcadores. Ahora el texto se monta en JS y dice **qué nivel se hereda** ("General: Alto", "General: Sin nivel").
 - El botón de nivel por participante se ha movido a la **barra de la derecha, a la izquierda del de limpiar**, y usa el icono del MSN (el mismo del indicador "La IA está pensando") en vez de un emoji sobre fondo blanco.

@@ -526,7 +526,8 @@
     "blocked_ram_context": "⛔ Các mô hình cục bộ trong phòng này cần {size} RAM (mô hình và bộ nhớ ngữ cảnh), ngân sách của ứng dụng là {available}. Không vừa: hãy bỏ một bên tham gia hoặc dùng mô hình nhỏ hơn.",
     "recommended_ram": "RAM khuyến nghị cho ngữ cảnh đầy đủ của phòng: <b>{ram}</b>.",
     "machine_ram": "Máy này có <b>{total}</b> RAM; ứng dụng có thể dùng {budget}.",
-    "recommended_ram_short": "⚠️ Ngữ cảnh đầy đủ của phòng sẽ cần <b>{needed}</b> trong khi ngân sách là {available}: ngữ cảnh của các bên sẽ bị giảm."
+    "recommended_ram_short": "⚠️ Ngữ cảnh đầy đủ của phòng sẽ cần <b>{needed}</b> trong khi ngân sách là {available}: ngữ cảnh của các bên sẽ bị giảm.",
+    "estimated_wait_first_load": "ℹ️ Tải vào RAM lần đầu: {models}. Nếu mô hình chưa được tải, máy có thể mất nhiều lâu hơn dự kiến (lâu hơn nữa nếu đang hoán đổi trang)."
   },
   "chat_header": {
     "model": "Mô hình",

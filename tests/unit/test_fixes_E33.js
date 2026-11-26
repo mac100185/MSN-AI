@@ -321,7 +321,65 @@ console.log("\n=== E33.5: el refresco del nivel no puede congelar la app ===\n")
 }
 
 // ===================================================================
-console.log("\n=== E33.6: las claves de traduccion existen en los 22 idiomas ===\n");
+console.log("\n=== E33.6: el tiempo de carga se mide, no se supone ===\n");
+// ===================================================================
+{
+  // Medido el 25/11/2026 en un MacBook Pro Intel con Ollama en CPU: cargar
+  // qwen3.5:4b tardo 905 s y la heuristica de tamano decia 11 s (79 veces
+  // menos). El tiempo real solo se media en las salas, asi que el chat
+  // individual nunca lo aprendia.
+  const sendToAI = extractMethod("sendToAI");
+  check(
+    "el chat individual cronometra la primera llamada al modelo",
+    /llamadaIniciada = Date\.now\(\)/.test(sendToAI) &&
+      /this\.modelFirstCallMs\[chat\.model\] = Date\.now\(\) - llamadaIniciada/.test(
+        sendToAI,
+      ),
+  );
+  check(
+    "y lo guarda para las siguientes estimaciones",
+    sendToAI.includes("saveModelMeasurements"),
+  );
+
+  const estimador = extractFn("estimateLocalLoadMs");
+  check(
+    "la estimacion usa el dato medido cuando lo hay",
+    /this\.modelFirstCallMs\?\.\[model\]/.test(estimador),
+  );
+
+  const resumen = extractFn("updateExpertRoomMemorySummary");
+  check(
+    "el modal avisa de que la primera carga puede tardar mas",
+    resumen.includes("estimated_wait_first_load"),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E33.7: el monitor no confunde la suspension con un fallo ===\n");
+// ===================================================================
+{
+  // Medido el 25/11/2026: la laptop se durmio durante las pruebas y al
+  // volver el monitor dijo "HILO PRINCIPAL BLOQUEADO por 6819330ms" (113
+  // minutos). En Javascript no hay ninguna operacion de la app que tarde
+  // eso: era el equipo suspendido.
+  const monitor = extractMethod("startMainThreadMonitor");
+  check(
+    "un hueco de varios segundos se informa como suspension",
+    /esSuspension = bloqueoReal > 5000/.test(monitor),
+  );
+  check(
+    "y no como un bloqueo del hilo principal",
+    monitor.includes("El equipo se suspendio") &&
+      monitor.includes("no es un fallo de la app"),
+  );
+  check(
+    "un hueco de 1 a 5 s sigue siendo un fallo real",
+    /esFalloReal = bloqueoReal > 1000/.test(monitor),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E33.8: las claves de traduccion existen en los 22 idiomas ===\n");
 // ===================================================================
 {
   const langDir = path.join(REPO, "lang");
@@ -335,6 +393,7 @@ console.log("\n=== E33.6: las claves de traduccion existen en los 22 idiomas ===
     "chat.reasoning_effort_off",
     "chat.reasoning_effort_only_on_off",
     "chat.reasoning_effort_no_levels",
+    "expert_room.estimated_wait_first_load",
   ];
   let faltan = [];
   for (const f of files) {

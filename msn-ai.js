@@ -577,14 +577,27 @@ class MSNAI {
         // como ERROR. Entre 150 ms y 1 s es jitter normal del renderizado de
         // Markdown: se avisa, pero no se marca como fallo.
         const esFalloReal = bloqueoReal > 1000;
-        const nivel = esFalloReal ? "error" : "warn";
-        const icono = esFalloReal ? "❌❌❌" : "⚠️";
+
+        // E33: un hueco de VARIOS SEGUNDOS no es un bloqueo del hilo: en
+        // Javascript no hay ninguna operacion de la app que tarde tanto. Es
+        // el equipo suspendido (la pantalla se apaga, el portatil duerme) o la
+        // pestana congelada por el sistema. Medido el 25/11/2026: la laptop
+        // se durmio durante las pruebas y al volver el monitor dijo
+        // "HILO PRINCIPAL BLOQUEADO por 6819330ms" (113 minutos), cuando lo
+        // que habia pasado es que el equipo estaba dormido. Confundir eso
+        // con un fallo de la app hace que se persigan errores que no existen.
+        const esSuspension = bloqueoReal > 5000;
+        const nivel = esFalloReal && !esSuspension ? "error" : "warn";
+        const icono = esFalloReal && !esSuspension ? "❌❌❌" : "⚠️";
 
         console[nivel](
           `${icono} [Monitor] ${
-            esFalloReal
-              ? `HILO PRINCIPAL BLOQUEADO por ${bloqueoReal}ms (esperado: ~100ms)`
-              : `Hilo principal con retraso de ${bloqueoReal}ms (renderizado, no es un fallo)`
+            esSuspension
+              ? `El equipo se suspendio ${Math.round(bloqueoReal / 1000)} s ` +
+                `(la pestana no pudo trabajar; no es un fallo de la app)`
+              : esFalloReal
+                ? `HILO PRINCIPAL BLOQUEADO por ${bloqueoReal}ms (esperado: ~100ms)`
+                : `Hilo principal con retraso de ${bloqueoReal}ms (renderizado, no es un fallo)`
           }`,
         );
 
@@ -4458,6 +4471,17 @@ class MSNAI {
     this.abortControllers[chatId] = new AbortController();
     this.respondingChats.add(chatId);
 
+    // E33: cronometrar la primera llamada a este modelo, tambien en el
+    // chat individual. Antes solo se media en las salas, asi que el modal
+    // de sala (y el aviso de espera) tenian que fiarse de la heuristica de
+    // tamaño.
+    //
+    // La heuristica era muy optimista: medido el 25/11/2026 en un MacBook
+    // Pro Intel con Ollama en CPU, cargar qwen3.5:4b tardo 905 s y la
+    // heuristica decia 11 s (79 veces menos). Con la medicion real, el
+    // tiempo que se anuncia es el de verdad.
+    const llamadaIniciada = Date.now();
+
     // E22/E23: el carril local se ajusta al plan de RAM del servidor. En CPU
     // ya no se limita a uno: la medicion mostró que, con un contexto
     // adecuado, ir en paralelo termina antes (19 s frente a 23 s con tres
@@ -5047,6 +5071,25 @@ class MSNAI {
             console.log(
               `✅ [Stream] Streaming completado en ${totalTime.toFixed(2)}ms - ${chunkCount} chunks, ${tokenCount} tokens`,
             );
+
+            // E33: cronometrar la primera llamada a este modelo tambien en el
+            // chat individual (antes solo se media en las salas). Con la
+            // medicion real, el tiempo de espera que se anuncia es el de
+            // verdad: la heuristica de tamaño era 79 veces mas optimista que
+            // la carga real (medido: 905 s reales frente a 11 s teoricos).
+            if (
+              this.isLocalModel(chat.model) &&
+              !this.modelFirstCallMs?.[chat.model]
+            ) {
+              this.modelFirstCallMs[chat.model] = Date.now() - llamadaIniciada;
+              if (typeof this.saveModelMeasurements === "function") {
+                this.saveModelMeasurements();
+              }
+              console.log(
+                `⏱️ [Carga] Primera llamada a ${chat.model}: ` +
+                  `${Math.round(this.modelFirstCallMs[chat.model] / 1000)} s`,
+              );
+            }
 
             // E17: registrar cuanto tardo este turno. El chat individual NO
             // lo hacia (solo las salas de expertos), asi que la app nunca
@@ -16068,6 +16111,24 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
         time: this.formatDuration(effective),
       }),
     );
+
+    // E33: la espera se estima con una heuristica de tamano hasta que el
+    // modelo se haya pedido una vez (entonces se usa la medicion real). Y la
+    // heuristica es MUY optimista cuando el modelo no esta en RAM: medido el
+    // 25/11/2026 en un MacBook Pro Intel con Ollama en CPU, cargar
+    // qwen3.5:4b tardo 905 s y la heuristica decia 11 s. Si el equipo esta
+    // intercambiando paginas, la primera carga puede ser mucho mas larga de
+    // lo que se anuncia: el usuario tiene que saberlo.
+    const sinMedir = localModels.filter(
+      (m) => !this.modelFirstCallMs?.[m],
+    );
+    if (sinMedir.length > 0) {
+      lines.push(
+        this.t("expert_room.estimated_wait_first_load", {
+          models: sinMedir.join(", "),
+        }),
+      );
+    }
   }
 
   // El servidor puede limitar cuantos modelos mantiene cargados a la vez

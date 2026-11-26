@@ -530,7 +530,8 @@
     "blocked_ram_context": "⛔ Os modelos locais desta sala precisam de {size} de RAM (modelos e memória de contexto) e o orçamento da app é {available}. Não cabem: remova um participante ou use modelos menores.",
     "recommended_ram": "RAM recomendada para o contexto completo da sala: <b>{ram}</b>.",
     "machine_ram": "Esta máquina tem <b>{total}</b> de RAM; a app pode usar {budget}.",
-    "recommended_ram_short": "⚠️ O contexto completo da sala pediria <b>{needed}</b> e o orçamento é {available}: o contexto dos participantes será reduzido."
+    "recommended_ram_short": "⚠️ O contexto completo da sala pediria <b>{needed}</b> e o orçamento é {available}: o contexto dos participantes será reduzido.",
+    "estimated_wait_first_load": "ℹ️ Primeira carga em RAM: {models}. Se o modelo não estiver carregado, a máquina pode demorar muito mais do que o estimado (e mais ainda se estiver a trocar páginas)."
   },
   "chat_header": {
     "model": "Modelo",

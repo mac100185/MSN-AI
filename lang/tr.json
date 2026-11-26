@@ -526,7 +526,8 @@
     "blocked_ram_context": "⛔ Bu odadaki yerel modeller {size} RAM gerektiriyor (modeller ve bağlam belleği), uygulama bütçesi ise {available}. Sığmıyor: bir katılımcıyı çıkarın veya daha küçük modeller kullanın.",
     "recommended_ram": "Odanın tam bağlamı için önerilen RAM: <b>{ram}</b>.",
     "machine_ram": "Bu makinede <b>{total}</b> RAM var; uygulama {budget} kullanabilir.",
-    "recommended_ram_short": "⚠️ Odanın tam bağlamı <b>{needed}</b> isterdi, bütçe ise {available}: katılımcıların bağlamı küçültülecek."
+    "recommended_ram_short": "⚠️ Odanın tam bağlamı <b>{needed}</b> isterdi, bütçe ise {available}: katılımcıların bağlamı küçültülecek.",
+    "estimated_wait_first_load": "ℹ️ RAM'e ilk yükleme: {models}. Model yüklü değilse makine tahmin edilenden çok daha uzun sürebilir (sayfa değiştiriyorsa daha da uzun)."
   },
   "chat_header": {
     "model": "Model",

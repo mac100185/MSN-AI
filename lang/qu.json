@@ -526,7 +526,8 @@
     "blocked_ram_context": "⛔ Kay wasipi llamk'aq modelokunaman {size} RAM munasqa (modelokuna + willaypaq yachaynin), aplicasyonpaq presupuesto {available}: mana tinkichqachu: hina wataqta utqurichu utaq hatun mana llamk'aqta llamk'achi.",
     "recommended_ram": "Wasi hunt'a willaypaq willasqa RAM: <b>{ram}</b>.",
     "machine_ram": "Kay makinapi <b>{total}</b> RAM kaq kan; aplicasyon <b>{budget}</b> llamk'achina.",
-    "recommended_ram_short": "⚠️ Wasi hunt'a willay <b>{needed}</b> munasqa, presupuesto {available}: utaqkuna wataqkunapa willaypi pisiyachkan."
+    "recommended_ram_short": "⚠️ Wasi hunt'a willay <b>{needed}</b> munasqa, presupuesto {available}: utaqkuna wataqkunapa willaypi pisiyachkan.",
+    "estimated_wait_first_load": "ℹ️ Qayna qichaytam RAM-man: {models}. Modelo mana kichaykusqanman, mashiqan takyaskhaq rimaytaq atiñam (rimaytaq qichayqan), yachaytaq."
   },
   "chat_header": {
     "model": "Modelo",

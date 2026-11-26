@@ -526,7 +526,8 @@
     "blocked_ram_context": "⛔ Die lokalen Modelle dieses Raums brauchen {size} RAM (Modelle und Kontextspeicher) und das Budget der App ist {available}. Sie passen nicht: entferne einen Teilnehmer oder nimm kleinere Modelle.",
     "recommended_ram": "Empfohlener RAM für den vollen Kontext des Raums: <b>{ram}</b>.",
     "machine_ram": "Dieser Rechner hat <b>{total}</b> RAM; die App kann {budget} nutzen.",
-    "recommended_ram_short": "⚠️ Der volle Kontext des Raums bräuchte <b>{needed}</b> und das Budget ist {available}: der Kontext der Teilnehmer wird reduziert."
+    "recommended_ram_short": "⚠️ Der volle Kontext des Raums bräuchte <b>{needed}</b> und das Budget ist {available}: der Kontext der Teilnehmer wird reduziert.",
+    "estimated_wait_first_load": "ℹ️ Erster Ladevorgang in den RAM: {models}. Ist das Modell nicht geladen, kann der Rechner deutlich länger brauchen als geschätzt (länger noch, wenn er Seiten tauscht)."
   },
   "chat_header": {
     "model": "Modell",

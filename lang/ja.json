@@ -530,7 +530,8 @@
     "blocked_ram_context": "⛔ このルームのローカルモデルには {size} のメモリ（モデルとコンテキスト）が必要ですが、アプリの予算は {available} です。収まりません: 参加者を外すか、より小さいモデルを使ってください。",
     "recommended_ram": "ルームのフルコンテキストに推奨されるメモリ: <b>{ram}</b>。",
     "machine_ram": "このマシンには <b>{total}</b> のメモリがあります。アプリが使用できるのは {budget} です。",
-    "recommended_ram_short": "⚠️ ルームのフルコンテキストには <b>{needed}</b> が必要ですが、予算は {available} です。参加者のコンテキストは縮小されます。"
+    "recommended_ram_short": "⚠️ ルームのフルコンテキストには <b>{needed}</b> が必要ですが、予算は {available} です。参加者のコンテキストは縮小されます。",
+    "estimated_wait_first_load": "ℹ️ 初めてRAMに読み込む:{models}。モデルがまだ読み込まれていない場合、予想よりはるかに時間がかかることがあります（ページ交換中はさらに長くなります）。"
   },
   "chat_header": {
     "model": "モデル",

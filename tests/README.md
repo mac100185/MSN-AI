@@ -274,6 +274,70 @@ Ninguno de estos daba error visible:
 | Relojes mezclados al medir el razonamiento | `Date.now() - performance.now()` daba ~1,8 billones de ms: el modelo quedaba marcado "lento" para siempre y dejaba de razonar |
 | Contexto repartido a partes iguales | Añadir un modelo grande **reducía** el contexto de los pequeños |
 | Sala creada sin avisar de la RAM | El usuario descubría que el documento se le recortaba a la mitad al leer la respuesta |
+| Nivel de razonamiento que el servidor descarta en silencio | El usuario elegía "Bajo" y el modelo razonaba igual: Ollama **no da error**, aplica el valor por defecto del modelo |
+| Acumulador de texto por chat | Con dos turnos a la vez en el mismo chat, el segundo vaciaba el buffer del primero: las respuestas se pisaban |
+| Boton caido de la barra | La barra usaba `float` y el `ul` era mas estrecho que sus botones: el tercero se caia a la linea siguiente y no se veia |
+| Refresco recursivo del selector | La app se congelaba: el "then" se llamaba a si mismo con la peticion ya cacheada |
+| Respuesta medida dos veces | El perfil del modelo aprendia respuestas el doble de largas y el presupuesto del turno siguiente se calculaba mal |
+
+---
+
+## Mediciones (no son pruebas: son medidas del mundo real)
+
+En `tests/tools/` hay herramientas que **miden** el comportamiento del servidor
+real. No fallan ni pasan: describen lo que pasa, para decidir con datos.
+
+| Herramienta | Qué mide |
+|---|---|
+| `medir_razonamiento_off.py` | Si apagar el razonamiento (`think=false`) compensa en los modelos **locales**, con un contexto realista (documento + pregunta) |
+| `medir_razonamiento_corto.py` | Si se puede acortar el razonamiento de `qwen3.5:4b` desde el prompt |
+| `medir_ctx.py`, `medir_locales.py`, `medir_truncamiento.py` | Contexto real que pide el servidor, modelos locales que hay y respuestas truncadas |
+
+### Cómo se mide lo de apagar el razonamiento
+
+```bash
+# el script mide, no juzga: imprime los numeros
+python3 tests/tools/medir_razonamiento_off.py [modelo ...]
+
+# y el mismo recorrido por la APP (navegador real, Ollama real)
+node tests/e2e/verify_razonamiento_off.mjs
+```
+
+Resultado medido el 25/11/2026 en un MacBook Pro **Intel** (Ollama 0.40.17
+**en CPU**, 16 GB de RAM), con un documento de 9 páginas de contexto y
+`num_predict: 3000`:
+
+| Modelo | Razonamiento ON | Razonamiento OFF |
+|---|---|---|
+| `qwen3.5:0.8b` | 310,8 s — 11 389 chars de razonamiento, **0** de respuesta, **cortada** | **66,3 s** — **4 918 chars de respuesta, completa** |
+| `qwen3.5:4b` | 819,2 s — 7 505 de razonamiento + 4 359 de respuesta, cortada | 793,7 s — **11 578 chars de respuesta** (todo el presupuesto), cortada |
+| `gemma4:latest` | 624,4 s — **25,3 s hasta el primer token**, 8 892 chars | 602,6 s — **0,7 s hasta el primer token**, 10 653 chars |
+| `llama3.2:latest` | **HTTP 400** (no puede razonar: `{"values":[false]}`) | 291,2 s — 4 062 chars, completa |
+| `qwen3-vl:2b` | 471,6 s — 10 092 de razonamiento, **0** de respuesta | 457,5 s — **11 010 de razonamiento, 0** (ignora `think=false`) |
+
+Conclusiones:
+
+1. **Apagar el razonamiento no es una comodidad**: con el razonamiento activo,
+   el modelo small se queda **sin respuesta** (310 s para nada). Apagado, el
+   mismo modelo responde en 66 s.
+2. El presupuesto de generacion es **compartido**: el razonamiento se come los
+   tokens de la respuesta. Con el mismo techo, la respuesta pasa de 4 359 a
+   11 578 chars (2,7 veces mas) al apagar el razonamiento.
+3. **La primera carga en RAM es brutal en CPU**: `qwen3.5:4b` tardo **905 s**
+   en cargarse y `gemma4:latest` **641 s**. La heuristica de tamaño de la app
+   decia 11 s (79 veces menos). Por eso ahora la app **mide** la primera
+   llamada tambien en el chat individual y avisa de que la primera carga
+   puede tardar mucho mas de lo estimado.
+4. **`qwen3-vl:2b` razona siempre**, pidas lo que pidas: su plantilla es la
+   variante *thinking* y no admite `/no_think`
+   (`model/renderers/qwen3vl.go`). No es un fallo de la app: la app lo
+   detecta, no pays un reintento inutil y entrega el razonamiento como
+   respuesta para que el turno no quede en blanco.
+
+> Aviso: estas medidas dependen **mucho** del equipo (CPU frente a GPU, RAM
+> libre, si el modelo esta ya en RAM). En una maquina con GPU, o con el
+> modelo ya cargado, los numeros son otros. Para repetirlas en otro equipo,
+> `tests/tools/medir_razonamiento_off.py` es el script.
 
 ---
 

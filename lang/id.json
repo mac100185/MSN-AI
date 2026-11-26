@@ -525,7 +525,8 @@
     "blocked_ram_context": "⛔ Model lokal di ruang ini butuh {size} RAM (model dan memori konteks) sedangkan anggaran aplikasi adalah {available}. Tidak muat: keluarkan satu peserta atau gunakan model yang lebih kecil.",
     "recommended_ram": "RAM yang disarankan untuk konteks penuh ruang ini: <b>{ram}</b>.",
     "machine_ram": "Mesin ini punya <b>{total}</b> RAM; aplikasi dapat memakai {budget}.",
-    "recommended_ram_short": "⚠️ Konteks penuh ruang ini akan butuh <b>{needed}</b> sedangkan anggaran adalah {available}: konteks peserta akan dipangkas."
+    "recommended_ram_short": "⚠️ Konteks penuh ruang ini akan butuh <b>{needed}</b> sedangkan anggaran adalah {available}: konteks peserta akan dipangkas.",
+    "estimated_wait_first_load": "ℹ️ Muat pertama ke RAM: {models}. Jika model belum dimuat, mesin bisa jauh lebih lama dari perkiraan (lebih lama lagi jika sedang menukar halaman)."
   },
   "chat_header": {
     "model": "Model",

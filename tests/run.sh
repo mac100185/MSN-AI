@@ -218,7 +218,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
     E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs"
-    E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs"
+    E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs"
 
     for f in $E2E_RAPIDAS; do
       echo "▸ E2E: $f"

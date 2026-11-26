@@ -531,7 +531,8 @@
     "blocked_ram_context": "⛔ The local models in this room need {size} of RAM (models and context memory) and the app's budget is {available}. They do not fit: remove a participant or use smaller models.",
     "recommended_ram": "Recommended RAM for the room's full context: <b>{ram}</b>.",
     "machine_ram": "This machine has <b>{total}</b> of RAM; the app can use {budget}.",
-    "recommended_ram_short": "⚠️ The room's full context would need <b>{needed}</b> and the budget is {available}: the participants' context will be reduced."
+    "recommended_ram_short": "⚠️ The room's full context would need <b>{needed}</b> and the budget is {available}: the participants' context will be reduced.",
+    "estimated_wait_first_load": "ℹ️ First load into RAM: {models}. If the model is not loaded, the machine can take much longer than estimated (longer still if it is swapping pages)."
   },
   "chat_header": {
     "model": "Model",
