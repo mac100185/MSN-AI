@@ -4672,7 +4672,13 @@ class MSNAI {
       const idsCompletos = this.getAttachmentsToSendInFull(chat, message);
       const adjuntosEnviados = new Set();
       let charsAdjuntos = 0;
-      for (const attachmentMeta of chat.attachments) {
+      // E37: los adjuntos que el usuario ha NOMBRADO van primero: si el
+      // presupuesto no da para todos, se quedan sin contenido los que no
+      // ha pedido.
+      for (const attachmentMeta of this.ordenarAdjuntosParaEnvio(
+        chat,
+        message,
+      )) {
         if (yaEnElMensaje.has(attachmentMeta.name)) {
           console.log(
             `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya va en el ` +
@@ -4701,38 +4707,61 @@ class MSNAI {
             if (attachment.type === "text/plain") {
               // IMPORTANTE: Enviar el contenido COMPLETO sin límites del archivo de texto
               // El rate limiter gestiona el flujo para evitar errores 429
-              let textContent = attachment.content;
-              // E37: si ya no cabe, se manda la referencia (no el documento).
-              if (charsAdjuntos + textContent.length > topeAdjuntosChars) {
+              const ajuste = this.ajustarContenidoAlHueco(
+                attachment.content,
+                topeAdjuntosChars - charsAdjuntos,
+              );
+              // E37: si no cabe ni recortado, se manda la referencia. Si
+              // cabe recortado, el modelo recibe el principio y el final del
+              // documento (que es mejor que no ver nada).
+              if (!ajuste.texto) {
                 attachmentsData.push(this.getAttachmentReference(attachmentMeta));
                 console.warn(
-                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya no ` +
-                    `cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" no cabe ` +
+                    `ni recortado (${charsAdjuntos} de ${topeAdjuntosChars} ` +
                     `caracteres): se manda solo su referencia.`,
                 );
                 continue;
               }
-              charsAdjuntos += textContent.length;
+              if (ajuste.recortado) {
+                console.warn(
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" se ha ` +
+                    `recortado a ${ajuste.texto.length} caracteres para caber ` +
+                    `en el contexto.`,
+                );
+              }
+              charsAdjuntos += ajuste.texto.length;
               attachmentsData.push(
-                `[Archivo TXT: ${attachment.name}]\n${textContent}\n`,
+                `[Archivo TXT: ${attachment.name}]\n${ajuste.texto}\n`,
               );
-              this.setAttachmentHeadExcerpt(attachmentMeta, textContent);
+              this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
               adjuntosEnviados.add(attachmentMeta.id);
             } else if (attachment.type === "application/pdf") {
               // IMPORTANTE: Enviar el contenido COMPLETO sin límites del PDF
               // El rate limiter gestiona el flujo para evitar errores 429
-              if (charsAdjuntos + attachment.content.length > topeAdjuntosChars) {
+              const ajuste = this.ajustarContenidoAlHueco(
+                attachment.content,
+                topeAdjuntosChars - charsAdjuntos,
+              );
+              if (!ajuste.texto) {
                 attachmentsData.push(this.getAttachmentReference(attachmentMeta));
                 console.warn(
-                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" ya no ` +
-                    `cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" no cabe ` +
+                    `ni recortado (${charsAdjuntos} de ${topeAdjuntosChars} ` +
                     `caracteres): se manda solo su referencia.`,
                 );
                 continue;
               }
-              charsAdjuntos += attachment.content.length;
+              if (ajuste.recortado) {
+                console.warn(
+                  `📎 [SendMessage] el adjunto "${attachmentMeta.name}" se ha ` +
+                    `recortado a ${ajuste.texto.length} caracteres para caber ` +
+                    `en el contexto.`,
+                );
+              }
+              charsAdjuntos += ajuste.texto.length;
               attachmentsData.push(
-                `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${attachment.content}\n`,
+                `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${ajuste.texto}\n`,
               );
               this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
               adjuntosEnviados.add(attachmentMeta.id);
@@ -4871,9 +4900,13 @@ class MSNAI {
       //    medida exacta. Un prompt mayor que el contexto hace que el modelo
       //    no genere nada (medido: 0 tokens de respuesta).
       if (tokensPrompt > presupuestoEntrada) {
-        const maxPrefill = Math.max(
-          200,
-          Math.floor((presupuestoEntrada - 600) * 3.4),
+        // El prefill NUNCA puede crecer aqui: si creciera, el prompt volveria
+        // a no caber y la garantia seria falsa. El tope es, como maximo, el
+        // prefill que ya hay (el paso 2 ya lo redujo) y, si aun asi no cabe,
+        // lo que queda del presupuesto de entrada.
+        const maxPrefill = Math.min(
+          partes.prefill.length,
+          Math.max(200, Math.floor((presupuestoEntrada - 600) * 3.4)),
         );
         const prefillFinal = this.buildContinuationPrefill(
           continuation.originalText || "",
@@ -16771,7 +16804,6 @@ MSNAI.prototype.setAttachmentHeadExcerpt = function (meta, contenido) {
 MSNAI.prototype.getAttachmentsToSendInFull = function (chat, texto) {
   const ids = new Set();
   if (!chat || !Array.isArray(chat.attachments)) return ids;
-  const mensaje = String(texto || "");
   for (const meta of chat.attachments) {
     if (!meta) continue;
     if (!meta.leido) {
@@ -16779,16 +16811,87 @@ MSNAI.prototype.getAttachmentsToSendInFull = function (chat, texto) {
       continue;
     }
     // Ya leido: solo se vuelve a mandar entero si el usuario lo nombra.
-    const nombre = String(meta.name || meta.fileName || "").trim();
-    if (nombre && mensaje.includes(nombre)) {
+    if (this.isAttachmentMentioned(meta, texto)) {
       ids.add(meta.id);
       console.log(
-        `📎 [Adjuntos] "${nombre}" ya se habia leido pero el mensaje lo ` +
+        `📎 [Adjuntos] "${meta.name}" ya se habia leido pero el mensaje lo ` +
           `nombra: se vuelve a mandar su contenido.`,
       );
     }
   }
   return ids;
+};
+
+/**
+ * E37: si el mensaje del usuario NOMBRA un adjunto.
+ *
+ * Cuando el usuario nombra un documento que el modelo ya habia leido, el
+ * documento se vuelve a mandar entero: si no, al preguntar "analiza el punto
+ * 3 del informe X" el modelo solo tendria una linea de referencia y no
+ * podria responder.
+ *
+ * @param {object} meta - Metadatos del adjunto
+ * @param {string} texto - Texto del mensaje del usuario
+ * @returns {boolean} true si el mensaje nombra el adjunto
+ */
+MSNAI.prototype.isAttachmentMentioned = function (meta, texto) {
+  if (!meta) return false;
+  const nombre = String(meta.name || meta.fileName || "").trim();
+  if (!nombre) return false;
+  return String(texto || "").includes(nombre);
+};
+
+/**
+ * E37: ordena los adjuntos para mandarlos, poniendo delante los que el
+ * usuario ha nombrado.
+ *
+ * Cuando el presupuesto no da para todos los documentos, mandan primero los
+ * que el usuario ha pedido explicitamente (son los que va a preguntar) y
+ * despues los demas, que se quedan como referencia.
+ *
+ * @param {object} chat - Chat actual
+ * @param {string} texto - Texto del mensaje del usuario
+ * @returns {Array<object>} Adjuntos ordenados
+ */
+MSNAI.prototype.ordenarAdjuntosParaEnvio = function (chat, texto) {
+  const lista = Array.isArray(chat?.attachments) ? [...chat.attachments] : [];
+  return lista.sort((a, b) => {
+    const pa = this.isAttachmentMentioned(a, texto) ? 0 : 1;
+    const pb = this.isAttachmentMentioned(b, texto) ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    return 0;
+  });
+};
+
+/**
+ * E37: ajusta el contenido de un adjunto al hueco que queda.
+ *
+ * Un documento que no cabe entero NO se degrada a una referencia: se
+ * RECORTA (conservando la cabecera y el pie, que es lo que el modelo usa
+ * para situarse) y solo si no cabe ni recortado se manda la referencia.
+ *
+ * Es imprescindible para las salas con modelos LOCALES: con dos modelos
+ * locales el contexto por participante baja a ~12 500 tokens y con tres a
+ * 4096, asi que un PDF de 9 paginas (23 600 caracteres) no cabe entero.
+ * Degradarlo a referencia dejaba al modelo respondiendo SIN VER el
+ * documento; recortarlo le da al menos el principio y el final.
+ *
+ * @param {string} contenido - Contenido completo del adjunto
+ * @param {number} hueco - Caracteres disponibles
+ * @returns {{texto: string, recortado: boolean}}
+ */
+MSNAI.prototype.ajustarContenidoAlHueco = function (contenido, hueco) {
+  const texto = String(contenido || "");
+  const caben = Math.floor(hueco);
+  if (!(caben > 0)) return { texto: "", recortado: false };
+  if (texto.length <= caben) return { texto, recortado: false };
+  // Con menos de 800 caracteres el recorte no aporta nada: mejor la
+  // referencia (que al menos dice que el documento existe).
+  if (caben < 800) return { texto: "", recortado: false };
+  return {
+    texto: this.truncateDocumentForContext(texto, caben),
+    recortado: true,
+  };
 };
 
 /**
@@ -18076,7 +18179,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         : this.getAttachmentsToSendInFull(chat, message);
     const adjuntosEnviados = new Set();
     let charsAdjuntos = 0;
-    for (const attachmentMeta of chat.attachments) {
+    // E37: los adjuntos que el usuario ha NOMBRADO van primero (si el
+    // presupuesto no da para todos, se quedan sin contenido los demas).
+    for (const attachmentMeta of this.ordenarAdjuntosParaEnvio(
+      chat,
+      message,
+    )) {
       // E25: si su contenido ya va en el mensaje del usuario, no se repite.
       if (yaEnElMensaje.has(attachmentMeta.name)) {
         console.log(
@@ -18105,38 +18213,62 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
           if (attachment.type === "text/plain") {
             // IMPORTANTE: Enviar contenido COMPLETO sin límites a cada modelo de la sala
             // El rate limiter gestiona el flujo para evitar errores 429
-            let textContent = attachment.content;
-            // E37: si ya no cabe, se manda la referencia (no el documento).
-            if (charsAdjuntos + textContent.length > topeAdjuntosChars) {
+            const ajuste = this.ajustarContenidoAlHueco(
+              attachment.content,
+              topeAdjuntosChars - charsAdjuntos,
+            );
+            // E37: si no cabe ni recortado, se manda la referencia. Si cabe
+            // recortado, el modelo recibe el principio y el final del
+            // documento (imprescindible en las salas locales, donde el
+            // contexto por participante es mucho menor).
+            if (!ajuste.texto) {
               attachmentsData.push(this.getAttachmentReference(attachmentMeta));
               console.warn(
-                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya ` +
-                  `no cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" no ` +
+                  `cabe ni recortado (${charsAdjuntos} de ${topeAdjuntosChars} ` +
                   `caracteres): se manda solo su referencia.`,
               );
               continue;
             }
-            charsAdjuntos += textContent.length;
+            if (ajuste.recortado) {
+              console.warn(
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" se ha ` +
+                  `recortado a ${ajuste.texto.length} caracteres para caber en ` +
+                  `el contexto.`,
+              );
+            }
+            charsAdjuntos += ajuste.texto.length;
             attachmentsData.push(
-              `[Archivo TXT: ${attachment.name}]\n${textContent}\n`,
+              `[Archivo TXT: ${attachment.name}]\n${ajuste.texto}\n`,
             );
-            this.setAttachmentHeadExcerpt(attachmentMeta, textContent);
+            this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
             adjuntosEnviados.add(attachmentMeta.id);
           } else if (attachment.type === "application/pdf") {
             // IMPORTANTE: Enviar contenido COMPLETO sin límites a cada modelo de la sala
             // El rate limiter gestiona el flujo para evitar errores 429
-            if (charsAdjuntos + attachment.content.length > topeAdjuntosChars) {
+            const ajuste = this.ajustarContenidoAlHueco(
+              attachment.content,
+              topeAdjuntosChars - charsAdjuntos,
+            );
+            if (!ajuste.texto) {
               attachmentsData.push(this.getAttachmentReference(attachmentMeta));
               console.warn(
-                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" ya ` +
-                  `no cabe en el contexto (${charsAdjuntos} de ${topeAdjuntosChars} ` +
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" no ` +
+                  `cabe ni recortado (${charsAdjuntos} de ${topeAdjuntosChars} ` +
                   `caracteres): se manda solo su referencia.`,
               );
               continue;
             }
-            charsAdjuntos += attachment.content.length;
+            if (ajuste.recortado) {
+              console.warn(
+                `📎 [ExpertRoom] ${model}: el adjunto "${attachmentMeta.name}" se ha ` +
+                  `recortado a ${ajuste.texto.length} caracteres para caber en ` +
+                  `el contexto.`,
+              );
+            }
+            charsAdjuntos += ajuste.texto.length;
             attachmentsData.push(
-              `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${attachment.content}\n`,
+              `[Archivo PDF: ${attachment.name} - ${attachment.pages} páginas]\n${ajuste.texto}\n`,
             );
             this.setAttachmentHeadExcerpt(attachmentMeta, attachment.content);
             adjuntosEnviados.add(attachmentMeta.id);

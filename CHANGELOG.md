@@ -23,6 +23,24 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - se marca como leido **solo si el turno termina bien**: si la peticion falla, el adjunto sigue pendiente y el usuario no lo tiene que volver a adjuntar.
   - Es el mismo criterio que usa Open WebUI, donde los archivos **pertenecen al mensaje** y no al chat (`backend/open_webui/utils/middleware.py`: *"Chat attachments are already replayed from each user message's files"*).
   - Además, el contenido de los documentos tiene **tope** (el 60 % del presupuesto de entrada): los adjuntos que no caben se mandan como referencia. Asi, tambien los chats antiguos (con tres PDF de 405 páginas) tienen un prompt acotado.
+
+#### 🆘 La E37 tambien funciona con modelos LOCALES (y en salas mixtas) (E37)
+Las correcciones de la E37 no son solo para la nube. Medido con las **fórmulas reales de la app** y los datos del servidor (Ollama 0.40.17 en un MacBook Pro Intel de 16 GB):
+
+| Escenario | Contexto por participante | Documento de 9 páginas |
+|---|---|---|
+| Chat individual, 1 local | 32 768 tokens | **cabe entero** |
+| Sala local, 2 modelos | 12 550 tokens | se **recorta** (17 921 caracteres) |
+| Sala local, 3 modelos | 4 096 tokens | se **recorta** (5 848 caracteres) |
+| Sala mixta (local + cloud) | 32 768 tokens (local) / 32 768 (cloud) | **cabe entero** en los dos |
+| Sala solo cloud | 32 768 tokens | **cabe entero** |
+
+Y la **continuación** cabe en todos los escenarios (verificado con una respuesta real de 126 000 caracteres): el prefill se ajusta al contexto (14 000 → 10 665 → 3 481 caracteres segun el caso) y el prompt final queda siempre por debajo del presupuesto.
+
+En la revision aparecieron **dos fallos que afectaban a las salas locales** y que ya estan corregidos:
+
+- **Un documento que no cabia se degradaba a referencia**, con lo que el modelo local respondia **sin ver el documento** (solo con su nombre y un extracto). Ahora se **recorta** (conservando la cabecera y el pie, que es lo que el modelo usa para situarse) y solo si no cabe ni recortado se manda la referencia. Es imprescindible en las salas locales, donde el contexto por participante baja a 4 096 tokens con tres modelos.
+- **La garantia final de la continuacion podia AGRANDAR el prefill** que el paso anterior acababa de reducir, con lo que el prompt volvia a no caber (y la garantia era falsa). Ahora el recorte final solo puede **reducir** el prefill nunca mas. Verificado con un barrido de **64 combinaciones** de contexto, historial y tamaño de respuesta: el prompt final cabe siempre.
 - **En la sala, todos los participantes reciben lo mismo.** El primer participante marcaba el adjunto como leido y el segundo recibia solo la referencia: los prompts del **mismo turno** eran distintos (medido: 56 015 caracteres para uno y 28 401 para el otro) y los dos modelos acababan respondiendo sobre documentos distintos. Ahora la decision se toma **una vez para toda la ronda** y se les pasa a todos.
 - **Las estadisticas de la app ya no se cuelan en el mensaje.** Se concatenaban al final de `message.content`, asi que al continuar quedaban **en medio** del texto (con la respuesta partida en dos) y el modelo leia sus propias estadisticas como parte de su respuesta. Ahora se quitan del historial y del prefill (`stripMetrics`).
 - **Las estadisticas son honestas con los modelos en la nube.** Los que Ollama sirve como proxy no devuelven `eval_duration` (la generacion ocurre en remoto): antes se mostraba "Tiempo de evaluacion: 0.00s" y "Velocidad: 0 tokens/segundo", que parece un fallo. Ahora se muestra "-" cuando el dato no existe.

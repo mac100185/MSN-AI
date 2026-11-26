@@ -87,6 +87,19 @@ function instantiate(fnSource, fakeThis) {
   return (...args) => inner.apply(fakeThis, args);
 }
 
+/**
+ * Construye un `this` de mentira con varios metodos reales de la app, para
+ * poder comprobar el comportamiento encadenado (p. ej. un metodo que llama
+ * a otro).
+ */
+function fakeApp(nombres) {
+  const app = {};
+  for (const nombre of nombres) {
+    app[nombre] = instantiate(extractFn(nombre), app);
+  }
+  return app;
+}
+
 // ===================================================================
 console.log("\n=== E37.1: las estadisticas no se cuelan en el mensaje ===\n");
 // ===================================================================
@@ -166,17 +179,29 @@ console.log("\n=== E37.3: los adjuntos no se acumulan ===\n");
   );
   check(
     "un adjunto ya leido solo se manda si el mensaje lo nombra",
-    completos.includes("mensaje.includes(nombre)"),
+    completos.includes("isAttachmentMentioned("),
+  );
+  check(
+    "la deteccion del nombre usa el texto del mensaje",
+    extractFn("isAttachmentMentioned").includes("mensaje.includes(nombre)") ||
+      extractFn("isAttachmentMentioned").includes("texto || \"\").includes(nombre)"),
   );
 
   // Comportamiento real.
-  const fn = instantiate(completos, {});
+  const app = fakeApp([
+    "getAttachmentsToSendInFull",
+    "isAttachmentMentioned",
+    "ordenarAdjuntosParaEnvio",
+    "ajustarContenidoAlHueco",
+    "truncateDocumentForContext",
+  ]);
   const chat = {
     attachments: [
       { id: "a1", name: "informe.pdf" },
       { id: "a2", name: "notas.txt", leido: true },
     ],
   };
+  const fn = app.getAttachmentsToSendInFull;
   let ids = fn(chat, "hola");
   check(
     "el adjunto sin leer se manda entero",
@@ -188,6 +213,49 @@ console.log("\n=== E37.3: los adjuntos no se acumulan ===\n");
     "si el mensaje nombra un adjunto ya leido, se vuelve a mandar",
     ids.has("a1") && ids.has("a2"),
     `ids: ${[...ids].join(",")}`,
+  );
+
+  // El orden: primero los que el usuario ha nombrado.
+  const orden = app.ordenarAdjuntosParaEnvio(
+    {
+      attachments: [
+        { id: "a1", name: "informe.pdf" },
+        { id: "a2", name: "notas.txt" },
+        { id: "a3", name: "otro.pdf" },
+      ],
+    },
+    "mira notas.txt",
+  );
+  check(
+    "los adjuntos nombrados por el usuario van primero",
+    orden[0] && orden[0].name === "notas.txt",
+    `orden: ${orden.map((a) => a.name).join(",")}`,
+  );
+
+  // El recorte: un documento que no cabe se RECORTA (cabecera + pie), no se
+  // degrada a referencia. Es lo que necesitan las salas con modelos locales.
+  const largo = "INICIO ".repeat(400) + "FINAL_UNICO";
+  const ajuste = app.ajustarContenidoAlHueco(largo, 1000);
+  check(
+    "un documento que no cabe se recorta (no se degrada a referencia)",
+    ajuste.recortado === true && ajuste.texto.length > 0,
+    `len=${ajuste.texto.length}`,
+  );
+  check(
+    "el recorte conserva el principio del documento",
+    ajuste.texto.includes("INICIO"),
+  );
+  check(
+    "y tambien el final",
+    ajuste.texto.includes("FINAL_UNICO"),
+  );
+  check(
+    "un documento que no cabe ni recortado se queda sin texto",
+    app.ajustarContenidoAlHueco(largo, 100).texto === "",
+  );
+  check(
+    "un documento que cabe entero no se toca",
+    app.ajustarContenidoAlHueco("corto", 1000).recortado === false,
   );
 
   const referencia = extractFn("getAttachmentReference");
@@ -363,6 +431,11 @@ console.log("\n=== E37.6: la continuacion no recarga los adjuntos ===\n");
     sendToAI.includes("buildContinuationPrefill("),
   );
   check(
+    "la garantia NUNCA agranda el prefill (solo lo reduce)",
+    sendToAI.includes("Math.min(\n          partes.prefill.length,"),
+    "si creciera, el prompt volveria a no caber y la garantia seria falsa",
+  );
+  check(
     "se avisa del tamano del prompt de la continuacion",
     sendToAI.includes("[Continuar] prompt:"),
   );
@@ -414,12 +487,21 @@ console.log("\n=== E37.9: el contenido de los adjuntos tiene tope ===\n");
     sendToAI.includes("presupuestoEntrada * 0.6 * 3.4"),
   );
   check(
-    "si el adjunto no cabe, se manda su referencia",
-    sendToAI.includes("charsAdjuntos + textContent.length > topeAdjuntosChars"),
+    "si el adjunto no cabe, se RECORTA (no se degrada a referencia)",
+    sendToAI.includes("ajustarContenidoAlHueco("),
+    "imprescindible en las salas locales (contexto por participante pequeno)",
+  );
+  check(
+    "si no cabe ni recortado, se manda su referencia",
+    sendToAI.includes("no cabe "),
   );
   check(
     "y se avisa por consola",
-    sendToAI.includes("ya no "),
+    sendToAI.includes("se ha "),
+  );
+  check(
+    "los adjuntos nombrados por el usuario van primero",
+    sendToAI.includes("ordenarAdjuntosParaEnvio("),
   );
 
   const sinStream = extractFn("sendToAIWithoutStreaming");
@@ -428,8 +510,12 @@ console.log("\n=== E37.9: el contenido de los adjuntos tiene tope ===\n");
     sinStream.includes("topeAdjuntosChars"),
   );
   check(
+    "la sala tambien recorta en vez de degradar",
+    sinStream.includes("ajustarContenidoAlHueco("),
+  );
+  check(
     "y avisa cuando un adjunto no cabe",
-    sinStream.includes("charsAdjuntos + attachment.content.length > topeAdjuntosChars"),
+    sinStream.includes("no cabe ni recortado"),
   );
 }
 

@@ -827,6 +827,123 @@ console.log("\n=== E37: los adjuntos no se acumulan entre turnos ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E37: en la sala todos los participantes reciben lo mismo ===\n");
+// ===================================================================
+{
+  // Sala con DOS participantes y un adjunto: los dos tienen que recibir el
+  // MISMO contenido de adjuntos (antes el primero lo marcaba como leido y
+  // el segundo recibia solo la referencia: prompts distintos en el mismo turno).
+  const antesSala = await cdp.evaluate(`window.__capturas.length`);
+  const numModelos = await cdp.evaluate(`window.msnai.availableModels.length`);
+  if (numModelos < 2) {
+    console.log(
+      "  ⚠️  Solo hay un modelo disponible: no se puede comprobar la sala con dos participantes",
+    );
+  } else {
+    await cdp.evaluate(`(() => {
+      const app = window.msnai;
+      const ahora = new Date().toISOString();
+      const [m1, m2] = app.availableModels.map(m => m.name);
+      const contenido = 'INICIO_SALA ' + 'cuerpo del documento. '.repeat(60) + 'FIN_SALA';
+
+      if (!window.__getAttachmentOriginalSala) {
+        window.__getAttachmentOriginalSala = app.getAttachment.bind(app);
+      }
+      app.getAttachment = async (id) => {
+        if (id === 'adj-sala-e37') {
+          return {
+            id: 'adj-sala-e37',
+            name: 'doc-sala.pdf',
+            type: 'application/pdf',
+            pages: 2,
+            content: contenido,
+          };
+        }
+        return window.__getAttachmentOriginalSala(id);
+      };
+
+      const sala = {
+        id: 'e37-sala-' + Date.now(),
+        type: 'expert-room',
+        isExpertRoom: true,
+        title: 'E37 sala adjuntos',
+        titleManuallySet: true,
+        date: ahora,
+        models: [m1, m2],
+        model: m1,
+        messages: [],
+        attachments: [
+          { id: 'adj-sala-e37', name: 'doc-sala.pdf', type: 'application/pdf', pages: 2 },
+        ],
+      };
+      app.chats.unshift(sala);
+      app.saveChats();
+      app.selectChat(sala.id);
+      window.__salaIdE37 = sala.id;
+      return true;
+    })()`);
+    await sleep(500);
+
+    await cdp.evaluate(`(() => {
+      document.getElementById('message-input').value = 'Analiza doc-sala.pdf';
+      document.getElementById('send-button').click();
+      return true;
+    })()`);
+    try {
+      await waitFor(
+        cdp,
+        `window.__capturas.length >= ${antesSala + 2}`,
+        60000,
+        "sala con dos participantes",
+      );
+    } catch (e) {
+      check("la sala responde con dos participantes", false, e.message);
+    }
+    await sleep(600);
+
+    const salaAdj = await cdp.evaluate(`(() => {
+      const c1 = window.__capturas[${antesSala}];
+      const c2 = window.__capturas[${antesSala + 1}];
+      const texto = (c) => {
+        if (!c) return '';
+        if (typeof c.prompt === 'string') return c.prompt;
+        if (c.ultimoMensaje && typeof c.ultimoMensaje.content === 'string') {
+          return c.ultimoMensaje.content;
+        }
+        return '';
+      };
+      const t1 = texto(c1);
+      const t2 = texto(c2);
+      return {
+        modelo1: c1 ? c1.model : null,
+        modelo2: c2 ? c2.model : null,
+        p1TieneElFinal: t1.includes('FIN_SALA'),
+        p2TieneElFinal: t2.includes('FIN_SALA'),
+        p1TieneElInicio: t1.includes('INICIO_SALA'),
+        p2TieneElInicio: t2.includes('INICIO_SALA'),
+        chars1: t1.length,
+        chars2: t2.length,
+      };
+    })()`);
+
+    check(
+      "E37: los dos participantes son los distintos de la sala",
+      salaAdj.modelo1 && salaAdj.modelo2 && salaAdj.modelo1 !== salaAdj.modelo2,
+      `${salaAdj.modelo1} / ${salaAdj.modelo2}`,
+    );
+    check(
+      "E37: el PRIMER participante recibe el documento",
+      salaAdj.p1TieneElFinal === true && salaAdj.p1TieneElInicio === true,
+    );
+    check(
+      "E37: el SEGUNDO participante recibe el MISMO documento",
+      salaAdj.p2TieneElFinal === true && salaAdj.p2TieneElInicio === true,
+      "antes recibia solo la referencia (prompts distintos en el mismo turno)",
+    );
+  }
+}
+
 console.log(
   `\n${fallos === 0 ? "✅ E35/E36/E37: todas las comprobaciones pasan" : `❌ E35/E36/E37: ${fallos} fallos`}`,
 );
