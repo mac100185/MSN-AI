@@ -12,11 +12,12 @@
  * Ejecutar con: node tests/e2e/verify_prompt_sala.mjs
  */
 import {
-  launchChrome,
+  APP_URL,
   connect,
   findTarget,
+  launchChrome,
   waitFor,
-  APP_URL,
+  waitForAppReady,
 } from "./helper_cdp.mjs";
 
 const chrome = launchChrome();
@@ -47,6 +48,11 @@ await waitFor(
   40000,
   "carga",
 );
+
+// E39: la app tiene que estar LISTA (chats cargados, modelos
+// disponibles y ningun createNewChat() pendiente). Esta prueba elige DOS
+// modelos, asi que hacen falta al menos dos.
+await waitForAppReady(cdp, 2);
 
 // --- 1) El modal ofrece el campo, relleno con el prompt general ------------
 const modal = await cdp.evaluate(`(() => {

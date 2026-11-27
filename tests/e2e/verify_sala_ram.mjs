@@ -13,11 +13,12 @@
  * Ejecutar con: node tests/e2e/verify_sala_ram.mjs
  */
 import {
-  launchChrome,
+  APP_URL,
   connect,
   findTarget,
+  launchChrome,
   waitFor,
-  APP_URL,
+  waitForAppReady,
 } from "./helper_cdp.mjs";
 
 const chrome = launchChrome();
@@ -48,6 +49,10 @@ await waitFor(
   40000,
   "carga",
 );
+
+// E39: la app tiene que estar LISTA (chats cargados, modelos
+// disponibles y ningun createNewChat() pendiente).
+await waitForAppReady(cdp);
 
 // --- 1) El modal muestra el informe de contexto ---------------------------
 const informe = await cdp.evaluate(`(() => {

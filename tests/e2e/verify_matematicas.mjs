@@ -14,11 +14,12 @@
  * Ejecutar con: node tests/e2e/verify_matematicas.mjs
  */
 import {
-  launchChrome,
+  APP_URL,
   connect,
   findTarget,
+  launchChrome,
   waitFor,
-  APP_URL,
+  waitForAppReady,
 } from "./helper_cdp.mjs";
 
 const chrome = launchChrome();
@@ -49,6 +50,10 @@ await waitFor(
   40000,
   "carga",
 );
+
+// E39: la app tiene que estar LISTA (chats cargados, modelos
+// disponibles y ningun createNewChat() pendiente del arranque).
+await waitForAppReady(cdp);
 
 const resultado = await cdp.evaluate(`(() => {
   const app = window.msnai;

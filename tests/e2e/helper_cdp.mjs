@@ -258,6 +258,26 @@ export async function waitFor(cdp, expr, timeoutMs, label) {
   throw new Error(`timeout esperando: ${label}`);
 }
 
+/**
+ * E39: espera a que la app haya terminado de arrancar.
+ *
+ * `init()` hace varias cosas asincronas (cargar los chats, montar los
+ * eventos, conectar con el servidor para traer la lista de modelos) y al
+ * final llama a `createNewChat()`, que crea un chat nuevo y selecciona ese.
+ *
+ * Una prueba que interactua antes de eso terminaba con el chat que habia
+ * creado en otra parte de la pantalla: fallos intermitentes.
+ */
+export async function waitForAppReady(cdp, minimoModelos = 1, timeoutMs = 90000) {
+  return waitFor(
+    cdp,
+    `!!(window.msnai && window.msnai.appReady && window.msnai.translationsReady &&
+        window.msnai.availableModels && window.msnai.availableModels.length >= ${minimoModelos})`,
+    timeoutMs,
+    "la app lista",
+  );
+}
+
 // ------------------------------------------------------- servidor estatico
 const MIME = {
   ".html": "text/html; charset=utf-8",

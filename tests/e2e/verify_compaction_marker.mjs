@@ -21,6 +21,7 @@ import {
   findTarget,
   launchChrome,
   waitFor,
+  waitForAppReady,
 } from "./helper_cdp.mjs";
 
 const chrome = launchChrome();
@@ -51,6 +52,10 @@ await waitFor(
   40000,
   "carga",
 );
+
+// E39: la app tiene que estar LISTA (chats cargados, modelos
+// disponibles y ningun createNewChat() pendiente).
+await waitForAppReady(cdp);
 
 // --- Se prepara un chat y se compacta -------------------------------------
 const resultado = await cdp.evaluate(`(() => {

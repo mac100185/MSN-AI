@@ -160,7 +160,9 @@ function fakeApp(nombres) {
     );
     check(
       "el turno del usuario se manda con rol 'user'",
-      /role: "user",\s*\n\s*content: ultimoUsuario/.test(fuente),
+      /role: "user",[\s\S]{0,300}?content:\s*\n?\s*ultimoUsuario/.test(
+        fuente,
+      ),
     );
   }
 
@@ -332,7 +334,34 @@ function fakeApp(nombres) {
   }
 
   // ===================================================================
-  console.log("\n=== E39.6: el servidor puede responder 'load' (no procesa) ===\n");
+  console.log("\n=== E39.6: un turno de usuario vacio tampoco lo procesa ===\n");
+  // ===================================================================
+  {
+    const app = fakeApp(["getEmptyUserTurnPlaceholder"]);
+    app.t = () => "TEXTO DE RESERVA";
+    check(
+      "hay un texto de reserva para el turno de usuario vacio",
+      app.getEmptyUserTurnPlaceholder().length > 0,
+      JSON.stringify(app.getEmptyUserTurnPlaceholder()),
+    );
+
+    const fuente = extractFnSource("sendToAIWithoutStreaming");
+    check(
+      "la continuacion NUNCA manda un turno de usuario vacio",
+      /content:\s*\n?\s*ultimoUsuario \|\| this\.getEmptyUserTurnPlaceholder\(\)/.test(
+        fuente,
+      ),
+    );
+    check(
+      "el turno normal NUNCA se manda vacio",
+      /String\(finalMessage \|\| ""\)\.trim\(\) \|\|\s*\n\s*this\.getEmptyUserTurnPlaceholder\(\)/.test(
+        fuente,
+      ),
+    );
+  }
+
+  // ===================================================================
+  console.log("\n=== E39.7: el servidor puede responder 'load' (no procesa) ===\n");
   // ===================================================================
   {
     // Documentacion de Ollama: `done_reason: "load"` es la respuesta que
@@ -355,7 +384,7 @@ function fakeApp(nombres) {
   }
 
   // ===================================================================
-  console.log("\n=== E39.7: la sintaxis sigue siendo valida ===\n");
+  console.log("\n=== E39.8: la sintaxis sigue siendo valida ===\n");
   // ===================================================================
   {
     check(

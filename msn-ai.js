@@ -267,6 +267,8 @@ class MSNAI {
     this.currentChatId = null;
     this.isConnected = false;
     this.availableModels = [];
+    // E39: pasa a true cuando el arranque ha terminado (ver init).
+    this.appReady = false;
     this.sounds = {};
     this.fontSize = 14;
     this.chatSortOrder = "asc"; // valor inicial: ascendente
@@ -10865,6 +10867,15 @@ class MSNAI {
     this.createNewChat();
     this.playSound("login");
 
+    // E39: la app queda "lista" cuando el arranque ha terminado de verdad:
+    // los chats cargados, los eventos montados y la conexion con el servidor
+    // resuelta (que es lo que carga la lista de modelos).
+    //
+    // Las pruebas end-to-end la esperan antes de tocar nada: si interactuan
+    // antes, el `createNewChat()` del final del arranque les cambia el chat
+    // activo y les borra el que habian creado (fallos intermitentes).
+    this.appReady = true;
+
     console.log("✅ MSN-AI iniciado correctamente");
   }
   ////------------------------------
@@ -13588,6 +13599,24 @@ MSNAI.prototype.getLastUserMessageForContinuation = function (chat) {
     }
   }
   return "";
+};
+
+/**
+ * E39: texto de reserva para un turno de usuario VACIO.
+ *
+ * Un turno `user` con el contenido vacio tambien hace que el servidor no
+ * procese la peticion (comprobado el 27/11/2026 contra
+ * `minimax-m3.1-flash:cloud`: `[system, user(""), assistant(prefill)]` devuelve
+ * HTTP 200 con contenido vacio y `done_reason: "length"`).
+ *
+ * Se usa una frase minima en vez de dejar el turno vacio: el modelo necesita
+ * ALGO que leer entre el system prompt y la respuesta que continua.
+ */
+MSNAI.prototype.getEmptyUserTurnPlaceholder = function () {
+  return (
+    this.t("chat.continue_prompt") ||
+    "Continúa la respuesta anterior exactamente donde se cortó."
+  );
 };
 
 /**
@@ -18811,18 +18840,19 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // del usuario delante (`[system, assistant, user, assistant]`) el modelo
     // continua bien (asi lo hace Open WebUI).
     const ultimoUsuario = this.getLastUserMessageForContinuation(chat);
-    if (ultimoUsuario) {
-      messages.push({
-        role: "user",
-        content: ultimoUsuario,
-      });
-    } else {
+    if (!ultimoUsuario) {
       console.warn(
         `⚠️ [ExpertRoom] ${model}: la continuación no encuentra el mensaje ` +
-          `del usuario; se manda el prefill sin él (el servidor puede no ` +
-          `continuar la respuesta).`,
+          `del usuario; se manda un turno de reserva (sin él, el servidor no ` +
+          `procesa la petición).`,
       );
     }
+    messages.push({
+      role: "user",
+      // E39: un turno de usuario VACIO tampoco lo procesa el servidor: se
+      // manda una frase de reserva en su lugar.
+      content: ultimoUsuario || this.getEmptyUserTurnPlaceholder(),
+    });
 
     // El prefill: el FINAL de la respuesta del modelo, integro.
     messages.push({
@@ -18838,7 +18868,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     messages.push(...history);
     messages.push({
       role: "user",
-      content: finalMessage,
+      // E39: un turno de usuario VACIO tampoco lo procesa el servidor
+      // (comprobado: `[system, user(""), assistant]` devuelve contenido
+      // vacio). Se manda una frase de reserva en su lugar.
+      content:
+        String(finalMessage || "").trim() ||
+        this.getEmptyUserTurnPlaceholder(),
     });
   }
 

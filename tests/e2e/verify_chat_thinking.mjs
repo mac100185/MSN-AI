@@ -11,6 +11,7 @@ import {
   launchChrome,
   sleep,
   waitFor,
+  waitForAppReady,
 } from "./helper_cdp.mjs";
 
 // --- Arranque (navegador + conexion) -------------------------------------
@@ -43,6 +44,10 @@ await waitFor(
   40000,
   "carga",
 );
+
+// E39: la app tiene que estar LISTA (chats cargados, modelos
+// disponibles y ningun createNewChat() pendiente del arranque).
+await waitForAppReady(cdp);
 
 // Modelo cloud que razona + razonamiento SIEMPRE.
 await cdp.evaluate(`(() => {
