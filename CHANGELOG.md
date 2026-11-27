@@ -29,6 +29,10 @@ La ronda de QA (mismos pasos que las pruebas del 27/11/2026) destapo **tres fall
   - Con las correcciones, sobre los exports de las pruebas del 27/11/2026: las 24 respuestas de la sala cloud y las 6 de los chats individuales terminan bien, y la unica respuesta cortada (193 814 caracteres) sale marcada **con aviso**.
   - Nuevo: `tests/unit/test_auditor_export_txt.js` (8 comprobaciones; 4 fallan con el auditor viejo).
 
+- **La prueba E2E del razonamiento plegado era INESTABLE.** Iba contra el modelo real de la nube y daba por hecho que el modelo razonaria en esa llamada: un modelo en la nube no razona siempre (y a veces devuelve el texto corrupto), asi que el bloque de razonamiento a veces no llegaba y la prueba fallaba sola. Medido: fallo 1 de cada 3 suites completas.
+  - Ahora la FASE A va contra un **servidor simulado** que devuelve siempre razonamiento: lo que hay que comprobar es lo que hace la app con el razonamiento, no si el modelo ha decidido razonar esa vez. La FASE B (que necesita el modelo local de verdad) sigue usando el servidor real.
+  - Verificado: 5 vueltas seguidas en verde.
+
 #### 🆘 La ronda E40: la continuacion avisa y la racha se corta en vivo (E40)
 El usuario reporto dos cosas de la experiencia de usuario (pruebas del 27/11/2026) que tenian el mismo origen: **la continuacion no era un turno mas**.
 

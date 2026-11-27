@@ -63,6 +63,8 @@ tests/
     helper_cdp.mjs            cliente CDP, descubrimiento del navegador, servidor estático
     servidor.mjs              servidor estático para las E2E
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
+    verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)
+    verify_continuar_ux_e40.mjs     la continuación avisa y la racha se corta en vivo (E40)
     verify_chat_thinking.mjs        bloque plegable en el chat individual
     verify_vivo_y_export.mjs        publicación en vivo, exportación e impresión
     verify_migracion_razonamiento.mjs  migración de los chats antiguos
@@ -207,6 +209,27 @@ export E2E_BASE_URL="http://127.0.0.1:8097"
 export CHROME_PATH="$HOME/Library/Caches/ms-playwright/chromium-1248/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
 node tests/e2e/verify_sala_ram.mjs
 ```
+
+### Las E2E que van contra el servidor de verdad (y las que no)
+
+La batería **mezcla** las dos cosas, y conviene saber cuál es cuál:
+
+| Tipo | E2E | Nota |
+|------|-----|------|
+| **Servidor simulado** | `verify_texto_corrupto_e41`, `verify_continuar_ux_e40`, `verify_respuesta_cortada`, `verify_stream_partido`, `verify_recorte_cards` | Interceptan `fetch` y devuelven una respuesta preparada. **Deterministas**: dan el mismo resultado siempre. |
+| **Servidor real** | `verify_thinking_e2e` (fase A), `verify_chat_thinking`, `verify_sala_ram`, `qa_real_e38`, `qa_real_continuar_e39`, `diag_*`, `verify_razonamiento_off`, `verify_cpu_y_cola` | Hablan con el Ollama de verdad. Dependen de lo que conteste el modelo. |
+
+Por qué importa: **una E2E que va contra el servidor real y depende de que el
+modelo razone (o de que conteste entero) es inherentemente inestable**. Un modelo
+en la nube no razona en todas las llamadas, y a veces devuelve el texto corrupto
+(medido el 27/11/2026: 4 de cada 10 llamadas de `minimax-m3.1-flash:cloud`).
+La fase A de `verify_thinking_e2e` fallaba 1 de cada 3 suites completas por
+eso; ahora usa un servidor simulado y la FASE B (que sí necesita el modelo
+local) sigue con el servidor real.
+
+**Regla**: si lo que hay que comprobar es lo que hace la app, se simula. Si lo
+que hay que comprobar es cómo se comporta el servidor, se va contra él, y esa
+E2E va en el grupo **lento** (`--e2e-all`).
 
 Si el puerto se queda ocupado de una ejecución anterior:
 

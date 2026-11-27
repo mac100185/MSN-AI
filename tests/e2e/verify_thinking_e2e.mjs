@@ -56,6 +56,54 @@ await cdp.send("Log.enable");
 console.log("\n=== FASE A: el razonamiento se muestra plegado ===\n");
 
 await cdp.send("Page.navigate", { url: APP_URL });
+await waitForAppReady(cdp);
+
+// E41: la FASE A va contra un servidor SIMULADO. Antes iba contra el modelo
+// real de la nube y eso la hacia INESTABLE: un modelo en la nube no razona
+// en todas las llamadas (y a veces devuelve el texto corrupto), asi que el
+// bloque de razonamiento a veces no llegaba y la prueba fallaba sola.
+//
+// Lo que hay que comprobar es lo que hace la APP con el razonamiento, no
+// si el modelo ha decidido razonar esta vez. El mock devuelve siempre
+// razonamiento, asi que la comprobacion es determinista.
+//
+// La FASE B (que necesita el modelo local de verdad) vuelve a usar el
+// servidor real: por eso el mock se quita al terminar la FASE A.
+await cdp.evaluate(`(() => {
+  const original = window.fetch;
+  window.__fetchOriginal = original;
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!url.includes('/api/chat') && !url.includes('/api/generate')) {
+      return original.apply(this, arguments);
+    }
+    let body = {};
+    try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) {}
+    const Razonamiento = 'razonamiento de prueba: el modelo analiza la pregunta ' +
+      'y decide responder en dos frases.';
+    const Respuesta = 'El arte barroco se desarrollo entre 1600 y 1750, ' +
+      'en Italia, Francia y Espana, con dramatismo y contraste de luces.';
+    const cuerpo = url.includes('/api/chat')
+      ? JSON.stringify({
+          model: body.model,
+          message: { content: Respuesta, thinking: Razonamiento },
+          done: true, done_reason: 'stop', eval_count: 40,
+          eval_duration: 1000000000, prompt_eval_count: 10,
+          total_duration: 2000000000,
+        })
+      : JSON.stringify({
+          model: body.model, response: Respuesta, thinking: Razonamiento,
+          done: true, done_reason: 'stop', eval_count: 40,
+          eval_duration: 1000000000, prompt_eval_count: 10,
+          total_duration: 2000000000,
+        }) + '\\n';
+    return new Response(cuerpo, {
+      status: 200,
+      headers: { 'Content-Type': 'application/x-ndjson' },
+    });
+  };
+  return true;
+})()`);
 await waitFor(
   cdp,
   `!!(window.msnai && window.msnai.availableModels && window.msnai.availableModels.length > 0)`,
@@ -237,6 +285,16 @@ check(
 
 // ---------------------------------------------------------------- FASE B
 console.log("\n\n=== FASE B: un modelo local que razona recibe think:false ===\n");
+
+// La FASE B necesita el servidor REAL (qwen3.5:4b en local). Se devuelve el
+// fetch original antes de seguir.
+await cdp.evaluate(`(() => {
+  if (window.__fetchOriginal) {
+    window.fetch = window.__fetchOriginal;
+    delete window.__fetchOriginal;
+  }
+  return true;
+})()`);
 
 await cdp.evaluate(`(() => {
   const s = JSON.parse(localStorage.getItem('msnai-settings') || '{}');
