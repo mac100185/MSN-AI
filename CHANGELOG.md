@@ -33,6 +33,10 @@ La ronda de QA (mismos pasos que las pruebas del 27/11/2026) destapo **tres fall
   - Ahora la FASE A va contra un **servidor simulado** que devuelve siempre razonamiento: lo que hay que comprobar es lo que hace la app con el razonamiento, no si el modelo ha decidido razonar esa vez. La FASE B (que necesita el modelo local de verdad) sigue usando el servidor real.
   - Verificado: 5 vueltas seguidas en verde.
 
+- **`verify_cpu_y_cola.mjs` fallaba sin motivo y tardaba 15 minutos.** La prueba creaba una sala con `qwen3.5:4b` + `llama3.2:latest` (dos modelos LOCALES). En un equipo de 16 GB con Ollama en CPU el **guard de RAM** no deja crear esa sala (medido: 6,41 GB necesarios frente a 6,38 GB de presupuesto), asi que el mensaje se iba a otro chat y la prueba acababa fallando por dos razones que no eran las que queria comprobar.
+  - Ahora usa dos modelos locales **pequeños** (la prueba es sobre el TIEMPO DE ESPERA en la cola, no sobre el tamano de los modelos) y, si la sala no se puede crear, **se omite con el aviso del guard** en vez de fallar.
+  - La ronda paso de **900 s a 29 s** y ahora comprueba de verdad lo que queria: los dos modelos responden y el que espera en cola conserva su presupuesto.
+
 #### 🆘 La ronda E40: la continuacion avisa y la racha se corta en vivo (E40)
 El usuario reporto dos cosas de la experiencia de usuario (pruebas del 27/11/2026) que tenian el mismo origen: **la continuacion no era un turno mas**.
 

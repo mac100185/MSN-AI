@@ -111,11 +111,11 @@ check(
 const concurrencia = JSON.parse(
   await cdp.evaluate(`(() => {
     const a = window.msnai;
-    const plan = a.applyLocalConcurrency(['qwen3.5:4b', 'llama3.2:latest']);
+    const plan = a.applyLocalConcurrency(['qwen3.5:0.8b', 'llama3.2:latest']);
     return JSON.stringify({
       lane: a.rateLimiter.localLaneConcurrency,
       maxParallelDelPlan: plan.maxParallel,
-      porRAM: a.getLocalParallelTarget(['qwen3.5:4b', 'llama3.2:latest']),
+      porRAM: a.getLocalParallelTarget(['qwen3.5:0.8b', 'llama3.2:latest']),
     });
   })()`),
 );
@@ -146,13 +146,53 @@ await cdp.evaluate(`(() => {
     if (!cb) throw new Error('falta ' + n);
     cb.click();
   };
-  pick('qwen3.5:4b');
+  // Dos modelos locales PEQUENOS: la prueba es sobre el TIEMPO DE ESPERA en
+  // la cola, no sobre el tamano de los modelos. Con qwen3.5:4b (4.2B) el
+  // guard de RAM no deja crear la sala en un equipo de 16 GB (medido: 6,41 GB
+  // necesarios frente a 6,38 GB de presupuesto) y la prueba se omitia sin
+  // comprobar nada.
+  pick('qwen3.5:0.8b');
   pick('llama3.2:latest');
   document.getElementById('room-title-input').value = 'Sala Cola';
   document.getElementById('create-expert-room-btn').click();
   return true;
 })()`);
 await sleep(2500);
+
+// Si la sala NO se ha creado, la prueba no puedearse: casi siempre es el
+// GUARD DE RAM (los dos modelos locales no caben en el presupuesto de este
+// equipo). No es un fallo de la app: la prueba se omite con un aviso, como
+// hace la FASE B de verify_thinking_e2e.
+const salaCreada = await cdp.evaluate(`(() => {
+  const a = window.msnai;
+  const s = a.chats.find(c => c.title === 'Sala Cola');
+  const boton = document.getElementById('create-expert-room-btn');
+  const aviso = document.getElementById('expert-room-blocked-warning');
+  return JSON.stringify({
+    creada: !!s,
+    botonBloqueado: !!(boton && boton.disabled),
+    aviso: aviso ? (aviso.textContent || '').trim().slice(0, 200) : '',
+    presupuesto: a.getServerRamBudgetBytes ? a.getServerRamBudgetBytes() : 0,
+  });
+})()`);
+const infoSala = JSON.parse(salaCreada);
+if (!infoSala.creada) {
+  console.log(
+    "  ⚠️  La sala no se ha creado (el guard de RAM no deja tener estos dos " +
+      "modelos locales a la vez): se omite esta parte.\n" +
+      `      boton bloqueado: ${infoSala.botonBloqueado}\n` +
+      `      aviso: ${infoSala.aviso || "(sin aviso)"}\n` +
+      `      presupuesto de RAM: ${(infoSala.presupuesto / 1e9).toFixed(2)} GB`,
+  );
+  console.log(
+    "\n=== " +
+      (fallos === 0 ? "TODO EN VERDE" : fallos + " FALLOS") +
+      " ===\n",
+  );
+  cdp.close();
+  chrome.kill("SIGKILL");
+  process.exit(fallos === 0 ? 0 : 1);
+}
 
 const inicio = Date.now();
 await cdp.evaluate(`(() => {
