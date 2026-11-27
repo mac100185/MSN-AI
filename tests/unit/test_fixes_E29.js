@@ -74,6 +74,21 @@ function extractFn(name) {
 }
 
 /**
+ * Extrae una funcion `async` (las de la sala) hasta su llave de cierre.
+ *
+ * Antes se usaba una ventana fija de 40 000 caracteres: al crecer la funcion
+ * (E39: el turno del usuario en la continuacion) el codigo que se busca se
+ * quedaba fuera de la ventana y la prueba fallaba sin motivo.
+ */
+function extractAsyncFnSource(name) {
+  const idx = src.indexOf(`MSNAI.prototype.${name} = async function`);
+  if (idx === -1) throw new Error(`no existe la funcion ${name}`);
+  const braceIdx = src.indexOf("{", idx);
+  const end = matchBrace(braceIdx);
+  return src.slice(idx, end + 1);
+}
+
+/**
  * Extrae una funcion junto con las que necesita, evaluandolas en un
  * contexto de pruebas. Devuelve la funcionexpuesta en `app`.
  */
@@ -401,11 +416,7 @@ console.log("\n=== E29.7: el reintento sin razonamiento pide el techo ===");
 
   // La sala: el reintento por "respuesta gastada en razonamiento" pide el
   // techo, no el presupuesto minimo.
-  const sala = src.slice(
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      40000,
-  );
+  const sala = extractAsyncFnSource("sendToAIWithoutStreaming");
   check(
     "la sala calcula el techo para el reintento sin razonamiento",
     /techoSinRazonamiento/.test(sala),

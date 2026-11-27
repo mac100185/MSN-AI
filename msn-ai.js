@@ -5775,8 +5775,24 @@ class MSNAI {
       // E36: en una CONTINUACION el mensaje ya tiene texto (es lo que se
       // esta completando): que el turno nuevo no traiga contenido no es una
       // respuesta vacia.
+      //
+      // E39: pero el mensaje SIGUE incompleto. Si la continuacion no trae
+      // nada, hay que volver a marcarlo (si no, el usuario ve un texto
+      // cortado SIN boton de Continuar y la exportacion lo presenta como si
+      // estuviera completo).
+      //
+      // Medido el 27/11/2026: dos continuaciones de modelos locales
+      // (lfm3-vl:latest y bonsai-2:4b) se gastaron TODO el presupuesto
+      // razonando y devolvieron 0 tokens de respuesta. Como el mensaje ya
+      // tenia texto, no se lanzaba el error de respuesta vacia, y el bloque
+      // de "respuesta cortada" (que exige contenido nuevo) tampoco lo
+      // marcaba: el mensaje se quedaba con `truncated: false` y el texto
+      // cortado, sin avisar de nada.
       const textoEnElTurno =
         turno && turno.conservarBuffer && String(turno.buffer || "").trim();
+      // E39: la continuacion no trajo NADA nuevo (el modelo se lo gasto todo
+      // razonando, o devolvio un turno vacio). El mensaje sigue incompleto.
+      const continuationSinNadaNuevo = !!textoEnElTurno && contentChars === 0;
       if (contentChars === 0 && !textoEnElTurno && accumulatedThinking.trim()) {
         console.warn(
           `⚠️ [Stream] ${chat.model} devolvió respuesta vacía (solo razonamiento): ${accumulatedThinking.length} caracteres de razonamiento, 0 de respuesta`,
@@ -5787,6 +5803,21 @@ class MSNAI {
         emptyError.isEmptyResponse = true;
         emptyError.model = chat.model;
         throw emptyError;
+      }
+
+      // E39: la continuacion no trajo nada nuevo: el mensaje sigue
+      // incompleto y tiene que volver a ofrecer el boton de Continuar.
+      if (continuationSinNadaNuevo) {
+        const destino = turno && turno.aiMessage;
+        if (destino) {
+          destino.truncated = true;
+          if (!destino.truncatedReason) destino.truncatedReason = "length";
+        }
+        console.warn(
+          `⚠️ [Stream] ${chat.model}: la continuación no trajo texto nuevo ` +
+            `(solo razonamiento). El mensaje sigue incompleto: se puede ` +
+            `volver a continuar.`,
+        );
       }
 
       // E18/E35: la respuesta llego CORTA: el modelo se agoto el presupuesto
@@ -13514,6 +13545,38 @@ MSNAI.prototype.buildExpertRoomHistory = function (
 };
 
 /**
+ * E39: el último mensaje del USUARIO de una sala, para la continuación.
+ *
+ * El historial compartido deja el último mensaje del usuario FUERA (se envía
+ * aparte, al final, para que sea lo último que lee el modelo). En una
+ * CONTINUACIÓN, sin embargo, ese "final" es el PREFILL (un turno `assistant`),
+ * y el mensaje del usuario se quedaba sin poner en ningun sitio.
+ *
+ * Medido el 27/11/2026: la continuación de la sala mandaba
+ * `[system, assistant(gemma4), assistant(prefill)]` y el servidor devolvia
+ * HTTP 200 con `done_reason: "load"` y contenido VACIO (en 0,2 s). La
+ * conversación tiene que terminar en UN turno `assistant`: dos `assistant`
+ * seguidos al final la hacen fallar. Con el turno del usuario en medio
+ * (`[system, assistant, user, assistant]`) el modelo continua
+ * correctamente, que es justo lo que hace Open WebUI
+ * (`form_data['messages'] = [...messages, assistant_message]`, con la
+ * pregunta del usuario delante).
+ *
+ * @param {object} chat - Sala de expertos
+ * @returns {string} Texto del último mensaje del usuario ("" si no hay)
+ */
+MSNAI.prototype.getLastUserMessageForContinuation = function (chat) {
+  if (!chat || !Array.isArray(chat.messages)) return "";
+  for (let i = chat.messages.length - 1; i >= 0; i--) {
+    const m = chat.messages[i];
+    if (m && m.type === "user" && !m.isError) {
+      return String(m.content || "").trim();
+    }
+  }
+  return "";
+};
+
+/**
  * Quita las ESTADISTICAS que la app se añade al final de cada respuesta.
  *
  * E36: la app concatena al final del mensaje un pie como
@@ -14131,6 +14194,16 @@ MSNAI.prototype.continuarEnChat = async function (
   // puesto "Sin razonamiento", no razona. El propio getThinkOption decide
   // (ademas, si el modelo no cabe en el tiempo de espera, lo desactiva y
   // avisa, que es justo lo que hay que hacer cuando se cortó pensando).
+  const datosContinuacion = {
+    content: prefill.content,
+    instruction: instruccion,
+    excludeMessage: mensaje,
+    originalText: fuente,
+    openFence: prefill.openFence,
+  };
+
+  const largoAntes = turno.buffer.length;
+
   await this.sendToAI(
     instruccion,
     chat.id,
@@ -14139,14 +14212,49 @@ MSNAI.prototype.continuarEnChat = async function (
     null,
     undefined,
     turno,
-    {
-      content: prefill.content,
-      instruction: instruccion,
-      excludeMessage: mensaje,
-      originalText: fuente,
-      openFence: prefill.openFence,
-    },
+    datosContinuacion,
   );
+
+  // E39: si la continuacion NO trajo texto, el modelo se ha gastado el
+  // presupuesto razonando (medido el 27/11/2026 con lfm3-vl:latest y
+  // bonsai-2:4b: 0 tokens de respuesta y 3 000+ de razonamiento). Se
+  // reintenta SIN razonamiento: es la unica palanca que ofrece Ollama
+  // (razonamiento y respuesta comparten presupuesto) y sin ella el turno
+  // se pierde entero.
+  //
+  // Se comparan las longitudes SIN las estadisticas: la app las anade al
+  // final del mensaje, asi que el texto grew aunque no haya llegado nada.
+  const largoDespues = this.stripMetrics(turno.buffer || "").length;
+  if (largoDespues <= largoAntes) {
+    console.warn(
+      `⚠️ [Continuar] ${modelo}: la continuación no trajo texto (solo ` +
+        `razonamiento). Se reintenta sin razonamiento (think=false).`,
+    );
+    // Las estadisticas del intento fallido se quitan: si no, quedarian EN
+    // MEDIO del texto al pegarse la segunda respuesta.
+    turno.buffer = this.stripMetrics(turno.buffer || "");
+    mensaje.content = turno.buffer;
+    await this.sendToAI(
+      instruccion,
+      chat.id,
+      onToken,
+      null,
+      null,
+      false,
+      turno,
+      datosContinuacion,
+    );
+
+    // E39: si el reintento trae texto, la respuesta ya esta completa: se
+    // quita la marca de incompleta que puso el intento anterior (que solo
+    // produzco razonamiento).
+    const largoFinal = this.stripMetrics(turno.buffer || "").length;
+    if (largoFinal > largoAntes) {
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+    }
+  }
 
   this.cleanupStreamResources(chat.id);
 };
@@ -18671,6 +18779,37 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
 
     messages.push(...history);
+
+    // E39: el turno del USUARIO va justo antes del prefill.
+    //
+    // El historial compartido deja el último mensaje del usuario fuera (se
+    // envia aparte, al final, para que sea lo ultimo que lee el modelo). En
+    // una CONTINUACION el "final" es el PREFILL (un turno `assistant`), asi
+    // que el mensaje del usuario se quedaba sin poner en ningun sitio y la
+    // conversacion acababa en DOS turnos `assistant` seguidos.
+    //
+    // Medido el 27/11/2026 con minimax-m3.1-flash:cloud: la peticion era
+    // `[system, assistant(gemma4), assistant(prefill)]` y el servidor
+    // contestaba HTTP 200 con `done_reason: "load"` y contenido VACIO en
+    // 0,2 s: el boton "Continuar" no funcionaba y el usuario lo pulsaba una
+    // y otra vez sin resultado. Comprobado contra el servidor real: la
+    // conversacion tiene que terminar en UN turno `assistant`; con el turno
+    // del usuario delante (`[system, assistant, user, assistant]`) el modelo
+    // continua bien (asi lo hace Open WebUI).
+    const ultimoUsuario = this.getLastUserMessageForContinuation(chat);
+    if (ultimoUsuario) {
+      messages.push({
+        role: "user",
+        content: ultimoUsuario,
+      });
+    } else {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: la continuación no encuentra el mensaje ` +
+          `del usuario; se manda el prefill sin él (el servidor puede no ` +
+          `continuar la respuesta).`,
+      );
+    }
+
     // El prefill: el FINAL de la respuesta del modelo, integro.
     messages.push({
       role: "assistant",
@@ -18956,6 +19095,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // reutiliza y solo lo sustituye cuando un intento lleva un override
   // explicito (por ejemplo, el reintento con think:false).
   const requestOnce = async (numPredict, thinkOverride) => {
+    // E39: el servidor puede responder con `done_reason: "load"` (no ha
+    // procesado la peticion). Solo se reintenta una vez.
+    let intentoLoad = false;
     const attemptPayload = {
       ...payload,
       options: { ...payload.options, num_predict: numPredict },
@@ -19109,7 +19251,45 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       );
     }
 
-    return await response.json();
+    // E39: `done_reason: "load"` significa que el servidor NO ha procesado la
+    // peticion. Es la respuesta que devuelve Ollama cuando no hay mensajes
+    // que procesar ("If the messages array is empty, the model will be loaded
+    // into memory", documentacion de la API). Medido el 27/11/2026: la
+    // continuacion de la sala mandaba una conversacion SIN turno de usuario
+    // y el proxy de la nube devolvia exactamente eso: HTTP 200, contenido
+    // vacio y 0,2 s. El usuario veia "No se pudo obtener respuesta".
+    //
+    // Si la peticion lleva turno de usuario, se reintenta una vez (puede que
+    // el modelo se estuviera cargando). Si no lo lleva, no hay nada que
+    // reintentar: se avisa en la consola.
+    const data = await response.json();
+    if (
+      data &&
+      data.done_reason === "load" &&
+      !String((data.message && data.message.content) || "").trim()
+    ) {
+      const tieneUsuario = (attemptPayload.messages || []).some(
+        (m) => m.role === "user",
+      );
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: el servidor no procesó la petición ` +
+          `(done_reason "load").` +
+          (tieneUsuario
+            ? " Se reintenta una vez."
+            : " La conversación no tiene turno de usuario."),
+      );
+      if (tieneUsuario && !intentoLoad) {
+        intentoLoad = true;
+        const reintento = await fetchAttempt();
+        if (reintento.ok) return await reintento.json();
+      }
+      const error = new Error(
+        "El servidor no procesó la petición (la conversación no tiene turno de usuario).",
+      );
+      error.isServerLoad = true;
+      throw error;
+    }
+    return data;
   };
 
   let data;

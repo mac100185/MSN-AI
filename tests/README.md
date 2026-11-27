@@ -110,12 +110,13 @@ tests/
 | `test_fixes_E36.js` | La continuación por prefill (el modelo ve el final de su respuesta), pegada sin duplicar lineas, 404 del asset inexistente y 400 del probe de compactación | 39 |
 | `test_fixes_E37.js` | La continuación que no cabe (prompt garantizado), los adjuntos que no se acumulan, la sala con el mismo prompt para todos y las estadísticas honestas | 55 |
 | `test_fixes_E38.js` | El stream NDJSON partido (el buffer entre chunks), el aviso de error fuera del mensaje, la repetición degenerada, el tiempo de espera con prefill y la incoherencia de `truncated`/`truncatedReason` | 37 |
+| `test_fixes_E39.js` | El turno del usuario en la continuación de la sala, la continuación sin texto (reintento sin razonamiento y mensaje marcado), la forma de los turnos que acepta el servidor y la red de seguridad ante `done_reason: "load"` | 22 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido, error fuera del mensaje y repetición degenerada (E38) | ~182 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39) | ~196 |
 
-Total de comprobaciones automáticas: **más de 719**.
+Total de comprobaciones automáticas: **más de 741**.
 
 ---
 
@@ -259,6 +260,10 @@ python3 tests/tools/analizar_har.py ruta/al/har.har
 # contenido, razonamiento mezclado, repeticiones degeneradas, estado
 # truncado incoherente y metricas en medio del texto.
 python3 tests/tools/auditar_export.py ruta/al/msn-ai-chats-AAAA-MM-DD.json
+
+# Auditoria del export .txt (el fichero que recibe el usuario): respuesta
+# cortada a mitad de frase SIN el aviso de "respuesta incompleta".
+python3 tests/tools/auditar_export_txt.py carpeta/con/los/exports
 ```
 
 En las pruebas de la E38 (26/11/2026) estos dos scripts revelaron el fallo

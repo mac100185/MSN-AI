@@ -61,6 +61,20 @@ function extractFn(name) {
   return src.slice(idx, matchBrace(braceIdx) + 1);
 }
 
+/**
+ * Extrae una funcion `async` (las de la sala) hasta su llave de cierre.
+ *
+ * Antes se usaba una ventana fija de 40 000 caracteres: al crecer la funcion
+ * (E39: el turno del usuario en la continuacion) el codigo que se busca se
+ * quedaba fuera de la ventana y la prueba fallaba sin motivo.
+ */
+function extractAsyncFnSource(name) {
+  const idx = src.indexOf(`MSNAI.prototype.${name} = async function`);
+  if (idx === -1) throw new Error(`no existe la funcion ${name}`);
+  const braceIdx = src.indexOf("{", idx);
+  return src.slice(idx, matchBrace(braceIdx) + 1);
+}
+
 const LOCAL = {
   name: "qwen3.5:0.8b",
   size: 1322069277,
@@ -379,11 +393,7 @@ console.log("\n=== E30.8: hay modelos que ignoran el nivel ===");
 
   // La sala y el chat individual tienen que marcar el modelo cuando
   // detectan que se gasto el presupuesto razonando.
-  const sala = src.slice(
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      40000,
-  );
+  const sala = extractAsyncFnSource("sendToAIWithoutStreaming");
   check(
     "la sala marca el modelo que ignora el nivel",
     /noteModelIgnoresNivel\(model[,)]/.test(sala),
