@@ -309,7 +309,8 @@
     "compaction_reason_network": "servisormanta manarañ tinkisqachu",
     "compaction_reason_no_server": "mana servidor imayna",
     "attachment_already_read": "Qillqa tit hina wichq'atan (chaypa yachaynin mana kachmanta qillqaspa)",
-    "response_repetition": "El modelo kullaqmanta llamk'achkan achka kutikipas ruraykaspas: chayllapi chaypunchaw qillqa t'urak."
+    "response_repetition": "El modelo kullaqmanta llamk'achkan achka kutikipas ruraykaspas: chayllapi chaypunchaw qillqa t'urak.",
+    "response_corrupted": "Ripaymantaqa manaqsimuykiyuqmi llapanapas uywasqa... chaynata allin churaykachkan."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

@@ -309,7 +309,8 @@
     "compaction_reason_network": "không liên lạc được với máy chủ",
     "compaction_reason_no_server": "chưa cấu hình máy chủ nào",
     "attachment_already_read": "Tệp đã đọc (nội dung của tệp không được gửi lại)",
-    "response_repetition": "Mô hình lặp lại cùng một từ rất nhiều lần liên tiếp: câu trả lời bị cắt tại đó."
+    "response_repetition": "Mô hình lặp lại cùng một từ rất nhiều lần liên tiếp: câu trả lời bị cắt tại đó.",
+    "response_corrupted": "Câu trả lời đến với văn bản bị hỏng từ mô hình: phần nào có thể làm sạch đã được làm sạch. Bạn có thể tiếp tục để nó viết tiếp."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

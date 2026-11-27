@@ -309,7 +309,8 @@
     "compaction_reason_network": "sunucuya ulaşılamadı",
     "compaction_reason_no_server": "yapılandırılmış sunucu yok",
     "attachment_already_read": "Zaten okunmuş dosya (içeriği tekrar gönderilmez)",
-    "response_repetition": "Model aynı kelimeyi art arda defalarca tekrarladı: yanıt o noktada kesildi."
+    "response_repetition": "Model aynı kelimeyi art arda defalarca tekrarladı: yanıt o noktada kesildi.",
+    "response_corrupted": "Yanıt, modelden gelen bozuk metinle geldi: temizlenebilen kısım temizlendi. Yazmaya devam etmesi için devam edebilirsiniz."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

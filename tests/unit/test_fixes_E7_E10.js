@@ -134,8 +134,11 @@ const methods = [
   "stripThinkingBlock",
   "truncateForContext",
   // E38: deteccion de la repeticion degenerada del modelo.
+  "detectarRepeticionEnCola",
   "detectarRepeticionDegenerada",
   "recortarRepeticionDegenerada",
+  // E41: limpieza del texto corrupto que devuelven algunos modelos.
+  "sanearTextoCorrupto",
   "getSelectableModels",
   "retireModel",
   "sendToAIWithoutStreaming",

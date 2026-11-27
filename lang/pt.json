@@ -392,7 +392,8 @@
     "compaction_reason_network": "não foi possível contactar o servidor",
     "compaction_reason_no_server": "não há nenhum servidor configurado",
     "attachment_already_read": "Ficheiro já lido (o seu conteúdo não é enviado novamente)",
-    "response_repetition": "O modelo repetiu a mesma palavra muitas vezes seguidas: a resposta foi cortada nesse ponto."
+    "response_repetition": "O modelo repetiu a mesma palavra muitas vezes seguidas: a resposta foi cortada nesse ponto.",
+    "response_corrupted": "A resposta chegou com texto corrompido do modelo: o que dava para limpar foi limpo. Você pode continuar para que ele siga escrevendo."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

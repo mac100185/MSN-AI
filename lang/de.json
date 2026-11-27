@@ -392,7 +392,8 @@
     "compaction_reason_network": "der Server war nicht erreichbar",
     "compaction_reason_no_server": "es ist kein Server konfiguriert",
     "attachment_already_read": "Bereits gelesene Datei (ihr Inhalt wird nicht erneut gesendet)",
-    "response_repetition": "Das Modell hat dasselbe Wort viele Male hintereinander wiederholt: die Antwort wurde an dieser Stelle abgeschnitten."
+    "response_repetition": "Das Modell hat dasselbe Wort viele Male hintereinander wiederholt: die Antwort wurde an dieser Stelle abgeschnitten.",
+    "response_corrupted": "Die Antwort kam mit fehlerhaftem Text vom Modell: Das Bereinigbare wurde bereinigt. Du kannst fortsetzen, damit es weiter schreibt."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

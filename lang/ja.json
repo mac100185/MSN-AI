@@ -309,7 +309,8 @@
     "compaction_reason_network": "サーバーに接続できませんでした",
     "compaction_reason_no_server": "サーバーが設定されていません",
     "attachment_already_read": "すでに読み込んだファイル（内容は再送されません）",
-    "response_repetition": "モデルが同じ言葉を何度も繰り返しました。その点で回答を打ち切っています。"
+    "response_repetition": "モデルが同じ言葉を何度も繰り返しました。その点で回答を打ち切っています。",
+    "response_corrupted": "回答がモデルの壊れたテキストとともに返りました。清掃できた部分は清掃しました。「続行」を押すと書き続けます。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

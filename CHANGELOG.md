@@ -13,6 +13,22 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E41: la respuesta corrupta del modelo se limpia (E41)
+La ronda de QA (mismos pasos que las pruebas del 27/11/2026) destapo **tres fallos que no estaban en los logs**: dos del propio auditor de exports y uno de la app.
+
+- **La respuesta puede llegar CORRUPTA del modelo en la nube.** Medido contra el servidor real con `minimax-m3.1-flash:cloud`: **4 de cada 10 llamadas** devolvian el texto con basura de otro idioma ("Busco grandeza y市场价 spectator impact", "emotionally，移动 and motion"), con la plantilla del modelo asomando ("</think>") y con la respuesta **reescribiendose desde el principio**. No es un fallo de la app (el servidor devuelve el texto asi) ni depende de `think` ni del streaming: pasa igual con `think=false`.
+  - No es solo cosmetico: la basura **se reenvia como prefill de la continuacion**, asi que se propaga al turno siguiente y al historial.
+  - Ahora la respuesta se limpia antes de mostrarse: se quitan los caracteres de ancho cero, las etiquetas de razonamiento residuales, los trozos de otro alfabeto **pegados** dentro de la frase (una respuesta legitima en otro idioma, con las palabras separadas por espacios, no se toca) y el principio repetido cuando el modelo reescribe la respuesta.
+  - El mensaje se marca como incompleto (`truncatedReason: "corrupted"`), aparece el aviso ("La respuesta llegó con texto corrupto del modelo...") y se ofrece **Continuar**, que es la manera correcta de seguir.
+  - Aviso nuevo `chat.response_corrupted` en los **22 idiomas**.
+
+- **El auditor de exports (herramienta de QA) tenia dos fallos propios** que ocultaban bugs reales de la app:
+  - Partia cada bloque por el **primer `:`**, que en `bonsai-2:4b` o `lfm3-vl:latest` esta **dentro del nombre del modelo**. Analizaba `4b):\n\n...` en vez de la respuesta real: de esos modelos no miraba nunca la respuesta.
+  - Marcaba como **cortada** cualquier respuesta que terminara en `</html>`, que es como acaba una pagina web completa.
+  - Ademas, el aviso "[⚠️ Respuesta incompleta]" va al final del mensaje y **tapaba el final real** de la respuesta al comprobar si estaba cortada.
+  - Con las correcciones, sobre los exports de las pruebas del 27/11/2026: las 24 respuestas de la sala cloud y las 6 de los chats individuales terminan bien, y la unica respuesta cortada (193 814 caracteres) sale marcada **con aviso**.
+  - Nuevo: `tests/unit/test_auditor_export_txt.js` (8 comprobaciones; 4 fallan con el auditor viejo).
+
 #### 🆘 La ronda E40: la continuacion avisa y la racha se corta en vivo (E40)
 El usuario reporto dos cosas de la experiencia de usuario (pruebas del 27/11/2026) que tenian el mismo origen: **la continuacion no era un turno mas**.
 

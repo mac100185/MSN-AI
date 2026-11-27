@@ -392,7 +392,8 @@
     "compaction_reason_network": "无法连接到服务器",
     "compaction_reason_no_server": "没有配置任何服务器",
     "attachment_already_read": "已读文件（其内容不会再次发送）",
-    "response_repetition": "模型连续多次重复同一个词：回答在该处被截断。"
+    "response_repetition": "模型连续多次重复同一个词：回答在该处被截断。",
+    "response_corrupted": "回复中包含了模型产生的乱码文本：能清理的部分已经清理。你可以继续，让它接着写。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

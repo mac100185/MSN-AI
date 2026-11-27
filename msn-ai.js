@@ -5078,6 +5078,35 @@ class MSNAI {
       );
     };
 
+    // E41: la respuesta puede llegar CORRUPTA (basura de otro idioma, la
+    // plantilla del modelo asomando, la respuesta reescribiendose desde el
+    // principio). Se limpia al final del turno, se repinta y se marca como
+    // incompleta para que el usuario pueda continuar.
+    let respuestaCorrupta = false;
+    const sanearYRepintar = (texto) => {
+      const saneado = this.sanearTextoCorrupto(texto);
+      if (!saneado.corrupto) return texto;
+      respuestaCorrupta = true;
+      if (turno) {
+        turno.buffer = saneado.texto;
+        if (turno.aiMessage) turno.aiMessage.content = saneado.texto;
+      }
+      const destino = turno && turno.aiMessage;
+      if (destino) {
+        destino.truncated = true;
+        destino.truncatedReason = "corrupted";
+        destino.truncatedNotice =
+          this.t("chat.response_corrupted") ||
+          "La respuesta llegó con texto corrupto del modelo: se ha limpiado " +
+            "lo que se ha podido. Puedes continuar para que siga escribiendo.";
+      }
+      console.warn(
+        `⚠️ [Stream] ${chat.model} devolvió texto corrupto ` +
+          `(${saneado.detalles.join(", ")}): se limpia antes de mostrarla.`,
+      );
+      return saneado.texto;
+    };
+
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
       // E1: contexto y longitud maxima de generacion se calculan de forma
@@ -5951,7 +5980,7 @@ class MSNAI {
           destino.truncated = true;
           destino.truncatedReason = "length";
         }
-        return fullResponse;
+        return sanearYRepintar(fullResponse);
       }
 
       // E38: el modelo se metio en un bucle de repeticion. La respuesta
@@ -5960,7 +5989,8 @@ class MSNAI {
       // continuar por ahi.
       marcarDegeneracion();
 
-      return fullResponse;
+      // E41: la respuesta puede haber llegado corrupta: se limpia.
+      return sanearYRepintar(fullResponse);
     } catch (error) {
       if (error.name === "AbortError") {
         // E40: si la peticion se ha parado porque el modelo se metio en un
@@ -13366,6 +13396,15 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
             "El modelo repitió la misma palabra muchas veces seguidas: " +
               "la respuesta se cortó en ese punto.";
         }
+        // E41: la respuesta llegó corrupta (basura de otro idioma, la
+        // plantilla del modelo asomando...). El aviso explica que se ha
+        // limpiado y que se puede continuar.
+        if (result.truncatedReason === "corrupted") {
+          aiMessage.truncatedNotice =
+            this.t("chat.response_corrupted") ||
+            "La respuesta llegó con texto corrupto del modelo: se ha limpiado " +
+              "lo que se ha podido. Puedes continuar para que siga escribiendo.";
+        }
       }
       // E5: el razonamiento del modelo se conserva para poder mostrarlo, pero
       // en un campo PROPIO y no dentro del contenido. Asi no se malformatea al
@@ -13872,6 +13911,117 @@ MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
       `ese punto (${limpio.length} caracteres útiles de ${String(texto).length}).`,
   );
   return { texto: limpio, degenerada };
+};
+
+/**
+ * E41: limpia el texto CORRUPTO que algunos modelos en la nube devuelven.
+ *
+ * Medido el 27/11/2026 con minimax-m3.1-flash:cloud (4 de cada 10 llamadas):
+ * la respuesta llega con tokens basura de otro idioma ("Buscó grandeza y
+ * 市场价 spectator impact", "emotionally，移动 and motion"), con la plantilla
+ * del modelo asomando ("</mm:think>") y con la respuesta EMPEZANDO DE NUEVO
+ * justo detras de esa etiqueta.
+ *
+ * No es un fallo de la app: el servidor devuelve el texto asi. Pero el
+ * usuario ve basura y cree que la app esta rota, asi que se limpia y se le
+ * avisa.
+ *
+ * Se conservan las tres cosas:
+ *  - Se quitan los caracteres de ancho cero (invisibles: rompen la plantilla
+ *    del modelo y no aportan nada).
+ *  - Se quitan las etiquetas de razonamiento residuales ("<think>",
+ *    "</think>", "</mm:think>").
+ *  - Se quitan los trozos de otro alfabeto que aparecen PEGADOS dentro de la
+ *    frase, entre letras latinas (no se toca una respuesta entera en otro
+ *    idioma: ahi los trozos van separados por espacios).
+ *
+ * @param {string} texto - Texto generado por el modelo
+ * @returns {{texto: string, corrupto: boolean, detalles: string[]}}
+ */
+MSNAI.prototype.sanearTextoCorrupto = function (texto) {
+  const detalles = [];
+  let out = String(texto || "");
+  if (!out) return { texto: out, corrupto: false, detalles };
+
+  // 1) Caracteres de ancho cero: invisibles, y rompen las plantillas.
+  const sinCero = out.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  if (sinCero !== out) {
+    detalles.push("caracteres de ancho cero");
+    out = sinCero;
+  }
+
+  // 2) Etiquetas de razonamiento residuales. El servidor deberia haberlas
+  //    separado en el campo "thinking", pero si la plantilla del modelo no
+  //    coincide, se quedan dentro del contenido.
+  //
+  //    Cuando el modelo cierra su bloque de razonamiento y REESCRIBE la
+  //    respuesta desde el principio, el usuario lee la misma respuesta dos
+  //    veces: se conserva la primera.
+  const RE_TAG = /<\s*\/?\s*(?:mm:)?think\s*>/gi;
+  // Para comparar dos trozos se ignoran los signos de puntuacion y el
+  // markdown: la reescritura puede venir con otros asteriscos. Se guarda la
+  // posicion de cada caracter util para poder volver al texto original.
+  const normalizar = (s) => {
+    let txt = "";
+    const pos = [];
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (/[A-Za-z0-9À-ÿ]/.test(c)) {
+        txt += c.toLowerCase();
+        pos.push(i);
+      }
+    }
+    return { txt, pos };
+  };
+  let m;
+  while ((m = RE_TAG.exec(out)) !== null) {
+    detalles.push("etiquetas de razonamiento");
+    const antes = out.slice(0, m.index);
+    const despues = out.slice(m.index + m[0].length);
+    const nA = normalizar(antes);
+    const nD = normalizar(despues);
+    let comun = 0;
+    while (
+      comun < nA.txt.length &&
+      comun < nD.txt.length &&
+      nA.txt[comun] === nD.txt[comun] &&
+      comun < 200
+    ) {
+      comun++;
+    }
+    if (comun >= 20) {
+      // Es una reescritura de la respuesta: se quita el principio
+      // repetido y se conserva lo que aporta de nuevo.
+      detalles.push("respuesta repetida");
+      const finRepetido = nD.pos[comun - 1] + 1;
+      out = antes + despues.slice(finRepetido);
+      RE_TAG.lastIndex = 0;
+      continue;
+    }
+    out = antes + despues;
+    RE_TAG.lastIndex = m.index;
+  }
+
+  // 3) Trozos de otro alfabeto pegados dentro de la frase. Solo se quitan si
+  //    el trozo va PEGADO a una letra latina (o a un "_"): si va separado por
+  //    espacios es una palabra de otro idioma y se deja intacto.
+  const patronRaros =
+    /([A-Za-z0-9_])[\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u3000-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF01-\uFF60]+(?=\s*[A-Za-z0-9])/g;
+  const sinRaros = out.replace(patronRaros, "$1");
+  if (sinRaros !== out) {
+    detalles.push("fragmentos de otro alfabeto");
+    out = sinRaros;
+  }
+
+  out = out.replace(/[ \t]{2,}/g, " ").trim();
+  if (detalles.length === 0) {
+    return { texto: String(texto || ""), corrupto: false, detalles };
+  }
+  console.warn(
+    `⚠️ [Corrupción] la respuesta del modelo llegó con texto corrupto ` +
+      `(${detalles.join(", ")}): se limpia antes de mostrarla.`,
+  );
+  return { texto: out, corrupto: true, detalles };
 };
 
 /**
@@ -19876,8 +20026,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // Medido el 26/11/2026: 3 343 apariciones seguidas de "ethical" en una
   // respuesta de 158 530 caracteres.
   const recorte = this.recortarRepeticionDegenerada(finalContent);
-  const contenidoFinal = recorte.texto;
   const degenerada = recorte.degenerada;
+
+  // E41: algunos modelos en la nube devuelven el texto CORRUPTO (basura de
+  // otro idioma, la plantilla del modelo asomando y la respuesta reescribiendose
+  // desde el principio). Se limpia antes de mostrarla y se marca como
+  // incompleta para que el usuario pueda continuarla.
+  const saneado = this.sanearTextoCorrupto(recorte.texto);
+  const contenidoFinal = saneado.texto;
+  const corrupta = saneado.corrupto;
 
   // E8: si aun así no hay respuesta, no dejar un turno en blanco: se lanza un
   // error explicito para que la sala muestre un mensaje útil en lugar de un
@@ -19923,6 +20080,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinking,
       truncated: true,
       truncatedReason: "repetition",
+      adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
+    };
+  }
+
+  // E41: la respuesta llego corrupta. Se entrega limpia y se marca como
+  // incompleta: el usuario puede continuar y el modelo sigue escribiendo.
+  if (corrupta) {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model}: la respuesta llegó corrupta ` +
+        `(${saneado.detalles.join(", ")}). Se limpia y se marca como incompleta.`,
+    );
+    return {
+      content: contenidoFinal,
+      thinking,
+      truncated: true,
+      truncatedReason: "corrupted",
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }

@@ -392,7 +392,8 @@
     "compaction_reason_network": "le serveur n'a pas pu être joint",
     "compaction_reason_no_server": "aucun serveur n'est configuré",
     "attachment_already_read": "Fichier déjà lu (son contenu n'est pas renvoyé)",
-    "response_repetition": "Le modèle a répété le même mot de nombreuses fois d'affilée : la réponse a été coupée à cet endroit."
+    "response_repetition": "Le modèle a répété le même mot de nombreuses fois d'affilée : la réponse a été coupée à cet endroit.",
+    "response_corrupted": "La réponse est arrivée avec du texte corrompu du modèle : ce qui pouvait être nettoyé l'a été. Vous pouvez continuer pour qu'il poursuive."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

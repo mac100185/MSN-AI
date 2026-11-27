@@ -308,7 +308,8 @@
     "compaction_reason_network": "server tidak dapat dihubungi",
     "compaction_reason_no_server": "tidak ada server yang dikonfigurasi",
     "attachment_already_read": "Berkas yang sudah dibaca (isinya tidak dikirim ulang)",
-    "response_repetition": "Model mengulang kata yang sama berkali-kali berturut-turut: jawaban dipotong di titik itu."
+    "response_repetition": "Model mengulang kata yang sama berkali-kali berturut-turut: jawaban dipotong di titik itu.",
+    "response_corrupted": "Jawaban datang dengan teks yang rusak dari model: bagian yang bisa dibersihkan sudah dibersihkan. Kamu bisa melanjutkan agar model terus menulis."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",
