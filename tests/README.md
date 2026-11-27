@@ -112,12 +112,22 @@ tests/
 | `test_fixes_E38.js` | El stream NDJSON partido (el buffer entre chunks), el aviso de error fuera del mensaje, la repetición degenerada, el tiempo de espera con prefill y la incoherencia de `truncated`/`truncatedReason` | 37 |
 | `test_fixes_E39.js` | El turno del usuario en la continuación de la sala, la continuación sin texto (reintento sin razonamiento y mensaje marcado), la pregunta que no se pierde al continuar, la forma de los turnos que acepta el servidor y la red de seguridad ante `done_reason: "load"` | 24 |
 | `test_fixes_E40.js` | La continuación avisa de que el modelo está trabajando (aviso, título, botón de detener) y la repetición degenerada se corta en vivo (no al final del stream) | 24 |
+| `test_auditor_export_txt.js` | El auditor de exports no falla: los nombres de modelo con `:` no partan la respuesta, un final `</html>` no se marca como cortado y el aviso de "incompleta" no tapa el final real | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40) | ~213 |
 
-Total de comprobaciones automáticas: **más de 759**.
+Total de comprobaciones automáticas: **más de 767**.
+
+> **Por qué hay pruebas del auditor de exports.** La herramienta que revisa
+> los `.txt` exportados por el usuario también puede equivocarse, y entonces
+> oculta bugs reales de la app (falso negativo) o genera ruido que tapa los
+> hallazgos (falso positivo). En la ronda E41 se encontraron dos fallos
+> suyos: partía la respuesta por el primer `:`, que en `bonsai-2:4b` está
+> dentro del nombre del modelo, y marcaba como cortada cualquier respuesta
+> que terminara en `</html>`. `test_auditor_export_txt.js` fija ambos
+> comportamientos con ejemplos reales.
 
 ---
 
