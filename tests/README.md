@@ -113,9 +113,9 @@ tests/
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38) | ~172 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido, error fuera del mensaje y repetición degenerada (E38) | ~182 |
 
-Total de comprobaciones automáticas: **más de 707**.
+Total de comprobaciones automáticas: **más de 719**.
 
 ---
 
@@ -229,6 +229,20 @@ el puerto 8097 esta ocupado, comprueba que lo ocupa el servidor de pruebas de
 este proyecto y lo cierra (`ℹ️  Cerrando el servidor de pruebas huerfano
 (PID ...)`). Asi una ejecucion interrumpida no rompe la siguiente ni deja
 procesos ocupando RAM. Nunca se toca un proceso ajeno al proyecto.
+
+### Los perfiles de Chrome headless tambien se limpian
+
+Cada prueba E2E abre un Chrome headless con un perfil temporal en
+`/tmp/cdp-profile-msnai-<pid>`. **Desde la E38 ese perfil se borra al
+terminar** (al salir con normalidad y tambien con `Ctrl+C`).
+
+Antes se acumulaban: las 307 ejecuciones anteriores habian dejado **1,1 GB**
+de perfiles en `/tmp`, y el usuario lo veia como ruido que crecia con cada
+ronda de pruebas. Para limpiar los que quedaran de una vez:
+
+```bash
+rm -rf /tmp/cdp-profile-msnai-*
+```
 
 ---
 

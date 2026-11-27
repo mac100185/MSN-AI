@@ -18,7 +18,7 @@
  */
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -185,7 +185,30 @@ export function launchChrome() {
     ],
     { stdio: "ignore", detached: false },
   );
-  process.on("exit", () => child.kill("SIGKILL"));
+  process.on("exit", () => {
+    child.kill("SIGKILL");
+    // E38: el perfil del navegador headless se BORRA al terminar. Antes se
+    // quedaba en /tmp: 307 perfiles de las pruebas anteriores ocupaban 1,1 GB
+    // de disco, y el usuario los veia como ruido que crecia sin parar.
+    try {
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      /* si no se puede borrar, no es motivo para fallar la prueba */
+    }
+  });
+  // Si la prueba se interrumpe (Ctrl+C) el perfil tambien se borra: si no,
+  // se acumulan los perfiles de las ejecuciones a medias.
+  for (const senal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(senal, () => {
+      child.kill("SIGKILL");
+      try {
+        rmSync(userDataDir, { recursive: true, force: true });
+      } catch {
+        /* idem */
+      }
+      process.exit(1);
+    });
+  }
   return child;
 }
 

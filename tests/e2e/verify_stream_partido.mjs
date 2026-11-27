@@ -311,21 +311,31 @@ check(
 await cdp.evaluate(`(() => {
   const app = window.msnai;
   const original = window.fetch;
+  window.__vecesRepeticion = 0;
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     if (url.includes('/api/generate')) {
-      const loco = 'ethical '.repeat(400);
-      const ndjson =
-        JSON.stringify({ response: 'Antes de la racha. ', thinking: '', done: false }) +
-        '\\n' +
-        JSON.stringify({ response: loco, thinking: '', done: false }) +
-        '\\n' +
-        JSON.stringify({
-          response: '', thinking: '', done: true, done_reason: 'stop',
-          eval_count: 900, eval_duration: 1000000000,
-          prompt_eval_count: 25, total_duration: 2000000000,
-        }) +
-        '\\n';
+      window.__vecesRepeticion++;
+      const primera = window.__vecesRepeticion === 1;
+      const ndjson = primera
+        ? JSON.stringify({ response: 'Antes de la racha. ', thinking: '', done: false }) +
+          '\\n' +
+          JSON.stringify({ response: 'ethical '.repeat(400), thinking: '', done: false }) +
+          '\\n' +
+          JSON.stringify({
+            response: '', thinking: '', done: true, done_reason: 'stop',
+            eval_count: 900, eval_duration: 1000000000,
+            prompt_eval_count: 25, total_duration: 2000000000,
+          }) +
+          '\\n'
+        : JSON.stringify({ response: 'PARTE UTIL recuperada.', thinking: '', done: false }) +
+          '\\n' +
+          JSON.stringify({
+            response: '', thinking: '', done: true, done_reason: 'stop',
+            eval_count: 20, eval_duration: 1000000000,
+            prompt_eval_count: 25, total_duration: 2000000000,
+          }) +
+          '\\n';
       const stream = new ReadableStream({
         start(controller) {
           controller.enqueue(new TextEncoder().encode(ndjson));
@@ -405,6 +415,245 @@ check(
   "repeticion degenerada: el mensaje queda marcado para continuar",
   repeticion.truncado,
   repeticion.motivo || "sin motivo",
+);
+
+// --- QA: se puede CONTINUAR despues de la repeticion -----------------------
+const hayBoton = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  app.selectChat(window.__chatRepId);
+  return !!document.querySelector('.message-truncated-btn');
+})()`);
+check(
+  "repeticion degenerada: aparece el boton de Continuar",
+  hayBoton,
+);
+
+await cdp.evaluate(`(() => {
+  const boton = document.querySelector('.message-truncated-btn');
+  if (boton) boton.click();
+  return true;
+})()`);
+
+let continuacionOk = true;
+try {
+  await waitFor(
+    cdp,
+    `(() => {
+       const app = window.msnai;
+       const chat = app.chats.find(c => c.id === window.__chatRepId);
+       if (!chat) return false;
+       const ultimo = chat.messages[chat.messages.length - 1];
+       return !!(ultimo && ultimo.content && ultimo.content.indexOf('PARTE UTIL') >= 0);
+     })()`,
+    40000,
+    "continuacion tras la repeticion",
+  );
+} catch (e) {
+  continuacionOk = false;
+  console.log(`  ⚠️  La continuacion no llego: ${e.message}`);
+}
+
+const trasContinuar = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatRepId);
+  const ultimo = chat.messages[chat.messages.length - 1];
+  const texto = String(ultimo.content || '');
+  return {
+    tieneParteUtil: texto.indexOf('PARTE UTIL') >= 0,
+    conservaAntes: texto.indexOf('Antes de la racha') >= 0,
+    truncado: !!ultimo.truncated,
+    motivo: ultimo.truncatedReason || null,
+    racha: (texto.match(/ethical/g) || []).length,
+  };
+})()`);
+
+check(
+  "continuacion tras la repeticion: llega el texto nuevo",
+  continuacionOk && trasContinuar.tieneParteUtil,
+);
+check(
+  "continuacion tras la repeticion: NO se reenvia la racha",
+  trasContinuar.racha < 25,
+  `${trasContinuar.racha} apariciones de "ethical"`,
+);
+check(
+  "continuacion tras la repeticion: el estado ya no se contradice",
+  !trasContinuar.truncado && !trasContinuar.motivo,
+  `truncated=${trasContinuar.truncado} motivo=${trasContinuar.motivo || "ninguno"}`,
+);
+
+// --- QA: error de RED a mitad del stream -----------------------------------
+// El servidor entrega contenido y luego la conexion se cae. Lo que ya
+// escribio el modelo se conserva y el aviso va FUERA del mensaje.
+await cdp.evaluate(`(() => {
+  const original = window.fetch;
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/api/generate')) {
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              JSON.stringify({
+                response: 'Texto escrito antes de que se cayera la conexion.',
+                thinking: '', done: false,
+              }) + '\\n',
+            ),
+          );
+          // El error se produce DESPUES de entregar el primer trozo: asi el
+          // modelo ya escribio algo y la app tiene que conservarlo.
+          setTimeout(() => controller.error(new Error('conexion perdida')), 60);
+        },
+      });
+      return new Response(stream, {
+        status: 200, headers: { 'Content-Type': 'application/x-ndjson' },
+      });
+    }
+    return original.apply(this, arguments);
+  };
+  return true;
+})()`);
+
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = {
+    id: 'e38-error-' + Date.now(),
+    title: 'E38 error de red',
+    titleManuallySet: true,
+    date: new Date().toISOString(),
+    model: app.availableModels[0].name,
+    messages: [],
+    attachments: [],
+    isExpertRoom: false,
+  };
+  app.chats.unshift(chat);
+  app.saveChats();
+  app.selectChat(chat.id);
+  window.__chatErrId = chat.id;
+  return true;
+})()`);
+await sleep(400);
+await cdp.evaluate(`(() => {
+  document.getElementById('message-input').value = 'Se corta la conexion';
+  document.getElementById('send-button').click();
+  return true;
+})()`);
+
+await waitFor(
+  cdp,
+  `(() => {
+     const app = window.msnai;
+     const chat = app.chats.find(c => c.id === window.__chatErrId);
+     if (!chat) return false;
+     const ultimo = chat.messages[chat.messages.length - 1];
+     return !!(ultimo && ultimo.type === 'ai' && ultimo.errorNotice);
+   })()`,
+  40000,
+  "aviso de error de red",
+);
+await sleep(600);
+
+const trasError = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === window.__chatErrId);
+  const ultimo = chat.messages[chat.messages.length - 1];
+  const texto = String(ultimo.content || '');
+  return {
+    conservaTexto: texto.indexOf('Texto escrito antes') >= 0,
+    aviso: ultimo.errorNotice || null,
+    avisoDentroDelContenido: /No se pudo obtener respuesta|conexion perdida/i.test(texto),
+    bloques: document.querySelectorAll('.message-error-notice').length,
+  };
+})()`);
+
+check(
+  "error a mitad del stream: se conserva lo que escribio el modelo",
+  trasError.conservaTexto,
+);
+check(
+  "error a mitad del stream: el aviso va FUERA del contenido",
+  !!trasError.aviso && !trasError.avisoDentroDelContenido,
+  trasError.aviso || "sin aviso",
+);
+check(
+  "error a mitad del stream: el aviso se pinta aparte",
+  trasError.bloques >= 1,
+  `${trasError.bloques} bloques .message-error-notice`,
+);
+
+// --- QA: la exportacion a .txt conserva la separacion ----------------------
+const exportado = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  app.selectChat(window.__chatErrId);
+  window.__blob = null;
+  window.__nombreDescarga = null;
+  const origCreate = URL.createObjectURL;
+  const origClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = function (blob) { window.__blob = blob; return 'blob:stub'; };
+  HTMLAnchorElement.prototype.click = function () {
+    window.__nombreDescarga = this.download;
+  };
+  try {
+    app.exportCurrentChat();
+  } finally {
+    URL.createObjectURL = origCreate;
+    HTMLAnchorElement.prototype.click = origClick;
+  }
+  const texto = await window.__blob.text();
+  return { texto: texto, nombre: window.__nombreDescarga };
+})()`);
+
+const lineaAviso = exportado.texto
+  .split("\n")
+  .find((l) => l.trim().startsWith("[") && /No se pudo|conexion|Error/i.test(l));
+check(
+  "exportacion: el aviso va en su propia linea, con limites",
+  !!lineaAviso,
+  lineaAviso ? lineaAviso.slice(0, 70) : "no aparece",
+);
+check(
+  "exportacion: el contenido NO lleva el aviso pegado",
+  !/Texto escrito antes[^\\n]*No se pudo obtener respuesta/.test(
+    exportado.texto,
+  ),
+);
+check(
+  "exportacion: el nombre del fichero lleva el titulo del chat",
+  typeof exportado.nombre === "string" && exportado.nombre.startsWith("chat-"),
+  exportado.nombre || "sin nombre",
+);
+
+// --- QA: la impresion clona el DOM (aviso incluido) ------------------------
+const impresion = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  app.selectChat(window.__chatErrId);
+  window.__impresion = null;
+  const origOpen = window.open;
+  window.open = function () {
+    return {
+      document: {
+        write: (html) => { window.__impresion = html; },
+        close: () => {},
+      },
+      focus: () => {},
+      print: () => {},
+    };
+  };
+  try {
+    app.printCurrentChat();
+  } finally {
+    window.open = origOpen;
+  }
+  return window.__impresion || '';
+})()`);
+
+check(
+  "impresion: el aviso de error sale en el documento",
+  impresion.includes("message-error-notice"),
+);
+check(
+  "impresion: el texto del modelo tambien sale",
+  impresion.includes("Texto escrito antes"),
 );
 
 // --- Consola del navegador: sin errores de parseo --------------------------
