@@ -161,6 +161,22 @@ if (sanear) {
     !palabraCjk.corrupto && palabraCjk.texto.includes("风格"),
   );
 
+  // --- Un bloque de codigo NO se puede deformar ----------------------------
+  const conCodigo = app.sanearTextoCorrupto(
+    "Ejemplo:\n\n```js\nfunction h() {\n    if (a) {\n        return 1;\n    }\n}\n```\n" +
+      "Fin y市场价 algo más.",
+  );
+  check(
+    "la sangria del bloque de codigo se conserva",
+    conCodigo.texto.includes("    if (a) {") &&
+      conCodigo.texto.includes("        return 1;"),
+    JSON.stringify(conCodigo.texto.slice(0, 80)),
+  );
+  check(
+    "y la basura se quita igualmente",
+    !conCodigo.texto.includes("市场价"),
+  );
+
   console.warn = warnOriginal;
 }
 

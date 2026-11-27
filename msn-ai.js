@@ -13994,7 +13994,15 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
       // repetido y se conserva lo que aporta de nuevo.
       detalles.push("respuesta repetida");
       const finRepetido = nD.pos[comun - 1] + 1;
-      out = antes + despues.slice(finRepetido);
+      const cola = despues.slice(finRepetido);
+      // Al pegar las dos mitades puede quedar una palabra pegada: se
+      // separa. (No se tocan los espacios del resto del texto: un bloque
+      // de codigo con sangria tiene que seguir igual.)
+      const colaConEspacio =
+        cola && /[A-Za-z0-9À-ÿ]/.test(antes.slice(-1)) && /[A-Za-z0-9À-ÿ]/.test(cola[0])
+          ? ` ${cola}`
+          : cola;
+      out = antes + colaConEspacio;
       RE_TAG.lastIndex = 0;
       continue;
     }
@@ -14013,7 +14021,10 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
     out = sinRaros;
   }
 
-  out = out.replace(/[ \t]{2,}/g, " ").trim();
+  // Los espacios del texto NO se tocan: un bloque de codigo con sangria
+  // tiene que seguir igual. Solo se quita el espacio final que dejan las
+  // limpiezas.
+  out = out.trim();
   if (detalles.length === 0) {
     return { texto: String(texto || ""), corrupto: false, detalles };
   }
