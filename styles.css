@@ -2086,6 +2086,23 @@ a {
   flex-wrap: wrap;
 }
 
+/* E38: aviso de error de un turno, DEBAJO del contenido del modelo.
+   El texto del modelo nunca lleva el aviso dentro: el contenido se le
+   reenvia al modelo en los turnos siguientes. */
+.message-error-notice {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px dashed #b04a4a;
+  border-radius: 3px;
+  background: #fff6f6;
+  font-size: 8pt;
+  color: #8c2f2f;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .message-truncated-text {
   flex: 1 1 auto;
   min-width: 160px;

@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "சேவிகரில் சுருக்கும் பாதை இல்லை",
     "compaction_reason_network": "சேவிகரை அணுக முடியவில்லை",
     "compaction_reason_no_server": "எந்த சேவிகரும் அமைக்கப்படவில்லை",
-    "attachment_already_read": "ஏற்கனவே படித்த கோப்பு (அதன் உள்ளடக்கம் மீண்டும் அனுப்பப்படாது)"
+    "attachment_already_read": "ஏற்கனவே படித்த கோப்பு (அதன் உள்ளடக்கம் மீண்டும் அனுப்பப்படாது)",
+    "response_repetition": "மாதிரி தொடர்ந்து பல முறை ஒரே சொல்லை மீண்டும் மீண்டும் சொன்னது: அப்போதே பதில் வெட்டப்பட்டது."
   },
   "messages": {
     "status_changed": "நான் என் நிலையை {status} க்கு மாற்றியுள்ளேன். {message}",

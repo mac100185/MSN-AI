@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "ਸਰਵਰ ਵਿੱਚ compaction ਰੂਟ ਨਹੀਂ ਹੈ",
     "compaction_reason_network": "ਸਰਵਰ ਨਾਲ ਸੰਪਰਕ ਨਹੀਂ ਹੋ ਸਕਿਆ",
     "compaction_reason_no_server": "ਕੋਈ ਸਰਵਰ ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ",
-    "attachment_already_read": "ਪਹਿਲਾਂ ਪੜ੍ਹੀ ਗਈ ਫ਼ਾਈਲ (ਇਸ ਦੀ ਸਾਮਗਰੀ ਦੁਬਾਰਾ ਨਹੀਂ ਭੇਜੀ ਜਾਂਦੀ)"
+    "attachment_already_read": "ਪਹਿਲਾਂ ਪੜ੍ਹੀ ਗਈ ਫ਼ਾਈਲ (ਇਸ ਦੀ ਸਾਮਗਰੀ ਦੁਬਾਰਾ ਨਹੀਂ ਭੇਜੀ ਜਾਂਦੀ)",
+    "response_repetition": "ਮਾਡਲ ਨੇ ਇੱਕੋ ਸ਼ਬਦ ਕਈ ਵਾਰ ਲਗਾਤਾਰ ਦੁਹਰਾਇਆ: ਜਵਾਬ ਉੱਥੇ ਕੱਟ ਦਿੱਤਾ ਗਿਆ।"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

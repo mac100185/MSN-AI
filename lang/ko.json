@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "서버에 압축 경로가 없습니다",
     "compaction_reason_network": "서버에 연결할 수 없습니다",
     "compaction_reason_no_server": "설정된 서버가 없습니다",
-    "attachment_already_read": "이미 읽은 파일 (내용은 다시 전송되지 않습니다)"
+    "attachment_already_read": "이미 읽은 파일 (내용은 다시 전송되지 않습니다)",
+    "response_repetition": "모델이 같은 말을 여러 번 연속으로 반복했습니다. 그 지점에서 응답을 잘랐습니다."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

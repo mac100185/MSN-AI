@@ -109,12 +109,13 @@ tests/
 | `test_fixes_E35.js` | La respuesta cortada se conserva, se marca y se puede continuar (sin tirarla) | 29 |
 | `test_fixes_E36.js` | La continuación por prefill (el modelo ve el final de su respuesta), pegada sin duplicar lineas, 404 del asset inexistente y 400 del probe de compactación | 39 |
 | `test_fixes_E37.js` | La continuación que no cabe (prompt garantizado), los adjuntos que no se acumulan, la sala con el mismo prompt para todos y las estadísticas honestas | 55 |
+| `test_fixes_E38.js` | El stream NDJSON partido (el buffer entre chunks), el aviso de error fuera del mensaje, la repetición degenerada, el tiempo de espera con prefill y la incoherencia de `truncated`/`truncatedReason` | 37 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37) | ~160 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38) | ~172 |
 
-Total de comprobaciones automáticas: **más de 670**.
+Total de comprobaciones automáticas: **más de 707**.
 
 ---
 

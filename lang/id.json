@@ -307,7 +307,8 @@
     "compaction_reason_endpoint_missing": "rute kompresi tidak ada di server",
     "compaction_reason_network": "server tidak dapat dihubungi",
     "compaction_reason_no_server": "tidak ada server yang dikonfigurasi",
-    "attachment_already_read": "Berkas yang sudah dibaca (isinya tidak dikirim ulang)"
+    "attachment_already_read": "Berkas yang sudah dibaca (isinya tidak dikirim ulang)",
+    "response_repetition": "Model mengulang kata yang sama berkali-kali berturut-turut: jawaban dipotong di titik itu."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

@@ -243,13 +243,22 @@ console.log("\n=== E15: la impresión incluye el modelo ===\n");
 
 console.log("\n=== E15: la respuesta parcial no se pierde ===\n");
 {
+  // E38: el aviso de error ya NO se pega al contenido. Se guardaba aparte
+  // (message.errorNotice) porque el contenido se le reenvia al modelo en los
+  // turnos siguientes: si el aviso va dentro, el modelo lee su propio aviso
+  // de error como parte de su respuesta.
   check(
-    "si ya hay contenido, se conserva y se anade el aviso",
-    src.includes("aiMessage.content += `\\n\\n---\\n\\n${errorMsg}`;"),
+    "si ya hay contenido, se conserva LIMPIO (sin el aviso pegado)",
+    !src.includes("aiMessage.content += `\\n\\n---\\n\\n${errorMsg}`;"),
+    "E38: el aviso contaminaba la respuesta, la exportacion y el historial",
   );
   check(
-    "y no se marca como error (es contenido real)",
-    /if \(aiMessage\.content\) \{[\s\S]{0,400}?aiMessage\.content \+=/.test(src),
+    "y el aviso se guarda aparte (message.errorNotice)",
+    src.includes("aiMessage.errorNotice = errorMsg;"),
+  );
+  check(
+    "el aviso se pinta aparte del contenido",
+    src.includes("attachErrorNotice("),
   );
   check(
     "si NO hay contenido, se marca como error (solo aviso de la app)",

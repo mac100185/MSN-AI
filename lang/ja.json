@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "サーバーに圧縮用のルートがありません",
     "compaction_reason_network": "サーバーに接続できませんでした",
     "compaction_reason_no_server": "サーバーが設定されていません",
-    "attachment_already_read": "すでに読み込んだファイル（内容は再送されません）"
+    "attachment_already_read": "すでに読み込んだファイル（内容は再送されません）",
+    "response_repetition": "モデルが同じ言葉を何度も繰り返しました。その点で回答を打ち切っています。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

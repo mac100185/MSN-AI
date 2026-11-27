@@ -132,7 +132,7 @@ console.log("\n=== E35.2: la sala tampoco lo tira ===\n");
   );
   check(
     "el contenido vuelve LIMPIO (sin el aviso pegado)",
-    sala.includes("content: finalContent,"),
+    sala.includes("content: contenidoFinal,"),
   );
   check(
     "y se marca como incompleta para el llamante",

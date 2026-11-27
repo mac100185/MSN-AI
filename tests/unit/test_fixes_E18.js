@@ -96,7 +96,9 @@ console.log("\n=== E18: el usuario sabe que la respuesta esta incompleta ===\n")
     // E35: el aviso ya no se PEGA al texto (el texto se le reenvia al
     // modelo en los turnos siguientes): se marca el mensaje y el aviso se
     // pinta aparte, con el boton de "Continuar".
-    src.includes("content: finalContent,") && src.includes("truncated: true,"),
+    // E38: el contenido se llama "contenidoFinal" (se recorta la repeticion
+    // degenerada antes de devolverlo).
+    src.includes("content: contenidoFinal,") && src.includes("truncated: true,"),
     "E35: el aviso va aparte, no dentro del texto",
   );
   check(

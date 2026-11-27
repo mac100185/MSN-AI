@@ -391,7 +391,8 @@
     "compaction_reason_endpoint_missing": "на сервере нет маршрута компактификации",
     "compaction_reason_network": "не удалось связаться с сервером",
     "compaction_reason_no_server": "сервер не настроен",
-    "attachment_already_read": "Уже прочитанный файл (его содержимое не отправляется снова)"
+    "attachment_already_read": "Уже прочитанный файл (его содержимое не отправляется снова)",
+    "response_repetition": "Модель много раз подряд повторила одно и то же слово: ответ обрезан в этом месте."
   },
   "messages": {
     "status_changed": "Я изменил свой статус на {status}. {message}",

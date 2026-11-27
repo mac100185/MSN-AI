@@ -391,7 +391,8 @@
     "compaction_reason_endpoint_missing": "dem Server fehlt die Kompaktierungs-Route",
     "compaction_reason_network": "der Server war nicht erreichbar",
     "compaction_reason_no_server": "es ist kein Server konfiguriert",
-    "attachment_already_read": "Bereits gelesene Datei (ihr Inhalt wird nicht erneut gesendet)"
+    "attachment_already_read": "Bereits gelesene Datei (ihr Inhalt wird nicht erneut gesendet)",
+    "response_repetition": "Das Modell hat dasselbe Wort viele Male hintereinander wiederholt: die Antwort wurde an dieser Stelle abgeschnitten."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

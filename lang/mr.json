@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "सर्व्हरवर compaction मार्ग नाही",
     "compaction_reason_network": "सर्व्हरशी संपर्क साधता आला नाही",
     "compaction_reason_no_server": "कोणताही सर्व्हर कॉन्फिगर केलेला नाही",
-    "attachment_already_read": "आधी वाचलेली फाइल (त्याची सामग्री पुन्हा पाठवली जात नाही)"
+    "attachment_already_read": "आधी वाचलेली फाइल (त्याची सामग्री पुन्हा पाठवली जात नाही)",
+    "response_repetition": "मॉडेलने तेच शब्द सतत वार-वार पुन्हा म्हणाला: उत्तर त्या ठिकाणी कापून टाकले गेले आहे."
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

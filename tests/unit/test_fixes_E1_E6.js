@@ -295,10 +295,10 @@ console.log("\n=== E5: el campo thinking del modelo se conserva ===");
 {
   check(
     "sendToAIWithoutStreaming devuelve { content, thinking }",
-    // E37: el objeto devuelto tiene un campo mas (adjuntosEnviados), asi que
-    // se comprueba el contrato (que devuelve content y thinking) y no el
-    // formato exacto de una linea.
-    /return \{\s*content: finalContent,\s*thinking/.test(src),
+    // E37/E38: el objeto devuelto tiene mas campos (adjuntosEnviados) y el
+    // contenido se llama "contenidoFinal", asi que se comprueba el contrato
+    // (que devuelve content y thinking) y no el formato exacto de una linea.
+    /return \{\s*content: contenidoFinal,\s*thinking/.test(src),
   );
   check(
     "Se lee data.message?.thinking",

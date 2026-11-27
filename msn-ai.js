@@ -3641,7 +3641,12 @@ class MSNAI {
         const truncado = m.truncated
           ? `\n[${m.truncatedNotice || this.t("chat.response_truncated")}]\n`
           : "";
-        return `${sender}:${reasoning}${m.content}${truncado}`;
+        // E38: el aviso de error tambien va aparte (y con sus limites, para
+        // que se distinga del texto del modelo).
+        const avisoError = m.errorNotice
+          ? `\n[${String(m.errorNotice).trim()}]\n`
+          : "";
+        return `${sender}:${reasoning}${m.content}${truncado}${avisoError}`;
       })
       .join("\n\n");
 
@@ -4244,9 +4249,25 @@ class MSNAI {
           aiMessage.truncated = true;
           aiMessage.truncatedReason = "length";
         } else if (aiMessage.content) {
-          aiMessage.content += `\n\n---\n\n${errorMsg}`;
-          // No se marca como error: el contenido es real y forma parte de
-          // la conversacion (el modelo debe saber lo que ya dijo).
+          // E38: el aviso de error NO se pega al contenido.
+          //
+          // Antes se hacia "contenido += '\n\n---\n\n' + errorMsg". Eso
+          // contaminaba tres cosas: lo que veia el usuario (la respuesta
+          // terminaba en un aviso de la app), lo que se exportaba y lo que
+          // el modelo receive en los turnos siguientes (leeria su propio
+          // aviso de error como parte de su respuesta).
+          //
+          // Medido el 26/11/2026 con qwen3.5:0.8b: la respuesta del modelo
+          // (6 766 caracteres)acababa con "⚠️ qwen3.5:0.8b: No se pudo
+          // obtener respuesta en este momento." pegado al final.
+          //
+          // El aviso se guarda aparte (message.errorNotice) y se pinta como
+          // bloque independiente, DEBAJO del contenido.
+          aiMessage.errorNotice = errorMsg;
+          console.warn(
+            `⚠️ [SendMessage] ${chat.model}: el turno termino con error pero ` +
+              `hay ${aiMessage.content.length} caracteres escritos: se conservan.`,
+          );
         } else {
           aiMessage.content = errorMsg;
 
@@ -5007,6 +5028,8 @@ class MSNAI {
     // E18: la respuesta llego cortada (el modelo agoto el presupuesto de
     // generacion). Vive fuera del bucle para poder revisarla al terminar.
     let respuestaTruncada = false;
+    // E38: el modelo se metio en un bucle de repeticion.
+    let respuestaDegenerada = null;
 
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
@@ -5172,6 +5195,10 @@ class MSNAI {
                 chat.model,
                 thinkOption !== false,
                 firstAttemptNumPredict,
+                // E38: el prompt tambien cuenta: su prefill en CPU puede
+                // tardar mas que la generacion (medido: 17 745 tokens de
+                // prefill = 98 s, frente a 360 s de espera maxima).
+                this.estimateTokens(prompt),
               ),
             );
             const combinedSignal = AbortSignal.any([
@@ -5330,6 +5357,24 @@ class MSNAI {
       let chunkCount = 0;
       let tokenCount = 0;
       let lastLogTime = streamStartTime;
+      // E38: RESTO del stream entre chunks.
+      //
+      // Un chunk de red NO es una linea NDJSON: el servidor puede partir un
+      // objeto JSON a la mitad entre dos lecturas. Antes se hacia
+      // "chunk.split('\n')" sobre cada chunk, con lo que un objeto partido
+      // se intentaba parsear entero y el turno entero se perdia.
+      //
+      // Medido el 26/11/2026 con qwen3.5:0.8b: el servidor devolvio 2112
+      // lineas PERFECTAMENTE VALIDAS (HTTP 200, 329 834 bytes) y la app
+      // fallo con "Expected ',' or ']' after array element in JSON at position
+      // 4089": el modelo habia respondido y la app habia tirado su respuesta.
+      // El turno se perdia entero ("No se pudo obtener respuesta") y el
+      // usuario tenia que repreguntar.
+      //
+      // El patron es el de Open WebUI (src/lib/apis/chats/index.ts):
+      // se acumula el buffer y se guarda la ultima linea, que puede estar
+      // incompleta, para el siguiente chunk.
+      let bufferStream = "";
 
       try {
         let tokenBatch = "";
@@ -5360,58 +5405,34 @@ class MSNAI {
             );
           }
 
-          if (done) {
-            // Enviar cualquier token restante en el batch
-            if (tokenBatch) {
-              console.log(
-                `🔵 [Stream] Enviando tokens finales: ${tokenBatch.length} caracteres`,
-              );
-              onToken(tokenBatch);
-            }
-            const totalTime = performance.now() - streamStartTime;
-            console.log(
-              `✅ [Stream] Streaming completado en ${totalTime.toFixed(2)}ms - ${chunkCount} chunks, ${tokenCount} tokens`,
-            );
-
-            // E33: cronometrar la primera llamada a este modelo tambien en el
-            // chat individual (antes solo se media en las salas). Con la
-            // medicion real, el tiempo de espera que se anuncia es el de
-            // verdad: la heuristica de tamaño era 79 veces mas optimista que
-            // la carga real (medido: 905 s reales frente a 11 s teoricos).
-            if (
-              this.isLocalModel(chat.model) &&
-              !this.modelFirstCallMs?.[chat.model]
-            ) {
-              this.modelFirstCallMs[chat.model] = Date.now() - llamadaIniciada;
-              if (typeof this.saveModelMeasurements === "function") {
-                this.saveModelMeasurements();
-              }
-              console.log(
-                `⏱️ [Carga] Primera llamada a ${chat.model}: ` +
-                  `${Math.round(this.modelFirstCallMs[chat.model] / 1000)} s`,
-              );
-            }
-
-            // E17: registrar cuanto tardo este turno. El chat individual NO
-            // lo hacia (solo las salas de expertos), asi que la app nunca
-            // aprendia que el razonamiento de un modelo era demasiado lento
-            // y lo repetia en cada turno. Medido: qwen3.5:4b tardo 693 s de
-            // los 720 s disponibles y la app seguia pidiéndole razonamiento
-            // una y otra vez.
-            if (accumulatedThinking.trim()) {
-              this.noteReasoningDuration(
-                chat.model,
-                Date.now() - streamStartWall,
-                false,
-                "lento",
-              );
-            }
-            break;
+          // E38: el resto del stream se acumula entre chunks.
+          //
+          // Un chunk de red NO es una linea NDJSON: el servidor puede
+          // partir un objeto JSON a la mitad entre dos lecturas. Antes se
+          // hacia "chunk.split('\n')" sobre cada chunk, con lo que un objeto
+          // partido se intentaba parsear entero y el turno entero se perdia.
+          //
+          // Medido el 26/11/2026 con qwen3.5:0.8b: el servidor devolvio 2112
+          // lineas PERFECTAMENTE VALIDAS (HTTP 200, 329 834 bytes) y la app
+          // fallo con "Expected ',' or ']' after array element in JSON at
+          // position 4089": el modelo habia respondido y la app habia tirado
+          // su respuesta. El turno se perdia entero ("No se pudo obtener
+          // respuesta") y el usuario tenia que repreguntar.
+          //
+          // El patron es el de Open WebUI (src/lib/apis/chats/index.ts): se
+          // acumula el buffer y se guarda la ultima linea, que puede estar
+          // incompleta, para el siguiente chunk.
+          if (!done) {
+            bufferStream += decoder.decode(value, { stream: true });
           }
-
+          const separacion = this.separarLineasStream(
+            bufferStream,
+            "",
+            done,
+          );
+          bufferStream = separacion.buffer;
+          const lines = separacion.lineas.filter((line) => line.trim() !== "");
           chunkCount++;
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n").filter((line) => line.trim() !== "");
 
           const parseStart = performance.now();
           for (const line of lines) {
@@ -5538,6 +5559,40 @@ class MSNAI {
                   );
                 }
 
+                // E38: el contenido se cierra ANTES que las estadisticas.
+                //
+                // Antes el orden era contenido + estadisticas + ultimos
+                // tokens: las estadisticas quedaban EN MEDIO del texto (y el
+                // modelo las releia como parte de su respuesta). Ademas,
+                // las estadisticas se calculaban con el texto ya degenerado.
+                if (tokenBatch) {
+                  console.log(
+                    `🔵 [Stream] Enviando tokens finales (done): ${tokenBatch.length} caracteres`,
+                  );
+                  fullResponse += tokenBatch; // Asegurar que el contenido no se pierda
+                  onToken(tokenBatch);
+                  tokenBatch = "";
+                }
+
+                // E38: repeticion degenerada. Si el modelo se ha metido en un
+                // bucle (la misma palabra cientos de veces), se corta la
+                // respuesta en ese punto: lo de antes es util, lo de despues
+                // es basura que ademas se reenvia en las continuaciones.
+                // Medido el 26/11/2026: 3 343 apariciones seguidas de
+                // "ethical" en una respuesta de 158 530 caracteres.
+                const recorte = this.recortarRepeticionDegenerada(fullResponse);
+                if (recorte.degenerada) {
+                  fullResponse = recorte.texto;
+                  respuestaDegenerada = recorte.degenerada;
+                  // El texto degenerado YA estaba pintado en pantalla (llego
+                  // por streaming): hay que corregirlo aqui, o el usuario
+                  // seguira viendo la racha.
+                  if (turno) {
+                    turno.buffer = recorte.texto;
+                    if (turno.aiMessage) turno.aiMessage.content = recorte.texto;
+                  }
+                }
+
                 // Mostrar métricas si está habilitado
                 if (this.settings.showMetrics && json.done_reason !== "error") {
                   // E36: los modelos en la NUBE (los que Ollama sirve como
@@ -5569,16 +5624,6 @@ class MSNAI {
                   onToken(metricsHtml);
                 }
 
-                // Enviar tokens restantes antes de terminar
-                if (tokenBatch) {
-                  console.log(
-                    `🔵 [Stream] Enviando tokens finales (done): ${tokenBatch.length} caracteres`,
-                  );
-                  fullResponse += tokenBatch; // Asegurar que el contenido no se pierda
-                  onToken(tokenBatch);
-                  tokenBatch = "";
-                }
-
                 // Si hay pensamiento acumulado, se publica aparte (no se
                 // antepone al contenido: ver publishStreamingThinking).
                 if (accumulatedThinking) {
@@ -5604,9 +5649,19 @@ class MSNAI {
                 break;
               }
             } catch (e) {
-              // Si es un error de parsing JSON, solo advertir
-              // Si es un error real del stream, lanzarlo
-              if (e.message && !e.message.includes("Unexpected")) {
+              // E38: se distingue el error de PARSEO del resto.
+              //
+              // Antes se miraba si el mensaje contenia "Unexpected", que era
+              // como V8 antiguo redactaba los errores de JSON. V8 moderno
+              // dice "Expected ',' or ']' after array element in JSON at
+              // position N": la tolerancia ya no se activaba, el error se
+              // relanzaba y el turno entero se perdia.
+              //
+              // Con el buffer del stream (arriba) este caso es practicamente
+              // imposible, pero se deja la red de seguridad: una linea
+              // corrupta no puede tirar la respuesta que ya se ha escrito.
+              const esErrorDeParseo = e instanceof SyntaxError;
+              if (!esErrorDeParseo) {
                 // Enviar tokens pendientes antes de lanzar error
                 if (tokenBatch) {
                   console.log(
@@ -5630,6 +5685,55 @@ class MSNAI {
               }
               console.warn("⚠️ [Stream] Línea no JSON:", line);
             }
+          }
+
+          if (done) {
+            // Enviar cualquier token restante en el batch
+            if (tokenBatch) {
+              console.log(
+                `🔵 [Stream] Enviando tokens finales: ${tokenBatch.length} caracteres`,
+              );
+              onToken(tokenBatch);
+            }
+            const totalTime = performance.now() - streamStartTime;
+            console.log(
+              `✅ [Stream] Streaming completado en ${totalTime.toFixed(2)}ms - ${chunkCount} chunks, ${tokenCount} tokens`,
+            );
+
+            // E33: cronometrar la primera llamada a este modelo tambien en el
+            // chat individual (antes solo se media en las salas). Con la
+            // medicion real, el tiempo de espera que se anuncia es el de
+            // verdad: la heuristica de tamaño era 79 veces mas optimista que
+            // la carga real (medido: 905 s reales frente a 11 s teoricos).
+            if (
+              this.isLocalModel(chat.model) &&
+              !this.modelFirstCallMs?.[chat.model]
+            ) {
+              this.modelFirstCallMs[chat.model] = Date.now() - llamadaIniciada;
+              if (typeof this.saveModelMeasurements === "function") {
+                this.saveModelMeasurements();
+              }
+              console.log(
+                `⏱️ [Carga] Primera llamada a ${chat.model}: ` +
+                  `${Math.round(this.modelFirstCallMs[chat.model] / 1000)} s`,
+              );
+            }
+
+            // E17: registrar cuanto tardo este turno. El chat individual NO
+            // lo hacia (solo las salas de expertos), asi que la app nunca
+            // aprendia que el razonamiento de un modelo era demasiado lento
+            // y lo repetia en cada turno. Medido: qwen3.5:4b tardo 693 s de
+            // los 720 s disponibles y la app seguia pidiéndole razonamiento
+            // una y otra vez.
+            if (accumulatedThinking.trim()) {
+              this.noteReasoningDuration(
+                chat.model,
+                Date.now() - streamStartWall,
+                false,
+                "lento",
+              );
+            }
+            break;
           }
 
           const parseTime = performance.now() - parseStart;
@@ -5706,6 +5810,27 @@ class MSNAI {
           destino.truncatedReason = "length";
         }
         return fullResponse;
+      }
+
+      // E38: el modelo se metio en un bucle de repeticion. La respuesta
+      // se ha cortado en el punto donde empezaba la racha (lo anterior es
+      // util) y se marca como incompleta para que el usuario pueda
+      // continuar por ahi.
+      if (respuestaDegenerada) {
+        const destino = turno && turno.aiMessage;
+        if (destino) {
+          destino.truncated = true;
+          destino.truncatedReason = "repetition";
+          destino.truncatedNotice =
+            this.t("chat.response_repetition") ||
+            `El modelo repitió "${respuestaDegenerada.palabra}" ` +
+              `${respuestaDegenerada.repeticiones} veces seguidas: ` +
+              `la respuesta se cortó en ese punto.`;
+        }
+        console.warn(
+          `⚠️ [Stream] ${chat.model} repitió "${respuestaDegenerada.palabra}" ` +
+            `${respuestaDegenerada.repeticiones} veces: se corta la respuesta.`,
+        );
       }
 
       return fullResponse;
@@ -7100,6 +7225,9 @@ class MSNAI {
       chat.messages.length - 1,
     );
 
+    // E38: el aviso de error va aparte del contenido del modelo.
+    this.attachErrorNotice(lastMessageElement, lastMessage);
+
     // Configurar botones de código
     this.setupCodeBlockButtons();
 
@@ -7334,6 +7462,9 @@ class MSNAI {
 
     // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
     this.attachTruncatedNotice(messageElement, message, chat, messageIndex);
+
+    // E38: el aviso de error va aparte del contenido del modelo.
+    this.attachErrorNotice(messageElement, message);
 
     messagesArea.appendChild(messageElement);
 
@@ -7656,6 +7787,9 @@ class MSNAI {
 
       // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
       this.attachTruncatedNotice(messageElement, message, chat, index);
+
+      // E38: el aviso de error va aparte del contenido del modelo.
+      this.attachErrorNotice(messageElement, message);
 
       messagesArea.appendChild(messageElement);
     });
@@ -13045,7 +13179,15 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       // "Continuar" se pintan aparte del texto, que es lo que el modelo dijo).
       if (result.truncated) {
         aiMessage.truncated = true;
-        aiMessage.truncatedReason = "length";
+        aiMessage.truncatedReason = result.truncatedReason || "length";
+        // E38: si la respuesta estaba degenerada (bucle de repeticion), el
+        // aviso explica que se ha cortado y por que.
+        if (result.truncatedReason === "repetition") {
+          aiMessage.truncatedNotice =
+            this.t("chat.response_repetition") ||
+            "El modelo repitió la misma palabra muchas veces seguidas: " +
+              "la respuesta se cortó en ese punto.";
+        }
       }
       // E5: el razonamiento del modelo se conserva para poder mostrarlo, pero
       // en un campo PROPIO y no dentro del contenido. Asi no se malformatea al
@@ -13400,6 +13542,86 @@ MSNAI.prototype.stripMetrics = function (texto) {
 };
 
 /**
+ * E38: separa las lineas COMPLETAS del buffer de un stream NDJSON.
+ *
+ * Un chunk de red NO es una linea NDJSON: el servidor puede partir un
+ * objeto JSON a la mitad entre dos lecturas. Este metodo guarda la ultima
+ * linea, que puede estar incompleta, para el siguiente chunk.
+ *
+ * El patron es el de Open WebUI (src/lib/apis/chats/index.ts, linea 477):
+ * "buffer = lines.pop() ?? ''".
+ *
+ * @param {string} buffer - Lo que quedo del chunk anterior
+ * @param {string} trozo - El trozo nuevo (ya anadido al buffer)
+ * @param {boolean} fin - true si el stream ha terminado
+ * @returns {{lineas: string[], buffer: string}}
+ */
+MSNAI.prototype.separarLineasStream = function (buffer, trozo, fin) {
+  const todo = String(buffer || "") + String(trozo || "");
+  const partes = todo.split("\n");
+  // La ULTIMA linea puede estar incompleta: se guarda para el siguiente
+  // chunk en vez de intentar parsearla.
+  const resto = partes.pop() ?? "";
+  // Si el stream ha terminado, lo que quede es la ultima linea (el servidor
+  // puede no mandar el salto final).
+  if (fin && resto.trim()) {
+    return { lineas: partes.concat([resto]), buffer: "" };
+  }
+  return { lineas: partes, buffer: resto };
+};
+
+/**
+ * E38: detecta una REPETICION DEGENERADA en la salida del modelo.
+ *
+ * Cuando un modelo se entra en bucle, repite la misma palabra cientos de
+ * veces. Medido el 26/11/2026 con minimax-m3.1-flash:cloud: la respuesta
+ * tenia 3 343 apariciones seguidas de "ethical" (de 158 530 caracteres
+ * totales). La app se lo guardaba tal cual y ademas lo reenviaba como
+ * PREFILL de la continuacion, con lo que la siguiente respuesta continuaba
+ * la basura.
+ *
+ * Se corta el texto en el punto donde empieza la racha: lo de antes es
+ * contenido util, lo de despues no lo es. El mensaje se marca como
+ * incompleto para que el usuario pueda continuar.
+ *
+ * @param {string} texto - Texto generado por el modelo
+ * @returns {object|null} {inicio, palabra, repeticiones} o null
+ */
+MSNAI.prototype.detectarRepeticionDegenerada = function (texto) {
+  const s = String(texto || "");
+  if (s.length < 200) return null;
+  // 20 apariciones CONSECUTIVAS de la misma palabra corta.
+  const m = s.match(/\b([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,24})(?:\s+\1){19,}/);
+  if (!m) return null;
+  return {
+    inicio: m.index,
+    palabra: m[1],
+    repeticiones: m[0].trim().split(/\s+/).length,
+  };
+};
+
+/**
+ * E38: recorta una repeticion degenerada del texto de un modelo.
+ *
+ * @param {string} texto - Texto generado por el modelo
+ * @returns {{texto: string, degenerada: object|null}}
+ */
+MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
+  const degenerada = this.detectarRepeticionDegenerada(texto);
+  if (!degenerada) return { texto: String(texto || ""), degenerada: null };
+  const limpio = String(texto || "")
+    .slice(0, degenerada.inicio)
+    .replace(/[\s,;:.-]+$/, "")
+    .trimEnd();
+  console.warn(
+    `⚠️ [Repetición] el modelo repitió "${degenerada.palabra}" ` +
+      `${degenerada.repeticiones} veces seguidas: se corta la respuesta en ` +
+      `ese punto (${limpio.length} caracteres útiles de ${String(texto).length}).`,
+  );
+  return { texto: limpio, degenerada };
+};
+
+/**
  * Quita el bloque de razonamiento `<details>` de un mensaje de la sala.
  *
  * El razonamiento del modelo se guarda al principio del mensaje para poder
@@ -13515,6 +13737,47 @@ MSNAI.prototype.attachTruncatedNotice = function (
 };
 
 /**
+ * E38: crea o actualiza el AVISO DE ERROR de un mensaje.
+ *
+ * Cuando un turno termina con error pero el modelo ya habia escrito algo,
+ * ese texto es real y se conserva; el aviso de error va DEBAJO, aparte.
+ * Nunca dentro del contenido: el contenido se le reenvia al modelo en los
+ * turnos siguientes y el modelo leeria el aviso como parte de su respuesta.
+ *
+ * @param {HTMLElement} messageElement - Elemento .message del chat
+ * @param {object} message - Mensaje (usa message.errorNotice)
+ */
+MSNAI.prototype.attachErrorNotice = function (messageElement, message) {
+  if (!messageElement || !message) return;
+
+  const existing = messageElement.querySelector(".message-error-notice");
+  const aviso = message.errorNotice ? String(message.errorNotice) : "";
+
+  if (!aviso) {
+    if (existing) existing.remove();
+    return;
+  }
+
+  if (existing) {
+    const texto = existing.querySelector(".message-error-notice-text");
+    if (texto && texto.textContent !== aviso) texto.textContent = aviso;
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "message-error-notice";
+
+  const texto = document.createElement("span");
+  texto.className = "message-error-notice-text";
+  texto.textContent = aviso;
+  div.appendChild(texto);
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+  contentDiv.parentNode.insertBefore(div, contentDiv.nextSibling);
+};
+
+/**
  * E35: continua una respuesta que llego cortada.
  *
  * El modelo se quedo sin presupuesto de generacion a mitad de la respuesta.
@@ -13551,6 +13814,13 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
   // vuelve a marcar.
   mensaje.truncated = false;
   delete mensaje.truncatedNotice;
+  // E38: el motivo tambien se borra: si no, el mensaje queda con
+  // "truncated: false" y "truncatedReason: 'length'", que son
+  // contradictorios (medido en la exportacion del 26/11/2026).
+  delete mensaje.truncatedReason;
+  // E38: el aviso de error desaparece al continuar: el turno nuevo es el
+  // que vale.
+  delete mensaje.errorNotice;
   this.saveChats();
   if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
     this.renderMessages(chat);
@@ -16285,6 +16555,7 @@ MSNAI.prototype.getTimeoutMsForModel = function (
   model,
   thinkEnabled,
   numPredict,
+  promptTokens = 0,
 ) {
   const base = parseInt(this.settings.apiTimeout) || 180000;
   const razona =
@@ -16300,18 +16571,39 @@ MSNAI.prototype.getTimeoutMsForModel = function (
     return Math.min(MINIMO, MAXIMO);
   }
 
+  // E38: el tiempo de espera tambien tiene que cubrir el PREFILL (el
+  // prompt), no solo la generacion.
+  //
+  // Medido el 26/11/2026 con llama3.2:latest en local: el prompt eran
+  // 60 334 caracteres (~17 745 tokens) y la espera maxima eran 360 s. El
+  // prefill de un prompt asi, en CPU, ya se come casi todo ese tiempo: la
+  // peticion moria por tiempo agotado sin haber generado NI UN token, y el
+  // usuario se quedaba sin respuesta dos veces seguidas.
+  //
+  // El prefill va mas rapido que la generacion (en el HAR: 17 745 tokens
+  // en 98 s frente a la generacion posterior), asi que se cuenta a 1,5
+  // veces la velocidad de generacion, con un margen.
+  const tokensPrompt = Number(promptTokens) || 0;
+  const tiempoPrefill =
+    tokensPrompt > 0
+      ? (tokensPrompt / (velocidad * 1.5)) * 1000 * 1.25
+      : 0;
+
   // Tiempo que le va a costar al modelo lo que se le pide, con un margen
   // del 25 % (el modelo no va siempre a su velocidad maxima, y la carga en
   // RAM del modelo tambien cuenta).
-  const necesario = (numPredict / velocidad) * 1000 * 1.25;
+  const necesario =
+    (numPredict / velocidad) * 1000 * 1.25 + tiempoPrefill;
   const presupuesto = Math.max(MINIMO, Math.min(necesario, MAXIMO));
 
   if (presupuesto > MINIMO) {
     console.log(
       `⏱️ [Timeout] ${model}: ${numPredict} tokens a ${velocidad.toFixed(1)} tok/s ` +
-        `son ${Math.round(necesario / 1000)} s. Se espera ${Math.round(
-          presupuesto / 1000,
-        )} s (antes ${Math.round(MINIMO / 1000)} s).`,
+        `son ${Math.round(necesario / 1000)} s` +
+        (tiempoPrefill
+          ? ` (prefill de ${tokensPrompt} tokens: ${Math.round(tiempoPrefill / 1000)} s)`
+          : "") +
+        `. Se espera ${Math.round(presupuesto / 1000)} s (antes ${Math.round(MINIMO / 1000)} s).`,
     );
   }
 
@@ -18683,7 +18975,18 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
           // El reloj del tiempo de espera arranca aqui: cuando la peticion
           // sale de la cola y empieza a ejecutarse de verdad.
           timeoutSignal = AbortSignal.timeout(
-            this.getTimeoutMsForModel(model, think !== false, numPredict),
+            this.getTimeoutMsForModel(
+              model,
+              think !== false,
+              numPredict,
+              // E38: el prompt tambien cuenta (su prefill en CPU puede
+              // tardar mas que la generacion).
+              this.estimateTokens(
+                (attemptPayload.messages || [])
+                  .map((m) => m.content || "")
+                  .join("\n"),
+              ),
+            ),
           );
           const combinedSignal = AbortSignal.any([
             abortController.signal,
@@ -19147,10 +19450,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     chat.models || [],
   );
 
+  // E38: repeticion degenerada. Si el modelo se ha metido en un bucle
+  // (la misma palabra cientos de veces), se corta la respuesta en ese
+  // punto: lo de antes es util, lo de despues es basura que ademas se
+  // reenvia como prefill de la continuacion.
+  // Medido el 26/11/2026: 3 343 apariciones seguidas de "ethical" en una
+  // respuesta de 158 530 caracteres.
+  const recorte = this.recortarRepeticionDegenerada(finalContent);
+  const contenidoFinal = recorte.texto;
+  const degenerada = recorte.degenerada;
+
   // E8: si aun así no hay respuesta, no dejar un turno en blanco: se lanza un
-  // error explícito para que la sala muestre un mensaje útil en lugar de un
+  // error explicito para que la sala muestre un mensaje útil en lugar de un
   // turno vacío sin explicación.
-  if (!finalContent) {
+  if (!contenidoFinal) {
     const error = new Error(
       "HTTP 200: empty response (el modelo no devolvió ninguna respuesta)",
     );
@@ -19172,15 +19485,31 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       `⚠️ [ExpertRoom] ${model}: la respuesta sigue cortada por el limite de generacion (num_predict). Se marca como incompleta.`,
     );
     return {
-      content: finalContent,
+      content: contenidoFinal,
       thinking,
       truncated: true,
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }
 
+  // E38: la respuesta estaba degenerada (bucle de repeticion): se entrega
+  // la parte util y se marca como incompleta para poder continuar.
+  if (degenerada) {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model}: la respuesta estaba degenerada ` +
+        `("${degenerada.palabra}" x${degenerada.repeticiones}). Se corta.`,
+    );
+    return {
+      content: contenidoFinal,
+      thinking,
+      truncated: true,
+      truncatedReason: "repetition",
+      adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
+    };
+  }
+
   return {
-    content: finalContent,
+    content: contenidoFinal,
     thinking,
     adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
   };

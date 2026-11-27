@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "servisorpi mana compaction ñank'a riyana",
     "compaction_reason_network": "servisora mana tinkichisqa",
     "compaction_reason_no_server": "mana servidor imayna",
-    "attachment_already_read": "Qillqa tit hina wichq'atan (chaypa yachaynin mana kachmanta qillqaspa)"
+    "attachment_already_read": "Qillqa tit hina wichq'atan (chaypa yachaynin mana kachmanta qillqaspa)",
+    "response_repetition": "El modelo kullaq lluqsimuyk'arqa achka kutikipas ruraykaspas: chayllapi chaypunchaw qillqa t'urak."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

@@ -133,6 +133,9 @@ const methods = [
   "buildExpertRoomHistory",
   "stripThinkingBlock",
   "truncateForContext",
+  // E38: deteccion de la repeticion degenerada del modelo.
+  "detectarRepeticionDegenerada",
+  "recortarRepeticionDegenerada",
   "getSelectableModels",
   "retireModel",
   "sendToAIWithoutStreaming",

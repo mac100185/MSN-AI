@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "مسار الضغط غير موجود في الخادم",
     "compaction_reason_network": "تعذّر الوصول إلى الخادم",
     "compaction_reason_no_server": "لا يوجد خادم مُهيّأ",
-    "attachment_already_read": "ملف تمت قراءته (لا يُرسل محتواه مرة أخرى)"
+    "attachment_already_read": "ملف تمت قراءته (لا يُرسل محتواه مرة أخرى)",
+    "response_repetition": "كرر النموذج الكلمة نفسها مرات عديدة متتالية: قُطعت الإجابة عند تلك النقطة."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

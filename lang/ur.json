@@ -308,7 +308,8 @@
     "compaction_reason_endpoint_missing": "سرور میں کمپریشن کا راستہ نہیں ہے",
     "compaction_reason_network": "سرور تک رسائی نہیں ہو سکی",
     "compaction_reason_no_server": "کوئی سرور ترتیب دیا نہیں گیا",
-    "attachment_already_read": "پہلے پڑھی گئی فائل (اس کا مواد دوبارہ نہیں بھیجا جاتا)"
+    "attachment_already_read": "پہلے پڑھی گئی فائل (اس کا مواد دوبارہ نہیں بھیجا جاتا)",
+    "response_repetition": "ماڈل نے ایک ہی لفظ بار بار دہرایا: جواب اسی نقطے پر کاٹ دیا گیا۔"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

@@ -391,7 +391,8 @@
     "compaction_reason_endpoint_missing": "the server is missing the compaction route",
     "compaction_reason_network": "the server could not be reached",
     "compaction_reason_no_server": "no server is configured",
-    "attachment_already_read": "Already read file (its content is not sent again)"
+    "attachment_already_read": "Already read file (its content is not sent again)",
+    "response_repetition": "The model repeated the same word many times in a row: the answer was cut at that point."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

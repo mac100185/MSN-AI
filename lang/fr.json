@@ -391,7 +391,8 @@
     "compaction_reason_endpoint_missing": "il manque au serveur la route de compactation",
     "compaction_reason_network": "le serveur n'a pas pu être joint",
     "compaction_reason_no_server": "aucun serveur n'est configuré",
-    "attachment_already_read": "Fichier déjà lu (son contenu n'est pas renvoyé)"
+    "attachment_already_read": "Fichier déjà lu (son contenu n'est pas renvoyé)",
+    "response_repetition": "Le modèle a répété le même mot de nombreuses fois d'affilée : la réponse a été coupée à cet endroit."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",
