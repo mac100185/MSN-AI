@@ -497,6 +497,49 @@ console.log("\n=== I: herramientas Python (tests/tools) ===\n");
     sinPermiso.join(", "),
   );
 
+  // UP015 de ruff: "Unnecessary mode argument". El modo "r" es el de por
+  // defecto, asi que sobra: `open(ruta, "r", ...)` -> `open(ruta, ...)`.
+  //
+  // El 27/11/2026 Zed avisaba de esto en dos de los scripts de analisis de
+  // los registros del usuario.
+  const modoInnecesario = [];
+  for (const f of pyFiles) {
+    const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
+    const lineas = src.split("\n");
+    lineas.forEach((linea, i) => {
+      if (/\bopen\s*\(/.test(linea) && /,\s*["']r["']\s*,/.test(linea)) {
+        modoInnecesario.push(`${f}:${i + 1}`);
+      }
+    });
+  }
+  check(
+    "el modo 'r' no se pasa a open() (UP015)",
+    modoInnecesario.length === 0,
+    modoInnecesario.join(", "),
+  );
+
+  // E741 de ruff: "Ambiguous variable name". Los nombres `l`, `O` e `I` se
+  // confunden con el 1 y con la I mayuscula.
+  const nombreAmbiguo = [];
+  for (const f of pyFiles) {
+    const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
+    src.split("\n").forEach((linea, i) => {
+      const limpia = linea.replace(/#.*$/, "");
+      if (/^\s*#/.test(linea)) return;
+      // `l = ...`, `l := ...` y `for l in ...`
+      const asignacion = /(?:^|[^\w.])([lOI])\s*(?::=|=(?!=))/.test(limpia);
+      const forDe = /\bfor\s+([lOI])\s+in\s/.test(limpia);
+      if (asignacion || forDe) {
+        nombreAmbiguo.push(`${f}:${i + 1}`);
+      }
+    });
+  }
+  check(
+    "no hay nombres de variable ambiguos (E741)",
+    nombreAmbiguo.length === 0,
+    nombreAmbiguo.join(", "),
+  );
+
   // Configuracion de ruff: sin ella, cada editor aplica reglas distintas.
   check("existe pyproject.toml con la configuracion de ruff", exists("pyproject.toml"));
   if (exists("pyproject.toml")) {

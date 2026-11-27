@@ -8,12 +8,18 @@ Preguntas que responde:
   - Cuantas veces salio el mensaje "No se pudo obtener respuesta"?
 """
 import json
+import os
 import sys
 from collections import Counter
 
 HAR = sys.argv[1] if len(sys.argv) > 1 else "tmp_msn/logs_pruebas/har.har"
 
-with open(HAR, "r", encoding="utf-8", errors="replace") as f:
+if not os.path.exists(HAR):
+    print(f"❌ No se encuentra el HAR: {HAR}")
+    print("   Uso: python3 tests/tools/analizar_har.py ruta/al/har.har")
+    sys.exit(1)
+
+with open(HAR, encoding="utf-8", errors="replace") as f:
     har = json.load(f)
 
 entradas = har["log"]["entries"]
@@ -65,14 +71,14 @@ for i, e in enumerate(entradas):
     if not texto.lstrip().startswith("{"):
         continue
     # respuesta NDJSON: varias lineas
-    lineas = [l for l in texto.split("\n") if l.strip()]
+    lineas = [linea for linea in texto.split("\n") if linea.strip()]
     if len(lineas) < 2:
         continue
     total = len(lineas)
     ok = 0
-    for l in lineas:
+    for linea in lineas:
         try:
-            json.loads(l)
+            json.loads(linea)
             ok += 1
         except Exception:
             pass

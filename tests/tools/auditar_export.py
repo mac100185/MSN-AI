@@ -11,13 +11,19 @@ Comprueba, para cada mensaje de IA:
   - mensajes vacios o solo con razonamiento.
 """
 import json
+import os
 import re
 import sys
 from collections import Counter
 
 RUTA = sys.argv[1] if len(sys.argv) > 1 else "tmp_msn/logs_pruebas/msn-ai-chats-2026-11-27.json"
 
-with open(RUTA, "r", encoding="utf-8", errors="replace") as f:
+if not os.path.exists(RUTA):
+    print(f"❌ No se encuentra el export JSON: {RUTA}")
+    print("   Uso: python3 tests/tools/auditar_export.py ruta/al/msn-ai-chats-AAAA-MM-DD.json")
+    sys.exit(1)
+
+with open(RUTA, encoding="utf-8", errors="replace") as f:
     datos = json.load(f)
 
 chats = datos if isinstance(datos, list) else datos.get("chats", [])

@@ -32,7 +32,7 @@ def bloques(texto):
 
 
 for ruta in sorted(glob.glob(os.path.join(CARPETA, "chat-*.txt"))):
-    with open(ruta, "r", encoding="utf-8", errors="replace") as f:
+    with open(ruta, encoding="utf-8", errors="replace") as f:
         texto = f.read()
     cuerpo = texto.split("=" * 50, 1)[-1]
     avisos = len(AVISO.findall(cuerpo))
@@ -51,7 +51,7 @@ for ruta in sorted(glob.glob(os.path.join(CARPETA, "chat-*.txt"))):
         if not texto_ia:
             continue
         tiene_aviso = "⚠️ Respuesta incompleta" in b
-        lineas = [l for l in texto_ia.split("\n") if l.strip()]
+        lineas = [linea for linea in texto_ia.split("\n") if linea.strip()]
         ultima = lineas[-1].strip() if lineas else ""
         # Se quitan los marcadores de negrita/italica del final (**, *, _).
         # Los acentos graves NO: son el cierre de un bloque de codigo.
