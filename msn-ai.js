@@ -279,6 +279,12 @@ class MSNAI {
     this.abortControllers = {}; // Mapa de controladores por chatId
     this.expertRoomAbortControllers = {}; // Mapa de controladores de abort para salas de expertos por chatId
     this.respondingChats = new Set(); // Set de chatIds que están recibiendo respuesta
+    // E40: Set de chatIds con una CONTINUACION en curso. Va aparte de
+    // `respondingChats` porque el turno de la continuacion lo cierra el
+    // `finally` de sendToAI, y ese `finally` se ejecuta ANTES de que la
+    // continuacion termine (puede haber un reintento). Con dos sets, el
+    // "la IA esta trabajando" no desaparece a media continuacion.
+    this.continuationChats = new Set();
     this.wasAborted = false; // Flag para saber si se abortó la última respuesta
     this.accumulatedResponses = {}; // Mapa de respuestas acumuladas por chatId
     this.unreadChats = new Set(); // Set de chatIds con mensajes no leídos
@@ -5046,6 +5052,31 @@ class MSNAI {
     let respuestaTruncada = false;
     // E38: el modelo se metio en un bucle de repeticion.
     let respuestaDegenerada = null;
+    // E40: la repeticion se ha detectado DURANTE el streaming: hay que
+    // parar el bucle de lectura entero (no solo el de lineas), porque el
+    // navegador puede tener el stream ya en su buffer y seguir sirviendo.
+    let degeneracionDetectada = false;
+
+    // E40: el corte por racha se marca en un sitio para los dos finales
+    // posibles del turno: el stream puede acabar normal (el modelo se
+    // callo justo despues) o abortado (la racha se detecta durante el
+    // streaming y se para la peticion a proposito).
+    const marcarDegeneracion = () => {
+      if (!respuestaDegenerada) return;
+      const destino = turno && turno.aiMessage;
+      if (!destino) return;
+      destino.truncated = true;
+      destino.truncatedReason = "repetition";
+      destino.truncatedNotice =
+        this.t("chat.response_repetition") ||
+        `El modelo repitió "${respuestaDegenerada.palabra}" ` +
+          `${respuestaDegenerada.repeticiones} veces seguidas: ` +
+          `la respuesta se cortó en ese punto.`;
+      console.warn(
+        `⚠️ [Stream] ${chat.model} repitió "${respuestaDegenerada.palabra}" ` +
+          `${respuestaDegenerada.repeticiones} veces: se corta la respuesta.`,
+      );
+    };
 
     try {
       // Preparar el cuerpo de la petición según la documentación de Ollama
@@ -5527,6 +5558,61 @@ class MSNAI {
 
                   tokenBatch = "";
                   batchCount = 0;
+
+                  // E40: la repeticion degenerada se detecta DURANTE el
+                  // streaming, no al final.
+                  //
+                  // Medido el 27/11/2026: el usuario veia la racha (cientos
+                  // de veces la misma palabra) pintandose en pantalla y solo
+                  // se corregia cuando terminaba el stream (o al pulsar
+                  // "Continuar"). Con el corte al final, el usuario tenia que
+                  // aguantar la racha entera en pantalla.
+                  //
+                  // Aqui se corta EN CUANTO aparece: el texto se recorta, se
+                  // para la peticion (el modelo seguiria quemando tokens) y el
+                  // mensaje se marca como incompleto para ofrecer
+                  // "Continuar".
+                  if (tokenCount % 4 === 0) {
+                    const racha = this.detectarRepeticionEnCola(fullResponse);
+                    if (racha) {
+                      const limpio = fullResponse
+                        .slice(0, racha.inicio)
+                        .replace(/[\s,;:.-]+$/, "")
+                        .trimEnd();
+                      console.warn(
+                        `⚠️ [Stream] ${chat.model} repitió "${racha.palabra}" ` +
+                          `${racha.repeticiones} veces seguidas: se corta la ` +
+                          `respuesta AHORA (${limpio.length} caracteres utiles ` +
+                          `de ${fullResponse.length}).`,
+                      );
+                      fullResponse = limpio;
+                      if (turno) {
+                        turno.buffer = limpio;
+                        if (turno.aiMessage) turno.aiMessage.content = limpio;
+                        if (turno.aiMessage) {
+                          turno.aiMessage.truncated = true;
+                          turno.aiMessage.truncatedReason = "repetition";
+                          turno.aiMessage.truncatedNotice =
+                            this.t("chat.response_repetition") ||
+                            `El modelo repitió "${racha.palabra}" ` +
+                              `${racha.repeticiones} veces seguidas: ` +
+                              `la respuesta se cortó en ese punto.`;
+                        }
+                      }
+                      respuestaDegenerada = racha;
+                      degeneracionDetectada = true;
+                      // La peticion se para: el modelo ya no va a producir
+                      // nada util y cada token cuesta dinero.
+                      try {
+                        if (this.abortControllers[chatId]) {
+                          this.abortControllers[chatId].abort();
+                        }
+                      } catch (e) {
+                        /* si no se puede abortar, sigue: el corte ya esta hecho */
+                      }
+                      break;
+                    }
+                  }
                 }
               }
               if (json.done) {
@@ -5703,6 +5789,15 @@ class MSNAI {
             }
           }
 
+          // E40: la repeticion degenerada se ha detectado: se para el bucle
+          // de lectura ENTERO. Solo con un `break` del bucle de lineas no
+          // bastaba: el navegador puede tener el stream ya en su buffer y
+          // seguir sirviendo lineas (medido: el aviso salia 6 veces seguidas
+          // y el texto seguia creciendo con la racha).
+          if (degeneracionDetectada) {
+            break;
+          }
+
           if (done) {
             // Enviar cualquier token restante en el batch
             if (tokenBatch) {
@@ -5863,26 +5958,18 @@ class MSNAI {
       // se ha cortado en el punto donde empezaba la racha (lo anterior es
       // util) y se marca como incompleta para que el usuario pueda
       // continuar por ahi.
-      if (respuestaDegenerada) {
-        const destino = turno && turno.aiMessage;
-        if (destino) {
-          destino.truncated = true;
-          destino.truncatedReason = "repetition";
-          destino.truncatedNotice =
-            this.t("chat.response_repetition") ||
-            `El modelo repitió "${respuestaDegenerada.palabra}" ` +
-              `${respuestaDegenerada.repeticiones} veces seguidas: ` +
-              `la respuesta se cortó en ese punto.`;
-        }
-        console.warn(
-          `⚠️ [Stream] ${chat.model} repitió "${respuestaDegenerada.palabra}" ` +
-            `${respuestaDegenerada.repeticiones} veces: se corta la respuesta.`,
-        );
-      }
+      marcarDegeneracion();
 
       return fullResponse;
     } catch (error) {
       if (error.name === "AbortError") {
+        // E40: si la peticion se ha parado porque el modelo se metio en un
+        // bucle de repeticion, NO es que el usuario la haya cancelado: la
+        // respuesta se entrega cutada y marcada como incompleta.
+        if (respuestaDegenerada) {
+          marcarDegeneracion();
+          return fullResponse;
+        }
         console.log("⏹️ Respuesta de IA detenida por el usuario");
         this.wasAborted = true;
         // fullResponse contiene lo generado hasta el momento del abort
@@ -6016,7 +6103,13 @@ class MSNAI {
       delete this.accumulatedResponses[chatId];
 
       // Actualizar UI para remover indicador visual del título del chat
-      this.updateChatTitleRespondingState(chatId, false);
+      // E40: si hay una CONTINUACION en curso, el turno que acaba de
+      // terminar es solo su primer intento: el estado "la IA esta
+      // trabajando" debe seguir puesto.
+      this.updateChatTitleRespondingState(
+        chatId,
+        this.continuationChats.has(chatId),
+      );
 
       // Marcar como no leído si no es el chat actual
       if (this.currentChatId !== chatId) {
@@ -6028,17 +6121,36 @@ class MSNAI {
       this.updateStopButtonVisibility();
 
       // Actualizar thinking indicator solo si es el chat actual
-      if (this.currentChatId === chatId) {
+      // E40: no se oculta si hay una continuacion en curso.
+      if (this.currentChatId === chatId && !this.continuationChats.has(chatId)) {
         this.showAIThinking(false);
       }
     }
+  }
+
+  /**
+   * E40: ¿el chat está ocupado? (turno normal o continuación).
+   *
+   * La continuación también es un turno: mientras dura, el usuario tiene que
+   * ver el título parpadeando, el botón de detener y el aviso de "IA está
+   * pensando". Medido el 27/11/2026: al pulsar "Continuar" en una sala no
+   * aparecía NADA de eso y el modelo tardaba 20-30 s en silencio.
+   *
+   * @param {string} chatId - Id del chat
+   * @returns {boolean} true si hay algo en marcha en ese chat
+   */
+  isChatBusy(chatId) {
+    if (!chatId) return false;
+    return (
+      this.respondingChats.has(chatId) || this.continuationChats.has(chatId)
+    );
   }
 
   updateStopButtonVisibility() {
     const stopBtn = document.getElementById("detener-respuesta-ia-btn");
     if (stopBtn) {
       // Mostrar botón solo si el chat actual está respondiendo
-      stopBtn.style.display = this.respondingChats.has(this.currentChatId)
+      stopBtn.style.display = this.isChatBusy(this.currentChatId)
         ? "inline-block"
         : "none";
     }
@@ -6070,7 +6182,8 @@ class MSNAI {
     );
 
     // Detener la respuesta del chat actual si está respondiendo
-    if (this.currentChatId && this.respondingChats.has(this.currentChatId)) {
+    // E40: tambien si lo que hay en marcha es una CONTINUACION.
+    if (this.currentChatId && this.isChatBusy(this.currentChatId)) {
       const chat = this.chats.find((c) => c.id === this.currentChatId);
       console.log(`🛑 [StopAI] Chat encontrado: ${chat ? chat.id : "NO"}`);
       console.log(`🛑 [StopAI] Es sala de expertos: ${chat?.isExpertRoom}`);
@@ -6091,6 +6204,9 @@ class MSNAI {
           delete this.expertRoomAbortControllers[this.currentChatId];
         }
         this.respondingChats.delete(this.currentChatId);
+        // E40: la continuacion tambien se quita: el mensaje se queda como
+        // estaba (con su boton de Continuar).
+        this.continuationChats.delete(this.currentChatId);
         this.updateStopButtonVisibility();
         this.showAIThinking(false);
         this.playSound("nudge");
@@ -6109,6 +6225,11 @@ class MSNAI {
 
         // CRÍTICO: marcar ANTES de abortar para que sendToAI lo detecte
         this.wasAborted = true;
+
+        // E40: si lo que habia en marcha era una continuacion, hay que
+        // quitarlo de su set: si no, la interfaz sigue diciendo "la IA esta
+        // trabajando" despues de cancelar.
+        this.continuationChats.delete(this.currentChatId);
 
         // Abortar la solicitud
         abortController.abort();
@@ -6976,7 +7097,8 @@ class MSNAI {
     }
 
     // Agregar clase de parpadeo si la IA está respondiendo en este chat
-    if (this.respondingChats.has(chat.id)) {
+    // E40: también si hay una continuación en curso.
+    if (this.isChatBusy(chat.id)) {
       titleDiv.classList.add("ai-responding");
     }
 
@@ -13707,6 +13829,31 @@ MSNAI.prototype.detectarRepeticionDegenerada = function (texto) {
 };
 
 /**
+ * E40: detecta una repeticion degenerada en la COLA del texto.
+ *
+ * La racha siempre esta al final (el modelo la esta escribiendo ahora), asi
+ * que solo hace falta mirar la cola: es lo que permite comprobarlo en cada
+ * token sin recorrer el texto entero (que con 100 000 caracteres seria
+ * lentisimo).
+ *
+ * @param {string} texto - Texto generado hasta ahora
+ * @returns {object|null} {inicio, palabra, repeticiones} o null
+ */
+MSNAI.prototype.detectarRepeticionEnCola = function (texto) {
+  const s = String(texto || "");
+  if (s.length < 400) return null;
+  const COLA = 4000;
+  const cola = s.length > COLA ? s.slice(-COLA) : s;
+  const m = cola.match(/\b([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,24})(?:\s+\1){19,}/);
+  if (!m) return null;
+  return {
+    inicio: s.length - cola.length + m.index,
+    palabra: m[1],
+    repeticiones: m[0].trim().split(/\s+/).length,
+  };
+};
+
+/**
  * E38: recorta una repeticion degenerada del texto de un modelo.
  *
  * @param {string} texto - Texto generado por el modelo
@@ -13906,7 +14053,7 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
   const mensaje = chat.messages[index];
   if (!mensaje || !mensaje.truncated) return;
 
-  if (this.respondingChats && this.respondingChats.has(chatId)) {
+  if (this.isChatBusy(chatId)) {
     if (typeof this.showNotification === "function") {
       this.showNotification(this.t("chat.continue_busy") || "", "warning");
     }
@@ -13936,6 +14083,37 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     this.t("chat.continue_prompt") ||
     "Continúa la respuesta anterior exactamente donde se cortó, sin repetir lo ya escrito.";
 
+  // E40: la continuacion es un turno mas y tiene que COMUNICARSE.
+  //
+  // Medido el 27/11/2026: al pulsar "Continuar" no aparecia nada de lo que
+  // si aparece en un turno normal (el aviso "IA esta pensando", el titulo
+  // parpadeando en azul y el boton rojo de cancelar). El modelo tardaba
+  // 20-30 s y el usuario no tenia forma de saber si habia funcionado (ni de
+  // cancelarlo).
+  //
+  // El estado va en un set aparte (`continuationChats`) porque el `finally`
+  // de sendToAI cierra el turno del PRIMER intento, y la continuacion puede
+  // seguir despues (reintento sin razonamiento).
+  this.continuationChats.add(chatId);
+
+  // E40: la sala necesita el array de controladores de abort para que el
+  // boton de detener pueda cancelar la continuacion (sendToAIWithoutStreaming
+  // solo registra el suyo si el array existe).
+  if (chat.isExpertRoom && !this.expertRoomAbortControllers[chatId]) {
+    this.expertRoomAbortControllers[chatId] = [];
+  }
+
+  this.updateChatTitleRespondingState(chatId, true);
+  this.updateStopButtonVisibility();
+  if (this.currentChatId === chatId) {
+    this.showAIThinking(true);
+  }
+  this.renderChatList();
+  console.log(
+    `🔄 [Continuar] ${modelo}: la interfaz avisa de que el modelo ` +
+      `está trabajando (titulo, boton de detener y aviso de "pensando").`,
+  );
+
   try {
     if (chat.isExpertRoom) {
       await this.continuarEnSala(chat, mensaje, modelo, instruccion);
@@ -13955,6 +14133,18 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     mensaje.truncated = true;
     mensaje.truncatedReason = mensaje.truncatedReason || "length";
   } finally {
+    // E40: la continuacion ha terminado (bien o mal): el chat deja de estar
+    // "ocupado" y la interfaz vuelve a su estado normal.
+    this.continuationChats.delete(chatId);
+    this.updateChatTitleRespondingState(
+      chatId,
+      this.isChatBusy(chatId),
+    );
+    this.updateStopButtonVisibility();
+    if (this.currentChatId === chatId) {
+      this.showAIThinking(this.isChatBusy(chatId));
+    }
+    this.renderChatList();
     this.saveChats();
     if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
       this.renderMessages(chat);

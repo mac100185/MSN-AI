@@ -13,6 +13,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E40: la continuacion avisa y la racha se corta en vivo (E40)
+El usuario reporto dos cosas de la experiencia de usuario (pruebas del 27/11/2026) que tenian el mismo origen: **la continuacion no era un turno mas**.
+
+- **Al pulsar "Continuar" no habia ninguna senal de que el modelo estuviera trabajando.** En un turno normal se ve el aviso "IA esta pensando...", el titulo del chat parpadea en azul y aparece el boton rojo de cancelar. Con la continuacion no salia NADA de eso: el modelo tardaba 20-30 s en silencio y el usuario no podia ni cancelarlo.
+  - Ahora la continuacion marca el chat como ocupado (un set propio, `continuationChats`, para que el `finally` del primer intento no apague la senal a media continuacion), enciende el aviso de "pensando", hace parpadear el titulo, muestra el boton de detener y repinta la lista de chats.
+  - El boton de detener **tambien corta una continuacion** (antes solo miraba `respondingChats`). En la sala hacia falta registrar los controladores de abort de la continuacion: `sendToAIWithoutStreaming` solo guarda el suyo si el array existe, y ese array se borraba al terminar el turno anterior.
+- **La repeticion degenerada se cortaba AL FINAL del stream.** El usuario veia la racha (cientos de veces la misma palabra) pintandose entera y solo se corregia cuando terminaba la generacion (o al pulsar "Continuar"). Ahora se detecta **en vivo** (cada 4 tokens se mira la cola del texto, que es donde esta siempre la racha), se corta en el momento, **se aborta la peticion** (el modelo ya no produce nada util y cada token cuesta dinero) y el mensaje se marca como incompleto para ofrecer "Continuar".
+  - Detalle: el corte tiene que parar el **bucle de lectura entero**, no solo el de lineas: el navegador puede tener el stream ya en su buffer y seguir sirviendo lineas (medido: el aviso salia 6 veces seguidas y el texto seguia creciendo con la racha).
+  - El corte por racha **no** se confunde con "el usuario ha cancelado" (no aparece el aviso de "[detenido]").
+
 #### 🆘 La ronda E39: el boton "Continuar" vuelve a funcionar (E39)
 El usuario reporto que el boton "Continuar" no funcionaba. Revisando el HAR, la consola del navegador y los seis ficheros exportados de las pruebas del 27/11/2026 aparecieron **dos fallos distintos**, uno en la sala de expertos y otro en el chat individual.
 
