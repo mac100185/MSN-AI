@@ -244,6 +244,28 @@ ronda de pruebas. Para limpiar los que quedaran de una vez:
 rm -rf /tmp/cdp-profile-msnai-*
 ```
 
+### Herramientas para analizar las pruebas del usuario
+
+Cuando el usuario trae los registros de sus pruebas (un `.har` de DevTools, la
+exportacion JSON de los chats o los `.txt` exportados), hay dos scripts que
+los revisan y sacan la lista de anomalias sin tener que leerlos a mano:
+
+```bash
+# Resumen de las peticiones a /api/ del HAR: endpoints, estados, respuestas
+# vacias, lineas NDJSON rotas y errores declarados por el servidor.
+python3 tests/tools/analizar_har.py ruta/al/har.har
+
+# Auditoria del export JSON de los chats: aviso de error dentro del
+# contenido, razonamiento mezclado, repeticiones degeneradas, estado
+# truncado incoherente y metricas en medio del texto.
+python3 tests/tools/auditar_export.py ruta/al/msn-ai-chats-AAAA-MM-DD.json
+```
+
+En las pruebas de la E38 (26/11/2026) estos dos scripts revelaron el fallo
+real: las ocho respuestas NDJSON del HAR eran **100 % lineas JSON validas**
+(la app las partia mal) y el export mostraba tres mensajes con el aviso de
+error **dentro** del texto del modelo.
+
 ---
 
 ## Cómo se escriben las pruebas
