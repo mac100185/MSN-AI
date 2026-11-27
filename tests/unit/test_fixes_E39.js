@@ -313,7 +313,26 @@ function fakeApp(nombres) {
   }
 
   // ===================================================================
-  console.log("\n=== E39.5: el servidor puede responder 'load' (no procesa) ===\n");
+  console.log("\n=== E39.5: la pregunta del usuario no se pierde al continuar ===\n");
+  // ===================================================================
+  {
+    // Mismo fallo que en la sala, pero en el prompt plano del chat
+    // individual: el ultimo mensaje del usuario se sacaba del historial
+    // ("se envia aparte, al final"), pero en una continuacion lo que va al
+    // final es el PREFILL, no la pregunta.
+    const fuente = extractMethodSource("sendToAI");
+    check(
+      "el mensaje del usuario NO se saca del historial al continuar",
+      /!continuation &&[\s\S]{0,220}historyWindow\.pop\(\)/.test(fuente),
+    );
+    check(
+      "el prompt de la continuacion conserva la pregunta en el historial",
+      fuente.includes("Historial de conversación:"),
+    );
+  }
+
+  // ===================================================================
+  console.log("\n=== E39.6: el servidor puede responder 'load' (no procesa) ===\n");
   // ===================================================================
   {
     // Documentacion de Ollama: `done_reason: "load"` es la respuesta que
@@ -336,7 +355,7 @@ function fakeApp(nombres) {
   }
 
   // ===================================================================
-  console.log("\n=== E39.6: la sintaxis sigue siendo valida ===\n");
+  console.log("\n=== E39.7: la sintaxis sigue siendo valida ===\n");
   // ===================================================================
   {
     check(

@@ -330,6 +330,102 @@ check(
   enChat.motivo || "sin motivo",
 );
 
+// --- El prompt de la continuacion conserva la PREGUNTA del usuario ---------
+// La pregunta se sacaba del historial ("se envia aparte, al final"), pero en
+// una continuacion lo que va al final es el prefill: el modelo continuaba su
+// respuesta sin saber que le habian preguntado.
+await cdp.evaluate(`(() => {
+  const original = window.fetch;
+  window.__prompts = [];
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/api/generate')) {
+      let body = {};
+      try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) {}
+      window.__prompts.push(body.prompt || '');
+      const ndjson =
+        JSON.stringify({ response: 'SEGUNDA PARTE.', thinking: '', done: false }) + '\\n' +
+        JSON.stringify({
+          response: '', thinking: '', done: true, done_reason: 'stop',
+          eval_count: 20, eval_duration: 1000000000,
+          prompt_eval_count: 30, total_duration: 2000000000,
+        }) + '\\n';
+      const stream = new ReadableStream({
+        start(c) { c.enqueue(new TextEncoder().encode(ndjson)); c.close(); },
+      });
+      return new Response(stream, {
+        status: 200, headers: { 'Content-Type': 'application/x-ndjson' },
+      });
+    }
+    return original.apply(this, arguments);
+  };
+  return true;
+})()`);
+
+await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = {
+    id: 'e39-preg-' + Date.now(),
+    title: 'E39 pregunta',
+    titleManuallySet: true,
+    date: new Date().toISOString(),
+    model: app.availableModels[0].name,
+    messages: [
+      { type: 'user', content: 'PREGUNTA ORIGINAL DEL USUARIO', timestamp: new Date().toISOString() },
+      {
+        type: 'ai', model: app.availableModels[0].name, timestamp: new Date().toISOString(),
+        content: 'PRIMERA PARTE DE LA RESPUESTA.',
+        truncated: true, truncatedReason: 'length',
+      },
+    ],
+    attachments: [],
+  };
+  app.chats.unshift(chat);
+  app.saveChats();
+  app.selectChat(chat.id);
+  window.__chatPregId = chat.id;
+  return true;
+})()`);
+await sleep(600);
+await cdp.evaluate(`(() => {
+  const boton = document.querySelector('.message-truncated-btn');
+  if (boton) boton.click();
+  return true;
+})()`);
+
+await waitFor(
+  cdp,
+  `(() => {
+     const app = window.msnai;
+     const c = app.chats.find(x => x.id === window.__chatPregId);
+     if (!c) return false;
+     const u = c.messages[c.messages.length - 1];
+     return !!(u && u.content && u.content.indexOf('SEGUNDA PARTE') >= 0);
+   })()`,
+  40000,
+  "continuacion con la pregunta",
+);
+await sleep(600);
+
+const prompt = await cdp.evaluate(`(() => {
+  const p = window.__prompts[window.__prompts.length - 1] || '';
+  return {
+    tienePregunta: p.indexOf('PREGUNTA ORIGINAL DEL USUARIO') >= 0,
+    tienePrefill: p.indexOf('Asistente:') >= 0,
+    cola: p.slice(-160),
+  };
+})()`);
+
+check(
+  "chat: el prompt de la continuacion conserva la PREGUNTA",
+  prompt.tienePregunta,
+  prompt.cola.replace(/\\n/g, " | ").slice(-110),
+);
+check(
+  "chat: el prompt de la continuacion sigue con el prefill",
+  prompt.tienePrefill,
+);
+
 // --- El servidor responde "load" (no procesa la peticion) -----------------
 // Es lo que devolvia el proxy de la nube cuando la conversacion no tenia
 // turno de usuario: HTTP 200, contenido vacio y `done_reason: "load"`.

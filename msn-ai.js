@@ -4617,11 +4617,25 @@ class MSNAI {
       // el modelo lo continúe en vez de reescribirlo desde el principio.
       .filter((msg) => !(continuation && msg === continuation.excludeMessage));
 
+    // E39: el ultimo mensaje del usuario se saca del historial porque se
+    // envia aparte, AL FINAL del prompt (asi el modelo no lo lee dos veces).
+    //
+    // Pero en una CONTINUACION lo que va al final es el PREFILL (un turno
+    // `assistant`), no la pregunta: si se sacara tambien, el modelo
+    // continuaria su respuesta SIN saber que le habian preguntado (medido
+    // el 27/11/2026: el prompt de la continuacion de lfm3-vl:latest era
+    // "Historial de conversación: [vacio] + instruccion + Asistente: <final
+    // de la tabla>", sin la pregunta original).
+    //
+    // Es el mismo fallo que el de la sala de expertos (E39), donde la
+    // continuacion se quedaba sin turno de usuario y el servidor no
+    // procesaba la peticion.
     if (
+      !continuation &&
       historyWindow.length > 0 &&
       historyWindow[historyWindow.length - 1].type === "user"
     ) {
-      historyWindow.pop(); // se envía aparte, al final del prompt
+      historyWindow.pop(); // se envia aparte, al final del prompt
     }
 
     // E36: las ESTADISTICAS que la app se añade al final de cada respuesta
