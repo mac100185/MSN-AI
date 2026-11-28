@@ -195,14 +195,20 @@ await waitFor(
      const chat = app.chats.find(c => c.id === window.__chatId);
      if (!chat) return false;
      const ultimo = chat.messages[chat.messages.length - 1];
-     return !!(ultimo && ultimo.type === 'ai' && !ultimo.thinking && ultimo.content);
+     if (!(ultimo && ultimo.type === 'ai' && !ultimo.thinking && ultimo.content)) return false;
+     // E43: hay que esperar a que el TURNO TERMINE, no solo a que empiece a
+     // llegar texto. Antes se esperaba 1,2 s y se media el mensaje a medias:
+     // si el stream tardaba un poco mas (carga de la maquina), llegaban 26
+     // de las 40 lineas y la prueba fallaba sin motivo (medido el
+     // 28/11/2026: fallo 1 de cada 2 suites E2E completas).
+     return !app.isChatBusy(chat.id);
    })()`,
   40000,
   "respuesta recibida",
 );
 
-// Da margen a que el turno termine del todo (metricas, guardado).
-await sleep(1200);
+// Margen pequeno: el turno ya ha terminado.
+await sleep(300);
 
 const individual = await cdp.evaluate(`(() => {
   const app = window.msnai;

@@ -194,6 +194,8 @@ console.log("\n=== E37.3: los adjuntos no se acumulan ===\n");
     "ordenarAdjuntosParaEnvio",
     "ajustarContenidoAlHueco",
     "truncateDocumentForContext",
+    // E43: el recorte por lineas completas (lo usa truncateDocumentForContext).
+    "cortarPorLineas",
   ]);
   const chat = {
     attachments: [

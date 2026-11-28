@@ -301,6 +301,7 @@
     "continue_busy": "Ada jawaban yang sedang berjalan: tunggu sampai selesai.",
     "continue_failed": "Jawaban tidak dapat dilanjutkan.",
     "continue_response_hint": "Melanjutkan jawaban dari tempat yang terpotong, dan mengikuti level penalaran yang dipilih untuk obrolan ini.",
+    "continue_writing": "Menulis…",
     "continue_instruction": "PENTING: pada giliran ini kamu TIDAK menjawab pertanyaan baru. Jawaban sebelumnya terpotong karena kehabisan tempat. Yang ditampilkan di bawah ini adalah AKHIR (hanya akhir) dari jawaban sebelumnya; awalannya tidak ditampilkan di sini. Kamu harus MELANJUTKAN teks itu tepat dari tempat berhenti: jangan menjawab lagi, jangan mengulang apa pun, jangan membuat ulang judul atau nomor sebelumnya, pertahankan penomoran yang sedang kamu pakai dan jangan mengubah formatnya. Jika kamu berada di dalam blok kode, tetaplah di dalam blok itu dan jangan menutupnya sampai selesai. Tulis HANYA bagian yang kurang.",
     "continue_instruction_open_fence": "Blok kode yang masih kamu buka masih terbuka: teruskan menulis isinya dan tutup dengan ``` baru setelah selesai.",
     "compaction_reason_server_too_old": "server terlalu lama: perlu Ollama 0.34.0 atau yang lebih baru",

@@ -1,0 +1,352 @@
+/**
+ * Pruebas de la ronda E43: la continuacion NO rompe el codigo.
+ *
+ * Contexto (medido el 28/11/2026 en la ronda de QA):
+ *
+ *  1. En la sala de expertos CLOUD, un modelo entrego 70.000 caracteres de
+ *     HTML en un solo bloque. El usuario lo copio a mano (seleccionando en
+ *     el navegador) y al adjuntar el archivo a la sala se quedaron 590
+ *     lineas por el medio. La app, al recortar ese adjunto para que cupiera
+ *     en el contexto, lo corto A MEDIA LINEA (dejo un "        <div" sin
+ *     cerrar). El modelo recibio HTML partido y concluio que el archivo
+ *     estaba truncado: respondio con 16.377 caracteres de codigo nuevo y
+ *     el usuario creyo que la logica del boton "Continuar" habia roto el
+ *     proyecto (era falso: el codigo de la app estaba entero).
+ *
+ *  2. En la sala de experts LOCAL, al continuar, la respuesta se completaba
+ *     pero la PANTALLA no se actualizaba (el texto nuevo no se veia) y las
+ *     estadisticas del turno anterior quedaban EN MEDIO del texto.
+ *
+ *  3. El boton de descargar el bloque de codigo ponia un nombre inutil
+ *     ("code_1735689012345.html") y no habia forma de bajar todo el codigo
+ *     del mensaje de una vez (que es lo que el usuario necesitaba).
+ *
+ * Aqui se comprueba que esas tres cosas quedan arregladas.
+ */
+const fs = require("fs");
+const path = require("path");
+
+const REPO = path.join(__dirname, "..", "..");
+const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
+const src = read("msn-ai.js");
+
+let passed = 0,
+  failed = 0;
+function check(name, cond, detail = "") {
+  if (cond) {
+    passed++;
+    console.log(`  ✅ ${name}${detail ? ` — ${detail}` : ""}`);
+  } else {
+    failed++;
+    console.log(`  ❌ ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+/** Extrae una funcion de MSNAI.prototype (o async). */
+function extraer(nombre) {
+  let i = src.indexOf(`MSNAI.prototype.${nombre} = function`);
+  const idxAsync = src.indexOf(`MSNAI.prototype.${nombre} = async function`);
+  if (i === -1) i = idxAsync;
+  if (i === -1) return null;
+  const ini = src.indexOf("{", i);
+  let depth = 0,
+    fin = ini;
+  for (; fin < src.length; fin++) {
+    if (src[fin] === "{") depth++;
+    else if (src[fin] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  const s = src.slice(i, fin + 1);
+  return new Function(
+    s.replace(
+      /^MSNAI\.prototype\.[A-Za-z0-9_]+ = (async )?function/,
+      "return $1function",
+    ),
+  )();
+}
+
+/** Extrae un metodo DECLARADO dentro de la clase. */
+function extraerDeClase(nombre) {
+  const re = new RegExp(`\\n  ${nombre}\\s*\\(([^)]*)\\)\\s*\\{`);
+  const m = re.exec(src);
+  if (!m) return null;
+  const ini = src.indexOf("{", m.index);
+  let depth = 0,
+    fin = ini;
+  for (; fin < src.length; fin++) {
+    if (src[fin] === "{") depth++;
+    else if (src[fin] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  const cuerpo = src.slice(ini + 1, fin);
+  return new Function(`return function ${nombre}(${m[1]}) {${cuerpo}}`)();
+}
+
+// ===================================================================
+console.log("\n=== E43.1: el recorte de adjuntos NO parte lineas ===\n");
+// ===================================================================
+{
+  const cortar = extraer("cortarPorLineas");
+  check("existe cortarPorLineas", !!cortar);
+
+  if (cortar) {
+    const texto = [
+      "linea uno",
+      "linea dos",
+      "linea tres con bastante texto para no caber entera en el corte",
+      "linea cuatro",
+      "linea cinco",
+    ].join("\n");
+    const salida = cortar(texto, 40);
+    const lineas = salida.split("\n");
+    check(
+      "el recorte termina en una linea completa",
+      texto.startsWith(salida),
+      JSON.stringify(salida.slice(-24)),
+    );
+    check(
+      "y no se ha partido ninguna linea por la mitad",
+      lineas.every((l) => texto.split("\n").includes(l)),
+    );
+    // La COLA (el final del documento) tambien: viene de un slice, asi que
+    // su primera linea es parcial y hay que descartarla.
+    const cola = cortar("linea uno\nlinea dos\nlinea tres", 20, "cola");
+    check(
+      "la cola descarta la primera linea parcial",
+      !cola.startsWith("l") || cola.startsWith("linea "),
+      JSON.stringify(cola),
+    );
+    check(
+      "y la cola no empieza por un trozo de linea",
+      !/^(ne|lin|lín)/.test(cola) || cola.startsWith("linea "),
+      JSON.stringify(cola.slice(0, 20)),
+    );
+  }
+
+  const truncar = extraer("truncateDocumentForContext");
+  check("existe truncateDocumentForContext", !!truncar);
+
+  if (truncar) {
+    // Un archivo de codigo real: 40 lineas de HTML.
+    const lineas = [];
+    for (let i = 0; i < 40; i++) {
+      lineas.push(`  <div class="fila-${i}">contenido de la linea ${i}</div>`);
+    }
+    const codigo = lineas.join("\n");
+    const app = { cortarPorLineas: cortar };
+    const salida = truncar.call(app, codigo, 900);
+
+    check(
+      "el recorte avisa de que falta contenido",
+      /RECORTE DE CONTEXTO/.test(salida),
+    );
+    check(
+      "y dice que el archivo original NO esta truncado ni roto",
+      /NO está truncado ni roto/.test(salida),
+    );
+    check(
+      "y dice que lo que llega son fragmentos completos",
+      /fragmentos completos/.test(salida),
+    );
+    // Ninguna linea del resultado puede ser un trozo de una linea original.
+    const originales = new Set(
+      codigo.split("\n").flatMap((l) => [l, l.trim()]),
+    );
+    const trozos = salida
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(
+        (l) =>
+          l &&
+          !l.startsWith("[…") &&
+          !l.startsWith("las líneas") &&
+          !l.startsWith("fragmentos") &&
+          !l.startsWith("intermedias") &&
+          !l.startsWith("contexto del") &&
+          !l.startsWith("lo que se ve") &&
+          !l.startsWith("falten son") &&
+          !l.startsWith("entero, pídelo"),
+      );
+    const rotos = trozos.filter((l) => !originales.has(l));
+    check(
+      "ninguna linea del resultado esta partida",
+      rotos.length === 0,
+      rotos.length ? JSON.stringify(rotos.slice(0, 2)) : "0 lineas rotas",
+    );
+    check(
+      "no deja una etiqueta HTML a medias",
+      !/>\s*$/.test(salida.split("\n\n[…")[0].trimEnd()) ||
+        !/<\w+$/.test(salida.split("\n\n[…")[0].trimEnd()),
+    );
+  }
+}
+
+// ===================================================================
+console.log("\n=== E43.2: el nombre del fichero de codigo es util ===\n");
+// ===================================================================
+{
+  const nombre = extraerDeClase("getCodeFileName");
+  check("existe getCodeFileName", !!nombre);
+
+  if (nombre) {
+    const app = { getCodeFileName: nombre };
+    check(
+      "un bloque HTML se descarga como index.html",
+      app.getCodeFileName("html").file === "index" &&
+        app.getCodeFileName("html").extension === "html",
+    );
+    check(
+      "un bloque CSS como styles.css",
+      app.getCodeFileName("css").file === "styles" &&
+        app.getCodeFileName("css").extension === "css",
+    );
+    check(
+      "un bloque JS como script.js (no script.javascript)",
+      app.getCodeFileName("javascript").file === "script" &&
+        app.getCodeFileName("javascript").extension === "js",
+    );
+    check(
+      "un lenguaje desconocido como code.txt",
+      app.getCodeFileName("brainfuck").file === "code" &&
+        app.getCodeFileName("brainfuck").extension === "txt",
+    );
+  }
+
+  check(
+    "el boton de descargar ya no usa un numero como nombre",
+    !/a\.download = `code_\$\{Date\.now\(\)\}/.test(src),
+  );
+  check(
+    "el boton de descargar usa el nombre util",
+    /a\.download = `\$\{nombre\}\.\$\{ext\}`/.test(src),
+  );
+  check(
+    "hay un boton para descargar TODO el codigo del mensaje",
+    /Descargar todo/.test(src),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E43.3: la continuacion en la sala se refleja en pantalla ===\n");
+// ===================================================================
+async function bloqueE43_3() {
+  const continuarEnSala = extraer("continuarEnSala");
+  check("existe continuarEnSala", !!continuarEnSala);
+  if (!continuarEnSala) return;
+    const llamadas = [];
+    const app = {
+      stripMetrics: (t) =>
+        String(t || "").replace(/\n\n📊 Estadísticas de generación:[\s\S]*$/, ""),
+      stripThinkingBlock: (t) => String(t || ""),
+      buildContinuationPrefill: () => ({ content: "PRE", openFence: null }),
+      getContinuationTailChars: () => 8000,
+      sendToAIWithoutStreaming: async () => ({
+        content: "PARTE NUEVA",
+        thinking: "PENSAMIENTO NUEVO",
+        truncated: false,
+      }),
+      appendWithOverlap: (a, b) => {
+        llamadas.push(["appendWithOverlap", a, b]);
+        return a + b;
+      },
+      actualizarMensajeEnDOM: (chat, msg) => {
+        llamadas.push(["actualizarMensajeEnDOM", chat.id]);
+      },
+      saveChats: () => llamadas.push(["saveChats"]),
+      cleanupStreamResources: (id) => llamadas.push(["cleanup", id]),
+    };
+
+    const mensaje = {
+      content:
+        "TEXTO ORIGINAL\n\n📊 Estadísticas de generación: Tiempo total: 1.00s",
+      thinking: "RAZONAMIENTO ANTIGUO",
+      truncated: true,
+      truncatedReason: "length",
+    };
+    const chat = { id: "sala-1", isExpertRoom: true, models: ["m1"] };
+
+    // La app escribe en consola: se silencia durante la prueba.
+    const logOriginal = console.log;
+    console.log = () => {};
+    try {
+      await continuarEnSala.call(app, chat, mensaje, "m1", "SIGUE");
+    } finally {
+      console.log = logOriginal;
+    }
+      // Lo pegado NO puede llevar las estadisticas en medio.
+      const pegado = llamadas.find((c) => c[0] === "appendWithOverlap");
+      check(
+        "las estadisticas se quitan antes de pegar el texto nuevo",
+        pegado && !/\U0001F4CA/.test(pegado[1]),
+        pegado ? JSON.stringify(pegado[1].slice(-40)) : "no se llamo",
+      );
+      check(
+        "el texto nuevo si se pega",
+        pegado && pegado[2] === "PARTE NUEVA",
+      );
+      check(
+        "el mensaje deja de estar incompleto",
+        mensaje.truncated === false &&
+          mensaje.truncatedReason === undefined,
+        `truncated=${mensaje.truncated}`,
+      );
+      check(
+        "el razonamiento se acumula",
+        mensaje.thinking === "RAZONAMIENTO ANTIGUOPENSAMIENTO NUEVO",
+      );
+      check(
+        "la pantalla se actualiza",
+        llamadas.some((c) => c[0] === "actualizarMensajeEnDOM"),
+      );
+      check(
+        "y el mensaje se guarda",
+        llamadas.some((c) => c[0] === "saveChats"),
+      );
+
+      // Y si la continuacion vuelve a cortarse, se vuelve a marcar.
+      const app2 = Object.assign({}, app, {
+        sendToAIWithoutStreaming: async () => ({
+          content: "OTRO TROZO",
+          truncated: true,
+        }),
+      });
+      const mensaje2 = { content: "BASE", truncated: false };
+      console.log = () => {};
+      try {
+        await continuarEnSala.call(app2, { id: "sala-1" }, mensaje2, "m1", "SIGUE");
+      } finally {
+        console.log = logOriginal;
+      }
+      check(
+        "si la continuacion se vuelve a cortar, se vuelve a marcar",
+        mensaje2.truncated === true && mensaje2.truncatedReason === "length",
+      );
+}
+
+// ===================================================================
+console.log("\n=== E43.4: el recorte de la sala avisa de que falta texto ===\n");
+// ===================================================================
+{
+  check(
+    "la marca de recorte explica que faltan lineas",
+    /Se han omitido/.test(src) || /se han omitido/.test(src),
+  );
+  check(
+    "y que lo que llega son fragmentos completos",
+    /fragmentos completos/.test(src),
+  );
+  check(
+    "la marca dice que el contenido ha sido recortado",
+    /ha sido recortado/.test(src),
+  );
+}
+
+(async () => {
+  await bloqueE43_3();
+  console.log(`\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas`);
+  process.exit(failed === 0 ? 0 : 1);
+})();

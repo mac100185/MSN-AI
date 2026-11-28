@@ -13,6 +13,83 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E43: la continuacion NO rompe el codigo (E43)
+La ronda de QA (28/11/2026) reporto dos cosas y las dos tenian causas
+distintas. **La primera conclusion del usuario era incorrecta** (y esa es la
+parte importante de esta ronda): el codigo generado NO lo habia roto el boton
+"Continuar".
+
+- **SALA DE EXPERTOS CLOUD: "el codigo tiene errores, los han encontrado los
+  LLM de la sala".** Medido con los registros de la prueba (HAR de 14 MB +
+  export de la sala):
+  - El codigo que la app tiene esta **COMPLETO**: 69.897 caracteres, HTML
+    balanceado y las diez funciones de utilidad que la sala echa de menos
+    (`extractTextFromItems`, `getPageTitle`, `extractAssets`, `findSignals`,
+    `detectMetadata`, `extractOutline`, `highlightText`, `escapeHTML`,
+    `escapeRegExp`) todas definidas. Comprobado con el MISMO marked +
+    DOMPurify que usa la app: el bloque renderizado sale integro y el boton
+    de copiar/descargar entrega los 69.897 caracteres.
+  - Lo que paso es que el usuario **copio el codigo a mano** (seleccionando
+    70.000 caracteres en el navegador) y **perdio 590 lineas** por el medio.
+  - Y al adjuntar ese archivo a la sala, **la app lo recorto A MEDIA LINEA**
+    (dejo un "        <div" sin cerrar). El modelo recibio HTML partido,
+    concluyo que "el archivo esta truncado" y **reescribio el proyecto
+    entero desde cero** (16.377 caracteres de respuesta). El usuario, al
+    leer ese analisis, concluyo que la logica del boton "Continuar" habia
+    roto el codigo.
+  - **Correcciones**:
+    - El recorte de adjuntos y PDF se hace ahora **por lineas completas**
+      (nuevo metodo `cortarPorLineas`, con dos modos: "inicio" y "cola").
+      Verificado con el archivo real de la prueba: antes el recorte dejaba 1
+      linea partida; ahora, 0.
+    - La cola del recorte **empieza en una linea completa** del original (si
+      no, el modelo recibia "div class=..." sin el "<").
+    - La marca de recorte dice **las tres cosas**: que se ha recortado, que
+      lo que llega son fragmentos completos y que **el archivo original NO
+      esta truncado ni roto** (era justo esa confusion la que prolia).
+    - `reducePromptForContext` recorta ahora **en varias vueltas**, porque
+      la marca nueva es mas larga y el prompt se quedaba por encima del
+      limite (el servidor lo rechazaba con un HTTP 400).
+  - **Y para que el usuario no vuelva a perder lineas copiando a mano**: el
+    boton de descargar del bloque de codigo ahora se llama **"index.html"**
+    (antes "code_1735689012345.html"), y hay un boton nuevo **"Descargar
+    todo"** que baja todos los bloques de codigo del mensaje de una vez.
+
+- **SALA DE EXPERTOS LOCAL: "el modelo completa la respuesta, aparecen las
+  estadisticas, pero sigue procesando y no termina".** Medido: la respuesta
+  **si** se completaba (1829 caracteres) y **si** se guardaba; el turno
+  **si** se cerraba. Lo que faltaba era la SENAL: en la sala la continuacion
+  se hace **sin streaming** (el texto llega de golpe al final), asi que
+  habia 20-30 s (modelo local en CPU) sin ninguna indicacion de que el
+  modelo estuviera escribiendo.
+  - Nuevo aviso **"Escribiendo…"** sobre el mensaje mientras continua (con
+    estilo propio y traduccion en los **22 idiomas**).
+  - Ademas, la continuacion en la sala ahora **repinta el mensaje**, **guarda
+    el texto** y **actualiza el bloque de razonamiento** (antes el texto
+    nuevo se quedaba solo en memoria y el razonamiento no se repintaba).
+
+- **Pruebas**:
+  - `tests/unit/test_fixes_E43.js` (30 comprobaciones): el recorte por
+    lineas (con el caso real del `index_1.txt` de la prueba), el nombre del
+    fichero de codigo y el comportamiento de la continuacion en la sala.
+  - `tests/e2e/verify_continuar_sala_e43.mjs` (15 comprobaciones, en
+    navegador real): la continuacion se ve, el boton de "Continuar"
+    reaparece si la continuacion se vuelve a cortar, el aviso de
+    "Escribiendo…" sale, y el turno se cierra.
+  - **Prueba fragil arreglada**: `verify_stream_partido.mjs` media el mensaje
+    1,2 s despues de que empezara a llegar texto, y fallaba sin motivo si
+    el stream tardaba un poco mas (medido: fallo 1 de cada 2 suites E2E
+    completas). Ahora espera a que el turno **termine**.
+  - Actualizados `test_fixes_E25.js` y `test_fixes_E37.js` (el recorte usa
+    el nuevo helper).
+
+- **Como lo hace openclaw** (la pregunta que se planteo): NO usa prefill
+  (su API no lo permite). Usa un bucle de turnos con presupuesto por turno,
+  un aviso en el transcript cuando se alcanza el limite de salida ("The
+  model response reached the provider's output limit... Continue with a
+  shorter response") y compactacion del transcript. La idea que si se
+  aplica aqui es la del aviso explicito al modelo.
+
 #### 🧹 Las pruebas ya no dejan basura en el equipo del usuario
 La prueba E2E que exporta un chat (`verify_vivo_y_export.mjs`) interceptaba
 el blob para leer su contenido, pero **dejaba que la app pulsara el enlace

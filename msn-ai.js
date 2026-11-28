@@ -964,8 +964,9 @@ class MSNAI {
         cls.startsWith("language-"),
       );
       const language = langClass
-        ? langClass.replace("language-", "").toUpperCase()
+        ? langClass.replace("language-", "")
         : "CODE";
+      const langLower = language.toLowerCase();
 
       // Label del lenguaje
       const langLabel = document.createElement("span");
@@ -985,11 +986,55 @@ class MSNAI {
       downloadBtn.innerHTML = "💾 Descargar";
       downloadBtn.title = "Descargar código";
       downloadBtn.setAttribute("data-code", code);
-      downloadBtn.setAttribute("data-lang", language.toLowerCase());
+      downloadBtn.setAttribute("data-lang", langLower);
+      downloadBtn.setAttribute(
+        "data-ext",
+        this.getCodeFileName(langLower).extension,
+      );
+      downloadBtn.setAttribute(
+        "data-name",
+        this.getCodeFileName(langLower).file,
+      );
 
       toolbar.appendChild(langLabel);
       toolbar.appendChild(copyBtn);
       toolbar.appendChild(downloadBtn);
+
+      // E43: en el PRIMER bloque del mensaje, un boton extra que baja TODO
+      // el codigo del mensaje de una vez.
+      //
+      // Por que (medido el 28/11/2026): un modelo entrego 70.000 caracteres
+      // de HTML en un solo bloque. El usuario no pudo seleccionarlo y
+      // copiarlo a mano (perdio 590 lineas por el medio), asi que el archivo
+      // que adjunto a la sala venia roto y los modelos de la sala
+      // respondieron "el codigo esta truncado". Descargarlo aqui es exacto.
+      if (index === 0 && codeBlocks.length >= 1) {
+        const allBtn = document.createElement("button");
+        allBtn.className = "code-block-btn";
+        allBtn.innerHTML = "📦 Descargar todo";
+        allBtn.title =
+          "Descargar todos los bloques de codigo de este mensaje";
+        // Se lleva TODOS los bloques, con el lenguaje de cada uno.
+        allBtn.setAttribute(
+          "data-code",
+          Array.from(codeBlocks)
+            .map((c) => {
+              const lang = Array.from(c.classList)
+                .find((cls) => cls.startsWith("language-"))
+                ?.replace("language-", "")
+                .toUpperCase();
+              const txt = c.textContent;
+              return `<!-- ${lang || "CODE"} -->\n${txt}`;
+            })
+            .join("\n\n"),
+        );
+        allBtn.setAttribute(
+          "data-ext",
+          this.getCodeFileName(langLower).extension,
+        );
+        allBtn.setAttribute("data-name", this.getCodeFileName(langLower).file);
+        toolbar.appendChild(allBtn);
+      }
 
       // Insertar toolbar antes del pre
       pre.parentNode.insertBefore(wrapper, pre);
@@ -998,6 +1043,49 @@ class MSNAI {
     });
 
     return tempDiv.innerHTML;
+  }
+
+  /**
+   * E43: nombre de fichero util para un bloque de codigo.
+   *
+   * Antes era "code_1735689012345.html": un numero, sin significado. Con
+   * una respuesta de 70.000 caracteres de HTML, el usuario queria un
+   * "index.html" que se pudiera abrir directamente en el navegador.
+   *
+   * @param {string} lang - Lenguaje del bloque (en minusculas)
+   * @returns {{file: string, extension: string}} Nombre y extension
+   */
+  getCodeFileName(lang) {
+    const mapa = {
+      html: { file: "index", extension: "html" },
+      htm: { file: "index", extension: "html" },
+      css: { file: "styles", extension: "css" },
+      scss: { file: "styles", extension: "scss" },
+      js: { file: "script", extension: "js" },
+      javascript: { file: "script", extension: "js" },
+      jsx: { file: "component", extension: "jsx" },
+      ts: { file: "script", extension: "ts" },
+      tsx: { file: "component", extension: "tsx" },
+      json: { file: "data", extension: "json" },
+      py: { file: "main", extension: "py" },
+      python: { file: "main", extension: "py" },
+      sh: { file: "script", extension: "sh" },
+      bash: { file: "script", extension: "sh" },
+      yml: { file: "config", extension: "yml" },
+      yaml: { file: "config", extension: "yaml" },
+      md: { file: "README", extension: "md" },
+      sql: { file: "query", extension: "sql" },
+      xml: { file: "data", extension: "xml" },
+      php: { file: "index", extension: "php" },
+      java: { file: "Main", extension: "java" },
+      c: { file: "main", extension: "c" },
+      cpp: { file: "main", extension: "cpp" },
+      go: { file: "main", extension: "go" },
+      rs: { file: "main", extension: "rs" },
+    };
+    const encontrado = mapa[String(lang || "").toLowerCase()];
+    if (encontrado) return encontrado;
+    return { file: "code", extension: "txt" };
   }
 
   /**
@@ -8167,12 +8255,16 @@ class MSNAI {
 
       // Botón descargar
       if (btn.innerHTML.includes("Descargar")) {
-        const lang = btn.getAttribute("data-lang") || "txt";
+        const ext = btn.getAttribute("data-ext") || "txt";
+        const nombre = btn.getAttribute("data-name") || "code";
         const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `code_${Date.now()}.${lang}`;
+        // E43: el nombre del fichero es util ("index.html" para un bloque
+        // HTML, "styles.css" para uno CSS...), no un numero. Antes era
+        // "code_1735689012345.html", que no le decia nada al usuario.
+        a.download = `${nombre}.${ext}`;
         a.click();
         URL.revokeObjectURL(url);
 
@@ -14314,6 +14406,13 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     this.showAIThinking(true);
   }
   this.renderChatList();
+
+  // E43: en la SALA la continuacion no tiene streaming (el texto llega de
+  // golpe al final), asi que sin este aviso el usuario se queda 20-30 s
+  // (modelo local en CPU) sin ninguna senal de que el modelo esta
+  // escribiendo: lo que|reportaba era "el modelo sigue procesando y no
+  // termina".
+  this.actualizarIndicadorContinuacion(chat, mensaje, true);
   console.log(
     `🔄 [Continuar] ${modelo}: la interfaz avisa de que el modelo ` +
       `está trabajando (titulo, boton de detener y aviso de "pensando").`,
@@ -14341,6 +14440,7 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     // E40: la continuacion ha terminado (bien o mal): el chat deja de estar
     // "ocupado" y la interfaz vuelve a su estado normal.
     this.continuationChats.delete(chatId);
+    this.actualizarIndicadorContinuacion(chat, mensaje, false);
     this.updateChatTitleRespondingState(
       chatId,
       this.isChatBusy(chatId),
@@ -14749,14 +14849,131 @@ MSNAI.prototype.continuarEnSala = async function (
   // E36: pegado inteligente: el modelo a veces reescribe la ultima linea
   // que ya estaba escrita (para tener contexto). Se elimina el solapamiento
   // para no duplicar lineas.
-  mensaje.content = this.appendWithOverlap(mensaje.content || "", res.content);
+  //
+  // E43: se quita el texto que ya estaba escrito ANTES de pegar el nuevo.
+  // Si no, las ESTADISTICAS del turno anterior (la app las anade al final
+  // del mensaje) quedan EN MEDIO del texto y el usuario ve lo que parece
+  // el final de la respuesta, con las estadisticas, y despues mas texto:
+  // "aparecen las estadisticas pero el modelo sigue procesando".
+  //
+  // Tambien se quita el bloque de razonamiento plegado: si se deja, el
+  // modelo ve su propio razonamiento como parte de la respuesta.
+  const base = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
+  mensaje.content = this.appendWithOverlap(base, res.content);
   if (res.thinking) {
     mensaje.thinking = String(mensaje.thinking || "") + res.thinking;
   }
   if (res.truncated) {
     mensaje.truncated = true;
     mensaje.truncatedReason = "length";
+  } else {
+    // La continuacion ha terminado bien: el mensaje ya NO esta incompleto.
+    mensaje.truncated = false;
+    delete mensaje.truncatedReason;
+    delete mensaje.truncatedNotice;
   }
+
+  // E43: el mensaje se PINTA. Sin esto, el texto nuevo se guardaba pero la
+  // pantalla se quedaba con el texto viejo (y sin el boton de "Continuar"
+  // actualizado) hasta el siguiente render: el usuario veia una respuesta
+  // que ya habia terminado y creia que el modelo seguia trabajando.
+  this.actualizarMensajeEnDOM(chat, mensaje);
+
+  // Y el bloque de razonamiento plegado, si lo hay (en la sala el
+  // razonamiento del turno se guarda aparte y no se repintaba).
+  if (res.thinking && typeof this.syncThinkingBlock === "function") {
+    const area = document.getElementById("messages-area");
+    const indice = chat.messages.indexOf(mensaje);
+    const elementos = area ? area.querySelectorAll(".message") : [];
+    const elemento = elementos[indice];
+    if (elemento) this.syncThinkingBlock(elemento, mensaje);
+  }
+
+  // Y se guarda: si el usuario cierra la app aqui, la continuacion se
+  // pierde (medido el 28/11/2026: el mensaje tenia el texto en memoria pero
+  // no en el almacenamiento).
+  this.saveChats();
+};
+
+/**
+ * E43: pinta un mensaje ya existente (el texto cambio) sin re-renderizar el
+ * chat entero.
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje que hay que repintar
+ */
+MSNAI.prototype.actualizarMensajeEnDOM = function (chat, mensaje) {
+  if (!chat || !mensaje) return;
+  if (this.currentChatId !== chat.id) return;
+  if (typeof this.renderMessages !== "function") return;
+
+  // El render completo es lo unico que hay: no hay un "updateMessage" y
+  // hacerlo a mano dejaria el bloque de razonamiento y el boton de
+  // "Continuar" desincronizados del contenido.
+  this.renderMessages(chat);
+};
+
+/**
+ * E43: muestra (o quita) el aviso de "el modelo esta escribiendo" en un
+ * mensaje que se esta continuando.
+ *
+ * Por que (medido el 28/11/2026 en la sala de expertos local): la
+ * continuacion de la sala se hace SIN streaming (sendToAIWithoutStreaming),
+ * asi que el texto no aparece hasta que el modelo termina. Con un modelo
+ * local en CPU son 20-30 s de espera SIN NINGUNA senal: el mensaje se ve
+ * igual que antes de pulsar "Continuar" y la informacion del usuario era "el modelo
+ * sigue procesando y no termina".
+ *
+ * En el chat individual esto no pasa porque ahi si hay streaming (el texto
+ * crece token a token). En la sala, este aviso es la senal.
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje que se continua
+ * @param {boolean} activo - true para mostrar, false para quitar
+ */
+MSNAI.prototype.actualizarIndicadorContinuacion = function (
+  chat,
+  mensaje,
+  activo,
+) {
+  if (!chat || !mensaje) return;
+  if (this.currentChatId !== chat.id) return;
+
+  const area = document.getElementById("messages-area");
+  if (!area) return;
+
+  // Se busca el elemento del mensaje por su posicion en el chat.
+  const indice = chat.messages.indexOf(mensaje);
+  if (indice < 0) return;
+  const elementos = area.querySelectorAll(".message");
+  const elemento = elementos[indice];
+  if (!elemento) return;
+
+  const existente = elemento.querySelector(".message-continuation-progress");
+
+  if (!activo) {
+    if (existente) existente.remove();
+    return;
+  }
+
+  const aviso = this.t("chat.continue_writing") || "Escribiendo…";
+  if (existente) {
+    const texto = existente.querySelector(".message-continuation-progress-text");
+    if (texto && texto.textContent !== aviso) texto.textContent = aviso;
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "message-continuation-progress";
+
+  const texto = document.createElement("span");
+  texto.className = "message-continuation-progress-text";
+  texto.textContent = aviso;
+  div.appendChild(texto);
+
+  const contentDiv = elemento.querySelector(".message-content");
+  if (!contentDiv) return;
+  contentDiv.parentNode.insertBefore(div, contentDiv.nextSibling);
 };
 
 /**
@@ -17395,6 +17612,70 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
 };
 
 /**
+ * Corta un texto por LINEAS COMPLETAS (E43).
+ *
+ * El problema (medido el 28/11/2026 en la sala de expertos cloud): al
+ * recortar un archivo de codigo a media linea, el modelo recibia HTML
+ * partido por la mitad ("        <div" sin cerrar) y no podia distinguir
+ * "me han recortado el archivo" de "este codigo esta roto". Concluia que
+ * el archivo estaba truncado y reescribia el proyecto entero desde cero
+ * (medido: 16.377 caracteres de respuesta para un archivo que ya estaba
+ * ahi). El usuario, al ver el analisis, concluiria que la logica del boton
+ * "Continuar" habia roto el codigo: era falso, pero muy convincente.
+ *
+ * Aqui se corta siempre por un salto de linea, de modo que lo que llega al
+ * modelo siempre es texto valido (o, si es codigo, al menos no esta partido
+ * por la mitad de una linea).
+ *
+ * Hay dos modos porque el recorte del documento hace dos cosas distintas:
+ *  - "inicio": se conserva el PRINCIPIO del documento. Se corta por el
+ *    ULTIMO salto de linea que cabe, para que el final sea una linea
+ *    completa.
+ *  - "cola": se conserva el FINAL del documento, pero el trozo empieza a
+ *    media linea (viene de un slice). Hay que descartar ESA primera linea
+ *    parcial: si no, el modelo recibe el final de una etiqueta.
+ *
+ * @param {string} texto - Texto a recortar
+ * @param {number} maxChars - Maximo de caracteres
+ * @param {string} [modo] - "inicio" (por defecto) o "cola"
+ * @returns {string} Texto recortado por lineas completas
+ */
+MSNAI.prototype.cortarPorLineas = function (texto, maxChars, modo = "inicio") {
+  const s = String(texto || "");
+  if (!(maxChars > 0)) return s;
+
+  if (modo === "cola") {
+    // OJO: aqui NO se aplica la guarda "si cabe entero, se devuelve tal
+    // cual". El trozo de la cola SIEMPRE empieza a media linea (viene de
+    // un slice), aunque quepa entero de sobra: esa primera linea parcial
+    // hay que descartarla SIEMPRE. Con la guarda, el trozo de 320
+    // caracteres en un recorte de 320 se devolvia partido
+    // ("div class=..." sin el "<"), que es justo lo que hacia que el modelo
+    // creyera que el archivo estaba roto.
+    const primerSalto = s.indexOf("\n");
+    if (primerSalto >= 0) {
+      const desde = primerSalto + 1;
+      const disponible = s.length - desde;
+      const limite = Math.min(maxChars, disponible);
+      // Y el final tambien cae en una linea completa.
+      const ultimo = s.lastIndexOf("\n", desde + limite);
+      if (ultimo > desde) return s.slice(desde, ultimo);
+      return s.slice(desde, desde + limite);
+    }
+    return s.slice(0, maxChars);
+  }
+
+  // Modo "inicio": si cabe entero, se devuelve tal cual.
+  if (s.length <= maxChars) return s;
+
+  // Se busca el ultimo salto de linea que quepa. Si no hay ninguno (una
+  // sola linea enorme), se corta por caracteres: es lo unico posible.
+  const corte = s.lastIndexOf("\n", maxChars);
+  if (corte > maxChars * 0.3) return s.slice(0, corte);
+  return s.slice(0, maxChars);
+};
+
+/**
  * Recorta el CONTENIDO de entrada (adjuntos y PDF) para que quepa en el
  * contexto del modelo, conservando la cabecera y el pie del documento.
  *
@@ -17409,6 +17690,11 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
  * despues el contenido del documento, de modo que la pregunta del usuario
  * y las respuestas ya escritas se conservan siempre.
  *
+ * E43: el recorte se hace por LINEAS COMPLETAS (ver cortarPorLineas). Antes
+ * partia el texto a media linea, y con un archivo de codigo el modelo
+ * recibia una etiqueta HTML partida por la mitad: lo tomaba por un archivo
+ * roto y reescribia todo desde cero.
+ *
  * @param {string} texto - Contenido del documento
  * @param {number} maxChars - Caracteres maxima admitidos
  * @returns {string} Texto recortado (con marca) o el original si cabe
@@ -17418,7 +17704,7 @@ MSNAI.prototype.truncateDocumentForContext = function (texto, maxChars) {
   if (!(maxChars > 0)) return "";
   if (s.length <= maxChars) return s;
 
-  // Se conservan el principio (definición y estructura del documento) y el
+  // Se conservan el principio (definicion y estructura del documento) y el
   // final (donde esta la PREGUNTA del usuario): lo que se pierde es el
   // desarrollo intermedio del documento.
   const cabecera = Math.floor(maxChars * 0.6);
@@ -17427,13 +17713,49 @@ MSNAI.prototype.truncateDocumentForContext = function (texto, maxChars) {
     // No hay sitio para las dos partes. Se conserva el FINAL, que es donde
     // esta la PREGUNTA del usuario (el documento va delante): perderla
     // dejaria al modelo sin saber que tiene que responder.
-    const cola = s.slice(s.length - maxChars).trimStart();
+    const cola = this.cortarPorLineas(
+      s.slice(s.length - maxChars),
+      maxChars,
+      "cola",
+    ).trimStart();
     return `…${cola}`;
   }
 
-  const marca = "\n\n[…contenido recortado por límite de contexto…]\n\n";
-  const inicio = s.slice(0, cabecera).trimEnd();
-  const final = s.slice(s.length - pie).trimStart();
+  // La marca es lo que evita que el modelo piense que el ARCHIVO esta roto.
+  //
+  // Medido el 28/11/2026: con un archivo de codigo recortado a media linea,
+  // el modelo recibio una etiqueta HTML partida y concluyo que "el archivo
+  // esta truncado" y reescribio el proyecto entero desde cero (16.377
+  // caracteres de respuesta). El usuario, al leer el analisis, concluido que
+  // la logica del boton "Continuar" habia roto el codigo: era falso.
+  //
+  // Por eso la marca dice las tres cosas: que se ha recortado, que lo que
+  // llega son fragmentos completos y que las etiquetas que faltan son del
+  // recorte, no del archivo.
+  const marca =
+    "\n\n[…AVISO DE RECORTE DE CONTEXTO: el contenido ha sido recortado " +
+    "porque no cabía en la ventana de contexto del modelo. Se han omitido " +
+    "las líneas intermedias. El archivo original NO está truncado ni roto: " +
+    "lo que se ve aquí son fragmentos completos, y las etiquetas que " +
+    "falten son del recorte, no del archivo. Si necesitas el archivo " +
+    "entero, pídelo explícitamente…]\n\n";
+
+  // El principio: se corta por el ultimo salto de linea que cabe, para que
+  // termine en una linea completa.
+  const inicio = this.cortarPorLineas(s, cabecera, "inicio").trimEnd();
+
+  // El final: se toma desde el PRIMER salto de linea a partir del corte,
+  // para que EMPIECE en una linea completa. Si se empezara a media linea,
+  // el modelo recibiria el final de una etiqueta ("div class=..." sin el
+  // "<") y creeria que el archivo esta roto.
+  const desdeCorte = Math.max(0, s.length - pie);
+  const primerSalto = s.indexOf("\n", desdeCorte);
+  let cola = s.slice(desdeCorte);
+  if (primerSalto >= 0 && primerSalto - desdeCorte < pie * 0.5) {
+    cola = s.slice(primerSalto + 1);
+  }
+  // Y el final tambien se recorta por lineas completas.
+  const final = this.cortarPorLineas(cola, pie, "inicio").trimStart();
   return `${inicio}${marca}${final}`;
 };
 
@@ -17488,18 +17810,33 @@ MSNAI.prototype.reducePromptForContext = function (messages, maxTokens) {
   // 2) Recortar el documento del mensaje del usuario para que el total
   // quepa. truncateDocumentForContext conserva la cabecera y el pie del
   // documento: la pregunta esta al final, asi que sobrevive al recorte.
+  //
+  // E43: se recorta en varias vueltas. La marca de "recorte de contexto"
+  // ocupa unos 300 caracteres (es el aviso que evita que el modelo crea
+  // que el archivo esta roto) y antes no se tenia en cuenta: el prompt
+  // se quedaba un poco por encima del limite y el servidor lo rechazaba
+  // con un HTTP 400. Con el bucle, si aun asi no cabe, se recorta otra
+  // vez un poco mas.
   if (ultimo && ultimo.role === "user") {
-    const presupuesto = maxTokens - tokensResto();
-    // El margen de 60 caracteres cubre la marca de "contenido recortado"
-    // que el recorte inserta, para no quedarse corto por ella.
-    const maxChars = Math.max(400, Math.floor(presupuesto * 3.4) - 60);
-    const recortado = this.truncateDocumentForContext(
-      ultimo.content,
-      maxChars,
-    );
-    if (recortado !== ultimo.content) {
-      ultimo.content = recortado;
-      tokens = medir();
+    // Margen para la marca de recorte (el texto de aviso que se inserta).
+    const MARCA_MARGEN = 360;
+    let presupuesto = maxTokens - tokensResto();
+    for (let intento = 0; intento < 4; intento++) {
+      const maxChars = Math.max(
+        400,
+        Math.floor(presupuesto * 3.4) - MARCA_MARGEN,
+      );
+      const recortado = this.truncateDocumentForContext(
+        ultimo.content,
+        maxChars,
+      );
+      if (recortado !== ultimo.content) {
+        ultimo.content = recortado;
+        tokens = medir();
+      }
+      if (tokens <= maxTokens) break;
+      // Todavia no cabe: se recorta un 20 % mas y se vuelve a probar.
+      presupuesto = Math.max(100, Math.floor(presupuesto * 0.8));
     }
   }
 

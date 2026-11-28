@@ -385,6 +385,7 @@
     "continue_busy": "Ya hay una respuesta en marcha: espera a que termine.",
     "continue_failed": "No se pudo continuar la respuesta.",
     "continue_response_hint": "Continúa la respuesta donde se cortó. Se respeta el nivel de razonamiento que tengas elegido en este chat.",
+    "continue_writing": "Escribiendo…",
     "continue_instruction": "IMPORTANTE: en este turno NO estás respondiendo a una pregunta nueva. Tu respuesta anterior se cortó porque se acabó el espacio. Lo que hay a continuación es el FINAL (solo el final) de tu respuesta anterior; el principio no se muestra aquí. Debes CONTINUAR ese texto exactamente donde termina: no respondas de nuevo, no repitas nada, no rehagas títulos ni números anteriores, mantén la numeración que estabas usando y no cambies el formato. Si estabas dentro de un bloque de código, sigue dentro de él y no lo cierres hasta terminarlo. Escribe SOLO la parte que falta.",
     "continue_instruction_open_fence": "El bloque de código que tenías abierto sigue abierto: sigue escribiendo su contenido y ciérralo con ``` solo cuando lo termines.",
     "compaction_reason_server_too_old": "el servidor es demasiado antiguo: hace falta Ollama 0.34.0 o superior",

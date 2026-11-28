@@ -385,6 +385,7 @@
     "continue_busy": "A response is already in progress: wait for it to finish.",
     "continue_failed": "The response could not be continued.",
     "continue_response_hint": "Continues the answer where it was cut off. It follows the reasoning level you have chosen for this chat.",
+    "continue_writing": "Writing…",
     "continue_instruction": "IMPORTANT: in this turn you are NOT answering a new question. Your previous answer was cut off because it ran out of space. What follows is the END (only the end) of your previous answer; the beginning is not shown here. You must CONTINUE that text exactly where it stops: do not answer again, do not repeat anything, do not redo earlier headings or numbers, keep the numbering you were using and do not change the format. If you were inside a code block, stay inside it and do not close it until you finish it. Write ONLY the missing part.",
     "continue_instruction_open_fence": "The code block you had open is still open: keep writing its content and close it with ``` only when you finish it.",
     "compaction_reason_server_too_old": "the server is too old: Ollama 0.34.0 or newer is required",

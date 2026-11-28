@@ -302,6 +302,7 @@
     "continue_busy": "Kachamañ icha kaqlla rikuchisqa: suyuchiy manaraq tukuy.",
     "continue_failed": "Mana kachamañ qichayta atiñ.",
     "continue_response_hint": "Chayta chaymanta kachamañ qichayta, may chaypi akllasqa yachayta rikuchin.",
+    "continue_writing": "Qillqachkan…",
     "continue_instruction": "ALLINAKUSHA: kaypi kanchas manarañ kichayta atiñchu. Chayqa kanchaykikin llapan t'isqapas mana kanchakuqmi. Chaypaqta rikurichkan kaqta chaypaq ñawpaq manarañ rikuchisqachu. Chayta kaypi rikurichkanpi sach'a manarañ purichina, kayta qam qichayta atiñchu, imapas manarañ ruraykipaschu, ñawpaq qillqaqk'ayk'uta manarañ ruraykipaschu, qillqasqa yupaykinta chinkasqata ruraykaspaschu, chayllamapas manarañ tikraykipaschu. Kodigo wark'ana ukha ruraykapti, chayllapi ukha ruraykullaychu, usqanchaymanta mana wiñaykullaspa. Pisiylla qillqanllapa qillqanki.",
     "continue_instruction_open_fence": "Kodigo wark'ana qhatunki chayllara wich'qa qayllu: chayllapi qillqanki, usqanchaymanta ``` wichq'aytaq ruraykullaychu.",
     "compaction_reason_server_too_old": "servidormanta unaymana: Ollama 0.34.0 o mas hinaq",

@@ -75,6 +75,7 @@ if [ "$WATCH" = "1" ]; then
     node "$UNIT/test_fixes_E39.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E40.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E41.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E43.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_auditor_export_txt.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     sleep 5
   done
@@ -195,30 +196,33 @@ run "E39" "$UNIT/test_fixes_E39.js"
 echo "▸ 28/35 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
 run "E40" "$UNIT/test_fixes_E40.js"
 
-echo "▸ 29/36 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
+echo "▸ 29/37 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
 run "E41" "$UNIT/test_fixes_E41.js"
 
-echo "▸ 30/36 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 30/37 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
+run "E43" "$UNIT/test_fixes_E43.js"
+
+echo "▸ 31/37 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 31/36 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 32/37 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 32/36 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 33/37 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 33/36 Auditoría de la higiene de las pruebas (no dejan basura)"
+echo "▸ 34/37 Auditoría de la higiene de las pruebas (no dejan basura)"
 run "higiene" "$UNIT/test_higiene_pruebas.js"
 
-echo "▸ 34/36 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 35/37 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 35/36 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 36/37 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 36/36 Prueba contra el servidor Ollama real"
+echo "▸ 37/37 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
@@ -288,7 +292,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_PORT="$PUERTO_E2E"
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
-    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs"
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs"
     E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs qa_real_e38.mjs qa_real_continuar_e39.mjs"
 
     for f in $E2E_RAPIDAS; do

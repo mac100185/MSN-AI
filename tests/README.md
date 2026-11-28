@@ -50,6 +50,7 @@ tests/
     test_despliegues.js        auditoría de Docker, Linux, Windows y macOS
     test_despliegues_windows_e42.js  auditoría del despliegue de Windows para QA
     test_higiene_pruebas.js    las pruebas no dejan basura en el equipo del usuario
+    test_fixes_E43.js         la continuación no rompe el código (recorte por líneas)
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
     test_fixes_E20_E21.js      presupuesto medido del modelo y compactación
@@ -120,12 +121,13 @@ tests/
 | `test_auditor_export_txt.js` | El auditor de exports no falla: los nombres de modelo con `:` no partan la respuesta, un final `</html>` no se marca como cortado y el aviso de "incompleta" no tapa el final real | 8 |
 | `test_despliegues_windows_e42.js` | El despliegue de Windows listo para QA: el servidor solo escucha en esta maquina, los nombres de fichero exportados son validos en Windows, Docker publica la URL que usa el navegador, el loopback IPv6 se reconoce, los `.ps1` se pueden desbloquear (incluso con GPO de empresa), y las rutas con espacios no rompen el arranque | 44 |
 | `test_higiene_pruebas.js` | Las pruebas no dejan basura en el equipo: el navegador headless tiene las descargas denegadas, las pruebas que exportan interceptan el click y el perfil del navegador se borra al terminar | 9 |
+| `test_fixes_E43.js` | La continuación no rompe el código: el recorte de adjuntos se hace por líneas completas (la cola empieza en una línea entera), la marca de recorte dice que el archivo NO está roto, el fichero de código se llama `index.html` y la continuación en la sala se pinta y se guarda | 30 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41) | ~223 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43) | ~238 |
 
-Total de comprobaciones automáticas: **más de 849**.
+Total de comprobaciones automáticas: **más de 879**.
 
 > **Por qué hay pruebas del auditor de exports.** La herramienta que revisa
 > los `.txt` exportados por el usuario también puede equivocarse, y entonces

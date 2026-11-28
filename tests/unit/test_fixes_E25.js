@@ -132,6 +132,8 @@ const METODOS = [
   "getLocalModelWeightBytes",
   "estimateTokens",
   "truncateDocumentForContext",
+  // E43: el recorte por lineas completas (lo usa truncateDocumentForContext).
+  "cortarPorLineas",
   "reducePromptForContext",
   "getAttachmentNamesInMessage",
   "stripModelPrefix",

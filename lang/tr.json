@@ -302,6 +302,7 @@
     "continue_busy": "Zaten bir yanıt sürüyor: bitmesini bekleyin.",
     "continue_failed": "Yanıt sürdürülemedi.",
     "continue_response_hint": "Yanıtı kesildiği yerden sürdürür ve bu sohbet için seçtiğiniz akıl yürütme düzeyine uyar.",
+    "continue_writing": "Yazıyor…",
     "continue_instruction": "ÖNEMLİ: Bu turda yeni bir soruya yanıt vermiyorsun. Önceki yanıtın, yer kalmadığı için kesildi. Aşağıda verilen şey, önceki yanıtının SONUDUR (yalnızca sonu); başlangıcı burada gösterilmiyor. O metni kaldığı yerden tam olarak DEVAM ettirmelisin: yeniden yanıt verme, hiçbir şeyi tekrarlama, önceki başlıkları veya numaraları yeniden üretme, kullandığın numaralandırmayı koru ve biçimi değiştirme. Bir kod bloğunun içindeysen aynı bloğun içinde kal ve onu bitirene kadar kapatma. Yalnızca eksik kalan kısmı yaz.",
     "continue_instruction_open_fence": "Açık bıraktığın kod bloğu hâlâ açık: içeriğini yazmayı sürdür ve yalnızca bitirdiğinde ``` ile kapat.",
     "compaction_reason_server_too_old": "sunucu çok eski: Ollama 0.34.0 veya üzeri gerekiyor",

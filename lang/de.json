@@ -385,6 +385,7 @@
     "continue_busy": "Es läuft bereits eine Antwort: warte, bis sie fertig ist.",
     "continue_failed": "Die Antwort konnte nicht fortgesetzt werden.",
     "continue_response_hint": "Setzt die Antwort dort fort, wo sie abgeschnitten wurde. Es gilt die für diesen Chat gewählte Denkstufe.",
+    "continue_writing": "Schreibt…",
     "continue_instruction": "WICHTIG: In diesem Zug beantwortest du KEINE neue Frage. Deine vorherige Antwort wurde abgeschnitten, weil der Platz ausging. Was folgt, ist das ENDE (nur das Ende) deiner vorherigen Antwort; ihr Anfang wird hier nicht gezeigt. Du musst diesen Text genau dort fortsetzen, wo er endet: Antworte nicht erneut, wiederhole nichts, wiederhole keine früheren Überschriften oder Nummern, behalte die Nummerierung bei und ändere das Format nicht. Wenn du in einem Codeblock warst, bleibe darin und schließe ihn erst, wenn du ihn fertig hast. Schreibe NUR den fehlenden Teil.",
     "continue_instruction_open_fence": "Der Codeblock, den du offen hattest, ist noch offen: Schreibe seinen Inhalt weiter und schließe ihn erst mit ```, wenn du fertig bist.",
     "compaction_reason_server_too_old": "der Server ist zu alt: Ollama 0.34.0 oder neuer wird benötigt",
