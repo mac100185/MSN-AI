@@ -988,41 +988,67 @@ class MSNAI {
     const s = String(texto || "");
     if (!s.includes("```")) return s;
 
+    // E44: el caracter de la valla se escribe como \x60 y no como un acento
+    // grave: un acento grave dentro de una cadena rompe el troceado en
+    // metodos de la auditoria (tests/unit/verify_ambito.js), que cuenta
+    // llaves sin entender los plantillas.
+    const TICK = "\x60";
+
     const lineas = s.split("\n");
     const salida = [];
-    let dentroDeBloque = false;
+    // E44: el bloque abierto se guarda con su LONGITUD de valla. Una valla
+    // de 3 backticks no cierra un bloque abierto con 4 (que es lo que usa el
+    // modelo para envolver un documento de markdown). Antes no se tenia en
+    // cuenta y "````markdown" se partia en "```" + "`markdown", rompiendo el
+    // bloque entero.
+    let dentroDeBloque = 0;
 
     for (const linea of lineas) {
-      const pos = linea.indexOf("```");
-      if (pos === -1) {
-        salida.push(linea);
-        continue;
-      }
-      const antes = linea.slice(0, pos);
-      const despues = linea.slice(pos + 3);
+      // Valla al PRINCIPIO de la linea: abre o cierra un bloque.
+      const m = linea.match(/^(\s*)(`{3,})(.*)$/);
+      if (m) {
+        const largo = m[2].length;
+        const antes = m[1];
+        const despues = m[3];
 
-      if (!dentroDeBloque) {
-        // Apertura: "```" o "```lenguaje". Si detras hay algo que no es
-        // un identificador de lenguaje, tambien se separa.
-        const esLenguaje = /^[A-Za-z0-9_+#.-]*$/.test(despues);
-        dentroDeBloque = true;
-        if (esLenguaje) {
+        if (!dentroDeBloque) {
+          // Apertura: "```" o "```lenguaje". Si detras hay algo que no es
+          // un identificador de lenguaje, tambien se separa.
+          const esLenguaje = /^[A-Za-z0-9_+#.-]*$/.test(despues);
+          dentroDeBloque = largo;
+          if (esLenguaje) {
+            salida.push(linea);
+          } else {
+            salida.push(`${antes}${TICK.repeat(largo)}`);
+            salida.push(despues);
+          }
+          continue;
+        }
+
+        // Una valla mas corta que la de apertura NO cierra este bloque
+        // (puede haber un bloque de 3 dentro de uno de 4): se deja como
+        // estaba.
+        if (largo < dentroDeBloque) {
+          salida.push(linea);
+          continue;
+        }
+
+        // Cierre: la valla tiene que estar sola en su linea.
+        dentroDeBloque = 0;
+        if (despues.trim() === "") {
           salida.push(linea);
         } else {
-          salida.push(`${antes}\`\`\``);
+          salida.push(`${antes}${TICK.repeat(largo)}`);
           salida.push(despues);
         }
         continue;
       }
 
-      // Cierre: la valla tiene que estar sola en su linea.
-      dentroDeBloque = false;
-      if (despues.trim() === "") {
-        salida.push(linea);
-      } else {
-        salida.push(`${antes}\`\`\``);
-        salida.push(despues);
-      }
+      // Valla pegada al FINAL de una linea con texto delante. En markdown
+      // esa valla NO cierra el bloque (tiene que ir sola en su linea), asi
+      // que no se toca: el texto es codigo. (Aqui no hay nada que separar:
+      // lo que va despues de la valla no existe.)
+      salida.push(linea);
     }
 
     return salida.join("\n");
@@ -1069,10 +1095,13 @@ class MSNAI {
         ? this.dividirNombreFichero(delModelo)
         : this.getCodeFileName(langLower);
 
-      // Label del lenguaje
+      // Label del lenguaje. Se muestra el NOMBRE del lenguaje, no el
+      // identificador que escribió el modelo: "js" se ve como "JavaScript",
+      // "csharp" como "C#"... (como lo hace Zed al identificar el lenguaje).
       const langLabel = document.createElement("span");
       langLabel.className = "code-block-lang";
-      langLabel.textContent = language;
+      langLabel.textContent = this.getLanguageLabel(language);
+      langLabel.title = language;
 
       // Botón copiar
       const copyBtn = document.createElement("button");
@@ -1312,12 +1341,118 @@ class MSNAI {
       svelte: { file: "component", extension: "svelte" },
       dockerfile: { file: "Dockerfile", extension: "" },
       makefile: { file: "Makefile", extension: "" },
+      swift: { file: "main", extension: "swift" },
+      kotlin: { file: "Main", extension: "kt" },
+      kt: { file: "Main", extension: "kt" },
+      dart: { file: "main", extension: "dart" },
+      lua: { file: "main", extension: "lua" },
+      r: { file: "script", extension: "r" },
+      rb: { file: "script", extension: "rb" },
+      ruby: { file: "script", extension: "rb" },
+      perl: { file: "script", extension: "pl" },
+      objectivec: { file: "main", extension: "m" },
+      objc: { file: "main", extension: "m" },
+      graphql: { file: "schema", extension: "graphql" },
+      powershell: { file: "script", extension: "ps1" },
+      ps1: { file: "script", extension: "ps1" },
+      bat: { file: "script", extension: "bat" },
+      cmd: { file: "script", extension: "cmd" },
+      diff: { file: "cambios", extension: "diff" },
+      patch: { file: "cambios", extension: "patch" },
+      console: { file: "salida", extension: "txt" },
       go: { file: "main", extension: "go" },
       rs: { file: "main", extension: "rs" },
     };
     const encontrado = mapa[String(lang || "").toLowerCase()];
     if (encontrado) return encontrado;
     return { file: "code", extension: "txt" };
+  }
+
+  /**
+   * E44: nombre legible de un lenguaje de bloque de codigo.
+   *
+   * El modelo escribe el identificador ("js", "csharp", "py") y el usuario
+   * merece ver el nombre del lenguaje, como en Zed ("JavaScript", "C#",
+   * "Python").
+   *
+   * @param {string} lang - Identificador del lenguaje
+   * @returns {string} Nombre legible
+   */
+  getLanguageLabel(lang) {
+    const l = String(lang || "").toLowerCase().trim();
+    if (!l) return "Código";
+    const nombres = {
+      js: "JavaScript",
+      javascript: "JavaScript",
+      mjs: "JavaScript",
+      cjs: "JavaScript",
+      jsx: "JavaScript (JSX)",
+      ts: "TypeScript",
+      typescript: "TypeScript",
+      tsx: "TypeScript (TSX)",
+      py: "Python",
+      python: "Python",
+      rb: "Ruby",
+      ruby: "Ruby",
+      sh: "Shell",
+      bash: "Bash",
+      shell: "Shell",
+      zsh: "Zsh",
+      ps1: "PowerShell",
+      powershell: "PowerShell",
+      bat: "Batch",
+      cmd: "CMD",
+      cs: "C#",
+      csharp: "C#",
+      "c++": "C++",
+      cpp: "C++",
+      cc: "C++",
+      hpp: "C++ (cabecera)",
+      kt: "Kotlin",
+      kotlin: "Kotlin",
+      swift: "Swift",
+      dart: "Dart",
+      lua: "Lua",
+      r: "R",
+      rs: "Rust",
+      rust: "Rust",
+      go: "Go",
+      java: "Java",
+      php: "PHP",
+      sql: "SQL",
+      html: "HTML",
+      xml: "XML",
+      svg: "SVG",
+      css: "CSS",
+      scss: "SCSS",
+      sass: "Sass",
+      less: "Less",
+      json: "JSON",
+      yaml: "YAML",
+      yml: "YAML",
+      toml: "TOML",
+      ini: "INI",
+      md: "Markdown",
+      markdown: "Markdown",
+      vue: "Vue",
+      svelte: "Svelte",
+      dockerfile: "Dockerfile",
+      makefile: "Makefile",
+      graphql: "GraphQL",
+      mermaid: "Mermaid",
+      objectivec: "Objective-C",
+      objc: "Objective-C",
+      diff: "Diff",
+      patch: "Patch",
+      console: "Consola",
+      text: "Texto",
+      txt: "Texto",
+      plain: "Texto",
+      plaintext: "Texto",
+    };
+    if (nombres[l]) return nombres[l];
+    // Sin nombre conocido: se capitaliza la primera letra.
+    return l.charAt(0).toUpperCase() + l.slice(1);
   }
 
   /**
@@ -15609,8 +15744,28 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
   if (!original) return { content: "", cutIndex: 0, openFence: null };
 
   const limite = Math.max(500, Number(maxChars) || 8000);
+
+  // E44: el estado de las vallas se calcula SIEMPRE, tambien cuando la
+  // respuesta entera cabe en el prefill.
+  //
+  // Antes solo se calculaba en el camino de la COLA (cuando la respuesta era
+  // mas larga que el limite). Con una respuesta corta (medido el 28/11/2026
+  // con minimax-m3.1-flash:cloud: 7.156 caracteres, menos que el limite de
+  // 14.000) el prefill era la respuesta ENTERA y `openFence` salia SIEMPRE
+  // a null. Consecuencia: la app NUNCA decia al modelo "el bloque de codigo
+  // que tenias abierto sigue abierto", el modelo no cerraba la valla y TODO
+  // lo que venia despues se quedaba dentro del bloque de codigo (el titulo
+  // de la seccion siguiente, el parrafo, todo). Eso es exactamente el
+  // "markdown mal formateado" que reporto QA al continuar una respuesta.
+  const analisis = this.analizarVallas(original);
+
   if (original.length <= limite) {
-    return { content: original, cutIndex: 0, openFence: null };
+    return {
+      content: original,
+      cutIndex: 0,
+      openFence: analisis.abierta ? (analisis.lenguaje || "") : null,
+      fenceLength: analisis.largo || 3,
+    };
   }
 
   // Cola: se corta en un salto de linea para no partir una linea por la
@@ -15623,35 +15778,95 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
 
   // ¿Habia un bloque de codigo ABIERTO al final de la respuesta?
   //
-  // El estado de las vallas se cuenta sobre el texto COMPLETO: si el numero
-  // de "```" es impar, el ultimo es el que ABRE el bloque pendiente. (Contar
-  // solo los que hay antes del corte daria un numero distinto y el detector
+  // El estado se calcula sobre el texto COMPLETO: si el numero de vallas
+  // pares es IMPAR, la ultima es la que ABRE el bloque pendiente. (Contar
+  // solo las que hay antes del corte daria un numero distinto y el detector
   // fallaria: medido el 26/11/2026 con una respuesta real.)
-  const totalVallas = (original.match(/```/g) || []).length;
-  const vallasCola = (cola.match(/```/g) || []).length;
   let vallaAbierta = null;
+  let largoValla = 3;
 
-  if (totalVallas % 2 === 1) {
-    const ultimo = original.lastIndexOf("```");
-    const despues = original.slice(ultimo + 3);
-    const lenguaje = (despues.match(/^[A-Za-z0-9_+#.-]*/) || [""])[0];
-    vallaAbierta = lenguaje || "";
+  if (analisis.abierta) {
+    vallaAbierta = analisis.lenguaje || "";
+    largoValla = analisis.largo || 3;
 
     // Si la cola NO tiene ninguna valla, el modelo no ve que el bloque sigue
     // abierto: se reconstruye la valla de apertura. Solo cuando la cola esta
     // limpia: si ya trae vallas propias, anadir una por fuera las deja
     // anidadas y confunde al modelo (en ese caso se le explica en la
     // instruccion, que es lo bastante claro).
-    if (vallasCola === 0) {
+    //
+    // E44: la valla se reconstruye con SU LONGITUD (una valla de 4 backticks
+    // se reconstruye con 4, no con 3: con 3 el modelo cerraria el bloque
+    // antes de tiempo).
+    if (!this.analizarVallas(cola).total) {
       return {
-        content: "```" + vallaAbierta + "\n" + cola,
+        content: "\x60".repeat(largoValla) + vallaAbierta + "\n" + cola,
         cutIndex: puntoCorte,
         openFence: vallaAbierta,
+        fenceLength: largoValla,
       };
     }
   }
 
-  return { content: cola, cutIndex: puntoCorte, openFence: vallaAbierta };
+  return {
+    content: cola,
+    cutIndex: puntoCorte,
+    openFence: vallaAbierta,
+    fenceLength: largoValla,
+  };
+};
+
+/**
+ * E44: estado de las vallas de codigo de un texto.
+ *
+ * No basta con contar los "```": una valla de CUATRO backticks (que el
+ * modelo usa para envolver un documento de markdown que lleva vallas dentro)
+ * cuenta como una sola con un conteo ingenuo, y una valla de 3 no cierra
+ * un bloque abierto con 4. Aqui se cuenta cada valla con su longitud y se
+ * lleva el estado (abierta/cerrada) como lo hace CommonMark.
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {{total: number, abierta: boolean, lenguaje: string, largo: number}}
+ */
+MSNAI.prototype.analizarVallas = function (texto) {
+  const lineas = String(texto || "").split("\n");
+  let abierta = null;
+  let total = 0;
+  for (const linea of lineas) {
+    // Valla al principio de la linea: abre o cierra.
+    const m = linea.match(/^\s*(`{3,})(.*)$/);
+    if (m) {
+      const largo = m[1].length;
+      const info = (m[2] || "").trim();
+      total++;
+      if (!abierta) {
+        // Abre un bloque.
+        abierta = { largo, lenguaje: this.getBlockLanguage(linea) };
+        continue;
+      }
+      // Para CERRAR hace falta una valla tan larga como la de apertura y SIN
+      // info string ("```js" abre otro bloque, no cierra).
+      if (largo >= abierta.largo && !info) {
+        abierta = null;
+      }
+      continue;
+    }
+    // Valla pegada al final de una linea con codigo delante: el modelo
+    // escribe asi ("const a = 1;```") y para la app ES un cierre (mismo
+    // criterio que usa protectCodeBlocks al extraer los bloques).
+    const mFin = linea.match(/^(.*?)(`{3,})\s*$/);
+    if (mFin && mFin[1].trim()) {
+      total++;
+      const largo = mFin[2].length;
+      if (abierta && largo >= abierta.largo) abierta = null;
+    }
+  }
+  return {
+    total,
+    abierta: !!abierta,
+    lenguaje: abierta ? abierta.lenguaje : "",
+    largo: abierta ? abierta.largo : 0,
+  };
 };
 
 /**

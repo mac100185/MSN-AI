@@ -365,6 +365,35 @@ Verificado contra el servidor real: con el codigo anterior la continuacion de la
 
 ### 🐛 Corregido
 
+- **"LA CONTINUACION DEL SALA SALE CON EL MARKDOWN MAL FORMATEADO" (la causa
+  raiz estaba en la CONTINUACION, no en el render).** Al continuar una
+  respuesta cortada **por dentro de un bloque de codigo**, el modelo no
+  cerraba la valla y **todo lo que venia despues se quedaba dentro del
+  bloque**: el titulo de la seccion siguiente y el parrafo se veian como
+  codigo. Dos bugs lo causaban:
+  1. `buildContinuationPrefill` **solo** calculaba el estado de las vallas
+     en el camino de la COLA (respuestas largas). Con una respuesta **corta**
+     (la de QA: 7.156 caracteres, menos que el limite de 14.000) el prefill
+     era la respuesta entera y `openFence` salia **siempre a null**: la app
+     **nunca** le decia al modelo "el bloque de codigo que tenias abierto
+     sigue abierto".
+  2. El conteo de vallas era **ingenuo** (`/```/g`): una valla de **CUATRO
+     backticks** (como envuelve el modelo un documento de markdown) se
+     contaba como una sola, y una valla de 3 cerraba un bloque abierto con 4.
+  - **Correccion**: metodo nuevo `analizarVallas` (el estado de las vallas
+    como lo lleva CommonMark: se respeta la longitud y la info string), que
+    se usa **siempre**, tambien en el camino corto. Con eso, el prompt
+    lleva el aviso "el bloque de codigo que tenias abierto sigue abierto:
+    sigue escribiendo su contenido y cierralo con ``` solo cuando lo
+    termines" (ya existia en los 22 idiomas; lo que faltaba era activarlo).
+- **Las vallas de 4 backticks ya no se parten.** `normalizarVallasCodigo`
+  (E43) partia "````markdown" en "```" + "`markdown", rompiendo el bloque
+  entero. Ahora respeta la longitud de la valla.
+- **El lenguaje del bloque se muestra con su nombre.** "js" se ve como
+  "JavaScript", "csharp" como "C#", "py" como "Python" (como lo hace Zed al
+  identificar el lenguaje). Ademas, los lenguajes que faltaban en el mapa
+  de ficheros (PowerShell, Swift, Kotlin, Dart, Lua, R, Ruby, Perl,
+  Objective-C, GraphQL, Diff) ya tienen su extension.
 - **La consola ya no muestra un 404 al abrir la app.** Chrome DevTools pide
   solo `/.well-known/appspecific/com.chrome.devtools.json` para ver si puede
   conectarse; el servidor respondia 404 y el usuario lo leia como un error

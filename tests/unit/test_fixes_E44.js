@@ -15,6 +15,9 @@
  *     del chat.
  *  5. El nombre del fichero descargado era un numero ("code_1735.html"),
  *     no el que dice el modelo ("Guardalo como index.html").
+ *  6. Al continuar una respuesta cortada POR DENTRO de un bloque de codigo,
+ *     el markdown salia mal formado: el modelo no cerraba la valla y todo lo
+ *     que venia despues se quedaba dentro del bloque.
  */
 const fs = require("fs");
 const path = require("path");
@@ -350,6 +353,153 @@ console.log("\n=== E44.4: el nombre del fichero descargado ===\n");
     "el boton 'Descargar todo' tambien lo respeta",
     /construirArchivoCodigo/.test(src) &&
       /nombreHtml\s*\?\s*nombreHtml\.slice/.test(src),
+  );
+}
+
+console.log("\n=== E44.5: al continuar, el modelo sabe que el bloque sigue abierto ===\n");
+// ===================================================================
+{
+  const prefill = extraer("buildContinuationPrefill");
+  const analizar = extraer("analizarVallas");
+  const normalizar = extraer("normalizarVallasCodigo");
+  const idioma = extraer("getBlockLanguage");
+  check("existe buildContinuationPrefill", !!prefill);
+  check("existe analizarVallas", !!analizar);
+
+  if (prefill && analizar) {
+    const app = {
+      buildContinuationPrefill: prefill,
+      analizarVallas: analizar,
+      normalizarVallasCodigo: normalizar,
+      getBlockLanguage: idioma,
+    };
+
+    // El caso de QA: respuesta CORTA (cabe entera en el prefill) cortada
+    // por dentro de un bloque de codigo. Antes openFence salia SIEMPRE a
+    // null en este camino, asi que la app nunca le decia al modelo que el
+    // bloque seguia abierto: el modelo no cerraba la valla y todo lo que
+    // venia despues se quedaba dentro del bloque de codigo.
+    const corta = app.buildContinuationPrefill.call(
+      app,
+      "## 7\n\n```css\n.badge {\n  color: #335;",
+      14000,
+    );
+    check(
+      "una respuesta corta cortada dentro de un bloque AVISA del bloque abierto",
+      corta.openFence === "css",
+      `openFence=${JSON.stringify(corta.openFence)}`,
+    );
+
+    const cerrada = app.buildContinuationPrefill.call(
+      app,
+      "## 7\n\n```css\n.badge{}\n```\n\nTexto.",
+      14000,
+    );
+    check(
+      "una respuesta con el bloque CERRADO no avisa de nada",
+      cerrada.openFence === null,
+      `openFence=${JSON.stringify(cerrada.openFence)}`,
+    );
+
+    const sinBloque = app.buildContinuationPrefill.call(
+      app,
+      "## 7\n\nTexto normal.",
+      14000,
+    );
+    check(
+      "una respuesta sin bloques no avisa de nada",
+      sinBloque.openFence === null,
+      `openFence=${JSON.stringify(sinBloque.openFence)}`,
+    );
+
+    // Una valla de CUATRO backticks (el modelo envuelve un documento de
+    // markdown) es un caso aparte: con un conteo ingenuo de "```" se
+    // cuenta como una valla, no como dos.
+    const cuatro = app.buildContinuationPrefill.call(
+      app,
+      "````markdown\n# Manual\n\n```text\nproyecto/\n```\n",
+      14000,
+    );
+    check(
+      "una valla de 4 backticks se detecta como bloque abierto",
+      cuatro.openFence === "markdown" && cuatro.fenceLength === 4,
+      `openFence=${JSON.stringify(cuatro.openFence)} largo=${cuatro.fenceLength}`,
+    );
+
+    const cuatroCerrada = app.analizarVallas.call(
+      app,
+      "````markdown\n# Manual\n````\n\nTexto.",
+    );
+    check(
+      "y una valla de 4 backticks cerrada NO esta abierta",
+      cuatroCerrada.abierta === false,
+      JSON.stringify(cuatroCerrada),
+    );
+
+    // El estado se lleva como lo hace CommonMark: una valla de 3 no cierra
+    // un bloque abierto con 4.
+    const mezcladas = app.analizarVallas.call(
+      app,
+      "````markdown\n```text\nx\n```\n",
+    );
+    check(
+      "una valla de 3 no cierra un bloque abierto con 4",
+      mezcladas.abierta === true && mezcladas.largo === 4,
+      JSON.stringify(mezcladas),
+    );
+  }
+
+  check(
+    "la instruccion de continuacion avisa del bloque abierto",
+    /continue_instruction_open_fence/.test(src),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E44.6: las vallas se cuentan por su longitud ===\n");
+// ===================================================================
+{
+  const normalizar = extraerDeClase("normalizarVallasCodigo");
+  const etiqueta = extraerDeClase("getLanguageLabel");
+  check("existe normalizarVallasCodigo", !!normalizar);
+
+  if (normalizar) {
+    // Una valla de CUATRO backticks (el modelo envuelve un documento de
+    // markdown con ellas) es un caso aparte: antes se partia en "```" +
+    // "`markdown" y el bloque entero se rompia.
+    const cuatro = normalizar.call(
+      null,
+      "````markdown\n# Manual\n```text\nx\n```\n````\n",
+    );
+    check(
+      "una valla de 4 backticks NO se parte",
+      cuatro.includes("````markdown") && cuatro.includes("````"),
+      JSON.stringify(cuatro.split("\n")[0]),
+    );
+
+    const tres = normalizar.call(null, "```js\nconst a = 1;\n```\n");
+    check(
+      "una valla normal no se toca",
+      tres === "```js\nconst a = 1;\n```\n",
+      JSON.stringify(tres),
+    );
+  }
+
+  check("existe getLanguageLabel", !!etiqueta);
+  if (etiqueta) {
+    check(
+      "el lenguaje se muestra con su nombre (como Zed), no con su abreviatura",
+      etiqueta.call(null, "js") === "JavaScript" &&
+        etiqueta.call(null, "csharp") === "C#" &&
+        etiqueta.call(null, "py") === "Python",
+      `${etiqueta.call(null, "js")} / ${etiqueta.call(null, "csharp")}`,
+    );
+  }
+
+  check(
+    "los lenguajes que faltaban tienen ya su extension de fichero",
+    /powershell:\s*\{\s*file:\s*"script",\s*extension:\s*"ps1"/.test(src) &&
+      /swift:\s*\{\s*file:\s*"main",\s*extension:\s*"swift"/.test(src),
   );
 }
 
