@@ -312,7 +312,10 @@
     "compaction_reason_no_server": "サーバーが設定されていません",
     "attachment_already_read": "すでに読み込んだファイル（内容は再送されません）",
     "response_repetition": "モデルが同じ言葉を何度も繰り返しました。その点で回答を打ち切っています。",
-    "response_corrupted": "回答がモデルの壊れたテキストとともに返りました。清掃できた部分は清掃しました。「続行」を押すと書き続けます。"
+    "response_corrupted": "回答がモデルの壊れたテキストとともに返りました。清掃できた部分は清掃しました。「続行」を押すと書き続けます。",
+    "retrying_without_reasoning": "モデルが予算をすべて推論に使って答えませんでした。推論なしで再試行します…",
+    "long_wait": "このモデルでは約{minutes}分かかるかもしれません。赤いボタンで中止できます。",
+    "no_answer_stopped": "モデルが答える前にクエリが停止されました：推論しただけです。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

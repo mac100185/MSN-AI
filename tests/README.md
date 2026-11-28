@@ -51,6 +51,8 @@ tests/
     test_despliegues_windows_e42.js  auditoría del despliegue de Windows para QA
     test_higiene_pruebas.js    las pruebas no dejan basura en el equipo del usuario
     test_auditor_runner.js    auditoría del propio runner (los grupos están bien numerados)
+    test_fixes_E45.js         el buscador del chat y los ejemplos de muchos lenguajes
+    test_fixes_E46.js         el turno que se queda sin respuesta, el resaltado ampliado y el markdown
     test_fixes_E43.js         la continuación no rompe el código (recorte por líneas)
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
@@ -80,6 +82,7 @@ tests/
     verify_codigo_presentacion_e44.mjs  la presentación del código en el chat (E44)
     verify_continuar_bloque_e44.mjs   al continuar, el modelo sabe que el bloque sigue abierto (E44)
     verify_buscador_e45.mjs       el buscador del chat y los ejemplos de muchos lenguajes (E45)
+    verify_e46.mjs           el aviso de estado del turno, el resaltado ampliado y el markdown (E46)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -128,13 +131,14 @@ tests/
 | `test_higiene_pruebas.js` | Las pruebas no dejan basura en el equipo: el navegador headless tiene las descargas denegadas, las pruebas que exportan interceptan el click y el perfil del navegador se borra al terminar | 9 |
 | `test_fixes_E43.js` | La continuación no rompe el código: el recorte de adjuntos se hace por líneas completas (la cola empieza en una línea entera), la marca de recorte dice que el archivo NO está roto, la continuación en la sala se pinta y se guarda, las vallas de código pegadas al texto se separan y el fichero de código se ensambla (HTML + CSS + JS en un `index.html` que funciona) | 55 |
 | `test_fixes_E44.js` | La presentación del código: los bloques se protegen ANTES de `marked` (un ejemplo de markdown con vallas dentro ya no parte el chat), el resaltado con `hljs`, el bloque ocupa el ancho y tiene altura máxima con desplazamiento, el nombre del fichero lo decide el modelo (sin robar nombres de otra extensión y distinguiendo los repetidos por su sección), y al continuar una respuesta cortada dentro de un bloque el modelo sabe que el bloque sigue abierto (las vallas se cuentan por su longitud, no con un conteo ingenuo) | 45 |
+| `test_fixes_E46.js` | El turno que se queda sin respuesta avisa al usuario (y dice cuánto va a tardar), el detector de respuestas degradadas corta también los bloques de líneas repetidos (el caso real: "## 33. Many" x 79), la corrupción de otro alfabeto se limpia incluso al final del texto, los lenguajes que faltan en highlight.js se piden bajo demanda y el markdown se puede ver renderizado | 29 |
 | `test_fixes_E45.js` | El buscador del chat actual no rompe el HTML (resalta solo en nodos de texto, como Open WebUI), navega entre coincidencias como el Ctrl+F del navegador (Enter, Shift+Enter, F3, Escape, contador), los ejemplos de muchos lenguajes se presentan bien (sin la sangria del markdown, sin bloques acumulados, con un nombre de descarga distinto cada uno), el streaming no bloquea el hilo principal (el throttle se adapta al coste del render), exportar un chat con un PDF de 27 MB no congela la app y **el CSS esta bien formado** (comentarios cerrados, llaves balanceadas y ningun selector que sea texto suelto: un comentario roto hacia que el parser se comiera todas las reglas siguientes) | 49 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45) | ~285 |
 
-Total de comprobaciones automáticas: **más de 1.020**.
+Total de comprobaciones automáticas: **más de 1.050**.
 
 > **Cuántos grupos hay.** La suite tiene **40 grupos** numerados (del `1/40`
 > al `40/40`). Por defecto se ejecutan **39**: el último es la prueba contra

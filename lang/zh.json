@@ -395,7 +395,10 @@
     "compaction_reason_no_server": "没有配置任何服务器",
     "attachment_already_read": "已读文件（其内容不会再次发送）",
     "response_repetition": "模型连续多次重复同一个词：回答在该处被截断。",
-    "response_corrupted": "回复中包含了模型产生的乱码文本：能清理的部分已经清理。你可以继续，让它接着写。"
+    "response_corrupted": "回复中包含了模型产生的乱码文本：能清理的部分已经清理。你可以继续，让它接着写。",
+    "retrying_without_reasoning": "模型把全部预算都用在了思考上，没有给出回答。正在不带思考重试…",
+    "long_wait": "使用这个模型可能要花大约 {minutes} 分钟。你可以用红色按钮停止。",
+    "no_answer_stopped": "模型回答前查询就被停止了：它只做了推理。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

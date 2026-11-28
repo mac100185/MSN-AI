@@ -311,7 +311,10 @@
     "compaction_reason_no_server": "tidak ada server yang dikonfigurasi",
     "attachment_already_read": "Berkas yang sudah dibaca (isinya tidak dikirim ulang)",
     "response_repetition": "Model mengulang kata yang sama berkali-kali berturut-turut: jawaban dipotong di titik itu.",
-    "response_corrupted": "Jawaban datang dengan teks yang rusak dari model: bagian yang bisa dibersihkan sudah dibersihkan. Kamu bisa melanjutkan agar model terus menulis."
+    "response_corrupted": "Jawaban datang dengan teks yang rusak dari model: bagian yang bisa dibersihkan sudah dibersihkan. Kamu bisa melanjutkan agar model terus menulis.",
+    "retrying_without_reasoning": "Model menghabiskan seluruh anggarannya untuk berpikir dan tidak menjawab. Mencoba lagi tanpa berpikir…",
+    "long_wait": "Dengan model ini mungkin membutuhkan sekitar {minutes} menit. Anda bisa menghentikannya dengan tombol merah.",
+    "no_answer_stopped": "Kueri dihentikan sebelum model menjawab: ia hanya berpikir."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

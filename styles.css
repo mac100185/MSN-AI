@@ -1916,6 +1916,52 @@ a {
 }
 
 /* ==========================================================================
+   E46: PREVISUALIZACION DE UN BLOQUE DE MARKDOWN
+   --------------------------------------------------------------------------
+   El boton "Ver renderizado" sustituye el bloque por el documento ya
+   renderizado (titulos, listas, tablas). Es lo que el modelo escribe cuando
+   le piden un manual: asi se lee de verdad.
+   ========================================================================== */
+.code-block-preview {
+  margin: 0;
+  padding: 12px;
+  background: #fff;
+  border-top: 1px dashed #d0d7de;
+}
+
+.code-block-preview > :first-child {
+  margin-top: 0;
+}
+
+.code-block-preview > :last-child {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
+   E46: AVISO DE ESTADO DEL TURNO (no es un error)
+   --------------------------------------------------------------------------
+   Cuando el modelo se gasta todo el presupuesto razonando y la app
+   reintenta sin razonamiento, el mensaje se queda vacio. Este aviso dice
+   en pantalla lo que esta pasando, para que el usuario no crea que la app
+   se ha colgado (medido el 28/11/2026: tiro de la consulta a mano).
+   ========================================================================== */
+.message-status-notice {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border: 1px solid #f0c36d;
+  border-left: 3px solid #e0a800;
+  border-radius: 4px;
+  background: #fff8e6;
+  color: #6b5200;
+  font-size: 8.5pt;
+  line-height: 1.4;
+}
+
+.message-status-notice-text {
+  display: block;
+}
+
+/* ==========================================================================
    NIVEL DE RAZONAMIENTO (E31)
    El nivel se puede ajustar por chat (selector junto a los botones de la
    zona de texto) y por participante (boton de la cabecera de la sala).

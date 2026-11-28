@@ -395,7 +395,10 @@
     "compaction_reason_no_server": "no server is configured",
     "attachment_already_read": "Already read file (its content is not sent again)",
     "response_repetition": "The model repeated the same word many times in a row: the answer was cut at that point.",
-    "response_corrupted": "The response arrived with corrupted text from the model: what could be cleaned was cleaned. You can continue so it keeps writing."
+    "response_corrupted": "The response arrived with corrupted text from the model: what could be cleaned was cleaned. You can continue so it keeps writing.",
+    "retrying_without_reasoning": "The model spent its whole budget reasoning and did not answer. Retrying without reasoning…",
+    "long_wait": "With this model this can take about {minutes} minutes. You can stop it with the red button.",
+    "no_answer_stopped": "The query was stopped before the model answered: it only reasoned."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

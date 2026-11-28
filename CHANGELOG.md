@@ -13,6 +13,64 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E46: el turno que se queda sin respuesta y el resaltado (E46)
+La ronda de QA (28/11/2026) reporto cuatro cosas.
+
+- **"EN UN CHAT INDIVIDUAL LOCAL SE VE EL RAZONAMIENTO Y LAS ESTADISTICAS
+  PERO NO LA RESPUESTA, Y OLLAMA SIGUE TRABAJANDO".** Medido en el registro:
+  `bonsai-2:4b` se gasto **todo** el presupuesto razonando (2.065 caracteres
+  de razonamiento, **0 tokens de respuesta**), la app detectaba el caso y
+  reintentaba sin razonamiento (bien), pero **el usuario no se enteraba**:
+  el mensaje se quedaba VACIO y el tiempo de espera calculado era de
+  **2.700 s (45 minutos)**. El usuario tiro de la consulta a mano a los
+  577 s pensando que la app se habia colgado.
+  - **Correccion**: ahora hay un **aviso de estado** (distinto del de error,
+    con su propio estilo) que dice en pantalla *"El modelo gastó todo su
+    presupuesto razonando y no llegó a responder. Se reintenta sin
+    razonamiento…"*, y **cuánto va a tardar** cuando la espera es larga
+    (*"Con este modelo esto puede tardar unos 45 minutos"*). Sin eso, el
+    mensaje a medias era indistinguible de una app colgada.
+  - Y cuando el turno termina **sin respuesta**, el mensaje lo dice
+    claro en vez de dejar un pie de estadisticas como si fuera la
+    respuesta.
+
+- **"EL DETECTOR DE RESPUESTAS DEGRADADAS FUNCIONA A VECES Y EN OTRAS
+  NO".** Medido con el export de las pruebas: `minimax-m3.1-flash:cloud`
+  devolvio una respuesta de **40.422 caracteres** con `"## 33. Many"`
+  repetido **79 veces** (y antes `"## 33. English : strings"` repetido) y
+  **la app lo guardo TODO**. El detector solo buscaba **la misma palabra**
+  repetida 20 veces ("ethical" x 3.343), asi que un bucle de *lineas* se
+  le escapaba.
+  - **Correccion**: se detecta tambien el **bloque de lineas repetido**
+    (1, 2, 3 o 4 lineas repetidas 10, 6, 4 o 3 veces). Se ignoran las
+    lineas vacias, porque el modelo separa sus repeticiones con una linea
+    en blanco. La deteccion sigue funcionando **en vivo** (durante el
+    streaming), asi que el usuario no ve la racha.
+
+- **"LA CORRUPCION DE OTRO ALFABETO NO SE LIMPIA SIEMPRE".** El detector
+  exigia una letra latina **despues** del fragmento corrupto, asi que la
+  corrupcion **al final del texto** (que es como llega en el streaming:
+  `"se相对于"`, `"datos来自"`, `"sistema常用"`) **no se limpiaba nunca**.
+  Ahora basta con que el fragmento este pegado a una palabra latina por
+  detras, y se deja un espacio para que las palabras no se peguen
+  ("una特征villeza" -> "una villeza"). Los 7 casos reales del HAR se
+  limpian y un texto legitimo en chino no se toca.
+
+- **"EL RESALTADO DE PALABRAS RESERVADAS ES MUY-POOR"** y **"PARA EL
+  MARKDOWN, UN BOTON QUE MUESTRE EL RENDERIZADO"**. El bundle de
+  highlight.js que se carga por CDN es el "comun": solo trae **36
+  lenguajes** (PowerShell, Dockerfile, Mermaid, Vue, Svelte, awk, sed,
+  LaTeX, Prolog... se quedaban sin resaltar).
+  - **Correccion**: los lenguajes que falten se piden **bajo demanda** al
+    CDN (solo el que aparece) y, cuando llegan, el chat se repinta con el
+    resaltado. La URL es la del paquete `cdn-assets` (la que llama a
+    `hljs.registerLanguage`): la del paquete `highlight.js/lib` es
+    CommonJS y no funciona en el navegador.
+  - **Y en un bloque de markdown hay un boton "👁 Ver renderizado"** (al
+    lado del de copiar) que sustituye el codigo por el documento ya
+    renderizado (titulos, listas, tablas), que es justo lo que se quiere
+    ver cuando el modelo escribe un manual.
+
 #### 🆘 La ronda E45: el buscador del chat y los ejemplos de codigo (E45)
 La ronda de QA (28/11/2026) reporto tres cosas. **La primera no era lo que
 parecia**: los titulos de los botones no tenian la respuesta del modelo

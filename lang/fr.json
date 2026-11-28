@@ -395,7 +395,10 @@
     "compaction_reason_no_server": "aucun serveur n'est configuré",
     "attachment_already_read": "Fichier déjà lu (son contenu n'est pas renvoyé)",
     "response_repetition": "Le modèle a répété le même mot de nombreuses fois d'affilée : la réponse a été coupée à cet endroit.",
-    "response_corrupted": "La réponse est arrivée avec du texte corrompu du modèle : ce qui pouvait être nettoyé l'a été. Vous pouvez continuer pour qu'il poursuive."
+    "response_corrupted": "La réponse est arrivée avec du texte corrompu du modèle : ce qui pouvait être nettoyé l'a été. Vous pouvez continuer pour qu'il poursuive.",
+    "retrying_without_reasoning": "Le modèle a dépensé tout son budget en raisonnement sans répondre. Nouvelle tentative sans raisonnement…",
+    "long_wait": "Avec ce modèle, cela peut prendre environ {minutes} minutes. Vous pouvez l'arrêter avec le bouton rouge.",
+    "no_answer_stopped": "La requête a été arrêtée avant que le modèle ne réponde : il n'a que raisonné."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

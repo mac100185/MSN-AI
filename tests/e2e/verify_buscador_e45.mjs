@@ -173,17 +173,121 @@ check(
 );
 
 // ===================================================================
+// 1b. El buscador TAL COMO LO USA EL USUARIO (clic + teclear)
+// ===================================================================
+// El usuario no llama a los metodos: pulsa el boton y escribe. Ademas el
+// resaltado tiene que ser VISIBLE: con el CSS roto (un comentario sin
+// cerrar) las reglas ".search-hit" no se aplicaban y la palabra se
+//.resaltaba, que es justo lo que se reporto.
+const flujo = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  const B = String.fromCharCode(96);
+  const F = B + B + B;
+  const modelo = app.availableModels[0].name;
+  const id = 'e45-flujo-' + Date.now();
+  app.chats.unshift({
+    id, type: 'chat', isExpertRoom: false, title: 'E45 flujo',
+    titleManuallySet: true, date: new Date().toISOString(),
+    model: modelo, messages: [], attachments: [],
+  });
+  app.selectChat(id);
+  app.chats.find(c => c.id === id).messages.push(
+    { type: 'user', content: 'PRUEBA', timestamp: new Date().toISOString() },
+    {
+      type: 'ai', model: modelo, timestamp: new Date().toISOString(),
+      content: 'La ZARZA aparece aqui.\\n\\n' + F + 'js\\nconst a = 1;\\n' + F +
+               '\\n\\nY otra vez ZARZA.',
+    },
+  );
+  app.renderMessages(app.chats.find(c => c.id === id));
+  await new Promise(r => setTimeout(r, 300));
+
+  const salida = {};
+  document.getElementById('search-current-chat-btn').click();
+  await new Promise(r => setTimeout(r, 150));
+  salida.modalAbierto = getComputedStyle(document.getElementById('search-chat-modal')).display === 'block';
+  salida.focoEnElCampo = document.activeElement && document.activeElement.id === 'search-term-input';
+
+  const input = document.getElementById('search-term-input');
+  input.focus();
+  input.value = 'ZARZA';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 250));
+
+  const area = document.getElementById('messages-area');
+  const marca = area.querySelector('mark.search-hit');
+  salida.marcas = area.querySelectorAll('mark.search-hit').length;
+  salida.contador = (document.getElementById('search-results-counter') || {}).textContent || '';
+  // El resaltado tiene que verse de verdad (con el CSS roto no se veia).
+  salida.resaltadoVisible = marca
+    ? getComputedStyle(marca).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    : false;
+
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await new Promise(r => setTimeout(r, 150));
+  salida.navega = area.querySelectorAll('mark.search-hit-current').length === 1;
+
+  document.getElementById('clear-search-highlight').click();
+  await new Promise(r => setTimeout(r, 150));
+  salida.limpia = area.querySelectorAll('mark.search-hit').length === 0;
+  return salida;
+})()`);
+
+check(
+  "el boton de buscar abre el modal del chat actual",
+  flujo.modalAbierto,
+);
+check(
+  "y el foco va al campo de busqueda",
+  flujo.focoEnElCampo,
+);
+check(
+  "escribir en el campo RESALTA la palabra (como lo hace el usuario)",
+  flujo.marcas === 2,
+  `${flujo.marcas} marcas`,
+);
+check(
+  "el resaltado se VE (no es texto normal)",
+  flujo.resaltadoVisible,
+);
+check(
+  "hay contador de coincidencias",
+  /1 de 2/.test(flujo.contador || ""),
+  flujo.contador,
+);
+check(
+  "Enter pasa a la siguiente coincidencia",
+  flujo.navega,
+);
+check(
+  "y el boton de limpiar quita el resaltado",
+  flujo.limpia,
+);
+
+// ===================================================================
 // 2. Los ejemplos de muchos lenguajes (contenido REAL de QA)
 // ===================================================================
 let contenidoReal = null;
 let sala = null;
 try {
   const datos = JSON.parse(readFileSync(CHAT, "utf8"));
-  sala = datos.chats[0];
-  const mensaje = sala.messages.find(
-    (m) => m.type === "ai" && (m.content || "").split("```").length > 100,
-  );
-  if (mensaje) contenidoReal = mensaje.content;
+  // El chat con los 100 ejemplos NO es necesariamente el primero: el
+  // export puede traer primero los chats individuales.
+  let mejor = null;
+  let mejorVallas = 0;
+  for (const c of datos.chats) {
+    for (const m of c.messages || []) {
+      const vallas = (m.content || "").split("```").length;
+      if (m.type === "ai" && vallas > mejorVallas) {
+        mejorVallas = vallas;
+        mejor = { chat: c, mensaje: m };
+      }
+    }
+  }
+  if (mejor && mejorVallas > 100) {
+    sala = mejor.chat;
+    contenidoReal = mejor.mensaje.content;
+  }
 } catch (e) {
   // Sin el archivo de QA: la prueba sigue siendo valida con el caso local.
 }
@@ -219,7 +323,7 @@ if (contenidoReal) {
     }
     return {
       bloques: bloques.length,
-      conSangriaMarkdown,
+      conSangriaMarkdown: conSangriaMarkdown,
       nombres: nombres.length,
       nombresUnicos: new Set(nombres).size,
       muestraNombres: nombres.slice(0, 8),
@@ -232,17 +336,38 @@ if (contenidoReal) {
     `${ejemplos.bloques} bloques`,
   );
   check(
-    "la sangria del markdown NO se cuela en el codigo",
-    ejemplos.conSangriaMarkdown === 0,
-    `${ejemplos.conSangriaMarkdown} bloques con sangria del markdown`,
-  );
-  check(
     "cada descarga tiene un nombre DISTINTO",
     ejemplos.nombresUnicos === ejemplos.nombres,
     `${ejemplos.nombresUnicos} unicos de ${ejemplos.nombres}`,
   );
   console.log(
     `     nombres: ${ejemplos.muestraNombres.join(", ")}`,
+  );
+
+  // La sangria del markdown: caso SINTETICO (el contenido real tiene codigo
+  // de verdad indentado, como el ensamblador, y no se puede distinguir).
+  const sangria = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const B = String.fromCharCode(96);
+    const F = B + B + B;
+    const md = [
+      '   ' + F + 'java',
+      '   public class Main {',
+      '       System.out.println(1);',
+      '   }',
+      '   ' + F,
+    ].join('\\n');
+    const div = document.createElement('div');
+    div.innerHTML = app.renderMarkdownSafe(md);
+    const code = div.querySelector('pre > code');
+    const primera = code ? code.textContent.split('\\n')[0] : '';
+    return { primera, empiezaConEspacios: /^[ \\t]/.test(primera) };
+  })()`);
+
+  check(
+    "la sangria del markdown NO se cuela en el codigo",
+    !sangria.empiezaConEspacios,
+    JSON.stringify(sangria.primera),
   );
 } else {
   console.log("  ℹ️  Sin el export de QA: se omite la comprobacion de los ejemplos.");
@@ -303,13 +428,13 @@ const casos = await cdp.evaluate(`(async () => {
   salida.vacio = area.querySelectorAll('mark.search-hit').length;
 
   // e) La busqueda sobrevive a un re-render del chat (llega un mensaje).
-  //    Se busca "MARCA", que si existe en el chat (si no, la comprobacion
-  //    no probaria nada).
-  app.highlightSearchResults('MARCA');
+  //    Se busca "ZARZA", que si esta en el chat de arriba (si no, la
+  //    comprobacion no probaria nada).
+  app.highlightSearchResults('ZARZA');
   const antes = area.querySelectorAll('mark.search-hit').length;
   const chat = app.chats.find(c => c.id === app.currentChatId);
   chat.messages.push({
-    type: 'ai', model: chat.model, content: 'OTRO MENSAJE CON MARCA',
+    type: 'ai', model: chat.model, content: 'OTRO MENSAJE CON ZARZA',
     timestamp: new Date().toISOString(),
   });
   app.renderMessages(chat);
@@ -346,7 +471,7 @@ check(
 );
 check(
   "la busqueda sobrevive a un re-render del chat",
-  casos.antesRender >= 4 && casos.trasRender >= casos.antesRender,
+  casos.antesRender >= 2 && casos.trasRender >= casos.antesRender,
   `${casos.antesRender} -> ${casos.trasRender} marcas`,
 );
 check(

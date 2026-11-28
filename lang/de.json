@@ -395,7 +395,10 @@
     "compaction_reason_no_server": "es ist kein Server konfiguriert",
     "attachment_already_read": "Bereits gelesene Datei (ihr Inhalt wird nicht erneut gesendet)",
     "response_repetition": "Das Modell hat dasselbe Wort viele Male hintereinander wiederholt: die Antwort wurde an dieser Stelle abgeschnitten.",
-    "response_corrupted": "Die Antwort kam mit fehlerhaftem Text vom Modell: Das Bereinigbare wurde bereinigt. Du kannst fortsetzen, damit es weiter schreibt."
+    "response_corrupted": "Die Antwort kam mit fehlerhaftem Text vom Modell: Das Bereinigbare wurde bereinigt. Du kannst fortsetzen, damit es weiter schreibt.",
+    "retrying_without_reasoning": "Das Modell hat sein gesamtes Budget zum Denken verwendet und nicht geantwortet. Neuer Versuch ohne Denken…",
+    "long_wait": "Mit diesem Modell kann das etwa {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
+    "no_answer_stopped": "Die Abfrage wurde gestoppt, bevor das Modell antwortete: es hat nur nachgedacht."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

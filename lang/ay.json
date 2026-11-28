@@ -312,7 +312,10 @@
     "compaction_reason_no_server": "mana servidor imayna",
     "attachment_already_read": "Qillqa tit hina wichq'atan (chaypa yachaynin mana kachmanta qillqaspa)",
     "response_repetition": "El modelo kullaq lluqsimuyk'arqa achka kutikipas ruraykaspas: chayllapi chaypunchaw qillqa t'urak.",
-    "response_corrupted": "Uta arr residualsari apachapawa, chayara uta chullachu. Canastapas k'ayara apachayatañk'ay."
+    "response_corrupted": "Uta arr residualsari apachapawa, chayara uta chullachu. Canastapas k'ayara apachayatañk'ay.",
+    "retrying_without_reasoning": "El modelo gastó todo su presupuesto razonando y no llegó a responder. Se reintenta sin razonamiento…",
+    "long_wait": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
+    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

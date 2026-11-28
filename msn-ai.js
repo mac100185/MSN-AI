@@ -1131,6 +1131,21 @@ class MSNAI {
 
       toolbar.appendChild(langLabel);
       toolbar.appendChild(copyBtn);
+
+      // E46: en un bloque de MARKDOWN, un boton para VER el markdown
+      // renderizado. Es lo que pide el usuario: el manual que escribe el
+      // modelo se ve como documento (con sus titulos, sus listas y sus
+      // tablas), no como un bloque de texto monoespaciado.
+      if (/^(markdown|md|mdx)$/i.test(langLower)) {
+        const previewBtn = document.createElement("button");
+        previewBtn.className = "code-block-btn code-block-preview-btn";
+        previewBtn.innerHTML = "👁 Ver renderizado";
+        previewBtn.title = "Ver el markdown ya renderizado";
+        previewBtn.setAttribute("data-code", code);
+        previewBtn.setAttribute("data-lang", langLower);
+        toolbar.appendChild(previewBtn);
+      }
+
       toolbar.appendChild(downloadBtn);
 
       // E43: en el PRIMER bloque del mensaje, un boton extra que baja TODO
@@ -4935,6 +4950,19 @@ class MSNAI {
                 : "respondió vacío (solo razonamiento)"
             }. Reintentando sin razonamiento (think=false)`,
           );
+
+          // E46: el usuario tiene que VER lo que esta pasando. Antes solo
+          // era un aviso en la consola: el mensaje se quedaba VACIO (solo
+          // el razonamiento y las estadisticas) y el usuario creia que la
+          // app se habia colgado (medido el 28/11/2026: tiro de la
+          // consulta a mano tras 577 s).
+          this.setStatusNotice(
+            chat,
+            aiMessage,
+            this.t("chat.retrying_without_reasoning") ||
+              "El modelo gastó todo su presupuesto razonando y no llegó a " +
+                "responder. Se reintenta sin razonamiento…",
+          );
           this.noteReasoningDuration(
             chat.model,
             Date.now() - sendStartWall,
@@ -4986,6 +5014,10 @@ class MSNAI {
         `✅ [SendMessage] Respuesta recibida en ${sendTime.toFixed(2)}ms`,
       );
 
+      // E46: el turno ha terminado: el aviso de estado ya no hace falta
+      // (si se queda, el usuario creeria que la app sigue reintentando).
+      this.setStatusNotice(chat, aiMessage, "");
+
       // E37: el turno ha funcionado: los adjuntos que se mandaron enteros se
       // marcan como ya leidos (en los siguientes turnos solo se manda su
       // referencia, no el documento entero otra vez). Si el turno falla, el
@@ -5019,8 +5051,29 @@ class MSNAI {
 
       // No mostrar error si fue un abort intencional
       if (error.name === "AbortError") {
-        // La respuesta parcial ya está en aiMessage.content
-        if (aiMessage.content) {
+        // E46: cuando el modelo NO ha dado respuesta (solo razonamiento), el
+        // mensaje se quedaba con las ESTADISTICAS y nada mas, y el usuario
+        // no entendia que habia pasado (medido el 28/11/2026 con
+        // bonsai-2:4b: 936 s de espera, razonamiento sin respuesta y el
+        // mensaje con un pie de estadisticas).
+        //
+        // Ahora el mensaje explica lo que paso y las estadisticas quedan
+        // debajo, como un detalle.
+        const original = aiMessage.content || "";
+        const sinRespuesta = !this.stripMetrics(original).trim();
+        if (sinRespuesta) {
+          // Lo que hay son solo las estadisticas de la app. Se pone primero
+          // la explicacion, para que el mensaje no parezca la respuesta.
+          const estadisticas = this.stripMetrics(original).trim();
+          const explicacion =
+            this.t("chat.no_answer_stopped") ||
+            "Se detuvo la consulta antes de que el modelo respondiera: " +
+              "solo llegó a razonar.";
+          aiMessage.content = `[⏹️ ${explicacion}]`;
+          if (estadisticas) {
+            aiMessage.content += `\n\n${estadisticas}`;
+          }
+        } else if (aiMessage.content) {
           aiMessage.content += `\n\n[⏹️ ${this.t("chat.response_stopped")}]`;
         } else {
           aiMessage.content = `[⏹️ ${this.t("messages.nudge_stopped")}]`;
@@ -6068,17 +6121,35 @@ class MSNAI {
             // despachar: despues se compara la velocidad medida con la que
             // ese modelo da en solitario (ver noteModelSpeed).
             this.noteLocalRequestDispatch(chat.model);
-            timeoutSignal = AbortSignal.timeout(
-              this.getTimeoutMsForModel(
-                chat.model,
-                thinkOption !== false,
-                firstAttemptNumPredict,
-                // E38: el prompt tambien cuenta: su prefill en CPU puede
-                // tardar mas que la generacion (medido: 17 745 tokens de
-                // prefill = 98 s, frente a 360 s de espera maxima).
-                this.estimateTokens(prompt),
-              ),
+            const esperaMs = this.getTimeoutMsForModel(
+              chat.model,
+              thinkOption !== false,
+              firstAttemptNumPredict,
+              // E38: el prompt tambien cuenta: su prefill en CPU puede
+              // tardar mas que la generacion (medido: 17 745 tokens de
+              // prefill = 98 s, frente a 360 s de espera maxima).
+              this.estimateTokens(prompt),
             );
+            timeoutSignal = AbortSignal.timeout(esperaMs);
+
+            // E46: si la espera es larga, el usuario tiene que saberlo.
+            //
+            // Medido el 28/11/2026: con bonsai-2:4b en CPU (3,6 tok/s) y
+            // un prefill de 22.530 tokens, la espera calculada era de 2.700
+            // s (45 minutos). El usuario solo veia "IA esta pensando..." y
+            // tiro de la consulta a mano a los 577 s, pensando que la app
+            // se habia colgado.
+            if (esperaMs > 90000 && turno && turno.aiMessage) {
+              const minutos = Math.max(1, Math.round(esperaMs / 60000));
+              this.setStatusNotice(
+                chat,
+                turno.aiMessage,
+                this.t("chat.long_wait", { minutes: minutos }) ||
+                  `Con este modelo esto puede tardar unos ${minutos} minutos ` +
+                    `(${Math.round(esperaMs / 1000)} s). Puedes detenerlo ` +
+                    `con el botón rojo.`,
+              );
+            }
             const combinedSignal = AbortSignal.any([
               this.abortControllers[chatId].signal,
               timeoutSignal,
@@ -8245,6 +8316,9 @@ class MSNAI {
     // E38: el aviso de error va aparte del contenido del modelo.
     this.attachErrorNotice(lastMessageElement, lastMessage);
 
+    // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
+    this.attachStatusNotice(lastMessageElement, lastMessage);
+
     // Configurar botones de código
     this.setupCodeBlockButtons();
 
@@ -8482,6 +8556,9 @@ class MSNAI {
 
     // E38: el aviso de error va aparte del contenido del modelo.
     this.attachErrorNotice(messageElement, message);
+
+    // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
+    this.attachStatusNotice(messageElement, message);
 
     messagesArea.appendChild(messageElement);
 
@@ -8816,6 +8893,9 @@ class MSNAI {
       // E38: el aviso de error va aparte del contenido del modelo.
       this.attachErrorNotice(messageElement, message);
 
+      // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
+      this.attachStatusNotice(messageElement, message);
+
       messagesArea.appendChild(messageElement);
     });
 
@@ -8951,6 +9031,34 @@ class MSNAI {
               btn.innerHTML = "📋 Copiar";
             }, 2000);
           });
+      }
+
+      // Botón ver el markdown renderizado (E46).
+      //
+      // En un bloque de markdown, el usuario quiere VER como queda el
+      // documento (titulos, listas, tablas), no el texto monoespaciado.
+      // El boton alterna entre el codigo y su render.
+      if (btn.classList.contains("code-block-preview-btn")) {
+        const pre = btn.closest(".code-block-wrapper")?.querySelector("pre");
+        if (!pre) return;
+        const preview = pre.nextElementSibling;
+        if (preview && preview.classList.contains("code-block-preview")) {
+          // Volver al codigo.
+          preview.remove();
+          pre.style.display = "";
+          btn.innerHTML = "👁 Ver renderizado";
+          btn.title = "Ver el markdown ya renderizado";
+          return;
+        }
+        const html = this.renderMarkdownSafe(code, false);
+        const div = document.createElement("div");
+        div.className = "code-block-preview message-content";
+        div.innerHTML = html;
+        pre.style.display = "none";
+        pre.parentNode.insertBefore(div, pre.nextSibling);
+        btn.innerHTML = "📝 Ver código";
+        btn.title = "Volver al código markdown";
+        return;
       }
 
       // Botón descargar
@@ -13104,6 +13212,52 @@ MSNAI.prototype.esExtensionDeCodigo = function (ext) {
 };
 
 /**
+ * E46: hljs solo trae 36 LENGUAJES en el bundle "comun" que se carga
+ * por CDN (los 36 mas habituales). Los demas (PowerShell, Dockerfile,
+ * Mermaid, Vue, Svelte, awk, sed, LaTeX, Prolog, Fortran, COBOL...) se
+ * quedan SIN RESALTAR.
+ *
+ * Aqui se cargan BAJO DEMANDA: el bloque se pinta sin resaltar y, en
+ * cuanto llega el lenguaje del CDN, el chat se vuelve a pintar con el
+ * resaltado. Solo se descarga el lenguaje que de verdad aparece.
+ *
+ * @param {string} lang - Identificador del lenguaje
+ */
+MSNAI.prototype.cargarLenguajeExtra = function (lang) {
+  const l = String(lang || "").toLowerCase().trim();
+  if (!l || typeof hljs === "undefined") return;
+  if (hljs.getLanguage(l)) return;
+  if (!this.hljsCargados) this.hljsCargados = {};
+  if (this.hljsCargados[l]) return;
+  this.hljsCargados[l] = true;
+
+  // E46: los ficheros de lenguaje van del paquete "cdn-assets" (los que
+  // llaman a hljs.registerLanguage y valen para el navegador). El
+  // paquete "highlight.js/lib/languages" es CommonJS ("module.exports")
+  // y no funciona en el navegador.
+  const url = `https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/languages/${encodeURIComponent(
+    l,
+  )}.min.js`;
+  const etiquetaScript = document.createElement("script");
+  etiquetaScript.src = url;
+  etiquetaScript.async = true;
+  etiquetaScript.onload = () => {
+    // El lenguaje ya esta: se limpia la cache (el HTML guardado estaba
+    // sin resaltar) y se vuelve a pintar el chat abierto.
+    if (this.markdownCache) this.markdownCache.clear();
+    const chat = this.chats.find((c) => c.id === this.currentChatId);
+    if (chat && typeof this.renderMessages === "function") {
+      this.renderMessages(chat);
+    }
+  };
+  etiquetaScript.onerror = () => {
+    // El CDN no tiene ese lenguaje (dart, por ejemplo): se deja el bloque
+    // sin resaltar, que es lo correcto.
+  };
+  document.head.appendChild(etiquetaScript);
+}
+
+/**
  * E44: devuelve el HTML de un bloque de codigo, con el resaltado de
  * sintaxis si el navegador y el lenguaje lo permiten.
  *
@@ -13131,6 +13285,11 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
           language: lang,
           ignoreIllegals: true,
         }).value;
+      } else {
+        // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
+        // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
+        // a pintar con el resaltado.
+        this.cargarLenguajeExtra(lang);
       }
     } catch (e) {
       /* si falla el resaltado, se deja el codigo plano */
@@ -15570,12 +15729,87 @@ MSNAI.prototype.detectarRepeticionDegenerada = function (texto) {
   if (s.length < 200) return null;
   // 20 apariciones CONSECUTIVAS de la misma palabra corta.
   const m = s.match(/\b([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,24})(?:\s+\1){19,}/);
-  if (!m) return null;
-  return {
-    inicio: m.index,
-    palabra: m[1],
-    repeticiones: m[0].trim().split(/\s+/).length,
-  };
+  if (m) {
+    return {
+      inicio: m.index,
+      palabra: m[1],
+      repeticiones: m[0].trim().split(/\s+/).length,
+      tipo: "palabra",
+    };
+  }
+  // E46: la misma FRASE o el mismo BLOQUE repetido. El detector de palabra
+  // no lo pillaba porque el modelo repite la linea entera ("## 33. Many" 79
+  // veces, cada una con una linea vacia por medio) y no la palabra suelta.
+  // Medido el 28/11/2026: minimax-m3.1-flash:cloud devolvio 40.422
+  // caracteres con "## 33. Many" repetido y la app lo guardo TODO: el
+  // detector "funcionaba a veces".
+  return this.detectarRepeticionDeBloque(s);
+};
+
+/**
+ * E46: detecta un BLOQUE de lineas repetido (el modelo se mete en un bucle
+ * y repite el mismo parrafo una y otra vez).
+ *
+ * Se ignoran las lineas vacias: el modelo separa sus repeticiones con una
+ * linea en blanco, asi que sin ignorarlas el bloque nunca parece igual.
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {object|null} Descripcion de la repeticion, o null
+ */
+MSNAI.prototype.detectarRepeticionDeBloque = function (texto) {
+  const s = String(texto || "");
+  // 250 caracteres: 10 lineas repetidas ya son una racha (y por debajo de
+  // eso no hay texto que valga la pena recorrer).
+  if (s.length < 250) return null;
+
+  // Las lineas con su posicion en el texto original (para poder cortar).
+  const lineas = [];
+  let posicion = 0;
+  for (const linea of s.split("\n")) {
+    const limpia = linea.trim();
+    if (limpia) lineas.push({ texto: limpia, posicion });
+    posicion += linea.length + 1;
+  }
+  if (lineas.length < 20) return null;
+
+  // Bloques de 1, 2, 3 y 4 lineas, con la cantidad de repeticiones a partir
+  // de la cual se considera un bucle.
+  const patrones = [
+    { tam: 1, min: 10 },
+    { tam: 2, min: 6 },
+    { tam: 3, min: 4 },
+    { tam: 4, min: 3 },
+  ];
+
+  for (const { tam, min } of patrones) {
+    if (lineas.length < tam * min) continue;
+    for (let i = 0; i + tam * min <= lineas.length; i++) {
+      const bloque = lineas
+        .slice(i, i + tam)
+        .map((l) => l.texto)
+        .join("\n");
+      let repes = 1;
+      let j = i + tam;
+      while (j + tam <= lineas.length) {
+        const siguiente = lineas
+          .slice(j, j + tam)
+          .map((l) => l.texto)
+          .join("\n");
+        if (siguiente !== bloque) break;
+        repes++;
+        j += tam;
+      }
+      if (repes >= min) {
+        return {
+          inicio: lineas[i].posicion,
+          palabra: lineas[i].texto.slice(0, 40),
+          repeticiones: repes * tam,
+          tipo: "bloque",
+        };
+      }
+    }
+  }
+  return null;
 };
 
 /**
@@ -15595,11 +15829,24 @@ MSNAI.prototype.detectarRepeticionEnCola = function (texto) {
   const COLA = 4000;
   const cola = s.length > COLA ? s.slice(-COLA) : s;
   const m = cola.match(/\b([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,24})(?:\s+\1){19,}/);
-  if (!m) return null;
+  if (m) {
+    return {
+      inicio: s.length - cola.length + m.index,
+      palabra: m[1],
+      repeticiones: m[0].trim().split(/\s+/).length,
+      tipo: "palabra",
+    };
+  }
+  // E46: tambien se busca un BLOQUE de lineas repetido (el modelo repite
+  // el parrafo entero, no una palabra). La cola se mira aparte porque el
+  // bucle esta al final, pero la posicion se corrige con el desplazamiento.
+  const bloque = this.detectarRepeticionDeBloque(cola);
+  if (!bloque) return null;
   return {
-    inicio: s.length - cola.length + m.index,
-    palabra: m[1],
-    repeticiones: m[0].trim().split(/\s+/).length,
+    inicio: s.length - cola.length + bloque.inicio,
+    palabra: bloque.palabra,
+    repeticiones: bloque.repeticiones,
+    tipo: "bloque",
   };
 };
 
@@ -15721,12 +15968,29 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
     RE_TAG.lastIndex = m.index;
   }
 
-  // 3) Trozos de otro alfabeto pegados dentro de la frase. Solo se quitan si
-  //    el trozo va PEGADO a una letra latina (o a un "_"): si va separado por
-  //    espacios es una palabra de otro idioma y se deja intacto.
+  // 3) Trozos de otro alfabeto pegados dentro de la frase.
+  //
+  // E46: antes solo se quitaban si ademas havia una letra latina DESPUES
+  // ("una特征villeza" -> "una villeza"), pero no si el fragmento acababa en
+  // el texto ("se相对于"). Con el streaming, el modelo entrega la corrupcion
+  // justo ahi (el trozo corrupto suele ir al final del chunk), asi que
+  // medio caso se quedaba sin limpiar: el detector "funcionaba a veces".
+  //
+  // Ahora basta con que el fragmento este PEGADO a una letra latina por
+  // DETRAS (que es lo que delata que es basura: "una特征" no es una palabra
+  // del documento). Un texto enteramente en otro idioma no tiene letras
+  // latinas antes, asi que no se toca.
   const patronRaros =
-    /([A-Za-z0-9_])[\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u3000-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF01-\uFF60]+(?=\s*[A-Za-z0-9])/g;
-  const sinRaros = out.replace(patronRaros, "$1");
+    /([A-Za-z0-9_])([　-〿㐀-䶿一-鿿가-힯！-｠]+)/g;
+  const sinRaros = out.replace(
+    patronRaros,
+    (todo, letraPrevia, fragmentoRaro, offset, texto) => {
+      // Si lo que viene detras es una letra, el trozo se pegaria a la
+      // palabra: se deja un espacio ("una特征villeza" -> "una villeza").
+      const despues = texto.slice(offset + todo.length);
+      return /^[A-Za-z0-9]/.test(despues) ? `${letraPrevia} ` : letraPrevia;
+    },
+  );
   if (sinRaros !== out) {
     detalles.push("fragmentos de otro alfabeto");
     out = sinRaros;
@@ -15872,6 +16136,75 @@ MSNAI.prototype.attachTruncatedNotice = function (
  * @param {HTMLElement} messageElement - Elemento .message del chat
  * @param {object} message - Mensaje (usa message.errorNotice)
  */
+/**
+ * E46: aviso de ESTADO (no de error) debajo del mensaje.
+ *
+ * Medido el 28/11/2026: un modelo local (bonsai-2:4b) se gasto todo el
+ * presupuesto RAZONANDO y no llego a responder. La app detectaba el caso y
+ * reintentaba sin razonamiento (bien), pero el usuario veia un mensaje
+ * VACIO: solo el razonamiento y las estadisticas. Sin ninguna pista de que
+ * la app estaba reintentando, el usuario creyo que la app se habia quedado
+ * colgada y tiro de la consulta a mano (tras 577 s).
+ *
+ * Este aviso dice, en pantalla, que esta pasando:
+ * "El modelo se gasto todo el presupuesto razonando y no llego a
+ *  responder. Se reintenta sin razonamiento..."
+ *
+ * @param {HTMLElement} messageElement - Elemento del mensaje
+ * @param {object} message - Mensaje (con message.statusNotice)
+ */
+MSNAI.prototype.attachStatusNotice = function (messageElement, message) {
+  if (!messageElement || !message) return;
+
+  const existing = messageElement.querySelector(".message-status-notice");
+  const aviso = message.statusNotice ? String(message.statusNotice) : "";
+
+  if (!aviso) {
+    if (existing) existing.remove();
+    return;
+  }
+
+  if (existing) {
+    const texto = existing.querySelector(".message-status-notice-text");
+    if (texto && texto.textContent !== aviso) texto.textContent = aviso;
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "message-status-notice";
+
+  const texto = document.createElement("span");
+  texto.className = "message-status-notice-text";
+  texto.textContent = aviso;
+  div.appendChild(texto);
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+  contentDiv.parentNode.insertBefore(div, contentDiv.nextSibling);
+};
+
+/**
+ * E46: escribe un aviso de estado en un mensaje y lo pinta al momento.
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de la IA
+ * @param {string} texto - Texto del aviso ("" para quitarlo)
+ */
+MSNAI.prototype.setStatusNotice = function (chat, mensaje, texto) {
+  if (!mensaje) return;
+  mensaje.statusNotice = texto ? String(texto) : "";
+  if (!chat) return;
+  if (this.currentChatId !== chat.id) return;
+  // Se pinta sin rehacer el chat entero: durante el streaming, un render
+  // completo cuesta (un mensaje de 40.000 caracteres, ~140 ms).
+  const area = document.getElementById("messages-area");
+  if (!area) return;
+  const elementos = area.querySelectorAll(".message");
+  const indice = chat.messages.indexOf(mensaje);
+  const elemento = elementos[indice];
+  if (elemento) this.attachStatusNotice(elemento, mensaje);
+};
+
 MSNAI.prototype.attachErrorNotice = function (messageElement, message) {
   if (!messageElement || !message) return;
 
