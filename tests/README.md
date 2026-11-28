@@ -50,6 +50,7 @@ tests/
     test_despliegues.js        auditoría de Docker, Linux, Windows y macOS
     test_despliegues_windows_e42.js  auditoría del despliegue de Windows para QA
     test_higiene_pruebas.js    las pruebas no dejan basura en el equipo del usuario
+    test_auditor_runner.js    auditoría del propio runner (los grupos están bien numerados)
     test_fixes_E43.js         la continuación no rompe el código (recorte por líneas)
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
@@ -133,7 +134,20 @@ tests/
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45) | ~285 |
 
-Total de comprobaciones automáticas: **más de 1.010**.
+Total de comprobaciones automáticas: **más de 1.020**.
+
+> **Cuántos grupos hay.** La suite tiene **40 grupos** numerados (del `1/40`
+> al `40/40`). Por defecto se ejecutan **39**: el último es la prueba contra
+> el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
+> se cuentan aparte (29 con `--e2e-all`) porque no forman parte de la suite
+> numerada.
+>
+> El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
+> las etiquetas van del 1 al último sin repeticiones, que el denominador
+> coincide con el número de grupos y que cada grupo tiene su prueba. Sin
+> esa auditoría, añadir un grupo puede dejar dos etiquetas con el mismo
+> número (pasó en la E45) y el resumen puede decir una cosa y las etiquetas
+> otra.
 
 > **Por qué hay pruebas del auditor de exports.** La herramienta que revisa
 > los `.txt` exportados por el usuario también puede equivocarse, y entonces

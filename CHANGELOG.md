@@ -451,6 +451,17 @@ Verificado contra el servidor real: con el codigo anterior la continuacion de la
 
 ### 🐛 Corregido
 
+- **EL RUNNER DE PRUEBAS SE CONTABA MAL.** Al añadir el grupo de la E45 se
+  duplico una etiqueta ("37/38" dos veces) y el resumen anunciaba "37
+  grupos" mientras las etiquetas llegaban a "38/38". Un runner que se
+  contradice a si mismo no sirve para saber si la bateria esta completa.
+  - Ahora las **40 etiquetas** van correlativas (del `1/40` al `40/40`), el
+    denominador coincide con el numero de grupos, y el resumen dice
+    exactamente cuantos se han ejecutado: *"39 grupos (1 omitida) + 29 E2E"*
+    (la prueba en vivo solo corre con `--live`).
+  - Y hay una **auditoria del propio runner**
+    (`tests/unit/test_auditor_runner.js`) que comprueba lo mismo en cada
+    ejecucion: si alguien vuelve a desincronizarlo, la bateria falla sola.
 - **EL CSS ROTO HACEIA QUE EL SELECTOR DE NIVEL SE VIERA COMO UN SELECT
   PELADO.** Al anadir el bloque del buscador (E45) se rompio el comentario de
   la seccion siguiente ("NIVEL DE RAZONAMIENTO"): el texto que colgaba se

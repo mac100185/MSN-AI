@@ -90,6 +90,11 @@ echo
 
 TOTAL=0
 FALLOS=0
+# Las E2E se cuentan aparte: son muchas y no forman parte de los "grupos"
+# de la suite (que son los que se numeran).
+E2E_TOTAL=0
+# Grupos que existen pero no se ejecutan (la prueba en vivo sin --live).
+OMITIDAS=0
 
 run() {
   # run <etiqueta> <fichero> [patrón de filtrado]
@@ -107,138 +112,146 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/38 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/40 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
   echo "  ❌ Error de sintaxis en msn-ai.js"
   exit 1
 fi
+# Este grupo tambien cuenta (no va por `run`): el total del final tiene que
+# coincidir con el numero de etiquetas.
+TOTAL=$((TOTAL + 1))
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/38 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/40 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/38 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/40 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/38 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/40 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/38 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/40 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/38 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/40 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/38 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/40 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/38 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/40 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/38 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+echo "▸ 9/40 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
 run "E18" "$UNIT/test_fixes_E18.js"
 
-echo "▸ 10/38 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
+echo "▸ 10/40 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
 run "E20-E21" "$UNIT/test_fixes_E20_E21.js"
 
-echo "▸ 11/38 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
+echo "▸ 11/40 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
 run "E22" "$UNIT/test_fixes_E22.js"
 
-echo "▸ 12/38 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
+echo "▸ 12/40 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
 run "E23" "$UNIT/test_fixes_E23.js"
 
-echo "▸ 13/38 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
+echo "▸ 13/40 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
 run "E24" "$UNIT/test_fixes_E24.js"
 
-echo "▸ 14/38 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
+echo "▸ 14/40 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
 run "E25" "$UNIT/test_fixes_E25.js"
 
-echo "▸ 15/38 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
+echo "▸ 15/40 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
 run "E26" "$UNIT/test_fixes_E26.js"
 
-echo "▸ 16/38 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
+echo "▸ 16/40 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
 run "E28" "$UNIT/test_fixes_E28.js"
 
-echo "▸ 17/38 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
+echo "▸ 17/40 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
 run "E29" "$UNIT/test_fixes_E29.js"
 
-echo "▸ 18/38 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
+echo "▸ 18/40 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
 run "E30" "$UNIT/test_fixes_E30.js"
 
-echo "▸ 19/38 Pruebas de las correcciones E31 (nivel por chat y por participante)"
+echo "▸ 19/40 Pruebas de las correcciones E31 (nivel por chat y por participante)"
 run "E31" "$UNIT/test_fixes_E31.js"
 
-echo "▸ 20/38 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
+echo "▸ 20/40 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
 run "E32" "$UNIT/test_fixes_E32.js"
 
-echo "▸ 21/38 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
+echo "▸ 21/40 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
 run "E33" "$UNIT/test_fixes_E33.js"
 
-echo "▸ 22/38 Pruebas de las correcciones E34 (niveles honestos por modelo)"
+echo "▸ 22/40 Pruebas de las correcciones E34 (niveles honestos por modelo)"
 run "E34" "$UNIT/test_fixes_E34.js"
 
-echo "▸ 23/38 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
+echo "▸ 23/40 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
 run "E35" "$UNIT/test_fixes_E35.js"
 
-echo "▸ 24/38 Pruebas de las correcciones E36 (la continuacion por prefill)"
+echo "▸ 24/40 Pruebas de las correcciones E36 (la continuacion por prefill)"
 run "E36" "$UNIT/test_fixes_E36.js"
 
-echo "▸ 25/38 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
+echo "▸ 25/40 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
 run "E37" "$UNIT/test_fixes_E37.js"
 
-echo "▸ 26/38 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
+echo "▸ 26/40 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
 run "E38" "$UNIT/test_fixes_E38.js"
 
-echo "▸ 27/38 Pruebas de las correcciones E39 (el boton Continuar)"
+echo "▸ 27/40 Pruebas de las correcciones E39 (el boton Continuar)"
 run "E39" "$UNIT/test_fixes_E39.js"
 
-echo "▸ 28/38 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
+echo "▸ 28/40 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
 run "E40" "$UNIT/test_fixes_E40.js"
 
-echo "▸ 29/38 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
+echo "▸ 29/40 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
 run "E41" "$UNIT/test_fixes_E41.js"
 
-echo "▸ 30/38 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
+echo "▸ 30/40 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
 run "E43" "$UNIT/test_fixes_E43.js"
 
-echo "▸ 31/38 Pruebas de las correcciones E44 (la presentacion del codigo)"
+echo "▸ 31/40 Pruebas de las correcciones E44 (la presentacion del codigo)"
 run "E44" "$UNIT/test_fixes_E44.js"
 
-echo "▸ 32/38 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
+echo "▸ 32/40 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
 run "E45" "$UNIT/test_fixes_E45.js"
 
-echo "▸ 33/38 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 33/40 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 34/38 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 34/40 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 35/38 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 35/40 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 36/38 Auditoría de la higiene de las pruebas (no dejan basura)"
+echo "▸ 36/40 Auditoría de la higiene de las pruebas (no dejan basura)"
 run "higiene" "$UNIT/test_higiene_pruebas.js"
 
-echo "▸ 37/38 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 37/40 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 37/38 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 38/40 Auditoría del propio runner (los grupos están bien numerados)"
+run "auditor-runner" "$UNIT/test_auditor_runner.js"
+
+echo "▸ 39/40 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 38/38 Prueba contra el servidor Ollama real"
+echo "▸ 40/40 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
   else
     echo "  ⚠️  Ollama no responde en 127.0.0.1:11434 — prueba live omitida"
+    OMITIDAS=$((OMITIDAS + 1))
   fi
 else
   echo "  ℹ️  Omitida (añade --live para ejecutarla contra Ollama real)"
+  OMITIDAS=$((OMITIDAS + 1))
 fi
 echo
 
@@ -308,6 +321,7 @@ if [ "$RUN_E2E" = "1" ]; then
       node "$E2E/$f" 2>&1 | grep -E "^(  ✅|  ❌|=== |===$|⚠️)"
       rc=${PIPESTATUS[0]}
       [ "$rc" != "0" ] && FALLOS=$((FALLOS + 1))
+      E2E_TOTAL=$((E2E_TOTAL + 1))
       echo
     done
 
@@ -317,6 +331,7 @@ if [ "$RUN_E2E" = "1" ]; then
         node "$E2E/$f" 2>&1 | grep -E "^(  ✅|  ❌|=== |===$|⚠️)"
         rc=${PIPESTATUS[0]}
         [ "$rc" != "0" ] && FALLOS=$((FALLOS + 1))
+        E2E_TOTAL=$((E2E_TOTAL + 1))
         echo
       done
     else
@@ -339,8 +354,13 @@ fi
 
 # --- Resumen ---------------------------------------------------------------
 echo "════════════════════════════════════════════════════════════════"
+# El resumen dice exactamente cuantos grupos se han ejecutado: los de la
+# suite (los numerados) y, aparte, las E2E de navegador.
+RESUMEN="$TOTAL grupos"
+[ "$OMITIDAS" -gt 0 ] && RESUMEN="$RESUMEN ($OMITIDAS omitida)"
+[ "$E2E_TOTAL" -gt 0 ] && RESUMEN="$RESUMEN + $E2E_TOTAL E2E"
 if [ "$FALLOS" = "0" ]; then
-  echo "✅ TODAS LAS PRUEBAS PASAN ($TOTAL grupos)"
+  echo "✅ TODAS LAS PRUEBAS PASAN ($RESUMEN)"
   echo "════════════════════════════════════════════════════════════════"
   exit 0
 else
