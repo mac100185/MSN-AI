@@ -1074,30 +1074,24 @@ class MSNAI {
       // que adjunto a la sala venia roto y los modelos de la sala
       // respondieron "el codigo esta truncado". Descargarlo aqui es exacto.
       if (index === 0 && codeBlocks.length >= 1) {
+        const bloques = Array.from(codeBlocks).map((c) => {
+          const lang = Array.from(c.classList)
+            .find((cls) => cls.startsWith("language-"))
+            ?.replace("language-", "")
+            .toLowerCase();
+          return { lang: lang || "", code: c.textContent };
+        });
+        const archivo = this.construirArchivoCodigo(bloques);
+
         const allBtn = document.createElement("button");
         allBtn.className = "code-block-btn";
         allBtn.innerHTML = "📦 Descargar todo";
         allBtn.title =
-          "Descargar todos los bloques de codigo de este mensaje";
-        // Se lleva TODOS los bloques, con el lenguaje de cada uno.
-        allBtn.setAttribute(
-          "data-code",
-          Array.from(codeBlocks)
-            .map((c) => {
-              const lang = Array.from(c.classList)
-                .find((cls) => cls.startsWith("language-"))
-                ?.replace("language-", "")
-                .toUpperCase();
-              const txt = c.textContent;
-              return `<!-- ${lang || "CODE"} -->\n${txt}`;
-            })
-            .join("\n\n"),
-        );
-        allBtn.setAttribute(
-          "data-ext",
-          this.getCodeFileName(langLower).extension,
-        );
-        allBtn.setAttribute("data-name", this.getCodeFileName(langLower).file);
+          "Descargar todos los bloques de codigo de este mensaje" +
+          (archivo.nota ? ` (${archivo.nota})` : "");
+        allBtn.setAttribute("data-code", archivo.contenido);
+        allBtn.setAttribute("data-ext", archivo.extension);
+        allBtn.setAttribute("data-name", archivo.file);
         toolbar.appendChild(allBtn);
       }
 
@@ -1108,6 +1102,119 @@ class MSNAI {
     });
 
     return tempDiv.innerHTML;
+  }
+
+  /**
+   * E43: construye el FICHERO que se descarga a partir de los bloques de
+   * codigo de un mensaje.
+   *
+   * El caso habitual: el modelo entrega el HTML, el CSS y el JavaScript en
+   * tres bloques separados (muy normal cuando pide "una pagina web con
+   * HTML, CSS y JavaScript"). Tres ficheros sueltos obligan al usuario a
+   * montarlos a mano, y meterlo todo en un .html con el CSS y el JS como
+   * texto NO funciona: el navegador lo pinta literal.
+   *
+   * Aqui se ENSAMBLA un unico index.html que ya funciona: el CSS va en su
+   * <style> y el JavaScript en su <script>.
+   *
+   * Si no se puede ensamblar (no hay bloque HTML, o el HTML ya trae sus
+   * propios <style>/<script>, o hay lenguajes que no son de una pagina
+   * web), se descarga un .txt con todos los bloques y su lenguaje: al
+   * menos es informacion utilizable, y no se finge que sea ejecutable.
+   *
+   * @param {Array<{lang: string, code: string}>} bloques - Bloques del mensaje
+   * @returns {{file: string, extension: string, contenido: string, nota: string}}
+   */
+  construirArchivoCodigo(bloques) {
+    const lista = Array.isArray(bloques) ? bloques : [];
+    const esHTML = (b) => /^(html|htm)$/i.test(b.lang);
+    const esCSS = (b) => /^css$/i.test(b.lang);
+    const esJS = (b) => /^(js|javascript)$/i.test(b.lang);
+
+    const htmls = lista.filter(esHTML);
+    const csses = lista.filter(esCSS);
+    const jses = lista.filter(esJS);
+    const otros = lista.filter((b) => !esHTML(b) && !esCSS(b) && !esJS(b));
+
+    const soloWeb = htmls.length === 1 && otros.length === 0;
+
+    if (soloWeb) {
+      const html = htmls[0].code;
+      // Si el HTML ya trae sus <style>/<script>, el CSS y el JS sueltos se
+      // meten DENTRO de los existentes (no se crea otro): asi no se pierde
+      // nada y tampoco se duplica.
+      let mStyle = html.match(/<style([^>]*)>/i);
+
+      let salida = html;
+
+      if (csses.length) {
+        const estilos = csses.map((b) => b.code).join("\n");
+        if (mStyle) {
+          // Se anade AL FINAL del <style> existente: en CSS, cuando dos
+          // reglas afectan al mismo selector, gana la ultima. Si se
+          // añadiera al principio, el estilo propio del HTML pisaria al
+          // suelto.
+          const finStyle = salida.indexOf("</style>", mStyle.index);
+          salida =
+            finStyle >= 0
+              ? salida.slice(0, finStyle) + `\n${estilos}\n` + salida.slice(finStyle)
+              : salida.replace(mStyle[0], `${mStyle[0]}\n${estilos}`);
+        } else if (/<\/head>/i.test(salida)) {
+          salida = salida.replace(
+            /<\/head>/i,
+            `<style>\n${estilos}\n</style>\n</head>`,
+          );
+        } else {
+          salida = `<style>\n${estilos}\n</style>\n${salida}`;
+        }
+      }
+
+      if (jses.length) {
+        // OJO: el <script> se busca sobre la salida ACTUAL. Si el CSS se ha
+        // insertado antes, el indice del <script>Original ha cambiado y
+        // el JS se meteria en el sitio equivocado.
+        const mScript = salida.match(/<script([^>]*)>/i);
+        const guiones = jses.map((b) => b.code).join("\n");
+        if (mScript) {
+          // Igual que con el CSS: al final del <script> existente.
+          const finScript = salida.indexOf("</script>", mScript.index);
+          salida =
+            finScript >= 0
+              ? salida.slice(0, finScript) + `\n${guiones}\n` + salida.slice(finScript)
+              : salida.replace(mScript[0], `${mScript[0]}\n${guiones}`);
+        } else if (/<\/body>/i.test(salida)) {
+          salida = salida.replace(
+            /<\/body>/i,
+            `<script>\n${guiones}\n</script>\n</body>`,
+          );
+        } else {
+          salida = `${salida}\n<script>\n${guiones}\n</script>`;
+        }
+      }
+
+      const nota =
+        csses.length || jses.length
+          ? "HTML con el CSS y el JS integrados"
+          : "";
+      return {
+        file: "index",
+        extension: "html",
+        contenido: salida,
+        nota,
+      };
+    }
+
+    // Sin HTML, o con lenguajes que no son de una pagina web: un .txt con
+    // todos los bloques y su lenguaje.
+    const contenido = lista
+      .map((b) => `/* ===== ${b.lang.toUpperCase() || "CODE"} ===== */\n${b.code}`)
+      .join("\n\n");
+    return {
+      file: "code",
+      extension: "txt",
+      contenido,
+      nota: "todos los bloques en un solo fichero",
+    };
   }
 
   /**

@@ -114,6 +114,24 @@ parte importante de esta ronda): el codigo generado NO lo habia roto el boton
   (el razonamiento se conserva tal cual: es el modelo pensandolo, no el
   texto que se le envia).
 
+- **El boton de descarga del bloque de codigo** (detalle en el CHANGELOG):
+  - El nombre del fichero ya no es un numero: `code_1735689012345.html` ->
+    `index.html` (HTML), `styles.css` (CSS), `script.js` (JS),
+    `main.py` (Python), `README.md` (Markdown)... segun el lenguaje del
+    bloque (mapa de 24 lenguajes).
+  - Nuevo boton **"Descargar todo"** en el primer bloque del mensaje: baja
+    todos los bloques de una vez (que es lo que hace falta cuando el
+    modelo entrega 70.000 caracteres que no se pueden copiar a mano).
+  - Y el fichero que sale **se puede usar**: si el mensaje trae el HTML,
+    el CSS y el JS en bloques separados, se ensamblan en un unico
+    `index.html` con el CSS en su `<style>` y el JS en su `<script>`.
+    Verificado con un navegador real: el fichero se abre, el CSS se aplica,
+    el JS se ejecuta y los botones responden. Antes el fichero llevaba el
+    CSS y el JS como texto plano (no funcionaba).
+  - Si no hay HTML (por ejemplo, solo Python), se descarga un `.txt` con
+    todos los bloques y su lenguaje: no se finge que sea ejecutable.
+
+
 #### 🧹 Las pruebas ya no dejan basura en el equipo del usuario
 La prueba E2E que exporta un chat (`verify_vivo_y_export.mjs`) interceptaba
 el blob para leer su contenido, pero **dejaba que la app pulsara el enlace

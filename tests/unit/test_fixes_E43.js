@@ -392,6 +392,124 @@ console.log("\n=== E43.5: las vallas de codigo pegadas al texto ===\n");
 }
 
 // ===================================================================
+console.log("\n=== E43.6: el fichero descargado se puede usar ===\n");
+// ===================================================================
+{
+  const construir = extraerDeClase("construirArchivoCodigo");
+  check("existe construirArchivoCodigo", !!construir);
+
+  if (construir) {
+    // 1) Un solo bloque HTML: se descarga tal cual.
+    const uno = construir([
+      { lang: "html", code: "<!DOCTYPE html>\n<html><body>Hola</body></html>" },
+    ]);
+    check(
+      "un solo bloque HTML se descarga como index.html",
+      uno.file === "index" && uno.extension === "html",
+    );
+    check(
+      "y su contenido es EXACTO (no se toca el codigo del modelo)",
+      uno.contenido.includes("<body>Hola</body>"),
+    );
+
+    // 2) El caso real: HTML + CSS + JS en tres bloques.
+    const tres = construir([
+      {
+        lang: "html",
+        code:
+          "<!DOCTYPE html>\n<html>\n<head>\n<title>App</title>\n</head>\n<body>\n<h1>Hola</h1>\n</body>\n</html>",
+      },
+      { lang: "css", code: "body { color: red; }" },
+      { lang: "js", code: "console.log('hola');" },
+    ]);
+    check(
+      "HTML + CSS + JS se ensamblan en un index.html",
+      tres.file === "index" && tres.extension === "html",
+    );
+    check(
+      "el CSS va dentro de un <style>",
+      /<style>[\s\S]*body \{ color: red; \}[\s\S]*<\/style>/.test(tres.contenido),
+    );
+    check(
+      "el JS va dentro de un <script>",
+      /<script>[\s\S]*console\.log\('hola'\);[\s\S]*<\/script>/.test(tres.contenido),
+    );
+    check(
+      "y el HTML original se conserva",
+      tres.contenido.includes("<h1>Hola</h1>"),
+    );
+    check(
+      "el CSS queda ANTES del </head>",
+      tres.contenido.indexOf("<style>") < tres.contenido.indexOf("</head>"),
+    );
+    check(
+      "y el JS antes del </body>",
+      tres.contenido.indexOf("<script>") < tres.contenido.indexOf("</body>"),
+    );
+
+    // 3) HTML que ya trae su <style>: el CSS suelto entra DENTRO (no se
+    // pierde ni se duplica).
+    const conStyle = construir([
+      {
+        lang: "html",
+        code:
+          "<html>\n<head>\n<style>body{color:blue}</style>\n</head>\n<body>x</body>\n</html>",
+      },
+      { lang: "css", code: "p{color:green}" },
+    ]);
+    check(
+      "si el HTML ya tiene <style>, el CSS suelto entra dentro",
+      /<style>[\s\S]*body\{color:blue\}[\s\S]*p\{color:green\}[\s\S]*<\/style>/.test(
+        conStyle.contenido,
+      ),
+    );
+    check(
+      "y no se crea un <style> nuevo",
+      (conStyle.contenido.match(/<style/g) || []).length === 1,
+    );
+    check(
+      "el CSS suelto va DESPUES del propio (en CSS gana la ultima regla)",
+      conStyle.contenido.indexOf("body{color:blue}") <
+        conStyle.contenido.indexOf("p{color:green}"),
+    );
+
+    // 3b) HTML con <script> propio + CSS suelto que se inserta ANTES:
+    // los indices se recalculan, asi que el JS cae en su sitio.
+    const conScript = construir([
+      {
+        lang: "html",
+        code:
+          "<html>\n<head>\n</head>\n<body>\n<script>console.log('propio');</script>\n</body>\n</html>",
+      },
+      { lang: "css", code: "p{color:green}" },
+    ]);
+    check(
+      "con un <script> propio, el CSS no lo desplaza de sitio",
+      conScript.contenido.indexOf("console.log('propio')") <
+        conScript.contenido.indexOf("</script>") &&
+        conScript.contenido.indexOf("p{color:green}") <
+          conScript.contenido.indexOf("</head>"),
+      JSON.stringify(conScript.contenido.slice(0, 120)),
+    );
+
+    // 4) Sin HTML (por ejemplo, Python): un .txt con todo, sin fingir.
+    const python = construir([
+      { lang: "python", code: "print('hola')" },
+      { lang: "python", code: "print('adios')" },
+    ]);
+    check(
+      "sin HTML se descarga un .txt con todos los bloques",
+      python.file === "code" && python.extension === "txt",
+    );
+    check(
+      "y no se pierde ningun bloque",
+      python.contenido.includes("print('hola')") &&
+        python.contenido.includes("print('adios')"),
+    );
+  }
+}
+
+// ===================================================================
 console.log("\n=== E43.4: el recorte de la sala avisa de que falta texto ===\n");
 // ===================================================================
 {
