@@ -231,7 +231,8 @@
     "title": "チャット内を検索",
     "placeholder": "検索ワードを入力...",
     "search_button": "検索",
-    "clear_button": "ハイライトをクリア"
+    "clear_button": "ハイライトをクリア",
+    "counter": "{total} 件中 {actual} 件目"
   },
   "info": {
     "title": "MSN-AIについて",

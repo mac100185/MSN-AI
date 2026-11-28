@@ -314,7 +314,8 @@
     "title": "Buscar no Chat",
     "placeholder": "Escreva a sua busca...",
     "search_button": "Buscar",
-    "clear_button": "Limpar Realce"
+    "clear_button": "Limpar Realce",
+    "counter": "{actual} de {total}"
   },
   "info": {
     "title": "Sobre MSN-AI",

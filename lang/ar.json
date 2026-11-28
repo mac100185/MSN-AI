@@ -231,7 +231,8 @@
     "title": "البحث في المحادثة",
     "placeholder": "اكتب بحثك...",
     "search_button": "بحث",
-    "clear_button": "مسح التمييز"
+    "clear_button": "مسح التمييز",
+    "counter": "{actual} من {total}"
   },
   "info": {
     "title": "حول MSN-AI",

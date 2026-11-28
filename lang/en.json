@@ -314,7 +314,8 @@
     "title": "Search in Chat",
     "placeholder": "Type your search...",
     "search_button": "Search",
-    "clear_button": "Clear Highlight"
+    "clear_button": "Clear Highlight",
+    "counter": "{actual} of {total}"
   },
   "info": {
     "title": "About MSN-AI",

@@ -231,7 +231,8 @@
     "title": "대화에서 검색",
     "placeholder": "검색어를 입력하세요...",
     "search_button": "검색",
-    "clear_button": "강조 표시 지우기"
+    "clear_button": "강조 표시 지우기",
+    "counter": "{total}개 중 {actual}번째"
   },
   "info": {
     "title": "MSN-AI 정보",

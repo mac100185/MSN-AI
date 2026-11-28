@@ -13,6 +13,62 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E45: el buscador del chat y los ejemplos de codigo (E45)
+La ronda de QA (28/11/2026) reporto tres cosas. **La primera no era lo que
+parecia**: los titulos de los botones no tenian la respuesta del modelo
+puesta a proposito: **se la comian**.
+
+- **"LAS RESPUESTAS DE LOS PARTICIPANTES SE ESCRIBEN EN LOS TITULOS DE LOS
+  BOTONES COPIAR, DESCARGAR Y DESCARGAR TODO".** La causa real era **el
+  buscador**: hacia `messagesArea.innerHTML.replace(...)` sobre TODO el
+  HTML, **atributos incluidos**. Al caer dentro de un `title="..."` o de un
+  `data-code="..."`, el `<mark style="...">` traia comillas que cerraban el
+  atributo, el HTML se rompia y **el boton se comia el resto del markup**: el
+  codigo del modelo y el texto que venia detras.
+  - **Correccion**: el buscador resalta **solo en los nodos de texto** (con un
+    `TreeWalker`, el mismo metodo que usa **Open WebUI**), nunca en un
+    atributo. Al limpiar se desenvuelve el `<mark>` (no se restaura el HTML
+    entero: asi no se pierde el estado de los bloques de razonamiento).
+  - Ademas, el `title` deja de estar permitido entre los atributos que
+    DOMPurify deja pasar, para que ningun HTML del modelo pueda inyectar
+    titulos en el chat.
+
+- **"EL BUSCADOR NO RESALTA LA PALABRA Y NO HAY NAVEGACION ENTRE LAS
+  COINCIDENCIAS"**. Ahora el buscador del chat actual funciona como el
+  **Ctrl+F de un navegador**:
+  - **Ctrl+F** (o Cmd+F) abre el buscador del chat actual (se intercepta
+    para que no salga la barra del navegador, que no funciona dentro de la
+    ventana de la app).
+  - **Enter** va a la siguiente coincidencia y **Shift+Enter** a la anterior;
+    **F3** (o Ctrl+G) tambien navega; **Escape** limpia y cierra.
+  - Se busca **mientras se escribe** y hay un **contador** ("3 de 12"), con
+    la coincidencia actual distinguida del resto.
+  - La clave de traduccion del contador esta en los **22 idiomas**.
+
+- **"LOS EJEMPLOS DE MUCHOS LENGUAJES NO SE PRESENTAN BIEN EN MARKDOWN Y
+  ALGUNOS ACUMULAN EN UN SOLO BLOQUE"**. Medido con la respuesta real de
+  QA (100 ejemplos de lenguajes):
+  - **La sangria del markdown se colaba en el codigo.** Los participantes
+    escriben las vallas indentadas ("   ```java") y el contenido tambien.
+    En markdown esa sangria se le quita a las lineas del bloque; aqui no se
+    quitaba, asi que **cada linea del codigo salia con 3 o 4 espacios de
+    mas**. Ahora se quita la sangria de la valla (y la sangria PROPIA del
+    codigo se conserva).
+  - **Los bloques se acumulaban en uno solo.** La valla de cierre se
+    buscaba con una heuristica de "numero par de vallas" que, cuando la
+    respuesta se cortaba a media linea, unia todos los bloques siguientes en
+    uno (con el resaltado del primer lenguaje). Ahora la valla de cierre es
+    la **primera valida** (regla de CommonMark) y la excepcion se limita a
+    los bloques de **documentacion** (un ejemplo de markdown con vallas
+    dentro).
+  - **Cada descarga tiene ahora un nombre distinto y util.** Con 100
+    ejemplos salian "code.txt", "code (1).txt", "code (2).txt"... Ahora el
+    nombre se completa con lo que el modelo escribe justo antes del bloque
+    ("6. **Prolog**" -> "code-prolog.txt"), y el fichero **ensamblado**
+    ("Descargar todo") se llama distinto del bloque suelto
+    ("index.html" y "index-completo.html"), para que el sistema no ponga
+    el "(1)" que se quejaba el usuario.
+
 #### 🆘 La ronda E44: como se presenta el codigo (E44)
 La ronda de QA (28/11/2026) reporto seis cosas sobre la **presentacion del
 codigo** en la sala de expertos y en los chats individuales. Todas tenian la
@@ -365,6 +421,11 @@ Verificado contra el servidor real: con el codigo anterior la continuacion de la
 
 ### 🐛 Corregido
 
+- **El `title` ya no se puede colar desde el HTML del modelo.** DOMPurify
+  permitia el atributo `title` en las etiquetas que deja pasar: un modelo que
+  escribiera HTML crudo podia meter un texto arbitrario en los titulos de los
+  botones del chat. Los titulos los pone la app (despues de sanear), asi que
+  quitar `title` de la lista no rompe nada.
 - **"LA CONTINUACION DEL SALA SALE CON EL MARKDOWN MAL FORMATEADO" (la causa
   raiz estaba en la CONTINUACION, no en el render).** Al continuar una
   respuesta cortada **por dentro de un bloque de codigo**, el modelo no

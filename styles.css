@@ -1891,8 +1891,33 @@ a {
 }
 
 /* ==========================================================================
+   E45: BUSCADOR DEL CHAT ACTUAL (como el Ctrl+F del navegador)
+   ========================================================================== */
+.search-hit {
+  background: #ffe066;
+  color: #000;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* La coincidencia en la que se esta: se distingue de las demas. */
+.search-hit-current {
+  background: #ff922b;
+  color: #000;
+  outline: 1px solid #d97706;
+}
+
+.search-results-counter {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 8pt;
+  color: #666;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
    NIVEL DE RAZONAMIENTO (E31)
-   ==========================================================================
+   ========================================================================== */
    El nivel se puede ajustar por chat (selector junto a los botones de la
    zona de texto) y por participante (boton de la cabecera de la sala).
 */

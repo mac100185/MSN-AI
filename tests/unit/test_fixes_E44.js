@@ -106,6 +106,7 @@ console.log("\n=== E44.1: los bloques de codigo se protegen antes de marked ===\
       sufijarNombre: extraer("sufijarNombre"),
       unirNombreFichero: extraer("unirNombreFichero"),
       getLineaEn: extraer("getLineaEn"),
+      quitarSangria: extraer("quitarSangria"),
     };
 
     // 1) El caso del usuario: un bloque "```markdown" con un ejemplo

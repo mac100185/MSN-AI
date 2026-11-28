@@ -231,7 +231,8 @@
     "title": "ਚੈਟ ਵਿੱਚ ਖੋਜੋ",
     "placeholder": "ਆਪਣੀ ਖੋਜ ਟਾਈਪ ਕਰੋ...",
     "search_button": "ਖੋਜੋ",
-    "clear_button": "ਹਾਈਲਾਈਟ ਸਾਫ਼ ਕਰੋ"
+    "clear_button": "ਹਾਈਲਾਈਟ ਸਾਫ਼ ਕਰੋ",
+    "counter": "{total} ਵਿੱਚੋਂ {actual}"
   },
   "info": {
     "title": "MSN-AI ਬਾਰੇ",

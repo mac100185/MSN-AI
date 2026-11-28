@@ -231,7 +231,8 @@
     "title": "Sohbette Ara",
     "placeholder": "Aramanızı yazın...",
     "search_button": "Ara",
-    "clear_button": "Vurgulamayı Temizle"
+    "clear_button": "Vurgulamayı Temizle",
+    "counter": "{total} içinden {actual}"
   },
   "info": {
     "title": "MSN-AI Hakkında",

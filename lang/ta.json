@@ -231,7 +231,8 @@
     "title": "அரட்டையில் தேடு",
     "placeholder": "உங்கள் தேடலை தட்டச்சு செய்யவும்...",
     "search_button": "தேடு",
-    "clear_button": "முன்னிலைப்படுத்தலை அழி"
+    "clear_button": "முன்னிலைப்படுத்தலை அழி",
+    "counter": "{total} இல் {actual}"
   },
   "info": {
     "title": "MSN-AI பற்றி",

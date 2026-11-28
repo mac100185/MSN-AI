@@ -231,7 +231,8 @@
     "title": "চ্যাটে অনুসন্ধান করুন",
     "placeholder": "আপনার অনুসন্ধান লিখুন...",
     "search_button": "অনুসন্ধান করুন",
-    "clear_button": "হাইলাইট মুছুন"
+    "clear_button": "হাইলাইট মুছুন",
+    "counter": "{total} এর মধ্যে {actual}"
   },
   "info": {
     "title": "MSN-AI সম্পর্কে",

@@ -314,7 +314,8 @@
     "title": "在聊天中搜索",
     "placeholder": "输入搜索内容...",
     "search_button": "搜索",
-    "clear_button": "清除高亮"
+    "clear_button": "清除高亮",
+    "counter": "第 {actual} 个，共 {total} 个"
   },
   "info": {
     "title": "关于MSN-AI",

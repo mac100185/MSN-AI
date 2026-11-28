@@ -231,7 +231,8 @@
     "title": "چیٹ میں تلاش کریں",
     "placeholder": "اپنی تلاش لکھیں...",
     "search_button": "تلاش کریں",
-    "clear_button": "نمایاں کاری صاف کریں"
+    "clear_button": "نمایاں کاری صاف کریں",
+    "counter": "{total} میں سے {actual}"
   },
   "info": {
     "title": "MSN-AI کے بارے میں",

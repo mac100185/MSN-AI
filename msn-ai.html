@@ -746,6 +746,8 @@
         </div>
         <div style="margin-top: 10px;">
           <input type="text" id="search-term-input" placeholder="Escribe palabra o frase..." style="width:100%; padding:4px; font-size:8pt; border: thin solid #c7c7c7;">
+          <!-- E45: contador de coincidencias ("3 de 12"), como el Ctrl+F del navegador -->
+          <span id="search-results-counter" class="search-results-counter" style="display:none;"></span>
           <div style="margin-top: 10px; text-align: right;">
             <button class="aerobutton" id="do-search-btn"><span data-i18n="buttons.search">Buscar</span></button>
             <button class="aerobutton" id="clear-search-highlight"><span data-i18n="search_chat.clear_button">Limpiar Resaltado</span></button>

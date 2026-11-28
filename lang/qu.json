@@ -231,7 +231,8 @@
     "title": "Rimanakuypi Maskay",
     "placeholder": "Maskayniykita qillqay...",
     "search_button": "Maskay",
-    "clear_button": "Llimphu unancha"
+    "clear_button": "Llimphu unancha",
+    "counter": "{actual} de {total}"
   },
   "info": {
     "title": "MSN-AI-manta",

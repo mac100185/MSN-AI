@@ -314,7 +314,8 @@
     "title": "Im Chat suchen",
     "placeholder": "Geben Sie Ihre Suche ein...",
     "search_button": "Suchen",
-    "clear_button": "Hervorhebung löschen"
+    "clear_button": "Hervorhebung löschen",
+    "counter": "{actual} von {total}"
   },
   "info": {
     "title": "Über MSN-AI",

@@ -231,7 +231,8 @@
     "title": "చాట్‌లో వెతకండి",
     "placeholder": "మీ శోధనను టైప్ చేయండి...",
     "search_button": "వెతకండి",
-    "clear_button": "హైలైట్ క్లియర్ చేయండి"
+    "clear_button": "హైలైట్ క్లియర్ చేయండి",
+    "counter": "{total} లో {actual}"
   },
   "info": {
     "title": "MSN-AI గురించి",

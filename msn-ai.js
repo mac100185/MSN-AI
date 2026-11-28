@@ -901,7 +901,11 @@ class MSNAI {
           "sup",
           "sub",
         ],
-        ALLOWED_ATTR: ["class", "href", "target", "data-code", "title"],
+        // E45: "title" ya NO se permite. Los titulos de los botones los pone
+        // la app DESPUES de sanear (addCodeBlockButtons), asi que quitarlo de
+        // la lista no rompe nada; y evita que un modelo que escriba HTML
+        // crudo meta un texto arbitrario en los titulos del chat.
+        ALLOWED_ATTR: ["class", "href", "target", "data-code"],
         FORBID_TAGS: [
           "form",
           "input",
@@ -1209,6 +1213,15 @@ class MSNAI {
     // sistema al descargar dos veces el mismo nombre.
     const nombreHtml = htmls.length === 1 ? htmls[0].nombre : null;
 
+    // E45: el fichero ENSAMBLADO no puede llamarse igual que un bloque
+    // suelto. Medido el 28/11/2026: al descargar el bloque HTML y luego el
+    // "Descargar todo" del mismo mensaje, los dos se llamaban "index.html"
+    // y el sistema ponia "index (1).html" (que es justo lo que el usuario
+    // se quejaba: numeros correlativos). Se añade un sufijo.
+    const nombresBloques = new Set(
+      lista.map((b) => (b.nombre || "").toLowerCase()).filter(Boolean),
+    );
+
     if (soloWeb) {
       const html = htmls[0].code;
       // Si el HTML ya trae sus <style>/<script>, el CSS y el JS sueltos se
@@ -1267,13 +1280,19 @@ class MSNAI {
         csses.length || jses.length
           ? "HTML con el CSS y el JS integrados"
           : "";
+      let file = nombreHtml
+        ? nombreHtml.slice(0, nombreHtml.lastIndexOf(".")) || nombreHtml
+        : "index";
+      let extension = nombreHtml
+        ? nombreHtml.slice(nombreHtml.lastIndexOf(".") + 1) || "html"
+        : "html";
+      // Si el nombre choca con el de un bloque suelto, se distingue.
+      if (nombresBloques.has(`${file}.${extension}`.toLowerCase())) {
+        file = `${file}-completo`;
+      }
       return {
-        file: nombreHtml
-          ? nombreHtml.slice(0, nombreHtml.lastIndexOf(".")) || nombreHtml
-          : "index",
-        extension: nombreHtml
-          ? nombreHtml.slice(nombreHtml.lastIndexOf(".") + 1) || "html"
-          : "html",
+        file,
+        extension,
         contenido: salida,
         nota,
       };
@@ -1284,8 +1303,11 @@ class MSNAI {
     const contenido = lista
       .map((b) => `/* ===== ${b.lang.toUpperCase() || "CODE"} ===== */\n${b.code}`)
       .join("\n\n");
+    // E45: si algun bloque se llama ya "code.txt", el fichero ensamblado
+    // se distingue (si no, el sistema pondria "code (1).txt").
+    const file = nombresBloques.has("code.txt") ? "code-completo" : "code";
     return {
-      file: "code",
+      file,
       extension: "txt",
       contenido,
       nota: "todos los bloques en un solo fichero",
@@ -4397,25 +4419,204 @@ class MSNAI {
   }
 
   openSearchModal() {
-    document.getElementById("search-chat-modal").style.display = "block";
-    document.getElementById("search-term-input").focus();
+    const modal = document.getElementById("search-chat-modal");
+    if (modal) modal.style.display = "block";
+    const input = document.getElementById("search-term-input");
+    if (input) {
+      input.focus();
+      // Se selecciona el termino anterior: si el usuario busca otra vez
+      // (el caso normal), solo tiene que escribir el nuevo.
+      input.select();
+    }
+    // Si ya hay resultados, se muestra el contador y se va a la coincidencia
+    // actual (el usuario ve donde estaba).
+    if (this.searchHits && this.searchHits.length) {
+      this.updateSearchCounter(this.searchHits.length, this.searchHitIndex + 1);
+    }
   }
 
+  /**
+   * E45: BUSCADOR DEL CHAT ACTUAL (como el Ctrl+F del navegador).
+   *
+   * Antes se hacia `messagesArea.innerHTML.replace(regex, '<mark ...>')` sobre
+   * TODO el HTML, atributos incluidos. Eso rompia el HTML: al caer dentro de
+   * un `title="..."` o de un `data-code="..."`, el `<mark style="...">` traia
+   * comillas que cerraban el atributo, y el boton se COMIA el resto del
+   * markup (el codigo del modelo y el texto que venia detras).
+   *
+   * Consecuencia observada en QA (28/11/2026): los botones "Copiar",
+   * "Descargar" y "Descargar todo" acababan con la RESPUESTA del
+   * participante dentro, y la palabra buscada no se resaltaba.
+   *
+   * Ahora:
+   *  - se resalta SOLO en los nodos de texto (nunca en un atributo),
+   *  - las marcas se guardan para poder navegar entre ellas,
+   *  - al limpiar se desenvuelve el <mark> (no se restaura el HTML entero:
+   *    asi no se pierde el estado de los bloques de razonamiento),
+   *  - hay contador ("3 de 12") y navegacion con Enter / Shift+Enter / F3.
+   *
+   * @param {string} term - Texto a buscar
+   * @returns {number} Numero de coincidencias
+   */
   highlightSearchResults(term) {
     const messagesArea = document.getElementById("messages-area");
-    const originalHTML = messagesArea.innerHTML;
-    if (!term) {
-      messagesArea.innerHTML = originalHTML;
-      return;
+    if (!messagesArea) return 0;
+
+    // 1) Se limpia SIEMPRE antes de buscar: si no, las marcas se anidan.
+    this.clearSearchResults();
+
+    const limpio = String(term || "").trim();
+    if (!limpio) {
+      this.updateSearchCounter(0, 0);
+      return 0;
     }
+
+    // 2) Se recorren los nodos de texto del area de mensajes.
+    const nodos = [];
+    const walker = document.createTreeWalker(
+      messagesArea,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode: (node) => {
+          const padre = node.parentElement;
+          if (!padre) return NodeFilter.FILTER_REJECT;
+          // El texto de los botones no se resalta (ni el de los bloques de
+          // codigo: ahi el "<mark>" se veria raro y el usuario quiere el
+          // codigo tal cual).
+          if (padre.closest("script, style, .code-block-btn")) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (!node.nodeValue || !node.nodeValue.trim()) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      },
+    );
+    while (walker.nextNode()) nodos.push(walker.currentNode);
+
+    // 3) Se envuelve cada coincidencia en un <mark>.
     const regex = new RegExp(
-      `(${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
+      limpio.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       "gi",
     );
-    messagesArea.innerHTML = originalHTML.replace(
-      regex,
-      '<mark style="background:#ffeb3b;color:#000;">$1</mark>',
+    const marcas = [];
+    for (const nodo of nodos) {
+      const texto = nodo.nodeValue;
+      regex.lastIndex = 0;
+      if (!regex.test(texto)) continue;
+      regex.lastIndex = 0;
+
+      const fragmento = document.createDocumentFragment();
+      let ultimo = 0;
+      let m;
+      while ((m = regex.exec(texto)) !== null) {
+        if (m[0].length === 0) {
+          regex.lastIndex++;
+          continue;
+        }
+        if (m.index > ultimo) {
+          fragmento.appendChild(
+            document.createTextNode(texto.slice(ultimo, m.index)),
+          );
+        }
+        const marca = document.createElement("mark");
+        marca.className = "search-hit";
+        marca.textContent = m[0];
+        fragmento.appendChild(marca);
+        marcas.push(marca);
+        ultimo = m.index + m[0].length;
+      }
+      if (ultimo < texto.length) {
+        fragmento.appendChild(document.createTextNode(texto.slice(ultimo)));
+      }
+      nodo.parentNode.replaceChild(fragmento, nodo);
+    }
+
+    this.searchHits = marcas;
+    this.searchHitIndex = marcas.length ? 0 : -1;
+    this.updateSearchCounter(marcas.length, marcas.length ? 1 : 0);
+    if (marcas.length) {
+      marcas[0].classList.add("search-hit-current");
+      this.scrollToSearchHit(marcas[0]);
+    }
+    return marcas.length;
+  }
+
+  /**
+   * E45: quita el resaltado de la busqueda.
+   *
+   * Se desenvuelve cada <mark> (se devuelve su texto al nodo original) en
+   * lugar de restaurar el HTML entero: asi no se pierde el estado de los
+   * bloques de razonamiento (plegados/desplegados) ni se rompen los
+   * botones de codigo.
+   */
+  clearSearchResults() {
+    const marcas = this.searchHits || [];
+    for (const marca of marcas) {
+      if (marca && marca.parentNode) {
+        marca.parentNode.replaceChild(
+          document.createTextNode(marca.textContent || ""),
+          marca,
+        );
+      }
+    }
+    this.searchHits = [];
+    this.searchHitIndex = -1;
+    this.updateSearchCounter(0, 0);
+  }
+
+  /**
+   * E45: pasa a la coincidencia siguiente (o anterior) de la busqueda.
+   *
+   * @param {number} direccion - 1 para la siguiente, -1 para la anterior
+   */
+  navigateSearchResults(direccion = 1) {
+    const marcas = this.searchHits || [];
+    if (!marcas.length) return;
+    const salto = direccion >= 0 ? 1 : -1;
+    this.searchHitIndex =
+      (this.searchHitIndex + salto + marcas.length) % marcas.length;
+    marcas.forEach((m, i) =>
+      m.classList.toggle("search-hit-current", i === this.searchHitIndex),
     );
+    const actual = marcas[this.searchHitIndex];
+    this.scrollToSearchHit(actual);
+    this.updateSearchCounter(marcas.length, this.searchHitIndex + 1);
+  }
+
+  /**
+   * E45: lleva a la vista la coincidencia indicada.
+   *
+   * @param {HTMLElement} marca - La coincidencia
+   */
+  scrollToSearchHit(marca) {
+    if (!marca || typeof marca.scrollIntoView !== "function") return;
+    try {
+      marca.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (e) {
+      marca.scrollIntoView();
+    }
+  }
+
+  /**
+   * E45: actualiza el contador de coincidencias ("3 de 12").
+   *
+   * @param {number} total - Numero de coincidencias
+   * @param {number} actual - Coincidencia actual (1..total)
+   */
+  updateSearchCounter(total, actual) {
+    const contador = document.getElementById("search-results-counter");
+    if (!contador) return;
+    if (!total) {
+      contador.textContent = "";
+      contador.style.display = "none";
+      return;
+    }
+    contador.style.display = "inline-block";
+    contador.textContent =
+      this.t("search_chat.counter", { actual, total }) ||
+      `${actual} de ${total}`;
   }
 
   closeCurrentChat() {
@@ -10182,7 +10383,63 @@ class MSNAI {
           searchInput.select();
         }
       }
+
+      // E45: Ctrl+F (o Cmd+F) abre el buscador DEL CHAT ACTUAL, como el
+      // navegador. Se intercepta para que no aparezca la barra del
+      // navegador (que no funciona dentro de la ventana de la app).
+      if (ctrlOrCmd && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        this.openSearchModal();
+        return;
+      }
+
+      // E45: F3 (o Ctrl+G) pasa a la coincidencia siguiente, como el
+      // navegador. Shift+invierte el sentido.
+      if (
+        e.key === "F3" ||
+        (ctrlOrCmd && e.key.toLowerCase() === "g")
+      ) {
+        if (this.searchHits && this.searchHits.length) {
+          e.preventDefault();
+          this.navigateSearchResults(e.shiftKey ? -1 : 1);
+        }
+        return;
+      }
     });
+
+    // E45: dentro del campo de busqueda, Enter va a la siguiente
+    // coincidencia, Shift+Enter a la anterior y Escape limpia y cierra
+    // (igual que el Ctrl+F de un navegador).
+    const searchTermInput = document.getElementById("search-term-input");
+    if (searchTermInput) {
+      searchTermInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const term = searchTermInput.value.trim();
+          if (!term) {
+            this.highlightSearchResults("");
+            return;
+          }
+          // Si no hay resultados todavia (o el termino cambio), se busca
+          // de nuevo; si ya los hay, se navega.
+          if (!this.searchHits || !this.searchHits.length) {
+            this.highlightSearchResults(term);
+          } else {
+            this.navigateSearchResults(e.shiftKey ? -1 : 1);
+          }
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          this.clearSearchResults();
+          searchTermInput.value = "";
+          const modal = document.getElementById("search-chat-modal");
+          if (modal) modal.style.display = "none";
+        }
+      });
+      // E45: se busca mientras se escribe (como el navegador).
+      searchTermInput.addEventListener("input", () => {
+        this.highlightSearchResults(searchTermInput.value);
+      });
+    }
 
     // Detectar scroll manual del usuario en el área de mensajes
     const messagesArea = document.getElementById("messages-area");
@@ -10661,14 +10918,14 @@ class MSNAI {
     document
       .getElementById("clear-search-highlight")
       .addEventListener("click", () => {
-        this.highlightSearchResults("");
+        this.clearSearchResults();
         document.getElementById("search-term-input").value = "";
       });
     document
       .querySelector("#search-chat-modal .modal-close")
       .addEventListener("click", () => {
         document.getElementById("search-chat-modal").style.display = "none";
-        this.highlightSearchResults("");
+        this.clearSearchResults();
       });
 
     // === PICKER DE FORMATO ===
@@ -12134,14 +12391,18 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
   //   akia en el resto de la respuesta.
   const vallas = [];
   lineas.forEach((linea, i) => {
-    const m = linea.match(/^\s*(`{3,})(.*)$/);
+    const m = linea.match(/^(\s*)(`{3,})(.*)$/);
     if (m) {
       vallas.push({
         i,
-        largo: m[1].length,
+        largo: m[2].length,
+        // La sangria de la valla: en markdown se le quita esa misma
+        // sangria a las lineas del bloque (por eso un ejemplo como
+        // "   ```java" no sale con 3 espacios delante de cada linea).
+        sangria: m[1].replace(/\t/g, "    ").length,
         // Una valla CON info string ("```js") es la apertura de otro
         // bloque: no sirve para cerrar este.
-        info: (m[2] || "").trim(),
+        info: (m[3] || "").trim(),
         pegada: false,
       });
       return;
@@ -12180,7 +12441,10 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
     );
     if (!candidatas.length) {
       // No hay cierre: el bloque llega hasta el final del texto.
-      const codigo = lineas.slice(i + 1).join("\n");
+      const codigo = this.quitarSangria(
+        lineas.slice(i + 1),
+        apertura.sangria || 0,
+      ).join("\n");
       const token = `${prefijo}${b}FIN`;
       bloques.push({
         token,
@@ -12196,25 +12460,39 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
       break;
     }
 
-    // El cierre es la PRIMERA valla que deja el resto del texto
-    // equilibrado (un numero PAR de vallas). Asi:
-    //  - un bloque normal se cierra en su valla (caso de siempre), y
-    //  - un bloque "```markdown" con un ejemplo dentro (que tiene una
-    //    valla interna) se cierra en la valla FINAL, y el ejemplo se
-    //    muestra entero en lugar de partir el chat.
+    // El cierre es la PRIMERA valla de cierre valida (regla de CommonMark).
+    //
+    // EXCEPCION: si el bloque es de DOCUMENTACION (markdown, md, ...), el
+    // modelo suele envolver un documento que lleva vallas dentro (un manual
+    // con un bloque de texto, por ejemplo). En ese caso se busca el cierre
+    // que deja el resto equilibrado (numero PAR de vallas), para que el
+    // ejemplo se muestre entero en lugar de partir el chat.
+    //
+    // E45: la excepcion se limita a la documentacion. Antes se aplicaba a
+    // todos los lenguajes, y con una respuesta que acababa a media linea
+    // (una valla sin cerrar) los bloques SE ACUMULABAN en uno solo: el
+    // usuario pedia 20 ejemplos de lenguajes y recibia un bloque gigante
+    // con el resaltado del primer lenguaje.
+    const esDocumentacion = /^(markdown|md|mdx|rst|asciidoc|adoc)$/i.test(
+      this.getBlockLanguage(lineas[i]),
+    );
     let cierre = candidatas[0];
-    for (const c of candidatas) {
-      const despues = vallas.filter((v) => v.i > c.i).length;
-      if (despues % 2 === 0) {
-        cierre = c;
-        break;
+    if (esDocumentacion) {
+      for (const c of candidatas) {
+        const despues = vallas.filter((v) => v.i > c.i).length;
+        if (despues % 2 === 0) {
+          cierre = c;
+          break;
+        }
       }
     }
 
-    const codigo = lineas
-      .slice(i + 1, cierre.i)
-      .concat(cierre.pegada ? [this.quitarVallaFinal(lineas[cierre.i])] : [])
-      .join("\n");
+    const codigo = this.quitarSangria(
+      lineas
+        .slice(i + 1, cierre.i)
+        .concat(cierre.pegada ? [this.quitarVallaFinal(lineas[cierre.i])] : []),
+      apertura.sangria || 0,
+    ).join("\n");
     const token = `${prefijo}${b}FIN`;
     const lineasCabecera = lineas.slice(i + 1, Math.min(i + 3, cierre.i));
     const posCabeceraFin =
@@ -12250,6 +12528,30 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
   this.asignarNombresFichero(bloques, texto);
 
   return { markdown: salida.join("\n"), bloques };
+};
+
+/**
+ * E45: quita la sangria de la valla a las lineas del bloque.
+ *
+ * En markdown, si la valla de apertura va indentada (por ejemplo
+ * "   ```java", que es como los participantes escriben los ejemplos), se
+ * le quita esa MISMA sangria a cada linea del bloque. Sin esto, el codigo
+ * salia con 3 o 4 espacios de mas en cada linea: no era el codigo del
+ * modelo, era el markdown.
+ *
+ * @param {Array<string>} lineas - Lineas del bloque
+ * @param {number} sangria - Espacios a quitar
+ * @returns {Array<string>} Lineas sin la sangria
+ */
+MSNAI.prototype.quitarSangria = function (lineas, sangria) {
+  const n = Math.max(0, Number(sangria) || 0);
+  if (!n) return Array.isArray(lineas) ? lineas : [];
+  return lineas.map((linea) => {
+    const m = String(linea).match(/^[ \t]*/);
+    const quitados = (m ? m[0] : "").length;
+    if (quitados <= n) return String(linea).trimStart();
+    return String(linea).slice(n);
+  });
 };
 
 /**
@@ -12524,21 +12826,37 @@ MSNAI.prototype.insertarCalificador = function (nombre, calificador) {
  */
 MSNAI.prototype.getCalificadorSeccion = function (texto, posicion) {
   const contenido = String(texto || "");
-  const re = /^#{1,6}[ \t]+(.+)$/gm;
-  let ultimo = null;
-  let m;
-  while ((m = re.exec(contenido)) !== null) {
-    if (m.index > posicion) break;
-    ultimo = m[1];
-  }
-  if (!ultimo) return null;
+  const antes = contenido.slice(0, Math.max(0, posicion));
 
-  // Se quita la numeracion ("2.2 ") y se descartan los titulos demasiado
-  // largos ("Manual de instrucciones en Markdown" no sirve).
-  const limpio = ultimo
+  // La ULTIMA linea con texto antes del bloque es donde el modelo dice de
+  // que va el ejemplo. Vale igual para un titulo ("### 2.1 MySQL") que
+  // para un elemento de lista ("6. **Prolog**"), que es como escriben los
+  // participantes cuando piden ejemplos en muchos lenguajes.
+  const lineas = antes.split("\n");
+  let linea = "";
+  for (let k = lineas.length - 1; k >= 0; k--) {
+    const l = lineas[k].trim();
+    if (!l) continue;
+    // Si es una valla (el cierre del bloque anterior), se sigue hacia
+    // atras: esa linea no nombra nada.
+    if (/^`{3,}/.test(l)) continue;
+    linea = l;
+    break;
+  }
+  if (!linea) return null;
+
+  // Se quita el markdown ("**", "*", "`", "#"), luego la numeracion
+  // ("2.1 ", "6. ") y por ultimo los dos puntos. El orden importa: un
+  // titulo de seccion empieza por "#" y la numeracion va detras.
+  const limpio = linea
+    .replace(/[*_`#]/g, "")
+    .trim()
     .replace(/^\d+(\.\d+)*[.)]?\s+/, "")
-    .replace(/[*_`]/g, "")
+    .replace(/:\s*$/, "")
     .trim();
+  // E45: un titulo que es un NOMBRE DE FICHERO ("index.html") no sirve
+  // como calificador: daba nombres absurdos como "index-index-html.html".
+  if (/\.[A-Za-z0-9]{1,6}$/.test(limpio)) return null;
   const palabras = limpio.split(/\s+/).filter(Boolean);
   if (!palabras.length || palabras.length > 3) return null;
 

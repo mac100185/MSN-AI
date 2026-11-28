@@ -231,7 +231,8 @@
     "title": "Aruskipawiru Thaqaña",
     "placeholder": "Thaqawi qillqaña...",
     "search_button": "Thaqaña",
-    "clear_button": "Uñacht'awi q'umachaña"
+    "clear_button": "Uñacht'awi q'umachaña",
+    "counter": "{actual} de {total}"
   },
   "info": {
     "title": "MSN-AI Tuqita",

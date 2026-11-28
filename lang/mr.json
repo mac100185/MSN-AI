@@ -231,7 +231,8 @@
     "title": "चॅटमध्ये शोधा",
     "placeholder": "तुमचा शोध टाइप करा...",
     "search_button": "शोधा",
-    "clear_button": "हायलाइट साफ करा"
+    "clear_button": "हायलाइट साफ करा",
+    "counter": "{total} पैकी {actual}"
   },
   "info": {
     "title": "MSN-AI बद्दल",

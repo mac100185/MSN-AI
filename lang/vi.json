@@ -231,7 +231,8 @@
     "title": "Tìm trong trò chuyện",
     "placeholder": "Nhập nội dung tìm kiếm...",
     "search_button": "Tìm kiếm",
-    "clear_button": "Xóa làm nổi"
+    "clear_button": "Xóa làm nổi",
+    "counter": "{actual} trên {total}"
   },
   "info": {
     "title": "Giới thiệu MSN-AI",

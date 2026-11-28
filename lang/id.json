@@ -230,7 +230,8 @@
     "title": "Cari di Obrolan",
     "placeholder": "Ketik pencarian Anda...",
     "search_button": "Cari",
-    "clear_button": "Hapus Sorotan"
+    "clear_button": "Hapus Sorotan",
+    "counter": "{actual} dari {total}"
   },
   "info": {
     "title": "Tentang MSN-AI",

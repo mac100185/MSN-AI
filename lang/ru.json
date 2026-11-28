@@ -314,7 +314,8 @@
     "title": "Поиск в чате",
     "placeholder": "Введите запрос...",
     "search_button": "Поиск",
-    "clear_button": "Очистить выделение"
+    "clear_button": "Очистить выделение",
+    "counter": "{actual} из {total}"
   },
   "info": {
     "title": "О MSN-AI",

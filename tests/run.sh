@@ -77,6 +77,7 @@ if [ "$WATCH" = "1" ]; then
     node "$UNIT/test_fixes_E41.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E43.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E44.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_fixes_E45.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_auditor_export_txt.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     sleep 5
   done
@@ -206,19 +207,22 @@ run "E43" "$UNIT/test_fixes_E43.js"
 echo "▸ 31/38 Pruebas de las correcciones E44 (la presentacion del codigo)"
 run "E44" "$UNIT/test_fixes_E44.js"
 
-echo "▸ 32/38 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 32/38 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
+run "E45" "$UNIT/test_fixes_E45.js"
+
+echo "▸ 33/38 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 33/38 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 34/38 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 34/38 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 35/38 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 35/38 Auditoría de la higiene de las pruebas (no dejan basura)"
+echo "▸ 36/38 Auditoría de la higiene de las pruebas (no dejan basura)"
 run "higiene" "$UNIT/test_higiene_pruebas.js"
 
-echo "▸ 36/38 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 37/38 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
@@ -296,7 +300,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_PORT="$PUERTO_E2E"
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
-    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs verify_codigo_presentacion_e44.mjs verify_continuar_bloque_e44.mjs"
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs verify_codigo_presentacion_e44.mjs verify_continuar_bloque_e44.mjs verify_buscador_e45.mjs"
     E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs qa_real_e38.mjs qa_real_continuar_e39.mjs"
 
     for f in $E2E_RAPIDAS; do

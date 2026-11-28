@@ -231,7 +231,8 @@
     "title": "चैट में खोजें",
     "placeholder": "अपनी खोज टाइप करें...",
     "search_button": "खोजें",
-    "clear_button": "हाइलाइट साफ़ करें"
+    "clear_button": "हाइलाइट साफ़ करें",
+    "counter": "{total} में से {actual}"
   },
   "info": {
     "title": "MSN-AI के बारे में",
