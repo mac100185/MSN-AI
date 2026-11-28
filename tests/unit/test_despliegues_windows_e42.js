@@ -291,6 +291,19 @@ console.log("\n=== E42.5: los .ps1 se pueden desbloquear y explains como ===\n")
     "y explica el error cuando la ejecucion esta bloqueada",
     /execution of scripts is disabled/.test(start),
   );
+  check(
+    "tambien detecta la GPO de la empresa (que impide cambiarla)",
+    /machinepolicy|grouppolicy/i.test(start),
+  );
+  check(
+    "y ofrece la alternativa del bypass (GPO no se puede cambiar)",
+    /-ExecutionPolicy Bypass/.test(start),
+  );
+  check(
+    "el README ofrece tambien el bypass para Windows",
+    (readme.match(/ExecutionPolicy Bypass/g) || []).length >= 2,
+    `${(readme.match(/ExecutionPolicy Bypass/g) || []).length} veces`,
+  );
 }
 
 // ===================================================================

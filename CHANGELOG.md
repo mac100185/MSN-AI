@@ -60,13 +60,18 @@ pueden crear) y **un fallo que rompia la proteccion de RAM** en Docker.
   reconocen tanto al decidir si el acceso es remoto como al comparar el
   servidor de Ollama con `host-info.json`.
 
-- **Los `.ps1` descargados venir bloqueados por la politica de ejecucion**
+- **Los `.ps1` descargados vienen bloqueados por la politica de ejecucion**
   (Windows marca los ficheros de internet como "de Internet"). `start.ps1`
   delegaba en `windows\start-msnai.ps1`, que seguia bloqueado: la app no
   arrancaba y el motivo no estaba claro.
   - El lanzador raiz avisa del aviso y explica, con los dos pasos exactos,
     como desbloquear todo el arbol.
-  - El README trae el bloque de comandos para hacerlo.
+  - Ademas se detecta el caso de la **GPO de la empresa**, que IMPIDE
+    cambiar la politica con `Set-ExecutionPolicy`: se ofrece la alternativa
+    `powershell -ExecutionPolicy Bypass -File .\start.ps1 --auto`, que vale
+    solo para esa ejecucion y no cambia nada del equipo.
+  - El README trae el bloque de comandos para desbloquearlo y la
+    alternativa del bypass.
 
 - **Windows no comprobaba que el servidor respondiera antes de abrir el
   navegador**: pestana en blanco sin explicacion. Ahora hay un bucle de 10

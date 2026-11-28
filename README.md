@@ -243,6 +243,14 @@ Unblock-File -Path .\start-msnai-docker.ps1
 > ```
 >
 > (Con `git clone` no hace falta: Git no marca los ficheros.)
+>
+> 💡 Si `Set-ExecutionPolicy` falla con un mensaje de **GPO de la empresa**
+> ("MachinePolicy or GroupPolicy"), no puedes cambiar la politica: arranca
+> el proyecto con el bypass, que solo vale para esa ejecucion:
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\start-msnai-docker.ps1 --auto
+> ```
 
 **Instalación de modelos IA Cloud (Opcional):**
 ```powershell
@@ -300,6 +308,13 @@ Unblock-File -Path .\start.ps1
 >
 > ```powershell
 > Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File
+> ```
+>
+> 💡 Si `Set-ExecutionPolicy` falla por la **GPO de la empresa**, arranca
+> con el bypass (solo vale para esa ejecucion):
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\start.ps1 --auto
 > ```
 
 
@@ -568,6 +583,14 @@ Unblock-File -Path .\start-msnai-docker.ps1
 > ```
 >
 > (Con `git clone` no hace falta: Git no marca los ficheros.)
+>
+> 💡 Si `Set-ExecutionPolicy` falla con un mensaje de **GPO de la empresa**
+> ("MachinePolicy or GroupPolicy"), no puedes cambiar la politica: arranca
+> el proyecto con el bypass, que solo vale para esa ejecucion:
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\start-msnai-docker.ps1 --auto
+> ```
 
 ### 🐳 Docker macOS
 

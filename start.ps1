@@ -48,15 +48,22 @@ if (Test-Path $windowsScript) {
     }
     catch {
         $mensaje = "$($_.Exception.Message)"
-        if ($mensaje -match "execution of scripts is disabled|scripts is disabled|ps1 cannot be loaded|signar el|firmar el") {
+        # Se cubren los dos motivos por los que Windows veta el script:
+        #  - la politica de ejecucion del usuario ("Running scripts is disabled")
+        #  - la GPO de la empresa ("MachinePolicy or GroupPolicy"), que IMPIDE
+        #    cambiarla con Set-ExecutionPolicy
+        if ($mensaje -match "execution of scripts is disabled|scripts is disabled|ps1 cannot be loaded|machinepolicy|grouppolicy|unauthorizedaccess|access is denied|no se puede cargar|signar el|firmar el") {
             Write-Host ""
             Write-Host "[ERROR] Windows tiene bloqueada la ejecucion de scripts de PowerShell" -ForegroundColor Red
             Write-Host ""
-            Write-Host "[INFO] Para desbloquear este proyecto:" -ForegroundColor Yellow
+            Write-Host "[INFO] Opcion 1: desbloquear los scripts de este proyecto" -ForegroundColor Yellow
             Write-Host "   1. Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser" -ForegroundColor White
             Write-Host "   2. Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File" -ForegroundColor White
+            Write-Host "   (el paso 2 solo hace falta si descargaste el proyecto como ZIP)" -ForegroundColor DarkGray
             Write-Host ""
-            Write-Host "[INFO] (El paso 2 solo hace falta si descargaste el proyecto como ZIP)" -ForegroundColor DarkGray
+            Write-Host "[INFO] Opcion 2 (si la empresa tiene GPO y no deja cambiar la politica):" -ForegroundColor Yellow
+            Write-Host "   powershell -ExecutionPolicy Bypass -File .\start.ps1 --auto" -ForegroundColor White
+            Write-Host "   (el Bypass vale solo para esa ejecucion y no cambia nada del equipo)" -ForegroundColor DarkGray
             Write-Host ""
             exit 1
         }
