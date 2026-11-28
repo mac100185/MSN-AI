@@ -85,6 +85,7 @@ tests/
     verify_buscador_e45.mjs       el buscador del chat y los ejemplos de muchos lenguajes (E45)
     verify_e46.mjs           el aviso de estado del turno, el resaltado ampliado y el markdown (E46)
     verify_e47.mjs           la consola sin 404, el buscador que encuentra la palabra y la costura (E47)
+    verify_cosura_e47.mjs    la continuacion no rompe el codigo que escribio el modelo (E47)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento

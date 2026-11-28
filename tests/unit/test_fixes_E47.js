@@ -292,10 +292,10 @@ console.log("\n=== E47.3: la continuacion NO rompe el codigo del modelo ===\n");
       '                class="bar"\n                style="--width: 100%;"\n',
     );
     check(
-      'la palabra repetida se quita y el atributo queda entero ("class=\\"bar\\"")',
-      htmlCaso.includes('class="bar"') &&
+      'la palabra repetida se quita y el atributo queda entero ("<div class=\\"bar\\"")',
+      htmlCaso.includes('<div class="bar"') &&
         !htmlCaso.includes("class                class") &&
-        !/class="bar"class/.test(htmlCaso),
+        !/class\s*\n\s*class=/.test(htmlCaso),
       JSON.stringify(htmlCaso.slice(0, 90)),
     );
     check(
