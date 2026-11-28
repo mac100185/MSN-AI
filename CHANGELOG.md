@@ -13,6 +13,69 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E44: como se presenta el codigo (E44)
+La ronda de QA (28/11/2026) reporto seis cosas sobre la **presentacion del
+codigo** en la sala de expertos y en los chats individuales. Todas tenian la
+misma raiz: **el markdown se le daba a `marked` tal cual**, y `marked` (que
+entiende los bloques de codigo por su cuenta) hacia lo que le pedian.
+
+- **"EL MARKDOWN SE PRESENTA MAL CUANDO SE CONTINUA UNA RESPUESTA".** El
+  bloque de codigo se partia al continuar la respuesta. Causa: la valla de
+  cierre (`` ``` ``) se queda pegada al texto y `marked` la toma como parte
+  del codigo; ademas, un `\r` suelto rompia el markdown entero.
+  - **Correccion**: los bloques de codigo se **extraen antes** de `marked`
+    (metodo nuevo `protectCodeBlocks`), se vuelven a poner **despues**
+    (`restoreCodeBlocks`), y el texto se normaliza (`\r\n` -> `\n`).
+  - El orden importa: **el codigo se protege ANTES que las matematicas**,
+    porque dentro de un bloque de codigo un `$\rightarrow$` es codigo, no una
+    formula.
+
+- **"LOS EJEMPLOS DE MARKDOWN DESTRUYEN LA PRESENTACION DEL RESTO DEL
+  CHAT".** Cuando el modelo enseña un ejemplo de markdown (que lleva vallas
+  dentro), `marked` cerraba el bloque en la valla INTERNA y el resto de la
+  respuesta se renderizaba como parrafo.
+  - **Correccion**: el cierre de un bloque se busca de forma que el texto
+    que queda despues tenga un numero **par** de vallas. Asi el ejemplo se
+    muestra entero. Tambien funciona con las vallas de 4 backticks
+    (`````markdown ````), que es como el modelo envuelve un manual.
+
+- **"EL CONTENIDO DEL BLOQUE SE QUEDA PEGADO A LA IZQUIERDA Y DEJA UN HUECO
+  VACIO A LA DERECHA".** El `<code>` era `display: inline`, asi que no
+  ocupaba el ancho del bloque.
+  - **Correccion**: `.message-content pre code` es `display: block` con
+    `width: max-content` y `min-width: 100%`.
+
+- **"EL BLOQUE DE CODIGO NO TIENE ALTURA MAXIMA Y EMPUJA EL RESTO DEL
+  CHAT".** Un bloque de 200 lineas ocupaba media pantalla.
+  - **Correccion**: `max-height: 420px` con desplazamiento vertical **y**
+    horizontal (las lineas largas no se cortan), igual que el bloque de
+    razonamiento.
+
+- **"EL CODIGO NO SE RESALTA" (el usuario lo compara con Zed).** No habia
+  resaltado: **`marked` v12 IGNORA `setOptions({highlight})`**.
+  - **Correccion**: renderer propio (`renderCodeBlock`) que usa
+    `hljs.highlight(code, {language, ignoreIllegals: true})` — el mismo
+    enfoque que usa **Open WebUI**. Se carga el tema `github.min.css` de
+    `highlight.js` y hay un CSS de respaldo por si el CDN no esta.
+
+- **"LA DESCARGA USA SIEMPRE EL MISMO NOMBRE Y EL SISTEMA ANADE
+  '(1)', '(2)'..."**. Medido con la respuesta real de la prueba: se
+  descargaron `code (1).txt`, `index.php`, `main (1).cpp`, `query (2).sql`...
+  - **Correccion**: el nombre lo decide **el modelo** ("Archivo:
+    culebrita.cpp"), con tres reglas:
+    1. Solo se usa un nombre cuya **extension encaja** con el lenguaje del
+       bloque (un bloque bash **no** se llama `conio.h` porque ese nombre
+       ande por ahi; un `#include <unistd.h>` no es un fichero del
+       documento).
+    2. Si varios bloques comparten nombre, se distinguen con el **titulo de
+       su seccion**: `esquema-mysql.sql`, `esquema-sql-server.sql`,
+       `esquema-oracle.sql` (en vez de `esquema (1).sql`).
+    3. Si no hay nada mejor, se usa el nombre del lenguaje con un sufijo
+       numerico (`main-2.cpp`), **nunca** el "(1)" que pone el sistema.
+  - Ademas, el fichero descargado **lleva su tipo MIME** (un `.html` se
+    abre como HTML, no como texto plano) y **no lleva punto colgando** si no
+    tiene extension (un `Dockerfile`).
+
 #### 🆘 La ronda E43: la continuacion NO rompe el codigo (E43)
 La ronda de QA (28/11/2026) reporto dos cosas y las dos tenian causas
 distintas. **La primera conclusion del usuario era incorrecta** (y esa es la
@@ -302,6 +365,18 @@ Verificado contra el servidor real: con el codigo anterior la continuacion de la
 
 ### 🐛 Corregido
 
+- **La consola ya no muestra un 404 al abrir la app.** Chrome DevTools pide
+  solo `/.well-known/appspecific/com.chrome.devtools.json` para ver si puede
+  conectarse; el servidor respondia 404 y el usuario lo leia como un error
+  de la app (en el registro del servidor aparecian dos 404 en el primer
+  arranque). Ahora el servidor responde con un JSON vacio y el 404 desaparece.
+- **Las pruebas ya no dejan modelos cargados en la RAM.** Las E2E que hablan
+  con un modelo local de verdad lo dejan cargado en Ollama (`keep_alive`), y
+  al terminar la bateria el equipo del usuario se quedaba con varios GB
+  ocupados (parecia que "la app no carga los modelos en RAM"). El runner
+  llama ahora a `tests/tools/liberar_modelos_ollama.mjs`, que le pide a
+  Ollama que descargue los modelos cargados. No borra nada del disco: solo
+  libera la RAM.
 - **El aviso de error ya no va pegado al texto del modelo.** Antes se hacia `contenido += "\n\n---\n\n" + errorMsg`, lo que contaminaba tres cosas: lo que veia el usuario (la respuesta terminaba en un aviso de la app), lo que se exportaba y **lo que el modelo recibia en los turnos siguientes** (leeria su propio aviso de error como parte de su respuesta). El aviso se guarda ahora aparte (`message.errorNotice`) y se pinta como bloque independiente, debajo del contenido.
 - **La tolerancia al error de parseo dependia del texto de V8.** Se comprobaba `!e.message.includes("Unexpected")`, pero V8 moderno redacta *"Expected ',' or ']' after array element in JSON..."*: la red de seguridad nunca se activaba. Ahora se distingue por tipo (`e instanceof SyntaxError`).
 - **El estado del mensaje ya no se contradice.** Al continuar una respuesta se borraba `truncated` pero **no** `truncatedReason`, dejando mensajes con `truncated: false` y `truncatedReason: "length"` a la vez (medido en la exportacion de las pruebas). Ahora se borran los dos, y tambien el aviso de error anterior.

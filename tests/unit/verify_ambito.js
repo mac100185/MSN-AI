@@ -261,6 +261,12 @@ const COMUNES = new Set([
   "callback", "result", "error", "text", "html", "code", "lang", "data",
   "option", "button", "input", "select", "message", "chat", "user",
   "response", "request", "config", "settings", "url", "date", "time", "num",
+  // E44: "markdown" es el nombre de un LENGUAJE (aparece como literal en
+  // la regex de extensiones de fichero), no un identificador.
+  "markdown",
+  // E44: "despues" es el texto que va detras de una valla de codigo, no
+  // un identificador.
+  "despues",
 ]);
 
 const nuevos = [];

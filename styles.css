@@ -733,6 +733,11 @@ a {
     padding: 12px;
     margin: 0;
     overflow-x: auto;
+    /* E44: un bloque con 400 lineas no debe ocupar media pantalla: se
+       limita la altura y se deja que el usuario se desplace. Antes el
+       bloque crecia sin limite y empujaba el resto del chat. */
+    max-height: 420px;
+    overflow-y: auto;
     font-family: "Consolas", "Monaco", "Courier New", monospace;
     font-size: 0.85em;
     line-height: 1.45;
@@ -743,6 +748,14 @@ a {
     padding: 0;
     color: inherit;
     border-radius: 0;
+    /* E44: el <code> es en linea por defecto, asi que ocupa solo lo que
+       ocupa su texto y deja un espacio vacio a la derecha del bloque (se
+       veia en todos los lenguajes). Con display:block y width:max-content
+       ocupa TODO el ancho del bloque y, si una linea es larga, aparece el
+       desplazamiento horizontal. */
+    display: block;
+    width: max-content;
+    min-width: 100%;
 }
 
 .message-content a {
@@ -1804,6 +1817,77 @@ a {
     border: 1px dotted #7f9db9;
     border-radius: 3px;
     display: inline-block;
+}
+
+/* ==========================================================================
+   E44: RESALTADO DE SINTAXIS
+   ==========================================================================
+   El resaltado lo hace highlight.js (hljs), que se carga por CDN. Estos
+   son los colores del tema "github" (los mismos de Zed), para que el
+   codigo se lea bien PUNTO: si el CDN no esta disponible, el codigo se
+   muestra plano pero sigue siendo legible.
+
+   Los selectores son los de hljs: .hljs-keyword, .hljs-string, etc.
+   ========================================================================== */
+.message-content pre code .hljs-keyword,
+.message-content pre code .hljs-selector-tag,
+.message-content pre code .hljs-literal,
+.message-content pre code .hljs-doctag,
+.message-content pre code .hljs-name {
+    color: #cf222e;
+}
+
+.message-content pre code .hljs-string,
+.message-content pre code .hljs-regexp,
+.message-content pre code .hljs-addition,
+.message-content pre code .hljs-attribute,
+.message-content pre code .hljs-meta .hljs-string {
+    color: #0a3069;
+}
+
+.message-content pre code .hljs-comment,
+.message-content pre code .hljs-quote,
+.message-content pre code .hljs-deletion {
+    color: #6e7781;
+    font-style: italic;
+}
+
+.message-content pre code .hljs-number,
+.message-content pre code .hljs-variable,
+.message-content pre code .hljs-template-variable,
+.message-content pre code .hljs-tag .hljs-attr {
+    color: #0550ae;
+}
+
+.message-content pre code .hljs-title,
+.message-content pre code .hljs-section,
+.message-content pre code .hljs-selector-id,
+.message-content pre code .hljs-selector-class,
+.message-content pre code .hljs-title.class_,
+.message-content pre code .hljs-title.function_ {
+    color: #8250df;
+}
+
+.message-content pre code .hljs-built_in,
+.message-content pre code .hljs-type,
+.message-content pre code .hljs-class .hljs-title,
+.message-content pre code .hljs-params {
+    color: #953800;
+}
+
+.message-content pre code .hljs-meta,
+.message-content pre code .hljs-symbol,
+.message-content pre code .hljs-bullet,
+.message-content pre code .hljs-link {
+    color: #0550ae;
+}
+
+.message-content pre code .hljs-emphasis {
+    font-style: italic;
+}
+
+.message-content pre code .hljs-strong {
+    font-weight: bold;
 }
 
 /* ==========================================================================

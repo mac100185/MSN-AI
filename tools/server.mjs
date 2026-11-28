@@ -85,6 +85,15 @@ const server = createServer((req, res) => {
 
   if (urlPath.endsWith("/")) urlPath += "index.html";
 
+  // E44: Chrome DevTools busca este fichero al abrir la pagina para poder
+  // conectar sus herramientas. Si no existe, el navegador lo pide y recibe
+  // un 404 que aparece en la consola del usuario como un error de la app
+  // (no lo es). Se responde con un JSON vacio y ya esta.
+  if (urlPath === "/.well-known/appspecific/com.chrome.devtools.json") {
+    send(res, 200, "{}", { "Content-Type": "application/json; charset=utf-8" });
+    return;
+  }
+
   // Impide salir del directorio servido (path traversal).
   const target = resolve(join(ROOT, normalize(urlPath)));
   if (target !== ROOT && !target.startsWith(ROOT + sep)) {

@@ -222,7 +222,9 @@ console.log("\n=== E43.2: el nombre del fichero de codigo es util ===\n");
   );
   check(
     "el boton de descargar usa el nombre util",
-    /a\.download = `\$\{nombre\}\.\$\{ext\}`/.test(src),
+    // E44: si el fichero no tiene extension (un "Dockerfile"), no se deja
+    // un punto colgando; si la tiene, es "nombre.extension".
+    /a\.download = ext \? `\$\{nombre\}\.\$\{ext\}` : nombre/.test(src),
   );
   check(
     "hay un boton para descargar TODO el codigo del mensaje",
@@ -378,7 +380,23 @@ console.log("\n=== E43.5: las vallas de codigo pegadas al texto ===\n");
 
   check(
     "el render de markdown normaliza las vallas",
-    /marked\.parse\(this\.normalizarVallasCodigo\(/.test(src),
+    /normalizarVallasCodigo/.test(src) &&
+      /normalizarVallasCodigo\(markdownConMarcadores\)/.test(src),
+  );
+  check(
+    "los bloques de codigo se sacan del texto ANTES de marked",
+    /protectCodeBlocks/.test(src) &&
+      /marked\.parse\(\s*this\.normalizarVallasCodigo\(markdownConMarcadores\)/.test(
+        src,
+      ),
+  );
+  check(
+    "y se vuelven a poner con su HTML (para controlar el resaltado)",
+    /restoreCodeBlocks/.test(src),
+  );
+  check(
+    "el resaltado lo hace hljs (marked v12 ignora setOptions({highlight}))",
+    /hljs\.highlight\(/.test(src),
   );
   check(
     "el prefill normaliza el texto antes de contar las vallas",

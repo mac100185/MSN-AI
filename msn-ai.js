@@ -772,6 +772,16 @@ class MSNAI {
    * @returns {string} HTML sanitizado
    */
   renderMarkdownSafe(markdown, useCache = true) {
+    // E44: se normalizan los saltos de linea ANTES de nada.
+    //
+    // Un "\r" suelto (o un "\r\n" mezclado con "\n") rompe el markdown de
+    // dos maneras: la deteccion de vallas de codigo no encuentra el cierre
+    // (la valla se queda DENTRO del bloque) y marked mete el texto del
+    // cierre dentro del <pre>. Medido el 28/11/2026 con una respuesta que
+    // traia un "\r" en mitad de una linea.
+    if (typeof markdown === "string") {
+      markdown = markdown.replace(/\r\n?/g, "\n");
+    }
     if (typeof markdown !== "string") {
       // E12: defensa en profundidad. Si alguien pasa { content, thinking }
       // (el contrato de sendToAIWithoutStreaming) en lugar de un string, se
@@ -812,17 +822,30 @@ class MSNAI {
       // E23: marked no entiende las matematicas ($...$ y $$...$$): las deja
       // tal cual. Se extraen antes de convertir el markdown y se vuelven a
       // insertar como HTML despues.
+      //
+      // E44: el orden es importante. Los BLOQUES DE CODIGO se sacan PRIMERO:
+      // dentro de un bloque de codigo el texto es literal, asi que un
+      // "$\rightarrow$" es codigo, no una formula (si se protegieran las
+      // formulas antes, la del bloque acabaria convertida en un simbolo
+      // DENTRO del bloque de codigo).
+      const {
+        markdown: markdownSinCodigo,
+        bloques: bloquesCodigo,
+      } = this.protectCodeBlocks(markdown);
       const {
         markdown: markdownConMarcadores,
         bloques: bloquesMatematicas,
-      } = this.protectMathBlocks(markdown);
-      // E43: las vallas de codigo pegadas al texto ("```Guarda el archivo")
-      // hacen que marked meta el texto DENTRO del bloque de codigo (y que
-      // la valla aparezca en el bloque). Se separan antes de convertir.
-      const rawHtml = marked.parse(this.normalizarVallasCodigo(markdownConMarcadores));
+      } = this.protectMathBlocks(markdownSinCodigo);
+      const rawHtml = marked.parse(
+        this.normalizarVallasCodigo(markdownConMarcadores),
+      );
       const htmlConMatematicas = this.restoreMathBlocks(
         rawHtml,
         bloquesMatematicas,
+      );
+      const htmlConCodigo = this.restoreCodeBlocks(
+        htmlConMatematicas,
+        bloquesCodigo,
       );
       const parseTime = performance.now() - parseStart;
 
@@ -834,7 +857,10 @@ class MSNAI {
 
       // 2. Sanitizar con DOMPurify
       const sanitizeStart = performance.now();
-      const cleanHtml = DOMPurify.sanitize(htmlConMatematicas, {
+      // E44: se sanea el HTML CON LOS BLOQUES DE CODIGO restaurados (si se
+      // sanea el que viene solo de las matematicas, los bloques se
+      // pierden y el token se queda en pantalla).
+      const cleanHtml = DOMPurify.sanitize(htmlConCodigo, {
         ALLOWED_TAGS: [
           "p",
           "h1",
@@ -905,7 +931,7 @@ class MSNAI {
 
       // 3. Agregar botones de copiar y descargar a bloques de código
       const buttonsStart = performance.now();
-      const safeHtml = this.addCodeBlockButtons(cleanHtml);
+      const safeHtml = this.addCodeBlockButtons(cleanHtml, bloquesCodigo);
       const buttonsTime = performance.now() - buttonsStart;
 
       if (buttonsTime > 50) {
@@ -1005,9 +1031,11 @@ class MSNAI {
   /**
    * Agrega botones de copiar y descargar a los bloques de código
    * @param {string} html - HTML con bloques de código
+   * @param {Array} bloques - Bloques protegidos (con el nombre que dice
+   *   el modelo, si lo dice)
    * @returns {string} HTML con botones agregados
    */
-  addCodeBlockButtons(html) {
+  addCodeBlockButtons(html, bloques = []) {
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = html;
 
@@ -1033,6 +1061,14 @@ class MSNAI {
         : "CODE";
       const langLower = language.toLowerCase();
 
+      // E44: el nombre del fichero. Si el modelo dice como se llama
+      // ("Guardalo como index.html"), se usa ese: es lo que el usuario
+      // quiere y evita los numeros correlativos del sistema.
+      const delModelo = bloques[index] && bloques[index].nombre;
+      const nombreFichero = delModelo
+        ? this.dividirNombreFichero(delModelo)
+        : this.getCodeFileName(langLower);
+
       // Label del lenguaje
       const langLabel = document.createElement("span");
       langLabel.className = "code-block-lang";
@@ -1049,17 +1085,13 @@ class MSNAI {
       const downloadBtn = document.createElement("button");
       downloadBtn.className = "code-block-btn";
       downloadBtn.innerHTML = "💾 Descargar";
-      downloadBtn.title = "Descargar código";
+      downloadBtn.title = `Descargar como ${nombreFichero.file}${
+        nombreFichero.extension ? `.${nombreFichero.extension}` : ""
+      }`;
       downloadBtn.setAttribute("data-code", code);
       downloadBtn.setAttribute("data-lang", langLower);
-      downloadBtn.setAttribute(
-        "data-ext",
-        this.getCodeFileName(langLower).extension,
-      );
-      downloadBtn.setAttribute(
-        "data-name",
-        this.getCodeFileName(langLower).file,
-      );
+      downloadBtn.setAttribute("data-ext", nombreFichero.extension);
+      downloadBtn.setAttribute("data-name", nombreFichero.file);
 
       toolbar.appendChild(langLabel);
       toolbar.appendChild(copyBtn);
@@ -1074,20 +1106,24 @@ class MSNAI {
       // que adjunto a la sala venia roto y los modelos de la sala
       // respondieron "el codigo esta truncado". Descargarlo aqui es exacto.
       if (index === 0 && codeBlocks.length >= 1) {
-        const bloques = Array.from(codeBlocks).map((c) => {
+        const listaBloques = Array.from(codeBlocks).map((c, i) => {
           const lang = Array.from(c.classList)
             .find((cls) => cls.startsWith("language-"))
             ?.replace("language-", "")
             .toLowerCase();
-          return { lang: lang || "", code: c.textContent };
+          return {
+            lang: lang || "",
+            code: c.textContent,
+            nombre: bloques[i] ? bloques[i].nombre : null,
+          };
         });
-        const archivo = this.construirArchivoCodigo(bloques);
+        const archivo = this.construirArchivoCodigo(listaBloques);
 
         const allBtn = document.createElement("button");
         allBtn.className = "code-block-btn";
         allBtn.innerHTML = "📦 Descargar todo";
         allBtn.title =
-          "Descargar todos los bloques de codigo de este mensaje" +
+          `Descargar todos los bloques de codigo de este mensaje` +
           (archivo.nota ? ` (${archivo.nota})` : "");
         allBtn.setAttribute("data-code", archivo.contenido);
         allBtn.setAttribute("data-ext", archivo.extension);
@@ -1137,6 +1173,12 @@ class MSNAI {
     const otros = lista.filter((b) => !esHTML(b) && !esCSS(b) && !esJS(b));
 
     const soloWeb = htmls.length === 1 && otros.length === 0;
+
+    // E44: si el modelo dice como se llama el fichero ("Guardalo como
+    // index.html"), se usa ese nombre. El usuario lo pide: no quiere un
+    // "code_1735689012345.html" ni los numeros correlativos que mete el
+    // sistema al descargar dos veces el mismo nombre.
+    const nombreHtml = htmls.length === 1 ? htmls[0].nombre : null;
 
     if (soloWeb) {
       const html = htmls[0].code;
@@ -1197,8 +1239,12 @@ class MSNAI {
           ? "HTML con el CSS y el JS integrados"
           : "";
       return {
-        file: "index",
-        extension: "html",
+        file: nombreHtml
+          ? nombreHtml.slice(0, nombreHtml.lastIndexOf(".")) || nombreHtml
+          : "index",
+        extension: nombreHtml
+          ? nombreHtml.slice(nombreHtml.lastIndexOf(".") + 1) || "html"
+          : "html",
         contenido: salida,
         nota,
       };
@@ -1252,12 +1298,107 @@ class MSNAI {
       java: { file: "Main", extension: "java" },
       c: { file: "main", extension: "c" },
       cpp: { file: "main", extension: "cpp" },
+      "c++": { file: "main", extension: "cpp" },
+      csharp: { file: "Program", extension: "cs" },
+      cs: { file: "Program", extension: "cs" },
+      shell: { file: "script", extension: "sh" },
+      zsh: { file: "script", extension: "sh" },
+      markdown: { file: "README", extension: "md" },
+      text: { file: "notes", extension: "txt" },
+      txt: { file: "notes", extension: "txt" },
+      plain: { file: "notes", extension: "txt" },
+      plaintext: { file: "notes", extension: "txt" },
+      vue: { file: "component", extension: "vue" },
+      svelte: { file: "component", extension: "svelte" },
+      dockerfile: { file: "Dockerfile", extension: "" },
+      makefile: { file: "Makefile", extension: "" },
       go: { file: "main", extension: "go" },
       rs: { file: "main", extension: "rs" },
     };
     const encontrado = mapa[String(lang || "").toLowerCase()];
     if (encontrado) return encontrado;
     return { file: "code", extension: "txt" };
+  }
+
+  /**
+   * E44: separa un nombre de fichero en base y extension.
+   *
+   * "index.html"  -> { file: "index", extension: "html" }
+   * "Dockerfile"  -> { file: "Dockerfile", extension: "" }
+   *
+   * @param {string} nombre - Nombre completo del fichero
+   * @returns {{file: string, extension: string}} Base y extension
+   */
+  dividirNombreFichero(nombre) {
+    const n = String(nombre || "").trim();
+    const punto = n.lastIndexOf(".");
+    // Sin punto, o con el punto al principio (".gitignore"), el nombre
+    // entero es la base y no hay extension.
+    if (punto <= 0) return { file: n || "code", extension: "" };
+    return {
+      file: n.slice(0, punto) || "code",
+      extension: n.slice(punto + 1),
+    };
+  }
+
+  /**
+   * E44: tipo MIME de un fichero de codigo, para que el descargado se
+   * abra con la aplicacion correcta y no como texto plano.
+   *
+   * @param {string} ext - Extension (sin punto)
+   * @returns {string} Tipo MIME
+   */
+  getMimeTypePorExtension(ext) {
+    const e = String(ext || "").toLowerCase().replace(/^\./, "");
+    const mapa = {
+      html: "text/html;charset=utf-8",
+      htm: "text/html;charset=utf-8",
+      css: "text/css;charset=utf-8",
+      scss: "text/plain;charset=utf-8",
+      js: "text/javascript;charset=utf-8",
+      mjs: "text/javascript;charset=utf-8",
+      cjs: "text/javascript;charset=utf-8",
+      jsx: "text/plain;charset=utf-8",
+      ts: "text/plain;charset=utf-8",
+      tsx: "text/plain;charset=utf-8",
+      json: "application/json;charset=utf-8",
+      xml: "application/xml;charset=utf-8",
+      svg: "image/svg+xml",
+      md: "text/markdown;charset=utf-8",
+      markdown: "text/markdown;charset=utf-8",
+      csv: "text/csv;charset=utf-8",
+      py: "text/x-python;charset=utf-8",
+      rb: "text/plain;charset=utf-8",
+      php: "text/x-php;charset=utf-8",
+      java: "text/x-java-source;charset=utf-8",
+      c: "text/x-csrc;charset=utf-8",
+      h: "text/x-chdr;charset=utf-8",
+      cpp: "text/x-c++src;charset=utf-8",
+      cc: "text/x-c++src;charset=utf-8",
+      hpp: "text/x-c++hdr;charset=utf-8",
+      cs: "text/plain;charset=utf-8",
+      go: "text/x-go;charset=utf-8",
+      rs: "text/x-rust;charset=utf-8",
+      sh: "text/x-shellscript;charset=utf-8",
+      bash: "text/x-shellscript;charset=utf-8",
+      zsh: "text/x-shellscript;charset=utf-8",
+      ps1: "text/plain;charset=utf-8",
+      bat: "text/plain;charset=utf-8",
+      cmd: "text/plain;charset=utf-8",
+      sql: "application/sql;charset=utf-8",
+      yml: "text/yaml;charset=utf-8",
+      yaml: "text/yaml;charset=utf-8",
+      toml: "text/plain;charset=utf-8",
+      ini: "text/plain;charset=utf-8",
+      cfg: "text/plain;charset=utf-8",
+      env: "text/plain;charset=utf-8",
+      vue: "text/plain;charset=utf-8",
+      svelte: "text/plain;charset=utf-8",
+      txt: "text/plain;charset=utf-8",
+      text: "text/plain;charset=utf-8",
+      log: "text/plain;charset=utf-8",
+    };
+    return mapa[e] || "text/plain;charset=utf-8";
   }
 
   /**
@@ -8434,16 +8575,22 @@ class MSNAI {
 
       // Botón descargar
       if (btn.innerHTML.includes("Descargar")) {
-        const ext = btn.getAttribute("data-ext") || "txt";
+        const ext = (btn.getAttribute("data-ext") || "txt")
+          .replace(/^\./, "")
+          .trim();
         const nombre = btn.getAttribute("data-name") || "code";
-        const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
+        const blob = new Blob([code], {
+          type: this.getMimeTypePorExtension(ext),
+        });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
         // E43: el nombre del fichero es util ("index.html" para un bloque
         // HTML, "styles.css" para uno CSS...), no un numero. Antes era
         // "code_1735689012345.html", que no le decia nada al usuario.
-        a.download = `${nombre}.${ext}`;
+        // E44: si el fichero no tiene extension (un "Dockerfile"), no se
+        // deja un punto colgando al final.
+        a.download = ext ? `${nombre}.${ext}` : nombre;
         a.click();
         URL.revokeObjectURL(url);
 
@@ -11790,6 +11937,716 @@ MSNAI.prototype.latexToHtml = function (latex) {
  * @param {string} markdown - Texto con markdown
  * @returns {{markdown: string, bloques: Array}} Markdown con marcadores
  */
+/**
+ * E44: extrae los bloques de codigo del markdown ANTES de convertirlo.
+ *
+ * Tres problemas que arregla de golpe:
+ *
+ * 1. Un bloque "```markdown" que contiene un ejemplo con ``` dentro
+ *    (que es justo lo que pasa cuando se le pide al modelo "ejemplos de
+ *    markdown") hace que marked cierre el bloque en la valla INTERNA y el
+ *    resto de la respuesta se renderice como parrafo: **la presentacion
+ *    del chat se destruye**. Medido el 28/11/2026 con
+ *    minimax-m3.1-flash:cloud.
+ *
+ * 2. marked v12 IGNORA setOptions({ highlight }): el resaltado de sintaxis
+ *    no funcionaba. Al sacar los bloques del texto, el HTML se genera
+ *    aqui y se puede aplicar hljs.
+ *
+ * 3. De paso se guarda el nombre de fichero que menciona el modelo
+ *    ("Guardalo como index.html"), que es el nombre con el que hay que
+ *    descargar el codigo (el usuario lo pide: no quiere un
+ *    "code_1735689012345.html" ni numeros correlativos del sistema).
+ *
+ * Para el cierre del bloque se usa la regla de CommonMark (la valla de
+ * cierre es la PRIMERA que aparece), pero con una correccion: si hay
+ * varias vallas candidatas, se busca la que deja el resto del texto
+ * equilibrado (numero PAR de vallas). Asi, un ejemplo de markdown con un
+ * bloque dentro se conserva entero en lugar de partirse.
+ *
+ * @param {string} markdown - Markdown de la respuesta
+ * @returns {{markdown: string, bloques: Array}} Texto protegido y bloques
+ */
+MSNAI.prototype.protectCodeBlocks = function (markdown) {
+  const texto = String(markdown == null ? "" : markdown);
+  const bloques = [];
+  if (!texto.includes("```")) {
+    return { markdown: texto, bloques };
+  }
+
+  let prefijo = "xMSNAICODE";
+  while (texto.includes(prefijo)) prefijo += "x";
+
+  const lineas = texto.split("\n");
+
+  // Posicion de cada linea dentro del texto original. Se usa para
+  // emparejar cada bloque con el nombre de fichero que el modelo menciona
+  // JUSTO ANTES ("Archivo: culebrita.cpp" -> ese bloque).
+  const offsets = [];
+  let acumulado = 0;
+  for (const linea of lineas) {
+    offsets.push(acumulado);
+    acumulado += linea.length + 1; // el "\n" que separa las lineas
+  }
+
+  // Posiciones de todas las vallas.
+  //
+  // Hay dos clases:
+  //  - al PRINCIPIO de la linea ("```sql"): abre o cierra un bloque.
+  //  - al FINAL de una linea que ya tiene codigo ("const a = 1;```"): en
+  //    markdown cierra el bloque (y el contenido termina en esa linea).
+  //    Sin esto, un bloque cerrado asi no se detectaba y su codigo se
+  //   akia en el resto de la respuesta.
+  const vallas = [];
+  lineas.forEach((linea, i) => {
+    const m = linea.match(/^\s*(`{3,})(.*)$/);
+    if (m) {
+      vallas.push({
+        i,
+        largo: m[1].length,
+        // Una valla CON info string ("```js") es la apertura de otro
+        // bloque: no sirve para cerrar este.
+        info: (m[2] || "").trim(),
+        pegada: false,
+      });
+      return;
+    }
+    const mFin = linea.match(/^(.*?)(`{3,})\s*$/);
+    if (mFin && mFin[1].trim()) {
+      vallas.push({
+        i,
+        largo: mFin[2].length,
+        info: "",
+        pegada: true,
+      });
+    }
+  });
+
+  const salida = [];
+  let i = 0;
+  let b = 0; // indice del bloque
+
+  while (i < lineas.length) {
+    const apertura = vallas.find((v) => v.i === i);
+    if (!apertura) {
+      salida.push(lineas[i]);
+      i++;
+      continue;
+    }
+
+    // Candidatas a valla de cierre: las de largo >= el de la apertura Y
+    // SIN info string (una valla con lenguaje, como "```js", es la
+    // APERTURA de otro bloque, no el cierre de este).
+    const candidatas = vallas.filter(
+      (v) =>
+        v.i > i &&
+        v.largo >= apertura.largo &&
+        !vallas[vallas.indexOf(v)].info,
+    );
+    if (!candidatas.length) {
+      // No hay cierre: el bloque llega hasta el final del texto.
+      const codigo = lineas.slice(i + 1).join("\n");
+      const token = `${prefijo}${b}FIN`;
+      bloques.push({
+        token,
+        lang: this.getBlockLanguage(lineas[i]),
+        code: codigo,
+        nombre: null,
+        posInicio: offsets[i],
+        posFin: texto.length,
+        posCabeceraFin: texto.length,
+      });
+      salida.push(token);
+      b++;
+      break;
+    }
+
+    // El cierre es la PRIMERA valla que deja el resto del texto
+    // equilibrado (un numero PAR de vallas). Asi:
+    //  - un bloque normal se cierra en su valla (caso de siempre), y
+    //  - un bloque "```markdown" con un ejemplo dentro (que tiene una
+    //    valla interna) se cierra en la valla FINAL, y el ejemplo se
+    //    muestra entero en lugar de partir el chat.
+    let cierre = candidatas[0];
+    for (const c of candidatas) {
+      const despues = vallas.filter((v) => v.i > c.i).length;
+      if (despues % 2 === 0) {
+        cierre = c;
+        break;
+      }
+    }
+
+    const codigo = lineas
+      .slice(i + 1, cierre.i)
+      .concat(cierre.pegada ? [this.quitarVallaFinal(lineas[cierre.i])] : [])
+      .join("\n");
+    const token = `${prefijo}${b}FIN`;
+    const lineasCabecera = lineas.slice(i + 1, Math.min(i + 3, cierre.i));
+    const posCabeceraFin =
+      i + 1 < lineas.length
+        ? offsets[i + 1] + lineasCabecera.join("\n").length
+        : offsets[i];
+
+    bloques.push({
+      token,
+      lang: this.getBlockLanguage(lineas[i]),
+      code: codigo,
+      nombre: null,
+      posInicio: offsets[i],
+      posFin: offsets[cierre.i] + lineas[cierre.i].length,
+      posCabeceraFin,
+    });
+    // E44: el token representa el bloque ENTERO (apertura, contenido y
+    // cierre), asi que las lineas de valla NO se dejan en el markdown
+    // protegido: si se dejaran, marked veria una apertura de bloque mas
+    // y meteria el token dentro de un <pre> (y el HTML quedaba roto).
+    // El texto que iba pegado a la valla de cierre ("```Guarda el
+    // archivo") sale DESPUES del bloque: es texto del modelo, no codigo.
+    salida.push(token);
+    const mCierre = String(lineas[cierre.i] || "").match(/^\s*`{3,}(.*)$/);
+    const textoTrasCierre = mCierre ? mCierre[1].trim() : "";
+    if (textoTrasCierre) salida.push(textoTrasCierre);
+    b++;
+    i = cierre.i + 1;
+  }
+
+  // Los nombres de fichero que menciona el modelo se reparten entre los
+  // bloques segun su extension.
+  this.asignarNombresFichero(bloques, texto);
+
+  return { markdown: salida.join("\n"), bloques };
+};
+
+/**
+ * E44: quita la valla del FINAL de una linea de codigo.
+ *
+ * "const a = 1;```" cierra el bloque: el contenido acaba en esa linea
+ * (sin la valla).
+ *
+ * @param {string} linea - Linea con la valla al final
+ * @returns {string} La linea sin la valla
+ */
+MSNAI.prototype.quitarVallaFinal = function (linea) {
+  return String(linea || "").replace(/`{3,}\s*$/, "");
+};
+
+/**
+ * E44: separa una valla de codigo que lleva texto pegado.
+ *
+ * "```Guarda el archivo como index.html" (la valla de cierre y el texto
+ * en la misma linea) hace que marked meta el texto DENTRO del bloque de
+ * codigo. Se le mete un salto de linea.
+ *
+ * Si lo que va detras es un identificador de lenguaje ("```sql"), la
+ * linea es una apertura normal y no se toca.
+ *
+ * @param {string} linea - Linea con la valla
+ * @returns {string} Linea con la valla separada (si hacia falta)
+ */
+MSNAI.prototype.separarVallaPegada = function (linea) {
+  const s = String(linea || "");
+  const m = s.match(/^(\s*)(`{3,})(.*)$/);
+  if (!m) return s;
+  const antes = m[1];
+  const valla = m[2];
+  const despues = m[3];
+  if (!despues.trim()) return s;
+  // "```sql" es una apertura con lenguaje: se deja como esta.
+  if (/^[A-Za-z0-9_+#.-]*$/.test(despues)) return s;
+  return `${antes}${valla}\n${despues}`;
+};
+
+/**
+ * E44: el lenguaje de un bloque de codigo (lo que va tras la valla).
+ *
+ * @param {string} linea - La linea de apertura del bloque
+ * @returns {string} Lenguaje en minusculas ("" si no lo tiene)
+ */
+MSNAI.prototype.getBlockLanguage = function (linea) {
+  const m = String(linea || "").match(/^\s*`{3,}\s*([A-Za-z0-9_+#.-]*)/);
+  return m ? m[1].toLowerCase() : "";
+};
+
+/**
+ * E44: reparte entre los bloques los nombres de fichero que menciona el
+ * modelo ("Guardalo como index.html", "styles.css", "app.js"...).
+ *
+ * Se emparejan por extension: un bloque HTML con el nombre "index.html",
+ * uno de CSS con "styles.css". Si dos bloques son del mismo lenguaje y
+ * solo hay un nombre, el segundo recibe un sufijo ("-2") para que al
+ * descargar no se solapen (el sistema anadiria "(1)", "(2)"...).
+ *
+ * @param {Array} bloques - Bloques protegidos (se modifican)
+ * @param {string} texto - Texto original de la respuesta
+ */
+MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
+  const contenido = String(texto || "");
+  if (!contenido || !Array.isArray(bloques)) return;
+
+  // 1. Los nombres que aparecen DENTRO de un bloque de codigo no son
+  //    ficheros del documento: "#include <unistd.h>" no es un fichero que
+  //    el usuario vaya a descargar. Se descartan.
+  //
+  //    Excepcion: en un bloque de DOCUMENTACION (markdown, texto) si son
+  //    ficheros reales ("esquema.sql" en el arbol de un manual), y tambien
+  //    en las dos primeras lineas de un bloque, que es donde el modelo
+  //    escribe "// Archivo: culebrita.js".
+  const esDocumentacion = (b) =>
+    /^(md|markdown|text|txt|plain|plaintext)$/i.test(String(b.lang || ""));
+  const rangos = bloques
+    .filter((b) => !esDocumentacion(b))
+    .map((b) => ({
+      desde: b.posInicio,
+      hasta: b.posFin,
+      cabeceraHasta:
+        typeof b.posCabeceraFin === "number" ? b.posCabeceraFin : b.posFin,
+    }))
+    .filter((r) => typeof r.desde === "number" && typeof r.hasta === "number");
+
+  // 2. Nombres de fichero que menciona el modelo, con su posicion.
+  const menciones = [];
+  const re = /([A-Za-z0-9_][A-Za-z0-9_.\-]*\.[A-Za-z0-9]{1,6})\b/g;
+  let m;
+  while ((m = re.exec(contenido)) !== null) {
+    const nombre = m[1];
+    if (!this.esExtensionDeCodigo(nombre.split(".").pop().toLowerCase())) {
+      continue;
+    }
+    // Un "#include <unistd.h>" NO es un fichero del documento: es una
+    // cabecera que el codigo usa.
+    const linea = this.getLineaEn(contenido, m.index);
+    if (/^\s*#\s*(include|import)\b/.test(linea)) continue;
+    if (
+      rangos.some(
+        (r) =>
+          m.index >= r.desde &&
+          m.index < r.hasta &&
+          m.index >= r.cabeceraHasta,
+      )
+    ) {
+      continue;
+    }
+    if (!menciones.some((x) => x.nombre === nombre)) {
+      menciones.push({ nombre, pos: m.index });
+    }
+  }
+  if (!menciones.length) {
+    // El modelo no menciona ningun fichero: se usa el nombre por defecto
+    // del lenguaje, distinguido con el titulo de la seccion.
+    this.asignarNombresPorDefecto(bloques, contenido);
+    return;
+  }
+
+  // 3. Nombre BASE de cada bloque.
+  //
+  // El nombre que menciona el modelo manda ("Archivo: culebrita.cpp"), pero
+  // solo si su extension encaja con el lenguaje del bloque: un bloque bash
+  // no puede llamarse "conio.h" porque ese nombre ande por ahi.
+  //
+  // Si el modelo dice el nombre JUSTO ANTES del bloque ("Guardalo como
+  // index.html"), ese es el que se usa; si no, el mas cercano por delante.
+  const base = [];
+  const usadosBase = new Set();
+  for (const bloque of bloques) {
+    const exts = this.getCodeExtensions(bloque.lang);
+    const compatibles = menciones.filter((x) =>
+      exts.includes(x.nombre.split(".").pop().toLowerCase()),
+    );
+
+    let elegido = null;
+    if (compatibles.length) {
+      const antes = compatibles.filter((x) => x.pos < (bloque.posInicio || 0));
+      elegido = antes.length
+        ? antes[antes.length - 1].nombre // el mas cercano por delante
+        : compatibles[0].nombre; // si solo hay nombres por delante
+      if (usadosBase.has(elegido)) {
+        const libre = compatibles.find((x) => !usadosBase.has(x.nombre));
+        if (libre) elegido = libre.nombre;
+      }
+    }
+
+    const delModelo = !!elegido;
+    if (!elegido) {
+      const porDefecto = this.getCodeFileName(bloque.lang);
+      elegido = this.unirNombreFichero(porDefecto.file, porDefecto.extension);
+    }
+
+    usadosBase.add(elegido);
+    base.push({ bloque, nombre: elegido, delModelo });
+  }
+
+  // 4. Si un nombre base lo usan varios bloques, se distinguen con el titulo
+  //    de la seccion ("esquema-mysql.sql" frente a "esquema-oracle.sql").
+  //    El nombre del modelo se conserva: lo que se anade es el matiz.
+  const grupos = new Map();
+  for (const item of base) {
+    if (!grupos.has(item.nombre)) grupos.set(item.nombre, []);
+    grupos.get(item.nombre).push(item);
+  }
+
+  const finales = new Map();
+  for (const [nombreBase, grupo] of grupos) {
+    if (grupo.length === 1) {
+      finales.set(grupo[0].bloque, grupo[0].nombre);
+      continue;
+    }
+    const usadosAqui = new Set();
+    for (const item of grupo) {
+      const calificador = this.getCalificadorSeccion(
+        contenido,
+        item.bloque.posInicio || 0,
+      );
+      let candidato = null;
+      if (calificador) {
+        const cand = this.insertarCalificador(nombreBase, calificador);
+        if (!usadosAqui.has(cand)) {
+          candidato = cand;
+        } else {
+          // Misma seccion que otro bloque: se numeran ("esquema-mysql-2.sql").
+          let n = 2;
+          while (usadosAqui.has(this.sufijarNombre(cand, n))) n++;
+          candidato = this.sufijarNombre(cand, n);
+        }
+      }
+      if (!candidato) {
+        // Sin titulo util: se deja el nombre base y se numerara al final.
+        candidato = nombreBase;
+      }
+      usadosAqui.add(candidato);
+      finales.set(item.bloque, candidato);
+    }
+  }
+
+  // 5. Ultima pasada: si aun quedan nombres repetidos, se numeran ("-2",
+  //    "-3") para que el sistema no invente el "(1)" al descargar.
+  const usados = new Set();
+  for (const item of base) {
+    let nombre = finales.get(item.bloque) || item.nombre;
+    if (usados.has(nombre)) {
+      let n = 2;
+      while (usados.has(this.sufijarNombre(nombre, n))) n++;
+      nombre = this.sufijarNombre(nombre, n);
+    }
+    usados.add(nombre);
+    item.bloque.nombre = nombre;
+  }
+};
+
+/**
+ * E44: asigna a cada bloque el nombre por defecto de su lenguaje,
+ * distinguido con el titulo de la seccion en la que aparece.
+ *
+ * @param {Array} bloques - Bloques protegidos (se modifican)
+ * @param {string} contenido - Texto original de la respuesta
+ */
+MSNAI.prototype.asignarNombresPorDefecto = function (bloques, contenido) {
+  const usados = new Set();
+  for (const bloque of bloques) {
+    const porDefecto = this.getCodeFileName(bloque.lang);
+    let nombre = this.unirNombreFichero(porDefecto.file, porDefecto.extension);
+    const calificador = this.getCalificadorSeccion(
+      contenido,
+      bloque.posInicio || 0,
+    );
+    if (calificador) {
+      const cand = this.insertarCalificador(nombre, calificador);
+      if (!usados.has(cand)) nombre = cand;
+    }
+    if (usados.has(nombre)) {
+      let n = 2;
+      while (usados.has(this.sufijarNombre(nombre, n))) n++;
+      nombre = this.sufijarNombre(nombre, n);
+    }
+    usados.add(nombre);
+    bloque.nombre = nombre;
+  }
+};
+
+/**
+ * E44: inserta un calificador en un nombre de fichero, antes de la
+ * extension: "esquema.sql" + "oracle" -> "esquema-oracle.sql".
+ *
+ * @param {string} nombre - Nombre del fichero
+ * @param {string} calificador - Calificador (sin espacios)
+ * @returns {string} Nombre con el calificador dentro
+ */
+MSNAI.prototype.insertarCalificador = function (nombre, calificador) {
+  const punto = String(nombre || "").lastIndexOf(".");
+  if (punto <= 0) return `${nombre}-${calificador}`;
+  return `${nombre.slice(0, punto)}-${calificador}${nombre.slice(punto)}`;
+};
+
+/**
+ * E44: devuelve el titulo de la seccion que precede a una posicion, ya
+ * limpio para poder usarlo como parte de un nombre de fichero.
+ *
+ * "## 2.2 Microsoft SQL Server" -> "sql-server"
+ * "### 4.1 Compilacion"        -> "compilacion"
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @param {number} posicion - Posicion del bloque
+ * @returns {string|null} Calificador o null si no hay un titulo util
+ */
+MSNAI.prototype.getCalificadorSeccion = function (texto, posicion) {
+  const contenido = String(texto || "");
+  const re = /^#{1,6}[ \t]+(.+)$/gm;
+  let ultimo = null;
+  let m;
+  while ((m = re.exec(contenido)) !== null) {
+    if (m.index > posicion) break;
+    ultimo = m[1];
+  }
+  if (!ultimo) return null;
+
+  // Se quita la numeracion ("2.2 ") y se descartan los titulos demasiado
+  // largos ("Manual de instrucciones en Markdown" no sirve).
+  const limpio = ultimo
+    .replace(/^\d+(\.\d+)*[.)]?\s+/, "")
+    .replace(/[*_`]/g, "")
+    .trim();
+  const palabras = limpio.split(/\s+/).filter(Boolean);
+  if (!palabras.length || palabras.length > 3) return null;
+
+  // Se cogen las dos ULTIMAS palabras ("Microsoft SQL Server" ->
+  // "sql-server") y se quitan las palabras de enlace del principio
+  // ("Compilacion y ejecucion" -> "ejecucion").
+  const vacias = new Set([
+    "y", "e", "and", "&", "o", "u", "de", "del", "la", "el", "los", "las",
+    "en", "para", "con", "a", "al", "the", "of", "in", "on", "for", "to",
+  ]);
+  let elegidas = palabras.slice(-2);
+  while (elegidas.length > 1 && vacias.has(elegidas[0].toLowerCase())) {
+    elegidas = elegidas.slice(1);
+  }
+
+  const textoElegido = elegidas.join(" ");
+  const sinAcentos = textoElegido
+    .replace(/\+/g, "p") // "C++" -> "cpp"
+    .replace(/#/g, "-sharp") // "C#" -> "c-sharp"
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!sinAcentos || sinAcentos.length > 24) return null;
+  return sinAcentos;
+};
+
+/**
+ * E44: devuelve la linea de texto que contiene una posicion.
+ *
+ * @param {string} texto - Texto completo
+ * @param {number} posicion - Posicion dentro del texto
+ * @returns {string} La linea (sin el salto de linea)
+ */
+MSNAI.prototype.getLineaEn = function (texto, posicion) {
+  const contenido = String(texto || "");
+  const pos = Math.max(0, Math.min(Number(posicion) || 0, contenido.length));
+  const inicio = contenido.lastIndexOf("\n", pos - 1) + 1;
+  const fin = contenido.indexOf("\n", pos);
+  return contenido.slice(inicio, fin === -1 ? contenido.length : fin);
+};
+
+/**
+ * E44: une base y extension en un nombre de fichero. Si la extension
+ * esta vacia (un "Dockerfile"), no deja un punto colgando.
+ *
+ * @param {string} file - Base del nombre
+ * @param {string} ext - Extension (sin punto)
+ * @returns {string} Nombre completo
+ */
+MSNAI.prototype.unirNombreFichero = function (file, ext) {
+  const f = String(file || "code").trim() || "code";
+  const e = String(ext || "").replace(/^\./, "").trim();
+  return e ? `${f}.${e}` : f;
+};
+
+/**
+ * E44: añade un sufijo numerico a un nombre de fichero ("main.cpp" ->
+ * "main-2.cpp"), conservando la extension.
+ *
+ * @param {string} nombre - Nombre del fichero
+ * @param {number} n - Numero del sufijo
+ * @returns {string} Nombre con sufijo
+ */
+MSNAI.prototype.sufijarNombre = function (nombre, n) {
+  const punto = String(nombre || "").lastIndexOf(".");
+  return punto > 0
+    ? `${nombre.slice(0, punto)}-${n}${nombre.slice(punto)}`
+    : `${nombre}-${n}`;
+};
+
+/**
+ * E44: extensiones que son aceptables para un lenguaje de bloque.
+ *
+ * Sirve para emparejar un bloque con el nombre de fichero que menciona el
+ * modelo: un bloque "cpp" encaja con "culebrita.cpp", uno "bash" con
+ * "compilar.sh" y uno "markdown" con "MANUAL.md".
+ *
+ * @param {string} lang - Lenguaje del bloque
+ * @returns {Array<string>} Extensiones aceptables
+ */
+MSNAI.prototype.getCodeExtensions = function (lang) {
+  const mapa = {
+    html: ["html", "htm"],
+    htm: ["html", "htm"],
+    css: ["css"],
+    scss: ["scss"],
+    less: ["less"],
+    js: ["js", "mjs", "cjs"],
+    javascript: ["js", "mjs", "cjs"],
+    jsx: ["jsx", "tsx"],
+    ts: ["ts"],
+    tsx: ["tsx", "jsx"],
+    json: ["json"],
+    py: ["py"],
+    python: ["py"],
+    sh: ["sh", "bash", "zsh"],
+    bash: ["sh", "bash", "zsh"],
+    shell: ["sh", "bash", "zsh"],
+    zsh: ["sh", "bash", "zsh"],
+    yml: ["yml", "yaml"],
+    yaml: ["yaml", "yml"],
+    md: ["md", "markdown"],
+    markdown: ["md", "markdown"],
+    sql: ["sql"],
+    xml: ["xml"],
+    php: ["php"],
+    java: ["java"],
+    kt: ["kt", "kts"],
+    kts: ["kt", "kts"],
+    swift: ["swift"],
+    c: ["c", "h"],
+    cpp: ["cpp", "cc", "cxx", "hpp", "h"],
+    "c++": ["cpp", "cc", "cxx", "hpp", "h"],
+    cs: ["cs"],
+    csharp: ["cs"],
+    go: ["go"],
+    rs: ["rs"],
+    rust: ["rs"],
+    rb: ["rb"],
+    ruby: ["rb"],
+    vue: ["vue"],
+    svelte: ["svelte"],
+    ps1: ["ps1"],
+    bat: ["bat", "cmd"],
+    cmd: ["bat", "cmd"],
+    ini: ["ini", "cfg", "conf", "env"],
+    cfg: ["cfg", "ini", "conf", "env"],
+    env: ["env", "ini", "cfg", "conf"],
+    toml: ["toml"],
+    dockerfile: ["dockerfile"],
+    makefile: ["makefile"],
+    text: ["txt", "text", "log"],
+    txt: ["txt", "text", "log"],
+    plain: ["txt", "text", "log"],
+    plaintext: ["txt", "text", "log"],
+  };
+  const l = String(lang || "").toLowerCase();
+  if (mapa[l]) return mapa[l];
+  return l ? [l] : [];
+};
+
+/**
+ * E44: indica si una extension corresponde a un fichero de codigo (o de
+ * documentacion) que tiene sentido descargar.
+ *
+ * @param {string} ext - Extension (sin punto, en minusculas)
+ * @returns {boolean} True si es una extension de codigo
+ */
+MSNAI.prototype.esExtensionDeCodigo = function (ext) {
+  const e = String(ext || "").toLowerCase();
+  return [
+    "html", "htm", "css", "scss", "less", "js", "jsx", "mjs", "cjs", "ts",
+    "tsx", "json", "yml", "yaml", "toml", "ini", "cfg", "conf", "env", "py",
+    "rb", "php", "java", "kt", "kts", "swift", "c", "h", "cc", "cpp", "cxx",
+    "hpp", "cs", "go", "rs", "sh", "bash", "zsh", "ps1", "bat", "cmd", "sql",
+    "xml", "svg", "vue", "svelte", "md", "markdown", "txt", "text", "log",
+    "dockerfile", "makefile", "gradle", "ipynb", "proto", "graphql",
+  ].includes(e);
+};
+
+/**
+ * E44: devuelve el HTML de un bloque de codigo, con el resaltado de
+ * sintaxis si el navegador y el lenguaje lo permiten.
+ *
+ * @param {string} codigo - Codigo fuente
+ * @param {string} lang - Lenguaje
+ * @returns {string} HTML del bloque
+ */
+MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
+  const clase = lang ? ` class="language-${lang}"` : "";
+  let contenido = this.escapeHtml(String(codigo == null ? "" : codigo));
+  // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
+  // conoce, el codigo se queda plano (que tambien es correcto).
+  //
+  // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
+  // excepcion con codigo que no encaja con el lenguaje declarado (por
+  // ejemplo, un fragmento de SQL con corchetes sin cerrar).
+  if (
+    lang &&
+    typeof hljs !== "undefined" &&
+    typeof hljs.highlight === "function"
+  ) {
+    try {
+      if (hljs.getLanguage(lang)) {
+        contenido = hljs.highlight(String(codigo), {
+          language: lang,
+          ignoreIllegals: true,
+        }).value;
+      }
+    } catch (e) {
+      /* si falla el resaltado, se deja el codigo plano */
+    }
+  }
+  return `<pre><code${clase}>${contenido}</code></pre>`;
+};
+
+/**
+ * E44: vuelve a poner los bloques de codigo en el HTML.
+ *
+ * @param {string} html - HTML con los marcadores
+ * @param {Array} bloques - Bloques protegidos
+ * @returns {string} HTML con los bloques de codigo
+ */
+MSNAI.prototype.restoreCodeBlocks = function (html, bloques) {
+  if (!Array.isArray(bloques) || !bloques.length) return html;
+  let salida = String(html || "");
+  for (const bloque of bloques) {
+    const replacement = this.renderCodeBlock(bloque.code, bloque.lang);
+    // El marcador queda dentro de un parrafo ("<p>token</p>"), porque
+    // marked envuelve en <p> todo lo que no es una lista ni un titulo.
+    // Si se sustituyera solo el token, el <pre> quedaria DENTRO del <p>
+    // (HTML invalido) y el navegador lo重组aria de forma inesperada.
+    // Por eso se sustituye el parrafo entero por el bloque.
+    const conParrafo = new RegExp(
+      `<p>\\s*${bloque.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</p>`,
+      "g",
+    );
+    if (conParrafo.test(salida)) {
+      // OJO: el replacement se pasa como FUNCION, no como texto. Si fuera
+      // texto, "$&" (que aparece en codigo de verdad: "$\\right$" o
+      // "pre.replace(/x/, '$&')") se interpretaria como una referencia al
+      // grupo capturado y se meteria el HTML del bloque DENTRO del codigo.
+      // Medido el 28/11/2026: el codigo salia con el token del bloque
+      // metido en medio.
+      salida = salida.replace(conParrafo, () => replacement);
+    } else {
+      salida = salida.split(bloque.token).join(replacement);
+    }
+  }
+  return salida;
+};
+
+/**
+ * E44: extrae las formulas matematicas del markdown antes de convertirlo.
+ *
+ * (marked no entiende las matematicas: las deja tal cual, asi que se
+ * sacan antes de convertir y se vuelven a poner despues como HTML).
+ *
+ * @param {string} markdown - Markdown de la respuesta
+ * @returns {{markdown: string, bloques: Array}} Texto y bloques de formula
+ */
 MSNAI.prototype.protectMathBlocks = function (markdown) {
   const texto = String(markdown == null ? "" : markdown);
   const bloques = [];
@@ -11898,7 +12755,9 @@ MSNAI.prototype.restoreMathBlocks = function (html, bloques) {
       `<p>\\s*${bloque.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</p>`,
     );
     if (reParrafo.test(salida)) {
-      salida = salida.replace(reParrafo, htmlMat);
+      // Como en restoreCodeBlocks: el replacement va como FUNCION, para
+      // que un "$&" del texto no se interprete como grupo capturado.
+      salida = salida.replace(reParrafo, () => htmlMat);
     } else {
       salida = salida.split(bloque.token).join(htmlMat);
     }

@@ -293,8 +293,19 @@ console.log("\n=== E23: las matematicas se renderizan ===\n");
   // El markdown de verdad pasa por el render de matematicas.
   check(
     "el renderizador de markdown invoca la proteccion de matematicas",
-    src.includes("this.protectMathBlocks(markdown)") &&
+    src.includes("this.protectMathBlocks(markdownSinCodigo)") &&
       src.includes("this.restoreMathBlocks("),
+  );
+  check(
+    "y los bloques de codigo se protegen ANTES que las matematicas",
+    // E44: dentro de un bloque de codigo el texto es literal, asi que un
+    // "$\\rightarrow$" es codigo, no una formula.
+    src.indexOf("this.protectCodeBlocks(markdown)") <
+      src.indexOf("this.protectMathBlocks(markdownSinCodigo)"),
+  );
+  check(
+    "y los saltos de linea se normalizan (un CR rompe el markdown)",
+    src.includes("markdown.replace(/\\r\\n?/g, \"\\n\")"),
   );
   check(
     "y DOMPurify permite <sup> y <sub>",

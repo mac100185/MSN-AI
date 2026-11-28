@@ -60,8 +60,17 @@ const resultado = await cdp.evaluate(`(() => {
 
   // El acento grave se construye con su codigo para no romper la cadena.
   const grave = String.fromCharCode(96);
+  // E44: la barra invertida tambien, con su codigo: escribirla con barras
+  // dentro de este texto es una invitacion a que el navegador reciba un
+  // caracter de RETORNO (CR) en vez de una barra, y el markdown se rompe
+  // (medido el 28/11/2026: el codigo del bloque no se cerraba).
+  const barra = String.fromCharCode(92);
+  // E44: el bloque lleva SALTOS DE LINEA reales (como los escribe un
+  // modelo). Antes este test usaba "\\n" (barra+n literal) y el markdown
+  // quedaba en una sola linea: marked lo toleraba por casualidad, pero no
+  // es markdown valido.
   const bloqueCodigo = grave + grave + grave + "js\\nconst a = " +
-    String.fromCharCode(34) + "$\\\\rightarrow$" +
+    String.fromCharCode(34) + "$" + barra + "rightarrow$" +
     String.fromCharCode(34) + ";" + grave + grave + grave;
 
   const chat = {
@@ -73,8 +82,10 @@ const resultado = await cdp.evaluate(`(() => {
         type: "ai",
         model: "gemma4:latest",
         content:
-          "La direccion es $\\\\rightarrow$ y la fraccion es $\\\\frac{1}{2}$.\\n\\n" +
-          "En bloque:\\n\\n$$\\\\alpha + \\\\beta = \\\\gamma$$\\n\\n" +
+          "La direccion es $" + barra + "rightarrow$ y la fraccion es $" +
+          barra + "frac{1}{2}$.\\n\\n" +
+          "En bloque:\\n\\n$$" + barra + "alpha + " + barra +
+          "beta = " + barra + "gamma$$\\n\\n" +
           "Codigo:\\n\\n" + bloqueCodigo + "\\n\\n" +
           "Y un precio de $100 y $200.",
         timestamp: new Date().toISOString(),
@@ -104,7 +115,27 @@ const resultado = await cdp.evaluate(`(() => {
     bloque: !!zona.querySelector(".math-display"),
     griega: texto.includes("\\u03b1"),
     codigoIntacto: html.includes("const a ="),
-    codigoSinRender: /<pre[\\s\\S]*?\\$\\\\rightarrow\\$[\\s\\S]*?<\\/pre>/.test(html),
+    // E44: el codigo dentro del bloque se comprueba por su TEXTO, no por el
+    // HTML: con el resaltado de sintaxis activo, el HTML lleva <span> de
+    // hljs entre medias y el LaTeX queda partido en varios trozos (el texto
+    // sigue siendo el mismo).
+    codigoSinRender: (() => {
+      const bloque = zona.querySelector(".message-content pre code");
+      return !!bloque && bloque.textContent.includes("$\\\\rightarrow$");
+    })(),
+    textoDelCodigo: (() => {
+      const bloque = zona.querySelector(".message-content pre code");
+      return bloque ? bloque.textContent : "(no hay bloque)";
+    })(),
+    htmlDelCodigo: (() => {
+      const bloque = zona.querySelector(".message-content pre");
+      return bloque ? bloque.innerHTML.slice(0, 200) : "(no hay bloque)";
+    })(),
+    // Y el boton de copiar guarda el codigo ORIGINAL (con el LaTeX intacto).
+    botonConCodigoOriginal: (() => {
+      const btn = zona.querySelector(".code-block-btn[data-code]");
+      return !!btn && btn.getAttribute("data-code").includes("$\\\\rightarrow$");
+    })(),
     precioIntacto: texto.includes("$100 y $200"),
     numeroMatematicas: zona.querySelectorAll(".math-inline").length,
   };
@@ -118,6 +149,10 @@ check(
   !resultado.quedaLaTeXCrudo,
 );
 check("el codigo conserva su texto tal cual", resultado.codigoSinRender);
+check(
+  "y el boton de copiar guarda el codigo original",
+  resultado.botonConCodigoOriginal,
+);
 check("la fraccion se construye", resultado.fraccion);
 check("la formula de bloque se construye", resultado.bloque);
 check("las griegas se ven", resultado.griega);
