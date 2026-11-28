@@ -192,7 +192,14 @@ const exportacion = JSON.parse(
   URL.createObjectURL = function (blob) {
     texto = blob; return original.call(URL, blob);
   };
+  // Y el CLICK del enlace se anula: sin esto, la descarga ocurre DE VERDAD
+  // y el fichero aparece en la carpeta de Descargas del usuario (con el
+  // navegador se fueron acumulando 30 ficheros "chat-*.txt" ahi).
+  // A la prueba le interesa el CONTENIDO, no el fichero.
+  const clickOriginal = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { /* sin descarga */ };
   a.exportCurrentChat();
+  HTMLAnchorElement.prototype.click = clickOriginal;
   URL.createObjectURL = original;
   const contenido = texto ? await texto.text() : null;
 

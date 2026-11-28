@@ -13,6 +13,31 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🧹 Las pruebas ya no dejan basura en el equipo del usuario
+La prueba E2E que exporta un chat (`verify_vivo_y_export.mjs`) interceptaba
+el blob para leer su contenido, pero **dejaba que la app pulsara el enlace
+de descarga**. El navegador guardaba el fichero **de verdad** en la carpeta
+de **Descargas** del usuario. Como la prueba se ejecuto muchas veces, se
+llegaron a acumular **30 ficheros** `chat-*.txt` ahi, con nombres
+larguisimos y numeritos "(12)", "(13)"...
+
+- **Ahora el navegador de las pruebas tiene las descargas DENEGADAS**
+  (`Browser.setDownloadBehavior` con `behavior: "deny"` en
+  `tests/e2e/helper_cdp.mjs`): ninguna prueba puede escribir en el disco del
+  usuario, aunque se le escape un click.
+- **Y las pruebas que exportan interceptan el `click` del enlace**,
+  capturando el contenido por JavaScript (que es lo que hay que comprobar).
+- **Prueba de regresion**: `tests/unit/test_higiene_pruebas.js` (9
+  comprobaciones) vigila las dos barreras, que ninguna prueba que exporte
+  se quede sin proteger, y que el perfil del navegador headless se borre
+  al terminar.
+- El README de las pruebas explica el pacto, para que una prueba nueva no
+  lo rompa.
+- **Verificado**: despues del cambio, la suite E2E completa se ejecuta y la
+  carpeta de Descargas del usuario sigue igual (0 ficheros nuevos).
+- Los 30 ficheros acumulados se han enviado a la Papelera (no se ha tocado
+  nada mas de esa carpeta).
+
 #### 🆘 La ronda E42: el despliegue de Windows queda listo para QA (E42)
 La proxima ronda de pruebas la hara el equipo de QA **en una maquina con
 Windows**. Al revisar el despliegue de Windows de arriba abajo aparecieron

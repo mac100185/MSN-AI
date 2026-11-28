@@ -239,6 +239,27 @@ export async function connect(wsUrl) {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
   await cdp.send("Log.enable");
+
+  // Las pruebas NO deben escribir nada en el disco del usuario.
+  //
+  // Sin esto, la prueba que exporta un chat dispara la descarga DE VERDAD:
+  // el fichero aparece en la carpeta de Descargas del sistema. Como la
+  // prueba se ha ejecutado muchas veces, se llegaron a acumular 30 ficheros
+  // "chat-*.txt" en la carpeta de descargas del usuario.
+  //
+  // Con "deny", el navegador rechaza cualquier descarga. Las pruebas que
+  // necesitan el CONTENIDO lo capturan por JavaScript (ver
+  // verify_vivo_y_export.mjs), no por el fichero descargado.
+  try {
+    await cdp.send("Browser.setDownloadBehavior", {
+      behavior: "deny",
+      eventsEnabled: true,
+    });
+  } catch {
+    // Si esta version del navegador no lo soporta, no es motivo para
+    // fallar la prueba: las pruebas que exportan interceptan el click.
+  }
+
   return cdp;
 }
 

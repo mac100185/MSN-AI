@@ -53,6 +53,7 @@ if [ "$WATCH" = "1" ]; then
     node "$UNIT/test_fixes_E15.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_despliegues.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_despliegues_windows_e42.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
+    node "$UNIT/test_higiene_pruebas.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E17.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E18.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
     node "$UNIT/test_fixes_E20_E21.js" 2>&1 | grep -E "^(  ✅|  ❌|===|RESULTADO)"
@@ -194,27 +195,30 @@ run "E39" "$UNIT/test_fixes_E39.js"
 echo "▸ 28/35 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
 run "E40" "$UNIT/test_fixes_E40.js"
 
-echo "▸ 29/35 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
+echo "▸ 29/36 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
 run "E41" "$UNIT/test_fixes_E41.js"
 
-echo "▸ 30/35 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 30/36 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 31/35 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 31/36 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 32/35 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 32/36 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 33/35 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 33/36 Auditoría de la higiene de las pruebas (no dejan basura)"
+run "higiene" "$UNIT/test_higiene_pruebas.js"
+
+echo "▸ 34/36 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 34/35 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 35/36 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 35/35 Prueba contra el servidor Ollama real"
+echo "▸ 36/36 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"

@@ -49,6 +49,7 @@ tests/
     test_fixes_E15.js          cabecera con el modelo (exportar/imprimir), respuesta parcial
     test_despliegues.js        auditoría de Docker, Linux, Windows y macOS
     test_despliegues_windows_e42.js  auditoría del despliegue de Windows para QA
+    test_higiene_pruebas.js    las pruebas no dejan basura en el equipo del usuario
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
     test_fixes_E20_E21.js      presupuesto medido del modelo y compactación
@@ -118,12 +119,13 @@ tests/
 | `test_fixes_E41.js` | La respuesta corrupta del modelo se limpia (basura de otro idioma, plantilla del modelo, respuesta reescrita) y se marca como incompleta, sin tocar una respuesta limpia, una legitima en otro idioma ni la sangria de un bloque de codigo | 19 |
 | `test_auditor_export_txt.js` | El auditor de exports no falla: los nombres de modelo con `:` no partan la respuesta, un final `</html>` no se marca como cortado y el aviso de "incompleta" no tapa el final real | 8 |
 | `test_despliegues_windows_e42.js` | El despliegue de Windows listo para QA: el servidor solo escucha en esta maquina, los nombres de fichero exportados son validos en Windows, Docker publica la URL que usa el navegador, el loopback IPv6 se reconoce, los `.ps1` se pueden desbloquear (incluso con GPO de empresa), y las rutas con espacios no rompen el arranque | 44 |
+| `test_higiene_pruebas.js` | Las pruebas no dejan basura en el equipo: el navegador headless tiene las descargas denegadas, las pruebas que exportan interceptan el click y el perfil del navegador se borra al terminar | 9 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41) | ~223 |
 
-Total de comprobaciones automáticas: **más de 840**.
+Total de comprobaciones automáticas: **más de 849**.
 
 > **Por qué hay pruebas del auditor de exports.** La herramienta que revisa
 > los `.txt` exportados por el usuario también puede equivocarse, y entonces
@@ -190,6 +192,32 @@ El runner (`tests/run.sh --e2e`) ya lo hace bien: levanta
 `tests/e2e/servidor.mjs`, exporta `E2E_PORT` y `E2E_BASE_URL`, y ejecuta las
 E2E **en secuencia** (comparten el puerto del Chrome DevTools Protocol, así que
 en paralelo se pisan).
+
+### Las pruebas NO deben dejar basura en tu equipo
+
+Las E2E abren un Chrome *headless* real. Ese navegador **sí puede descargar
+ficheros**, y si una prueba deja que la app pulse el botón "Exportar", el
+fichero aparece en tu **carpeta de Descargas** (con nombres larguísimos y
+numeritos "(12)", "(13)"...). Ya pasó: se llegaron a acumular 30 ficheros
+`chat-*.txt` en la carpeta de descargas del usuario.
+
+Ahora está blindado por dos vias:
+
+1. `helper_cdp.mjs` **deniega todas las descargas** del navegador de pruebas
+   (`Browser.setDownloadBehavior` con `behavior: "deny"`), asi que ninguna
+   prueba puede escribir en tu disco.
+2. Las pruebas que exportan interceptan el `click` del enlace y capturan el
+   contenido por JavaScript (que es lo que hay que comprobar).
+
+`tests/unit/test_higiene_pruebas.js` vigila las dos cosas, para que una
+prueba nueva no rompa el pacto. Si añades una E2E que exporte, **no pulses
+el enlace**: intercepta `HTMLAnchorElement.prototype.click` (mira
+`verify_vivo_y_export.mjs`).
+
+Lo mismo con el resto: el perfil del Chrome headless se crea en
+`/tmp/cdp-profile-msnai-<pid>` y se borra al terminar la prueba (y también
+si la interrumpes con Ctrl+C). Si alguna vez ves `/tmp` lleno de carpetas
+`cdp-profile-msnai-*`, es que una prueba murió sin limpiar.
 
 Si se ejecutan **a mano**, hay que arrancar el servidor primero:
 
