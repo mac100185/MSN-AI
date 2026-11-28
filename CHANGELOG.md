@@ -90,6 +90,30 @@ parte importante de esta ronda): el codigo generado NO lo habia roto el boton
   shorter response") y compactacion del transcript. La idea que si se
   aplica aqui es la del aviso explicito al modelo.
 
+- **Bug de markdown encontrado al auditar los 6 exports de la prueba**: un
+  modelo que cierra el bloque de codigo escribiendo "```Guarda el archivo
+  como index.html" (la valla y el texto en la MISMA linea) hace que marked
+  meta ese texto **dentro** del bloque de codigo (y que la propia valla
+  "```" aparezca dentro del bloque). El usuario ve el texto en
+  monoespaciado y el markdown "no se renderiza bien" (que es lo que se
+  venia reportando en las salas).
+  - Verificado con el marked 12.0.2 que usa la app: antes el texto queda
+    dentro del `<pre>`; despues de normalizar, es un parrafo.
+  - Nuevo metodo `normalizarVallasCodigo()`: una valla de cierre tiene que
+    estar sola en su linea; si tiene texto detras, se le mete un salto de
+    linea. Se aplica en **tres** sitios: al renderizar, al construir el
+    prefill (si no, el `openFence` se calculaba sobre un conteo de vallas
+    que marked no cuenta igual) y al exportar (para que el fichero se lea
+    igual que se ve en pantalla).
+
+- **Auditoria de los 6 exports de la prueba** (2 salas + 4 chats
+  individuales): sin respuestas vacias, sin errores dentro del contenido,
+  sin repeticiones degeneradas y sin lineas duplicadas. Los unicos
+  hallazgos fueron el de las vallas (arriba) y texto en otro alfabeto
+  pegado en el **razonamiento** de dos respuestas de minimax
+  (el razonamiento se conserva tal cual: es el modelo pensandolo, no el
+  texto que se le envia).
+
 #### 🧹 Las pruebas ya no dejan basura en el equipo del usuario
 La prueba E2E que exporta un chat (`verify_vivo_y_export.mjs`) interceptaba
 el blob para leer su contenido, pero **dejaba que la app pulsara el enlace

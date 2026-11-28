@@ -816,7 +816,10 @@ class MSNAI {
         markdown: markdownConMarcadores,
         bloques: bloquesMatematicas,
       } = this.protectMathBlocks(markdown);
-      const rawHtml = marked.parse(markdownConMarcadores);
+      // E43: las vallas de codigo pegadas al texto ("```Guarda el archivo")
+      // hacen que marked meta el texto DENTRO del bloque de codigo (y que
+      // la valla aparezca en el bloque). Se separan antes de convertir.
+      const rawHtml = marked.parse(this.normalizarVallasCodigo(markdownConMarcadores));
       const htmlConMatematicas = this.restoreMathBlocks(
         rawHtml,
         bloquesMatematicas,
@@ -935,6 +938,68 @@ class MSNAI {
       console.error("❌ Error al renderizar Markdown:", error);
       return `<p style="color: #c00;">⚠️ Error al procesar la respuesta.</p>`;
     }
+  }
+
+  /**
+   * E43: separa las vallas de codigo pegadas al texto.
+   *
+   * Un modelo que cierra el bloque escribiendo "```Guarda el archivo como
+   * index.html" (la valla y el texto en la misma linea) hace que marked
+   * meta ese texto DENTRO del bloque de codigo: el usuario lo ve en
+   * monoespaciado y la valla "```" aparece dentro del propio bloque.
+   *
+   * Medido el 28/11/2026 en un chat individual con minimax-m3.1-flash:cloud:
+   * la respuesta terminaba asi y el markdown no se renderizaba bien.
+   *
+   * En markdown, una valla de CIERRE tiene que estar sola en su linea. Si
+   * tiene texto detras, se le mete un salto de linea: el bloque se cierra
+   * y el texto se renderiza como parrafo.
+   *
+   * @param {string} texto - Markdown de la respuesta
+   * @returns {string} Markdown con las vallas separadas
+   */
+  normalizarVallasCodigo(texto) {
+    const s = String(texto || "");
+    if (!s.includes("```")) return s;
+
+    const lineas = s.split("\n");
+    const salida = [];
+    let dentroDeBloque = false;
+
+    for (const linea of lineas) {
+      const pos = linea.indexOf("```");
+      if (pos === -1) {
+        salida.push(linea);
+        continue;
+      }
+      const antes = linea.slice(0, pos);
+      const despues = linea.slice(pos + 3);
+
+      if (!dentroDeBloque) {
+        // Apertura: "```" o "```lenguaje". Si detras hay algo que no es
+        // un identificador de lenguaje, tambien se separa.
+        const esLenguaje = /^[A-Za-z0-9_+#.-]*$/.test(despues);
+        dentroDeBloque = true;
+        if (esLenguaje) {
+          salida.push(linea);
+        } else {
+          salida.push(`${antes}\`\`\``);
+          salida.push(despues);
+        }
+        continue;
+      }
+
+      // Cierre: la valla tiene que estar sola en su linea.
+      dentroDeBloque = false;
+      if (despues.trim() === "") {
+        salida.push(linea);
+      } else {
+        salida.push(`${antes}\`\`\``);
+        salida.push(despues);
+      }
+    }
+
+    return salida.join("\n");
   }
 
   /**
@@ -3750,7 +3815,14 @@ class MSNAI {
         const avisoError = m.errorNotice
           ? `\n[${String(m.errorNotice).trim()}]\n`
           : "";
-        return `${sender}:${reasoning}${m.content}${truncado}${avisoError}`;
+        // E43: el texto se exporta normalizado (vallas de codigo separadas
+        // del texto), para que el fichero se lea IGUAL que se ve en
+        // pantalla. Si no, el usuario recibe "```Guarda el archivo" pegado.
+        const texto =
+          typeof this.normalizarVallasCodigo === "function"
+            ? this.normalizarVallasCodigo(String(m.content || ""))
+            : String(m.content || "");
+        return `${sender}:${reasoning}${texto}${truncado}${avisoError}`;
       })
       .join("\n\n");
 
@@ -14559,7 +14631,15 @@ MSNAI.prototype.describeCompactionReason = function (motivo, version) {
  * @returns {{content: string, cutIndex: number, openFence: string|null}}
  */
 MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
-  const original = String(texto || "");
+  // E43: el texto se normaliza ANTES de contar las vallas. Una valla pegada
+  // al texto ("```Guarda el archivo") no cierra el bloque para marked, pero
+  // el conteo de "```" la daria por cerrada: el openFence seria incorrecto
+  // y el modelo recibiria una instruccion equivocada ("el bloque sigue
+  // abierto" cuando ya lo esta, o al reves).
+  const original =
+    typeof this.normalizarVallasCodigo === "function"
+      ? this.normalizarVallasCodigo(texto)
+      : String(texto || "");
   if (!original) return { content: "", cutIndex: 0, openFence: null };
 
   const limite = Math.max(500, Number(maxChars) || 8000);

@@ -328,6 +328,70 @@ async function bloqueE43_3() {
 }
 
 // ===================================================================
+console.log("\n=== E43.5: las vallas de codigo pegadas al texto ===\n");
+// ===================================================================
+{
+  const norm = extraerDeClase("normalizarVallasCodigo");
+  check("existe normalizarVallasCodigo", !!norm);
+
+  if (norm) {
+    // El caso real del log de QA (28/11/2026): minimax-m3.1-flash:cloud
+    // cerro el bloque escribiendo "```Guarda el archivo como index.html".
+    const md =
+      "```html\n<!DOCTYPE html>\n<html></html>\n```Guarda el archivo como `index.html` y ábrelo.";
+    const salida = norm(md);
+
+    check(
+      "la valla de cierre queda sola en su linea",
+      salida.includes("```\nGuarda el archivo"),
+      JSON.stringify(salida.slice(-46)),
+    );
+    check(
+      "el texto ya no va pegado a la valla",
+      !/```Guarda/.test(salida),
+    );
+    check(
+      "el codigo del bloque no se toca",
+      salida.startsWith("```html\n<!DOCTYPE html>"),
+    );
+
+    // Y una valla normal no se toca.
+    const normal = "```html\ncodigo\n```\n\nGuarde el archivo.";
+    check(
+      "una valla normal no se toca",
+      norm(normal) === normal,
+    );
+
+    // Y la apertura con lenguaje se conserva.
+    const apertura = "```html\ncontenido\n```";
+    check(
+      "la apertura con lenguaje se conserva",
+      norm(apertura) === apertura,
+    );
+
+    // El conteo de vallas (openFence) debe seguir siendo par.
+    check(
+      "el numero de vallas no cambia (el openFence sigue siendo valido)",
+      (salida.match(/```/g) || []).length === (md.match(/```/g) || []).length,
+    );
+  }
+
+  check(
+    "el render de markdown normaliza las vallas",
+    /marked\.parse\(this\.normalizarVallasCodigo\(/.test(src),
+  );
+  check(
+    "el prefill normaliza el texto antes de contar las vallas",
+    /normalizarVallasCodigo/.test(src) &&
+      src.indexOf("normalizarVallasCodigo") < src.indexOf("buildContinuationPrefill"),
+  );
+  check(
+    "la exportacion normaliza el texto (el fichero se lee como se ve)",
+    /normalizarVallasCodigo\(String\(m\.content/.test(src),
+  );
+}
+
+// ===================================================================
 console.log("\n=== E43.4: el recorte de la sala avisa de que falta texto ===\n");
 // ===================================================================
 {
