@@ -325,8 +325,16 @@ class MSNAI {
       );
     }
     const currentHost = window.location.hostname;
-    const isRemoteAccess =
-      currentHost !== "localhost" && currentHost !== "127.0.0.1";
+    // "::1" y "[::1]" son el loopback de IPv6: en Windows, "localhost"
+    // resuelve a IPv6 primero, asi que hay que reconocerlo como local.
+    const esLoopback = [
+      "localhost",
+      "127.0.0.1",
+      "::1",
+      "[::1]",
+      "0.0.0.0",
+    ].includes(currentHost);
+    const isRemoteAccess = !esLoopback;
     const defaultServer = isRemoteAccess
       ? `http://${currentHost}:11434`
       : "http://localhost:11434";
@@ -3662,9 +3670,45 @@ class MSNAI {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `chat-${chat.title.replace(/\s+/g, "_")}.txt`;
+    a.download = `chat-${this.sanitizeFileName(chat.title)}.txt`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Limpia un texto para poder usarlo como nombre de fichero.
+   *
+   * En Windows hay caracteres ILEGALES en un nombre de fichero:
+   * < > : " / \ | ? *  (y los de control). El navegador los sustituye por su
+   * cuenta, asi que el usuario acaba con un nombre que no reconoce (una sala
+   * llamada "Sala de expertos: tema 1" se descarga como "chat-Sala_de_expertos_
+   * tema_1.txt", con el dos puntos cambiado por otra cosa).
+   *
+   * Aqui se quitan de raiz, y ademas:
+   *  - los espacios se convierten en "_" (como se hacia antes),
+   *  - los puntos y espacios del FINAL se quitan (Windows no los admite),
+   *  - se recorta a 120 caracteres (el limite del sistema de ficheros),
+   *  - si queda vacio, se usa "chat".
+   *
+   * @param {string} nombre - Texto de partida (por ejemplo, el titulo)
+   * @returns {string} Nombre utilizable como fichero
+   */
+  sanitizeFileName(nombre) {
+    const original = String(nombre || "").trim();
+    let limpio = original
+      // Caracteres ILEGALES en Windows. El guion "-" SI es legal en Windows,
+      // asi que no se toca.
+      .replace(/[<>:"/\\|?*]/g, "_")
+      // Caracteres de control (no validos en ningun fichero).
+      .replace(/[\u0000-\u001f]/g, "")
+      // Espacios y tabuladores.
+      .replace(/\s+/g, "_")
+      // Windows no admite puntos ni espacios al final.
+      .replace(/[. ]+$/, "")
+      // Varios guiones bajos seguidos se ven feos.
+      .replace(/_{2,}/g, "_");
+    if (limpio.length > 120) limpio = limpio.slice(0, 120).replace(/[. ]+$/, "");
+    return limpio || "chat";
   }
 
   /**
@@ -10846,7 +10890,7 @@ class MSNAI {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `chat-${chat.title.replace(/\s+/g, "_")}-${Date.now()}.json`;
+    a.download = `chat-${this.sanitizeFileName(chat.title)}-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
 
@@ -18073,7 +18117,7 @@ MSNAI.prototype.isSameOllamaServer = function (urlA, urlB) {
       ? String(window.location.hostname || "").toLowerCase()
       : "";
   const isThisMachine = (host) =>
-    ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host) ||
+    ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"].includes(host) ||
     (pageHost !== "" && host === pageHost);
 
   return isThisMachine(a.host) && isThisMachine(b.host);

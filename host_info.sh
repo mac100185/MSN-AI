@@ -16,12 +16,24 @@
 # La app valida que la URL de Ollama registrada aqui coincida con la que
 # really usa: si no coincide, descarta los datos y degrada a otras fuentes.
 #
-# Uso:  bash host_info.sh [URL_OLLAMA] [RUTA_SALIDA]
+# Uso:  bash host_info.sh [URL_OLLAMA] [RUTA_SALIDA] [URL_A_PUBLICAR]
 # Ej.:  bash host_info.sh http://localhost:11434 ./host-info.json
+#
+# URL_OLLAMA    : el servidor que se CONSULTA (/api/version) y, por defecto,
+#                 el que se publica en el JSON.
+# URL_A_PUBLICAR: opcional. Es la URL que usara el NAVEGADOR para hablar con
+#                 ese mismo servidor. Solo hace falta cuando son distintas:
+#                 en Docker, el contenedor habla con "http://ollama:11434" pero
+#                 el navegador usa "http://localhost:11434" (el puerto publicado).
+#                 Sin esto, la app descarta el fichero porque cree que
+#                 describe OTRO servidor, y se pierde el limite de RAM del
+#                 contenedor (la proteccion de salas de expertos deja de
+#                 funcionar).
 # ==============================================================================
 
 OLLAMA_URL="${1:-http://127.0.0.1:11434}"
 OUTPUT="${2:-./host-info.json}"
+OLLAMA_URL_PUBLICADA="${3:-$OLLAMA_URL}"
 
 # --- RAM total --------------------------------------------------------------
 # En un contenedor hay que mirar el limite del cgroup, que es el presupuesto
@@ -143,7 +155,7 @@ CONTENT=$(cat <<JSON
   "schema": 1,
   "os": "$(uname -s)",
   "arch": "$(uname -m)",
-  "ollama_server": "$(json_escape "$OLLAMA_URL")",
+  "ollama_server": "$(json_escape "$OLLAMA_URL_PUBLICADA")",
   "total_ram_bytes": $TOTAL_RAM,
   "available_ram_bytes": $AVAIL_RAM,
   "cpu_cores": $CORES,

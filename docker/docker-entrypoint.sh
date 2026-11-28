@@ -202,7 +202,14 @@ start_web_server() {
             export HOST_INFO_TOTAL_RAM
             echo "   ℹ️  Limite de memoria del contenedor de Ollama: $OLLAMA_RAM_LIMIT ($HOST_INFO_TOTAL_RAM bytes)"
         fi
-        bash /app/host_info.sh "http://${OLLAMA_HOST}" /app/host-info.json 2>/dev/null || true
+        # El contenedor habla con Ollama por "ollama:11434" (la red interna de
+        # Docker), pero el NAVEGADOR usa "http://localhost:11434" (el puerto
+        # publicado). El fichero tiene que declarar la del navegador: si no,
+        # la app cree que describe otro servidor, lo descarta, y se pierde el
+        # limite de RAM del contenedor (que es justo lo que protege las salas
+        # de expertos de cargar modelos que no caben).
+        OLLAMA_URL_PUBLICA="${OLLAMA_PUBLIC_URL:-http://localhost:11434}"
+        bash /app/host_info.sh "http://${OLLAMA_HOST}" /app/host-info.json "$OLLAMA_URL_PUBLICA" 2>/dev/null || true
     fi
 
     # Try Python first
@@ -216,9 +223,11 @@ start_web_server() {
         exec python -m http.server "$MSN_AI_PORT" --bind 0.0.0.0
     elif command -v node >/dev/null 2>&1 && [ -f /app/tools/server.mjs ]; then
         # Servidor Node.js incluido en la imagen (sin dependencias, sin red).
+        # Dentro del contenedor hay que atar a 0.0.0.0 (no a 127.0.0.1) para
+        # que se pueda alcanzar desde fuera: por eso se lo indica.
         echo "📗 Usando Node.js HTTP Server"
-        echo "   Comando: node /app/tools/server.mjs $MSN_AI_PORT /app"
-        exec node /app/tools/server.mjs "$MSN_AI_PORT" /app
+        echo "   Comando: node /app/tools/server.mjs $MSN_AI_PORT /app 0.0.0.0"
+        exec node /app/tools/server.mjs "$MSN_AI_PORT" /app 0.0.0.0
     else
         echo "❌ No se encontró servidor web disponible"
         echo "   Servidores buscados: python3, python, node"

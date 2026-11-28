@@ -11,12 +11,22 @@
 # realmente usa; si no coincide, descarta los datos y degrada a otras fuentes.
 #
 # Uso:  powershell -ExecutionPolicy Bypass -File host_info.ps1 `
-#         [-OllamaUrl "http://localhost:11434"] [-Output ".\host-info.json"]
+#         [-OllamaUrl "http://localhost:11434"] [-Output ".\host-info.json"] `
+#         [-PublicUrl "http://localhost:11434"]
+#
+# PublicUrl es opcional: es la URL que usara el NAVEGADOR para hablar con ese
+# mismo servidor. Solo hace falta cuando son distintas (Docker: el contenedor
+# usa "http://ollama:11434" y el navegador "http://localhost:11434"). Sin esto,
+# la app descarta el fichero porque cree que describe otro servidor y se pierde
+# el limite de RAM (la proteccion de salas de expertos deja de funcionar).
 # ==============================================================================
 param(
     [string]$OllamaUrl = "http://localhost:11434",
-    [string]$Output    = ".\host-info.json"
+    [string]$Output    = ".\host-info.json",
+    [string]$PublicUrl = ""
 )
+
+if (-not $PublicUrl) { $PublicUrl = $OllamaUrl }
 
 $ErrorActionPreference = "SilentlyContinue"
 
@@ -76,7 +86,7 @@ $info = [ordered]@{
     schema                = 1
     os                    = "Windows"
     arch                  = $env:PROCESSOR_ARCHITECTURE
-    ollama_server         = $OllamaUrl
+    ollama_server         = $PublicUrl
     total_ram_bytes       = $totalRam
     available_ram_bytes   = $availRam
     cpu_cores             = $cores

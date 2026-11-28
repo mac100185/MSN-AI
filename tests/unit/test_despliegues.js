@@ -254,7 +254,11 @@ console.log("\n=== D: host_info.sh ===\n");
   );
   check(
     "y lo usa en la URL de Ollama",
-    h.includes('"ollama_server": "$(json_escape "$OLLAMA_URL")"'),
+    h.includes('"ollama_server": "$(json_escape "$OLLAMA_URL_PUBLICADA")"'),
+  );
+  check(
+    "la URL publicada por defecto es la URL real del servidor",
+    h.includes('OLLAMA_URL_PUBLICADA="${3:-$OLLAMA_URL}"'),
   );
   check(
     "detecta el límite de memoria del cgroup (Docker)",

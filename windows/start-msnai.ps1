@@ -412,7 +412,14 @@ function Start-WebServer {
             Write-Host "Usando $pythonCmd para el servidor HTTP..." -ForegroundColor Green
 
             # Iniciar servidor Python sin capturar salidas (para evitar bloqueos)
-            $script:ServerProcess = Start-Process -FilePath $pythonCmd -ArgumentList "-m","http.server","$script:ServerPort" -PassThru -WindowStyle Hidden
+            #
+            # --bind 127.0.0.1: solo esta maquina. Sin esto, Python escucha en
+            # TODAS las interfaces y en Windows salta el aviso del Firewall
+            # ("Windows Defender Firewall ha bloqueado algunas caracteristicas
+            # de esta aplicacion"), que en un equipo de pruebas se confunde
+            # con un fallo. Ademas deja el proyecto (y los chats exportados
+            # del usuario) accesibles desde la red local.
+            $script:ServerProcess = Start-Process -FilePath $pythonCmd -ArgumentList "-m","http.server","$script:ServerPort","--bind","127.0.0.1" -PassThru -WindowStyle Hidden
 
             # Esperar mas tiempo para que el servidor se inicie completamente
             Write-Host "Esperando a que el servidor se inicie..." -ForegroundColor Yellow
@@ -452,15 +459,49 @@ function Start-WebServer {
     elseif ($nodeCmd) {
         try {
             Write-Host "Usando Node.js para el servidor HTTP (servidor incluido en el proyecto)..." -ForegroundColor Green
-            $script:ServerProcess = Start-Process -FilePath $nodeCmd -ArgumentList "$nodeServer","$script:ServerPort","$ProjectRoot" -PassThru -WindowStyle Hidden
+            #
+            # Start-Process -ArgumentList UNE los elementos del array con un
+            # espacio y NO los entrecomilla. Si la carpeta del proyecto tiene
+            # espacios (lo normal en un equipo de QA: "C:\Users\Juan Perez\"),
+            # el servidor de Node recibiria la ruta partida en varios trozos y
+            # no encontraria server.mjs: la app abriria una pestana en blanco.
+            # Se entrecomillan a mano los argumentos que pueden llevar espacios.
+            $serverArgs = @(
+                ('"' + $nodeServer + '"'),
+                ('"' + $script:ServerPort + '"'),
+                ('"' + $ProjectRoot + '"'),
+                '"127.0.0.1"'
+            )
+            $script:ServerProcess = Start-Process -FilePath $nodeCmd -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
 
             Write-Host "Esperando a que el servidor se inicie..." -ForegroundColor Yellow
             Start-Sleep -Seconds 3
 
             if ($null -ne $script:ServerProcess -and -not $script:ServerProcess.HasExited) {
-                $script:ServerUrl = "http://localhost:$script:ServerPort"
-                Write-Host "Servidor HTTP iniciado correctamente" -ForegroundColor Green
-                return $true
+                # Verificar que responde de verdad. Sin esto, si el servidor no
+                # levanta (Node atado a otra direccion, puerto ocupado por
+                # otra cosa) el navegador abre una pestaña en blanco y el
+                # usuario no sabe que paso.
+                $testUrl = "http://localhost:$script:ServerPort"
+                $ok = $false
+                for ($i = 0; $i -lt 10; $i++) {
+                    Start-Sleep -Milliseconds 500
+                    try {
+                        $response = Invoke-WebRequest -Uri $testUrl -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
+                        if ($response.StatusCode -eq 200) { $ok = $true; break }
+                    }
+                    catch { }
+                }
+                if ($ok) {
+                    $script:ServerUrl = $testUrl
+                    Write-Host "Servidor HTTP verificado y funcionando correctamente" -ForegroundColor Green
+                    return $true
+                }
+                else {
+                    Write-Host "El servidor arranco pero no responde en $testUrl" -ForegroundColor Red
+                    Write-Host "Prueba a cerrar la terminal y volver a ejecutar el script" -ForegroundColor Yellow
+                    return $false
+                }
             }
             else {
                 Write-Host "El servidor se detuvo inesperadamente" -ForegroundColor Red

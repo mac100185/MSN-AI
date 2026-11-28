@@ -234,6 +234,16 @@ Unblock-File -Path .\start-msnai-docker.ps1
 .\start-msnai-docker.ps1 --auto
 ```
 
+> 💡 Si has descargado el proyecto como **ZIP** en lugar de clonar el
+> repositorio, Windows marca los `.ps1` como "de Internet" y la politica de
+> ejecucion los bloquea. Desbloquea **todos** de una vez:
+>
+> ```powershell
+> Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File
+> ```
+>
+> (Con `git clone` no hace falta: Git no marca los ficheros.)
+
 **Instalación de modelos IA Cloud (Opcional):**
 ```powershell
 Unblock-File -Path .\docker-install-cloud-models.ps1
@@ -284,6 +294,13 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 Unblock-File -Path .\start.ps1
 .\start.ps1 --auto       # Iniciar MSN-AI
 ```
+
+> 💡 `start.ps1` delega en `windows\start-msnai.ps1`. Si has descargado el
+> proyecto como **ZIP**, desbloquea **todos** los scripts:
+>
+> ```powershell
+> Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File
+> ```
 
 
 ### 💻 Local Edition - Por sistema operativo individual
@@ -541,6 +558,16 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 Unblock-File -Path .\start-msnai-docker.ps1
 .\start-msnai-docker.ps1 --auto
 ```
+
+> 💡 Si has descargado el proyecto como **ZIP** en lugar de clonar el
+> repositorio, Windows marca los `.ps1` como "de Internet" y la politica de
+> ejecucion los bloquea. Desbloquea **todos** de una vez:
+>
+> ```powershell
+> Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File
+> ```
+>
+> (Con `git clone` no hace falta: Git no marca los ficheros.)
 
 ### 🐳 Docker macOS
 

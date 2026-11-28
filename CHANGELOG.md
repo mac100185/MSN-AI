@@ -13,6 +13,87 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+#### 🆘 La ronda E42: el despliegue de Windows queda listo para QA (E42)
+La proxima ronda de pruebas la hara el equipo de QA **en una maquina con
+Windows**. Al revisar el despliegue de Windows de arriba abajo aparecieron
+**cinco fallos reales** que habrian hecho la prueba frustrante desde el
+primer minuto (pantalla en blanco, avisos del Firewall, ficheros que no se
+pueden crear) y **un fallo que rompia la proteccion de RAM** en Docker.
+
+- **El servidor local escuchaba en TODAS las interfaces.** `python -m http.server`
+  sin `--bind` y el servidor Node sin `host` escuchan en `::` / `0.0.0.0`. En
+  Windows eso dispara el aviso del Firewall de Windows Defender (que parece un
+  fallo de la app) y, peor: **expone la carpeta del proyecto a toda la red
+  local**, con los chats exportados dentro.
+  - Ahora el servidor Node acepta la direccion de escucha (4.º argumento,
+    por defecto `127.0.0.1`) y todos los lanzadores (Windows, macOS y Linux)
+    atan el servidor de Python al loopback.
+  - Docker **si** mantiene `0.0.0.0` (dentro del contenedor es obligatorio).
+  - La URL sigue siendo `http://localhost:PORT`, asi que el origen no cambia
+    y no se pierde nada de `localStorage` ni de IndexedDB. Verificado: Node y
+    Chrome headless alcanzan el servidor atado a `127.0.0.1` a traves de
+    `localhost`.
+
+- **Los nombres de fichero exportados eran invalidos en Windows.** La
+  exportacion usaba el titulo del chat tal cual, y `:` `<` `>` `"` `/` `\`
+  `|` `?` `*` son **ilegales en Windows**: la descarga fallaba o creaba
+  ficheros con nombre vacio.
+  - Nuevo metodo `sanitizeFileName(nombre)`: sustituye los caracteres
+    ilegales, quita los de control, convierte los espacios en `_`, elimina
+    los puntos y espacios del final, recorta a 120 caracteres y, si el
+    titulo esta vacio, usa `chat`.
+  - Se aplica a la exportacion a `.txt` y a la de `.json`.
+
+- **Docker publicaba la URL interna del contenedor.** `host_info.json`
+  decia `ollama_server: "http://ollama:11434"` (la direccion **dentro** del
+  contenedor) mientras el navegador usa `http://localhost:11434`. La app
+  descarta el fichero porque cree que describe otro servidor, asi que **se
+  perdia el limite de RAM del contenedor** y **la proteccion de salas de
+  expertos (el bloqueo por RAM) dejaba de funcionar** en Docker.
+  - `host_info.sh` acepta ahora la URL que ve el navegador (3.er parametro,
+    por defecto la misma) y el entrypoint de Docker se la pasa.
+  - `windows/host_info.ps1` acepta lo mismo con `-PublicUrl`.
+
+- **`localhost` en Windows resuelve a IPv6 primero.** `::1` no estaba
+  reconocido como "esta misma maquina", asi que la app podia Creer que
+  estaba hablando con un servidor remoto. Ahora `::1` y `[::1]` se
+  reconocen tanto al decidir si el acceso es remoto como al comparar el
+  servidor de Ollama con `host-info.json`.
+
+- **Los `.ps1` descargados venir bloqueados por la politica de ejecucion**
+  (Windows marca los ficheros de internet como "de Internet"). `start.ps1`
+  delegaba en `windows\start-msnai.ps1`, que seguia bloqueado: la app no
+  arrancaba y el motivo no estaba claro.
+  - El lanzador raiz avisa del aviso y explica, con los dos pasos exactos,
+    como desbloquear todo el arbol.
+  - El README trae el bloque de comandos para hacerlo.
+
+- **Windows no comprobaba que el servidor respondiera antes de abrir el
+  navegador**: pestana en blanco sin explicacion. Ahora hay un bucle de 10
+  intentos con `Invoke-WebRequest` y un mensaje claro si el arranque falla.
+
+- **Auditoria propia del despliegue de Windows**: nuevo
+  `tests/unit/test_despliegues_windows_e42.js` (41 comprobaciones) que
+  vigila todo lo anterior, mas que los `.ps1` conserve el BOM UTF-8 (sin el,
+  PowerShell 5.1 los lee como ANSI y los acentos salen rotos) y que no
+  usen emojis ni simbolos que la consola legacy de Windows no dibuja.
+
+- **Las rutas con ESPACIOS rompian el arranque en Windows.** Este era el
+  fallo mas silencioso de todos: `Start-Process -ArgumentList` **une los
+  elementos del array con un espacio y NO los entrecomilla**, asi que en un
+  equipo de QA con la carpeta de usuario "C:\Users\Juan Perez\" el servidor
+  de Node recibia la ruta partida en varios trozos, no encontraba
+  `server.mjs` y **la app abria una pestana en blanco sin decir nada**.
+  - Ahora los argumentos que pueden llevar espacios (la ruta del servidor y
+    la del proyecto) se entrecomillan a mano, que es la forma que recomienda
+    la documentacion de PowerShell.
+  - Comprobado tambien que ningun otro `.ps1` pasa una ruta suelta a
+    `Start-Process` (el acceso directo del escritorio ya lo hacia bien).
+  - Verificado de verdad: el servidor arrancado con los mismos argumentos
+    que usa el lanzador de Windows sirve la app por `localhost` (mismo origen,
+    asi que no se pierde ni `localStorage` ni IndexedDB) y sigue bloqueando
+    el path traversal.
+
 #### 🆘 La ronda E41: la respuesta corrupta del modelo se limpia (E41)
 La ronda de QA (mismos pasos que las pruebas del 27/11/2026) destapo **tres fallos que no estaban en los logs**: dos del propio auditor de exports y uno de la app.
 

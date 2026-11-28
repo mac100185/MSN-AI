@@ -4,6 +4,15 @@
 # Description: Redirects to appropriate Windows start script
 #
 # La version se lee del fichero VERSION (fuente unica de verdad).
+#
+# IMPORTANTE: Si descargaste el proyecto como ZIP (y no con git clone),
+# Windows marca los .ps1 como "de Internet" y la politica de ejecucion los
+# bloquea. Desbloquealos TODOS antes de continuar:
+#
+#   Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File
+#
+# Este script delega en windows\start-msnai.ps1, que tambien necesita estar
+# desbloqueado: por eso el aviso de arriba habla de todo el arbol.
 
 $MSN_AI_VERSION = $null
 $versionFile = Join-Path $PSScriptRoot "VERSION"
@@ -29,8 +38,30 @@ Write-Host ""
 $windowsScript = Join-Path $PSScriptRoot "windows\start-msnai.ps1"
 
 if (Test-Path $windowsScript) {
-    # Execute the Windows-specific script
-    & $windowsScript @args
+    # Execute the Windows-specific script.
+    #
+    # Si el .ps1 delegado esta BLOQUEADO (descargado como ZIP: Windows lo
+    # marca como "de Internet" y la politica de ejecucion lo veta), el error
+    # que sale es generico y no dice que hacer. Se captura y se explica.
+    try {
+        & $windowsScript @args
+    }
+    catch {
+        $mensaje = "$($_.Exception.Message)"
+        if ($mensaje -match "execution of scripts is disabled|scripts is disabled|ps1 cannot be loaded|signar el|firmar el") {
+            Write-Host ""
+            Write-Host "[ERROR] Windows tiene bloqueada la ejecucion de scripts de PowerShell" -ForegroundColor Red
+            Write-Host ""
+            Write-Host "[INFO] Para desbloquear este proyecto:" -ForegroundColor Yellow
+            Write-Host "   1. Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser" -ForegroundColor White
+            Write-Host "   2. Get-ChildItem -Path . -Recurse -Filter *.ps1 | Unblock-File" -ForegroundColor White
+            Write-Host ""
+            Write-Host "[INFO] (El paso 2 solo hace falta si descargaste el proyecto como ZIP)" -ForegroundColor DarkGray
+            Write-Host ""
+            exit 1
+        }
+        throw
+    }
 } else {
     Write-Host "[ERROR] Error: No se encuentra windows\start-msnai.ps1" -ForegroundColor Red
     Write-Host ""

@@ -239,12 +239,14 @@ start_server() {
     # que ahora es la segunda opción y no hace falta instalar nada.
     if command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."
-        python3 -m http.server $PORT &
+        # --bind 127.0.0.1: solo esta maquina. El proyecto (y los chats
+        # exportados del usuario) no debe quedar accesible desde la red local.
+        python3 -m http.server $PORT --bind 127.0.0.1 &
         SERVER_PID=$!
         SERVER_CMD="python3"
     elif command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
         echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
-        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" &
+        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
         SERVER_PID=$!
         SERVER_CMD="node"
     elif command -v python &> /dev/null; then

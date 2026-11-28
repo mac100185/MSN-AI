@@ -32,6 +32,11 @@ Desktop.ini
 # (.zed/settings.json) se versionan a proposito, para que todo el que
 # clone el repositorio comparta la misma configuracion del editor.
 # Si se ignorara, cada uno tendria la suya y quedarian desincronizados.
+# Lo que SI es local de cada uno (historial, tareas y ajustes privados)
+# si se ignora, para que no acabe en el repositorio.
+.zed/history/
+.zed/tasks.local.json
+.zed/*.local.json
 *.swp
 *.swo
 *~

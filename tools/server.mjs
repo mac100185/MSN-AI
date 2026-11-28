@@ -22,8 +22,16 @@
  * Windows de forma nativa, y es habitual en Linux). Se sirve con el y no se
  * instala nada.
  *
- * Uso:  node tools/server.mjs [PUERTO] [DIRECTORIO_RAIZ]
+ * Uso:  node tools/server.mjs [PUERTO] [DIRECTORIO_RAIZ] [DIRECCION]
  * Ej.:  node tools/server.mjs 8000 .
+ *
+ * La DIRECCION es la direccion a la que se ata el servidor. Por defecto es
+ * 127.0.0.1 (solo esta maquina): asi el proyecto no queda expuesto a la red
+ * local y, en Windows, el servidor no dispara el aviso del Firewall
+ * (Windows solo pregunta cuando el proceso escucha fuera del bucle local).
+ *
+ * Dentro de un contenedor hay que atarlo a 0.0.0.0 para que se pueda
+ * alcanzar desde fuera: por eso docker-entrypoint.sh lo indica.
  */
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
@@ -31,6 +39,9 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 
 const PORT = Number.parseInt(process.argv[2] || "8000", 10) || 8000;
 const ROOT = resolve(process.argv[3] || ".");
+// Solo esta maquina por defecto: el proyecto (con los chats exportados del
+// usuario y host-info.json) no debe quedar accesible desde la red local.
+const HOST = process.argv[4] || "127.0.0.1";
 
 // Tipos MIME minimos: solo los que usa la aplicacion.
 const MIME = {
@@ -104,9 +115,10 @@ const server = createServer((req, res) => {
   createReadStream(target).pipe(res);
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`   📗 Servidor Node.js en http://localhost:${PORT}`);
   console.log(`   📂 Sirviendo: ${ROOT}`);
+  console.log(`   🔒 Escuchando solo en: ${HOST}`);
 });
 
 server.on("error", (err) => {
