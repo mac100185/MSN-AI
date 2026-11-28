@@ -309,5 +309,28 @@ console.log("\n=== E45.4: el titulo de los botones nunca lleva la respuesta ===\
   );
 }
 
+// ===================================================================
+console.log("\n=== E45.5: el streaming no bloquea el hilo principal ===\n");
+// ===================================================================
+{
+  check(
+    "el throttle del streaming se adapta al coste del render",
+    /lastStreamRenderCost/.test(src) &&
+      /Math\.min\(400, Math\.round\(costePrevio \* 2\.5\)\)/.test(src),
+  );
+  check(
+    "el coste del ultimo render se guarda",
+    /this\.lastStreamRenderCost\[chatId\] = totalTime/.test(src),
+  );
+  check(
+    "el throttle NUNCA baja de 50 ms (el texto tiene que crecer)",
+    /Math\.max\(\s*50,/.test(src),
+  );
+  check(
+    "ni sube de 400 ms (el texto no se congela tampoco)",
+    /Math\.min\(400,/.test(src),
+  );
+}
+
 console.log(`\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas`);
 process.exit(failed === 0 ? 0 : 1);

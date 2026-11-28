@@ -176,9 +176,10 @@ check(
 // 2. Los ejemplos de muchos lenguajes (contenido REAL de QA)
 // ===================================================================
 let contenidoReal = null;
+let sala = null;
 try {
   const datos = JSON.parse(readFileSync(CHAT, "utf8"));
-  const sala = datos.chats[0];
+  sala = datos.chats[0];
   const mensaje = sala.messages.find(
     (m) => m.type === "ai" && (m.content || "").split("```").length > 100,
   );
@@ -189,6 +190,14 @@ try {
 
 if (contenidoReal) {
   await cdp.evaluate(`window.__qa = ${JSON.stringify(contenidoReal)}; true`);
+  // El mensaje mas largo del export: sirve para medir el coste del render.
+  let elMasLargo = "";
+  for (const m of sala.messages || []) {
+    if ((m.content || "").length > elMasLargo.length) elMasLargo = m.content;
+  }
+  if (elMasLargo) {
+    await cdp.evaluate(`window.__qaLargo = ${JSON.stringify(elMasLargo)}; true`);
+  }
   const ejemplos = await cdp.evaluate(`(() => {
     const app = window.msnai;
     const div = document.createElement('div');
@@ -266,6 +275,146 @@ check(
     descarga[1].startsWith("index-"),
   descarga.join(" | "),
 );
+
+// ===================================================================
+// 4. QA: la busqueda aguanta los casos raros
+// ===================================================================
+const casos = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  const area = document.getElementById('messages-area');
+  const salida = {};
+
+  // a) Caracteres que son especiales en una expresion regular.
+  app.highlightSearchResults('a.b*c');
+  salida.especiales = area.querySelectorAll('mark.search-hit').length;
+
+  // b) Un termino que solo aparece en el CODIGO.
+  app.clearSearchResults();
+  app.highlightSearchResults('const');
+  salida.enElCodigo = area.querySelectorAll('mark.search-hit').length;
+
+  // c) El codigo que se copia NO lleva el marcado dentro.
+  const btn = document.querySelector('.code-block-btn[data-code]');
+  salida.codigoParaCopiar = btn ? (btn.getAttribute('data-code') || '') : '';
+  salida.codigoMarcado = /<mark/i.test(salida.codigoParaCopiar);
+
+  // d) Un termino VACIO (o con solo espacios) limpia y no rompe nada.
+  app.highlightSearchResults('   ');
+  salida.vacio = area.querySelectorAll('mark.search-hit').length;
+
+  // e) La busqueda sobrevive a un re-render del chat (llega un mensaje).
+  //    Se busca "MARCA", que si existe en el chat (si no, la comprobacion
+  //    no probaria nada).
+  app.highlightSearchResults('MARCA');
+  const antes = area.querySelectorAll('mark.search-hit').length;
+  const chat = app.chats.find(c => c.id === app.currentChatId);
+  chat.messages.push({
+    type: 'ai', model: chat.model, content: 'OTRO MENSAJE CON MARCA',
+    timestamp: new Date().toISOString(),
+  });
+  app.renderMessages(chat);
+  await new Promise(r => setTimeout(r, 300));
+  salida.antesRender = antes;
+  salida.trasRender = area.querySelectorAll('mark.search-hit').length;
+
+  // f) Tras el re-render, los botones siguen intactos.
+  salida.titulosOk = Array.from(document.querySelectorAll('.code-block-btn'))
+    .every(b => (b.getAttribute('title') || '').length < 120);
+
+  app.clearSearchResults();
+  salida.trasLimpiar = area.querySelectorAll('mark.search-hit').length;
+  return salida;
+})()`);
+
+check(
+  "un termino con caracteres especiales no rompe la busqueda",
+  casos.especiales >= 0,
+  `${casos.especiales} marcas`,
+);
+check(
+  "la palabra buscada tambien se resalta dentro del codigo",
+  casos.enElCodigo >= 1,
+  `${casos.enElCodigo} marcas`,
+);
+check(
+  "el codigo que se copia NO lleva el marcado dentro",
+  !casos.codigoMarcado,
+);
+check(
+  "un termino VACIO limpia y no deja nada",
+  casos.vacio === 0,
+);
+check(
+  "la busqueda sobrevive a un re-render del chat",
+  casos.antesRender >= 4 && casos.trasRender >= casos.antesRender,
+  `${casos.antesRender} -> ${casos.trasRender} marcas`,
+);
+check(
+  "tras el re-render los botones siguen intactos",
+  casos.titulosOk,
+);
+check(
+  "al limpiar no queda ninguna marca",
+  casos.trasLimpiar === 0,
+);
+
+// ===================================================================
+// 5. QA: la exportacion no se contamination con el resaltado
+// ===================================================================
+const exportacion = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  const chat = app.chats.find(c => c.id === app.currentChatId);
+  app.highlightSearchResults('Hola');
+  const area = document.getElementById('messages-area');
+  const marcadoEnElDom = area.innerHTML.includes('<mark');
+  app.clearSearchResults();
+  // Lo que se exporta sale del MODELO de los mensajes, no del DOM.
+  const contenidoExportado = chat.messages.map(m => m.content || '').join('\\n');
+  return {
+    marcadoEnElDom,
+    marcadoEnLoExportado: /<mark/i.test(contenidoExportado),
+  };
+})()`);
+
+check(
+  "el resaltado NO se cuela en lo que se exporta",
+  !exportacion.marcadoEnLoExportado,
+);
+
+// ===================================================================
+// 6. QA: un mensaje largo no bloquea la app durante el streaming
+// ===================================================================
+const rendimiento = await cdp.evaluate(`(() => {
+  const app = window.msnai;
+  // Se mide con el mensaje mas largo del export de QA (una pagina web
+  // entera con su CSS y su JavaScript).
+  const largo = window.__qaLargo || '';
+  if (!largo) return { sinDatos: true };
+  const t0 = performance.now();
+  app.renderMarkdownSafe(largo, false);
+  const coste = performance.now() - t0;
+  const throttle = Math.max(50, Math.min(400, Math.round(coste * 2.5)));
+  return {
+    caracteres: largo.length,
+    coste: Math.round(coste),
+    throttle,
+    ocupadoAntes: Math.round((coste / 50) * 100),
+    ocupadoDespues: Math.round((coste / throttle) * 100),
+  };
+})()`);
+
+if (!rendimiento.sinDatos) {
+  check(
+    "un mensaje largo se sigue pintando en un tiempo razonable",
+    rendimiento.coste < 600,
+    `${rendimiento.caracteres} caracteres en ${rendimiento.coste} ms`,
+  );
+  check(
+    "con el throttle adaptativo el hilo principal NO se bloquea",
+    rendimiento.ocupadoDespues < 100,
+    `antes ocupaba el ${rendimiento.ocupadoAntes} % del tiempo, ahora el ${rendimiento.ocupadoDespues} %`,
+  );
+}
 
 console.log(
   fallos === 0

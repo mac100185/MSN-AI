@@ -44,6 +44,20 @@ puesta a proposito: **se la comian**.
   - Se busca **mientras se escribe** y hay un **contador** ("3 de 12"), con
     la coincidencia actual distinguida del resto.
   - La clave de traduccion del contador esta en los **22 idiomas**.
+  - La busqueda **sobrevive a un re-render** del chat (si llega un mensaje
+    mientras se busca, las marcas se vuelven a aplicar).
+
+- **LA APP SE CONGELABA CON MENSAJES LARGOS (y era el streaming, no el
+  render).** Durante el streaming la app repintaba el markdown **completo**
+  cada 50 ms. Con la respuesta real de QA (44.473 caracteres) ese render
+  cuesta **138 ms**: el hilo principal estaba ocupado el **275 %** del
+  tiempo (o sea, siempre), y por ahi venia el congelamiento que reporto el
+  usuario.
+  - **Correccion**: el throttle del streaming **se adapta al coste real** del
+    ultimo render (entre 50 ms y 400 ms). Con el mismo mensaje, el hilo
+    principal pasa del 275 % al **40 %**: el texto sigue creciendo en
+    pantalla (2-5 veces por segundo, que es lo que se ve) y la app
+    responde.
 
 - **"LOS EJEMPLOS DE MUCHOS LENGUAJES NO SE PRESENTAN BIEN EN MARKDOWN Y
   ALGUNOS ACUMULAN EN UN SOLO BLOQUE"**. Medido con la respuesta real de

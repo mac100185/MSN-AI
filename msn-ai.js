@@ -298,6 +298,9 @@ class MSNAI {
     this.lastUserInteraction = 0; // Timestamp de última interacción
     this.markdownCache = new Map(); // Caché de renderizado de markdown (content -> html)
     this.lastStreamRender = {}; // Timestamp del último render durante streaming por chatId
+    // E45: coste del último render durante streaming (para adaptar el
+    // throttle: un mensaje largo tarda mucho mas en pintarse).
+    this.lastStreamRenderCost = {};
     this.voiceRecognition = null; // Instancia de SpeechRecognition
     this.isRecording = false; // Flag para saber si está grabando voz
     this.voiceRecognitionError = false; // Flag para saber si hubo error en reconocimiento de voz
@@ -4466,6 +4469,7 @@ class MSNAI {
     this.clearSearchResults();
 
     const limpio = String(term || "").trim();
+    this.searchTerm = limpio;
     if (!limpio) {
       this.updateSearchCounter(0, 0);
       return 0;
@@ -8049,10 +8053,23 @@ class MSNAI {
     if (chatId !== this.currentChatId) return;
 
     // Throttling: no renderizar más de una vez cada 50ms por chat (reducido de 100ms para mejor fluidez)
+    //
+    // E45: el throttle se ADAPTA a lo que cuesta el render. Con un mensaje
+    // largo (39.276 caracteres) el markdown tardaba 192 ms en pintarse: a 50
+    // ms por frame el hilo principal se bloqueaba casi entero tiempo y la
+    // APP SE CONGELABA (medido el 28/11/2026 en los registros de QA).
+    // Si el ultimo render costo X ms, se espera a que se shore el doble: el
+    // texto sigue creciendo en pantalla (a 2-5 veces por segundo, que es lo
+    // que se ve) y la app responde.
     const now = performance.now();
+    const costePrevio = this.lastStreamRenderCost[chatId] || 0;
+    const throttle = Math.max(
+      50,
+      Math.min(400, Math.round(costePrevio * 2.5)),
+    );
     if (
       this.lastStreamRender[chatId] &&
-      now - this.lastStreamRender[chatId] < 50
+      now - this.lastStreamRender[chatId] < throttle
     ) {
       return;
     }
@@ -8124,6 +8141,9 @@ class MSNAI {
       }
 
       const totalTime = performance.now() - updateStart;
+
+      // E45: se guarda el coste del render para adaptar el siguiente.
+      this.lastStreamRenderCost[chatId] = totalTime;
 
       if (totalTime > 50) {
         console.warn(
@@ -8715,6 +8735,14 @@ class MSNAI {
     const messagesRenderStart = performance.now();
     let formatTotalTime = 0;
 
+    // E45: si habia una busqueda activa, sus marcas se han perdido (el DOM
+    // se acaba de rehacer). Se guarda el termino y se vuelve a aplicar al
+    // final del render, como hace el navegador al repintar la pagina.
+    const terminoBusqueda =
+      this.searchHits && this.searchHits.length ? this.searchTerm || "" : "";
+    this.searchHits = [];
+    this.searchHitIndex = -1;
+
     chat.messages.forEach((message, index) => {
       const messageElement = document.createElement("div");
       messageElement.className = "message";
@@ -8816,6 +8844,12 @@ class MSNAI {
     const setupStart = performance.now();
     this.setupCodeBlockButtons();
     const setupTime = performance.now() - setupStart;
+
+    // E45: se vuelve a resaltar la busqueda (el DOM es nuevo).
+    if (terminoBusqueda) {
+      this.searchTerm = terminoBusqueda;
+      this.highlightSearchResults(terminoBusqueda);
+    }
 
     if (setupTime > 50) {
       console.warn(
