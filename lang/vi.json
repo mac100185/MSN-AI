@@ -562,5 +562,8 @@
     "label": "Hướng dẫn cho các thành viên của phòng này:",
     "description": "Để trống và phòng sẽ dùng prompt chung trong Cài đặt. Biến: {{MODEL_NAME}} (tên thành viên) và {{PARTICIPANT_LIST}} (các thành viên).",
     "saved": "Đã cập nhật prompt hệ thống của phòng"
+  },
+  "export": {
+    "large_file": "Bản xuất nặng {size} MB: tệp đính kèm có trong đó. Mất một lúc."
   }
 }

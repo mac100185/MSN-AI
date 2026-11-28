@@ -562,5 +562,8 @@
     "label": "Bu odadaki katılımcılara yönerge:",
     "description": "Boş bırakırsanız oda Ayarlar'daki genel istemi kullanır. Değişkenler: {{MODEL_NAME}} (katılımcı adı) ve {{PARTICIPANT_LIST}} (katılımcılar).",
     "saved": "Odanın sistem istemi güncellendi"
+  },
+  "export": {
+    "large_file": "Dışa aktarma {size} MB: ekler içinde. Biraz zaman alır."
   }
 }

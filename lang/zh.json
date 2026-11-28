@@ -566,5 +566,8 @@
     "label": "给本房间参与者的指令：",
     "description": "留空则本房间会使用设置中的通用提示词。变量：{{MODEL_NAME}}（参与者名称）和 {{PARTICIPANT_LIST}}（参与者列表）。",
     "saved": "房间的系统提示词已更新"
+  },
+  "export": {
+    "large_file": "导出大小为 {size} MB（包含附件）。需要稍等一下。"
   }
 }

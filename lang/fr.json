@@ -562,5 +562,8 @@
     "label": "Instructions pour les participants de cette salle :",
     "description": "Laissez vide et la salle utilisera le prompt général des Paramètres. Variables : {{MODEL_NAME}} (nom du participant) et {{PARTICIPANT_LIST}} (participants).",
     "saved": "Prompt système de la salle mis à jour"
+  },
+  "export": {
+    "large_file": "L'export pèse {size} Mo : les pièces jointes sont incluses. Cela prend un instant."
   }
 }

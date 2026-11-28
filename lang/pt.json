@@ -566,5 +566,8 @@
     "label": "Instruções para os participantes desta sala:",
     "description": "Deixe vazio e a sala usará o prompt geral das Definições. Variáveis: {{MODEL_NAME}} (nome do participante) e {{PARTICIPANT_LIST}} (participantes).",
     "saved": "Prompt de sistema da sala atualizado"
+  },
+  "export": {
+    "large_file": "A exportação pesa {size} MB: os anexos vão incluídos. Demora um pouco."
   }
 }

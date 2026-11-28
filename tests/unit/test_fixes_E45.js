@@ -332,5 +332,121 @@ console.log("\n=== E45.5: el streaming no bloquea el hilo principal ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E45.6: exportar no congela la app ===\n");
+// ===================================================================
+{
+  check(
+    "el JSON se serializa UNA vez (antes se hacia dos)",
+    /const json = JSON\.stringify\(data, null, 2\)/.test(src) &&
+      !/JSON\.stringify\(data\)\.length/.test(src),
+  );
+  check(
+    "el base64 se hace por trozos (27 MB de golpe bloqueaban 2,2 s)",
+    /String\.fromCharCode\.apply\(\s*null,\s*bytes\.subarray/.test(src),
+  );
+  check(
+    "el export cede el hilo antes de la parte pesada",
+    /await new Promise\(\(r\) => setTimeout\(r, 0\)\)/.test(src),
+  );
+  check(
+    "el usuario avisado si la exportacion es enorme",
+    /export\.large_file/.test(src) &&
+      /json\.length > 5 \* 1024 \* 1024/.test(src),
+  );
+
+  // La clave de traduccion tiene que estar en los 22 idiomas.
+  const idiomas = fs
+    .readdirSync(path.join(REPO, "lang"))
+    .filter((f) => f.endsWith(".json") && f !== "index.json");
+  const sinClave = idiomas.filter((f) => {
+    const d = JSON.parse(read(path.join("lang", f)));
+    return !(d.export && typeof d.export.large_file === "string");
+  });
+  check(
+    "el aviso de exportacion grande tiene traduccion en los 22 idiomas",
+    sinClave.length === 0,
+    sinClave.length ? `sin clave: ${sinClave.join(", ")}` : `${idiomas.length} idiomas`,
+  );
+}
+
+// ===================================================================
+console.log("\n=== E45.7: el CSS esta bien formado ===\n");
+// ===================================================================
+{
+  // E45: al anadir el bloque del buscador se rompio el comentario de la
+  // seccion siguiente ("NIVEL DE RAZONAMIENTO"): el texto que colgaba se
+  // parseaba como un SELECTOR invalido, y el parser se comia las reglas
+  // siguientes (el selector de nivel de razonamiento se veia como un
+  // select pelado: sin fondo, sin borde redondeado y sin cursor).
+  //
+  // Zed lo avisaba ("17 error(s) en styles.css") y se tomo por un falso
+  // positivo del LSP. No lo era. Esta prueba lo detecta antes de que
+  // llegue a produccion.
+  const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const abiertos = (css.match(/\/\*/g) || []).length;
+  const cerrados = (css.match(/\*\//g) || []).length;
+  check(
+    "no hay comentarios sin cerrar",
+    abiertos === cerrados,
+    `${abiertos} abiertos, ${cerrados} cerrados`,
+  );
+
+  // Llaves balanceadas.
+  let profundidad = 0;
+  let minima = 0;
+  for (const ch of sinComentarios) {
+    if (ch === "{") profundidad++;
+    else if (ch === "}") {
+      profundidad--;
+      minima = Math.min(minima, profundidad);
+    }
+  }
+  check(
+    "las llaves estan balanceadas",
+    profundidad === 0 && minima === 0,
+    `profundidad final ${profundidad}, minima ${minima}`,
+  );
+
+  // Ningun selector empieza por texto suelto.
+  const selectoresRaros = [];
+  let prof = 0;
+  let inicio = 0;
+  for (let i = 0; i < sinComentarios.length; i++) {
+    const c = sinComentarios[i];
+    if (c === "{") prof++;
+    else if (c === "}") {
+      prof--;
+      if (prof === 0) {
+        const sel = sinComentarios.slice(inicio, i).trim();
+        if (sel && !/^@/.test(sel)) {
+          // Un selector valido empieza por ., #, una letra, *, [ o : (los
+          // pseudo-elementos como "::-webkit-scrollbar").
+          if (!/^[.#a-zA-Z*[:]/.test(sel)) {
+            selectoresRaros.push(sel.replace(/\s+/g, " ").slice(0, 60));
+          }
+        }
+        inicio = i + 1;
+      }
+    }
+  }
+  check(
+    "ningun selector es texto suelto",
+    selectoresRaros.length === 0,
+    selectoresRaros.length ? selectoresRaros.join(" | ") : `${sinComentarios.length} caracteres`,
+  );
+
+  check(
+    "el bloque del buscador esta en su sitio",
+    /\.search-hit \{/.test(css) && /\.search-results-counter \{/.test(css),
+  );
+  check(
+    "y el comentario de la seccion de razonamiento sigue entero",
+    /NIVEL DE RAZONAMIENTO \(E31\)[\s\S]{0,200}zona de texto\) y por participante/.test(
+      css,
+    ),
+  );
+}
+
 console.log(`\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas`);
 process.exit(failed === 0 ? 0 : 1);

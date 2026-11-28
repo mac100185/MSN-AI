@@ -561,5 +561,8 @@
     "label": "Instruksi untuk peserta ruangan ini:",
     "description": "Biarkan kosong dan ruangan akan memakai prompt umum dari Pengaturan. Variabel: {{MODEL_NAME}} (nama peserta) dan {{PARTICIPANT_LIST}} (peserta).",
     "saved": "Prompt sistem ruangan diperbarui"
+  },
+  "export": {
+    "large_file": "Ekspor berukuran {size} MB: lampiran disertakan. Butuh sebentar."
   }
 }

@@ -562,5 +562,8 @@
     "label": "Anweisungen für die Teilnehmer dieses Raums:",
     "description": "Leer lassen und der Raum verwendet den allgemeinen Prompt aus den Einstellungen. Variablen: {{MODEL_NAME}} (Name des Teilnehmers) und {{PARTICIPANT_LIST}} (Teilnehmer).",
     "saved": "System-Prompt des Raums aktualisiert"
+  },
+  "export": {
+    "large_file": "Der Export wiegt {size} MB: die Anhänge sind enthalten. Es dauert einen Moment."
   }
 }

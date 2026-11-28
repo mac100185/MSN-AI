@@ -1917,10 +1917,9 @@ a {
 
 /* ==========================================================================
    NIVEL DE RAZONAMIENTO (E31)
-   ========================================================================== */
    El nivel se puede ajustar por chat (selector junto a los botones de la
    zona de texto) y por participante (boton de la cabecera de la sala).
-*/
+   ========================================================================== */
 /* El selector del chat individual vive en la misma fila que los botones de
    emoticonos (emoticon-amor-btn y compañía). Para que no desentone: misma
    altura, misma tipografia y mismo color de texto que el resto de la zona de

@@ -562,5 +562,8 @@
     "label": "Kaymanta ruwakunapa uyariyninpa:",
     "description": "Ch'ullasqa churanki, kaymanta Ajustespi kikinray promptta apanki. Chinkuna: {{MODEL_NAME}} (ruwakunapa sutin) chhay {{PARTICIPANT_LIST}} (ruwakuna).",
     "saved": "Kaymanta prompt de sistemata更新"
+  },
+  "export": {
+    "large_file": "El export weighs {size} MB: los adjuntos van dentro. Tarda un poco."
   }
 }

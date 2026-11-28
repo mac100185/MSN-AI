@@ -4086,13 +4086,20 @@ class MSNAI {
       );
 
       // Convertir ArrayBuffers a Base64 para incluirlos en JSON
-      const fileAttachmentsBase64 = selectedFileAttachments.map((file) => ({
-        key: file.key,
-        data: this.arrayBufferToBase64(file.data),
-        type: file.type,
-        name: file.name,
-        chatId: file.chatId,
-      }));
+      //
+      // E45: por trozos y cediendo el hilo (mismo criterio que exportChats:
+      // con un PDF de 27 MB el base64 bloqueaba mas de un segundo).
+      const fileAttachmentsBase64 = [];
+      for (const file of selectedFileAttachments) {
+        fileAttachmentsBase64.push({
+          key: file.key,
+          data: this.arrayBufferToBase64(file.data),
+          type: file.type,
+          name: file.name,
+          chatId: file.chatId,
+        });
+        await new Promise((r) => setTimeout(r, 0));
+      }
 
       const data = {
         version: "2.1",
@@ -4102,11 +4109,14 @@ class MSNAI {
         fileAttachments: fileAttachmentsBase64,
       };
 
-      console.log(
-        `📦 Tamaño total del JSON: ${JSON.stringify(data).length} caracteres`,
-      );
+      // E45: se cede el hilo antes de la parte pesada y el JSON se
+      // serializa UNA vez (antes se hacia dos: una para medir el tamano y
+      // otra para el fichero).
+      await new Promise((r) => setTimeout(r, 0));
+      const json = JSON.stringify(data, null, 2);
+      console.log(`📦 Tamaño total del JSON: ${json.length} caracteres`);
 
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
+      const blob = new Blob([json], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);
@@ -9272,13 +9282,23 @@ class MSNAI {
       console.log(`📤 Exportando ${fileAttachments.length} archivos binarios`);
 
       // Convertir ArrayBuffers a Base64 para incluirlos en JSON
-      const fileAttachmentsBase64 = fileAttachments.map((file) => ({
-        key: file.key,
-        data: this.arrayBufferToBase64(file.data),
-        type: file.type,
-        name: file.name,
-        chatId: file.chatId,
-      }));
+      //
+      // E45: se hace POR TROZOS y se cede el hilo entre ficheros. Medido el
+      // 28/11/2026 con un PDF de 27 MB (361 paginas): el base64 son 36
+      // millones de caracteres, y hacerlo de una vez (concatenando cadena a
+      // cadena) bloqueaba el hilo principal mas de un segundo.
+      const fileAttachmentsBase64 = [];
+      for (const file of fileAttachments) {
+        fileAttachmentsBase64.push({
+          key: file.key,
+          data: this.arrayBufferToBase64(file.data),
+          type: file.type,
+          name: file.name,
+          chatId: file.chatId,
+        });
+        // Se cede el hilo: asi el aviso "Exportando..." se sigue pintando.
+        await new Promise((r) => setTimeout(r, 0));
+      }
 
       const data = {
         version: "2.1",
@@ -9289,11 +9309,33 @@ class MSNAI {
         fileAttachments: fileAttachmentsBase64,
       };
 
-      console.log(
-        `📦 Tamaño total del JSON: ${JSON.stringify(data).length} caracteres`,
-      );
+      // E45: se cede el hilo ANTES de la parte pesada (el JSON puede pesar
+      // 37 MB) para que el aviso "Exportando..." se pinte y la app parezca
+      // viva en vez de congelarse.
+      await new Promise((r) => setTimeout(r, 0));
 
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
+      // E45: el JSON se serializa UNA vez. Antes se hacia dos (una para
+      // medir el tamano y otra para el fichero): con 37 MB eso era el
+      // doble de trabajo.
+      const json = JSON.stringify(data, null, 2);
+      console.log(`📦 Tamaño total del JSON: ${json.length} caracteres`);
+
+      if (json.length > 5 * 1024 * 1024) {
+        console.warn(
+          `⚠️ La exportación pesa ${(json.length / 1048576).toFixed(1)} MB: ` +
+            `tarda un poco (los adjuntos van dentro en base64).`,
+        );
+        if (typeof this.showNotification === "function") {
+          this.showNotification(
+            this.t("export.large_file") ||
+              `La exportación pesa ${(json.length / 1048576).toFixed(1)} MB: ` +
+                `los adjuntos van dentro. Tarda un poco.`,
+            "info",
+          );
+        }
+      }
+
+      const blob = new Blob([json], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);
@@ -9367,13 +9409,21 @@ class MSNAI {
    * Convierte ArrayBuffer a Base64
    */
   arrayBufferToBase64(buffer) {
-    let binary = "";
     const bytes = new Uint8Array(buffer);
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    // E45: por trozos. Concatenar 27 millones de caracteres de uno en uno
+    // (lo que se hacia antes) tardaba mas de un segundo; en trozos de
+    // 32 KB es casi instantaneo.
+    const partes = [];
+    const TROZO = 0x8000;
+    for (let i = 0; i < bytes.length; i += TROZO) {
+      partes.push(
+        String.fromCharCode.apply(
+          null,
+          bytes.subarray(i, Math.min(i + TROZO, bytes.length)),
+        ),
+      );
     }
-    return btoa(binary);
+    return btoa(partes.join(""));
   }
 
   /**
@@ -13104,7 +13154,7 @@ MSNAI.prototype.restoreCodeBlocks = function (html, bloques) {
     // El marcador queda dentro de un parrafo ("<p>token</p>"), porque
     // marked envuelve en <p> todo lo que no es una lista ni un titulo.
     // Si se sustituyera solo el token, el <pre> quedaria DENTRO del <p>
-    // (HTML invalido) y el navegador lo重组aria de forma inesperada.
+    // (HTML invalido) y el navegador lo reordenaria de forma inesperada.
     // Por eso se sustituye el parrafo entero por el bloque.
     const conParrafo = new RegExp(
       `<p>\\s*${bloque.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</p>`,
@@ -20281,7 +20331,7 @@ MSNAI.prototype.applyLocalConcurrency = function (models) {
  * tarda 4-5 veces mas. El cuello de botella es la CPU, no la RAM.
  *
  * El usuario puede forzar el paralelismo (ajuste "parallelLocalModels"), y
- * en ese caso la app mide si le esta日产ando y avisa.
+ * en ese caso la app mide si le esta dando carga y avisa.
  *
  * @param {string[]} [models] - Modelos locales a considerar
  * @returns {number} Peticiones locales simultaneas (1 como minimo)

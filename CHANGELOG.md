@@ -59,6 +59,22 @@ puesta a proposito: **se la comian**.
     pantalla (2-5 veces por segundo, que es lo que se ve) y la app
     responde.
 
+- **EXPORTAR UN CHAT CON UN PDF GRANDE CONGELABA LA APP.** Medido el
+  28/11/2026 con el PDF de la prueba (27 MB, 361 paginas): el monitor de
+  la app avisaba *"HILO PRINCIPAL BLOQUEADO por 2.382 ms"* justo despues de
+  exportar. Tres causas:
+  1. El base64 se hacia **concatenando 27 millones de caracteres de uno en
+     uno** (2.246 ms medidos). Ahora se hace **por trozos de 32 KB**: 392 ms
+     (5,7 veces mas rapido, con el mismo resultado).
+  2. El JSON se serializaba **DOS veces** (una para medir el tamano y otra
+     para el fichero). Ahora **una vez**.
+  3. No se cedia el hilo en ningun momento, asi que el aviso "Exportando..."
+     no llegaba a pintar. Ahora se cede antes de la parte pesada.
+  - Ademas, si la exportacion pasa de 5 MB, el usuario **recibe un aviso**
+    (con traduccion en los 22 idiomas) para que sepa que va a tardar.
+  - El mismo arreglo se ha aplicado a **"Exportar chats seleccionados"**,
+    que tenia el mismo doble serializado.
+
 - **"LOS EJEMPLOS DE MUCHOS LENGUAJES NO SE PRESENTAN BIEN EN MARKDOWN Y
   ALGUNOS ACUMULAN EN UN SOLO BLOQUE"**. Medido con la respuesta real de
   QA (100 ejemplos de lenguajes):
@@ -435,6 +451,17 @@ Verificado contra el servidor real: con el codigo anterior la continuacion de la
 
 ### 🐛 Corregido
 
+- **EL CSS ROTO HACEIA QUE EL SELECTOR DE NIVEL SE VIERA COMO UN SELECT
+  PELADO.** Al anadir el bloque del buscador (E45) se rompio el comentario de
+  la seccion siguiente ("NIVEL DE RAZONAMIENTO"): el texto que colgaba se
+  parseaba como un **selector invalido** y el parser se comia **todas** las
+  reglas siguientes. El `<select>` del nivel de razonamiento se quedaba sin
+  fondo, sin borde redondeado, sin cursor y con el texto mas grande.
+  - Zed lo avisaba ("17 error(s) en styles.css") y se tomo por un falso
+    positivo del LSP: **no lo era**. Ahora hay una prueba
+    (`test_fixes_E45.js`) que vigila que el CSS no tenga comentarios sin
+    cerrar, que las llaves esten balanceadas y que ningun selector sea texto
+    suelto.
 - **El `title` ya no se puede colar desde el HTML del modelo.** DOMPurify
   permitia el atributo `title` en las etiquetas que deja pasar: un modelo que
   escribiera HTML crudo podia meter un texto arbitrario en los titulos de los

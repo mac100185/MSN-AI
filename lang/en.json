@@ -567,5 +567,8 @@
     "label": "Instructions for this room's participants:",
     "description": "Leave it empty and the room will use the general prompt from Settings. Variables: {{MODEL_NAME}} (participant name) and {{PARTICIPANT_LIST}} (participants).",
     "saved": "Room system prompt updated"
+  },
+  "export": {
+    "large_file": "The export weighs {size} MB: the attachments are included. It takes a moment."
   }
 }

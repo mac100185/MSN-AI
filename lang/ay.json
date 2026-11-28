@@ -562,5 +562,8 @@
     "label": "Instrucciones para los participantes de esta sala:",
     "description": "Si lo dejas vacío, la sala usará el prompt general de Ajustes. Variables: {{MODEL_NAME}} (nombre del participante) y {{PARTICIPANT_LIST}} (participantes).",
     "saved": "System prompt de la sala actualizado"
+  },
+  "export": {
+    "large_file": "El export weighs {size} MB: los adjuntos van dentro. Tarda un poco."
   }
 }
