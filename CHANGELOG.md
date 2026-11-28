@@ -13,6 +13,80 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+### 🛠 Arreglado
+
+#### 🔇 La ronda E47: la consola limpia, el buscador que encuentra la palabra y la costura que no rompe el codigo (E47)
+La ronda de QA (28/11/2026) reporto cuatro cosas y, al revisar el export de
+las conversaciones (37,8 MB) y el HAR, aparecieron dos mas.
+
+- **"EN LOS MENSAJES DE LA CONSOLA DEL BROWSER SE PRESENTAN MENSAJES DE
+  CARGA FALLIDA DE ARCHIVOS .JS O SIMILARES".** El origen eran **siete 404**
+  (medidos en el HAR de las pruebas):
+  - `build/highlight.min.css`: esa ruta **no existe** en el CDN (la que
+    funciona es `build/styles/github.min.css`). Ademas estaba cargada dos
+    veces. Corregida: se quita la rota y el tema se pide una sola vez.
+  - `languages/cobol.min.js`, `rpg`, `abap`, `pascal`, `asm` y
+    `objective-c`: la app pedia al CDN el lenguaje **tal cual lo escribia
+    el modelo**, y highlight.js 11.10 **no tiene** esos lenguajes (ni
+    `mermaid`, `vue`, `zig`…). Cada uno era un 404 en la consola.
+    - **Correccion**: una **lista blanca de los 192 lenguajes** que si
+      existen y una **tabla de alias** (`ps1` → `powershell`, `yml` →
+      `yaml`, `sh` → `bash`, `objc` → `objectivec`, `asm` → `x86asm`…). Solo
+      se pide lo que existe; lo que no existe se queda en texto plano, que
+      es lo correcto. La consola queda **limpia**.
+
+- **"EL BOTON DE BUSCAR EN EL CHAT ACTUAL NO FUNCIONA CORRECTAMENTE,
+  RESALTA LA PRIMER LETRA DE LA PALABRA BUSCADA PERO LUEGO ELIMINA EL
+  RESALTADO Y NO SE LOCALIZA LA PALABRA BUSCADA".** Causa encontrada
+  reproduciéndola en un navegador real: al desenvolver el `<mark>` el texto
+  quedaba **partido en varios nodos de texto** (`M` + `ARCA`). La palabra
+  dejaba de existir para el buscador: al escribir `MA` ya no encontraba
+  nada. Es decir, **la primera busqueda funcionaba y las siguientes no**.
+  - **Correccion**: al limpiar el resaltado se **fusionan los nodos de
+    texto** (`Node.normalize()`), y la busqueda se hace sobre el **texto
+    continuo** del chat en vez de nodo por nodo. Como bonus, ahora una
+    palabra **partida por el resaltado de codigo** (`myVar` →
+    `<span>my</span><span>Var</span>`) tambien se encuentra, y la
+    navegacion entre coincidencias (Enter / Shift+Enter / F3, contador
+    "2 de 7") funciona como el Ctrl+F del navegador.
+
+- **LA CONTINUACION ROMPIA EL CODIGO QUE GENERABA EL MODELO.** Analizando
+  el export de la sala de expertos (con las respuestas crudas del HAR
+  delante) se vieron dos roturas **introducidas por la app**:
+  - Un token cortado a mitad (`num_predict` se agoto) se partia con un
+    salto de linea: `mov $` + `60, %rax` quedaba `mov $\n60, %rax`, que
+    ya no ensambla. **Correccion**: la costura **no mete nada** entre las
+    dos partes.
+  - La **sangria** del principio del fragmento se perdia (un `.trim()`), de
+    modo que la linea siguiente del HTML se quedaba pegada a la anterior y
+    el bloque quedaba descuadrado (41 `<div>` y 43 `</div>`). Ya lo
+    complained el usuario: *"al descargar el codigo generado y hacerlo
+    funcionar se presentan errores"* y los propios modelos de la sala
+   (encontraban errores introducidos). **Correccion**: se conserva la sangria.
+
+- **UNA RESPUESTA TERMINABA OBLIGABA A PULSAR "CONTINUAR".** La sala
+  devolvio una respuesta **completa** de 10.857 caracteres con 5
+  caracteres CJK en medio, y la app la marcaba como *"llegó corrupta,
+  puedes continuar"*: el usuario pulsaba Continuar sobre algo ya acabado
+  y el modelo se ponia a escribir otra vez.
+  - **Correccion**: la corrupcion **en medio** de una respuesta coherente se
+    limpia **sin** marcar la respuesta como incompleta. Si esta en la
+    **cola** (la respuesta se corto ahi) o si el modelo **reescribe** la
+    respuesta desde el principio (la repetir, que es el sintoma de la
+    E41), si se marca y se puede continuar.
+
+- **LAS DESCARGAS SE LLAMABAN TODAS IGUAL.** El usuario se encontraba con
+  `index.html`, `index (1).html`, `index (2).html`… `index (5).html` en la
+  carpeta de descargas: el sistema ponia los numeros porque dos ficheros
+  tenian el mismo nombre. **Correccion**: el nombre se hace unico dentro
+  de la sesion (`index.html`, `index-2.html`, `index-3.html`).
+
+- **LAS VALLAS DE CODIGO CON TEXTO SE PARTIAN.** Un ```python
+  title="Ejemplo.py"``` se partia en dos lineas, lo que rompia el bloque
+  (en el `.txt` exportado aparecia la valla desnuda y el texto de al lado
+  como un parrafo suelto). En CommonMark el info string puede ser
+  cualquier cosa: **se deja intacto**.
+
 #### 🆘 La ronda E46: el turno que se queda sin respuesta y el resaltado (E46)
 La ronda de QA (28/11/2026) reporto cuatro cosas.
 

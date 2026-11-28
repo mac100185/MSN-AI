@@ -224,7 +224,11 @@ console.log("\n=== E43.2: el nombre del fichero de codigo es util ===\n");
     "el boton de descargar usa el nombre util",
     // E44: si el fichero no tiene extension (un "Dockerfile"), no se deja
     // un punto colgando; si la tiene, es "nombre.extension".
-    /a\.download = ext \? `\$\{nombre\}\.\$\{ext\}` : nombre/.test(src),
+    // E47: el nombre pasa por nombreDescargaUnico, que hace que dos
+    // descargas del mismo bloque NO se llamen igual (el sistema ponia
+    // "index (1).html", "index (2).html"...).
+    /nombreDescargaUnico\(nombre, ext\)/.test(src) &&
+      /nombreDescargaUnico = function \(nombre, ext\)/.test(src),
   );
   check(
     "hay un boton para descargar TODO el codigo del mensaje",

@@ -304,7 +304,14 @@ console.log("\n=== E44.2: el resaltado de sintaxis ===\n");
 
   check(
     "el HTML carga el tema de hljs",
-    /highlight.*highlight\.min\.css/.test(read("msn-ai.html")),
+    // E47: la ruta que funciona es "build/styles/github.min.css". La que
+    // habia ("build/highlight.min.css") no existe en el CDN y devolvia 404
+    // (el navegador lo enseaba en la consola).
+    /build\/styles\/github\.min\.css/.test(read("msn-ai.html")),
+  );
+  check(
+    "y no se pide la variante que no existe",
+    !/build\/highlight\.min\.css/.test(read("msn-ai.html")),
   );
   check(
     "y hay un CSS de respaldo por si el CDN no esta",

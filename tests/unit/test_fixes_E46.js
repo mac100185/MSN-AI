@@ -141,12 +141,16 @@ console.log("\n=== E46.2: el detector de respuestas degradadas ===\n");
     const app = { sanearTextoCorrupto: sanear };
 
     // Las muestras REALES del HAR de las pruebas del 28/11/2026.
+    //
+    // E47: la corrupcion se quita pero el espacio INICIAL se conserva (antes
+    // lo quitaba un .trim()): ese espacio es la sangria del bloque de codigo
+    // cuando el fragmento es la continuacion de una respuesta cortada.
     const reales = [
       ["se显示a un mensaje de error.", "se a un mensaje de error."],
       ["La simplicidad es una特征villeza.", "La simplicidad es una villeza."],
       ["se相对于", "se"],
-      [" datos来自", "datos"],
-      [" sistema常用", "sistema"],
+      [" datos来自", " datos"],
+      [" sistema常用", " sistema"],
       ["¿Se初始", "¿Se"],
       ["una所谓", "una"],
     ];

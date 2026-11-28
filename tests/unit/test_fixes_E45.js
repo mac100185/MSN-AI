@@ -102,7 +102,14 @@ console.log("\n=== E45.1: el buscador NO rompe el HTML ===\n");
   );
   check(
     "al limpiar se desenvuelve el <mark> (no se restaura el HTML)",
-    /marca\.parentNode\.replaceChild\(\s*document\.createTextNode/.test(src),
+    // E47: el <mark> se desarrolla con el padre del nodo ("padre" o
+    // "marca.parentNode"): lo importante es que se devuelve el texto al
+    // nodo original.
+    /replaceChild\(\s*document\.createTextNode/.test(src),
+  );
+  check(
+    "y se fusionan los nodos de texto (E47: si no, la palabra se parte)",
+    /\.normalize\(\)/.test(src),
   );
   check(
     "no se resaltan los textos de los botones ni de los bloques de codigo",

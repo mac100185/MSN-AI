@@ -97,6 +97,10 @@ export class CDP {
     this.pending = new Map();
     this.consola = [];
     this.excepciones = [];
+    // E47: respuestas HTTP con error (404, 400...). Sirve para comprobar
+    // que la app no pide ficheros que no existen (el navegador los enseaba
+    // en la consola como "error de carga").
+    this.redes = [];
     ws.addEventListener("message", (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.pending.has(msg.id)) {
@@ -116,6 +120,11 @@ export class CDP {
         this.excepciones.push(
           d.exception?.description || d.text || JSON.stringify(d),
         );
+      } else if (msg.method === "Network.responseReceived") {
+        const r = msg.params.response;
+        if (r && r.status >= 400) {
+          this.redes.push({ status: r.status, url: r.url });
+        }
       } else if (msg.method === "Page.javascriptDialogOpening") {
         // Un alert() nativo bloquea el renderer: se acepta de inmediato.
         this.send("Page.handleJavaScriptDialog", { accept: true });

@@ -1019,16 +1019,16 @@ class MSNAI {
         const despues = m[3];
 
         if (!dentroDeBloque) {
-          // Apertura: "```" o "```lenguaje". Si detras hay algo que no es
-          // un identificador de lenguaje, tambien se separa.
-          const esLenguaje = /^[A-Za-z0-9_+#.-]*$/.test(despues);
+          // Apertura: "```" o "```lenguaje".
+          //
+          // E47: el info string se DEJA COMO ESTA. En CommonMark el info
+          // string puede ser cualquier cosa ("```python title=\"Ejemplo.py\"")
+          // y el lenguaje es su primera palabra (lo saca getBlockLanguage).
+          // Antes se partia en dos lineas, lo que rompia el bloque: en el
+          // .txt exportado aparecia la valla desnuda y el texto de al lado
+          // como un parrafo suelto.
           dentroDeBloque = largo;
-          if (esLenguaje) {
-            salida.push(linea);
-          } else {
-            salida.push(`${antes}${TICK.repeat(largo)}`);
-            salida.push(despues);
-          }
+          salida.push(linea);
           continue;
         }
 
@@ -4458,13 +4458,13 @@ class MSNAI {
     }
     // Si ya hay resultados, se muestra el contador y se va a la coincidencia
     // actual (el usuario ve donde estaba).
-    if (this.searchHits && this.searchHits.length) {
-      this.updateSearchCounter(this.searchHits.length, this.searchHitIndex + 1);
+    if (this.searchGroups && this.searchGroups.length) {
+      this.updateSearchCounter(this.searchGroups.length, this.searchHitIndex + 1);
     }
   }
 
   /**
-   * E45: BUSCADOR DEL CHAT ACTUAL (como el Ctrl+F del navegador).
+   * E45/E47: BUSCADOR DEL CHAT ACTUAL (como el Ctrl+F del navegador).
    *
    * Antes se hacia `messagesArea.innerHTML.replace(regex, '<mark ...>')` sobre
    * TODO el HTML, atributos incluidos. Eso rompia el HTML: al caer dentro de
@@ -4482,6 +4482,13 @@ class MSNAI {
    *  - al limpiar se desenvuelve el <mark> (no se restaura el HTML entero:
    *    asi no se pierde el estado de los bloques de razonamiento),
    *  - hay contador ("3 de 12") y navegacion con Enter / Shift+Enter / F3.
+   *
+   * E47: la busqueda se hace sobre el TEXTO CONTINUO del chat, no sobre
+   * cada nodo por separado. Antes, una palabra partida por el resaltado de
+   * codigo ("myVar" -> <span>my</span><span>Var</span>) no se encontraba
+   * nunca: cada mitad estaba en su propio nodo de texto. Ahora el texto se
+   * une (dentro del mismo bloque) y la coincidencia se reparte entre los
+   * nodos que toca.
    *
    * @param {string} term - Texto a buscar
    * @returns {number} Numero de coincidencias
@@ -4515,7 +4522,7 @@ class MSNAI {
           if (padre.closest("script, style, .code-block-btn")) {
             return NodeFilter.FILTER_REJECT;
           }
-          if (!node.nodeValue || !node.nodeValue.trim()) {
+          if (!node.nodeValue) {
             return NodeFilter.FILTER_REJECT;
           }
           return NodeFilter.FILTER_ACCEPT;
@@ -4524,75 +4531,201 @@ class MSNAI {
     );
     while (walker.nextNode()) nodos.push(walker.currentNode);
 
-    // 3) Se envuelve cada coincidencia en un <mark>.
+    // 3) E47: se construye el TEXTO CONTINUO del chat. Los nodos del mismo
+    // bloque se unen sin separador (asi una palabra partida por el
+    // resaltado de codigo se encuentra entera); al cambiar de bloque se
+    // mete un salto de linea, para que una coincidencia no cruce de un
+    // parrafo a otro.
+    const ETIQUETAS_BLOQUE = new Set([
+      "P", "DIV", "LI", "TR", "TD", "TH", "H1", "H2", "H3", "H4", "H5", "H6",
+      "PRE", "BLOCKQUOTE", "UL", "OL", "DL", "DT", "DD", "TABLE", "THEAD",
+      "TBODY", "SECTION", "ARTICLE", "HEADER", "FOOTER", "NAV", "ASIDE",
+      "FIGURE", "FIGCAPTION", "DETAILS", "SUMMARY", "ADDRESS", "FORM",
+      "FIELDSET", "MAIN", "CENTER", "HR",
+    ]);
+    const contextoDe = (nodo) => {
+      let p = nodo.parentElement;
+      while (p && p !== messagesArea) {
+        if (ETIQUETAS_BLOQUE.has(p.tagName)) return p;
+        p = p.parentElement;
+      }
+      return messagesArea;
+    };
+
+    let texto = "";
+    const posiciones = [];
+    let contextoAnterior = null;
+    for (const nodo of nodos) {
+      const contexto = contextoDe(nodo);
+      if (contexto !== contextoAnterior) {
+        texto += "\n";
+        contextoAnterior = contexto;
+      }
+      // Un <br> justo antes del nodo es un salto de linea real.
+      let previo = nodo.previousSibling;
+      while (
+        previo &&
+        previo.nodeType === 3 &&
+        !previo.nodeValue.trim()
+      ) {
+        previo = previo.previousSibling;
+      }
+      if (previo && previo.nodeType === 1 && previo.tagName === "BR") {
+        texto += "\n";
+      }
+      const valor = nodo.nodeValue;
+      posiciones.push({
+        nodo,
+        inicio: texto.length,
+        fin: texto.length + valor.length,
+      });
+      texto += valor;
+    }
+
+    // 4) Se buscan las coincidencias en el texto continuo.
     const regex = new RegExp(
       limpio.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       "gi",
     );
-    const marcas = [];
-    for (const nodo of nodos) {
-      const texto = nodo.nodeValue;
-      regex.lastIndex = 0;
-      if (!regex.test(texto)) continue;
-      regex.lastIndex = 0;
+    const coincidencias = [];
+    let m;
+    while ((m = regex.exec(texto)) !== null) {
+      if (m[0].length === 0) {
+        regex.lastIndex++;
+        continue;
+      }
+      coincidencias.push({ ini: m.index, fin: m.index + m[0].length });
+    }
+    if (!coincidencias.length) {
+      this.updateSearchCounter(0, 0);
+      return 0;
+    }
 
+    // 5) Cada coincidencia se reparte entre los nodos de texto que toca.
+    const porNodo = new Map();
+    coincidencias.forEach((c, grupo) => {
+      for (const p of posiciones) {
+        if (c.ini >= p.fin || c.fin <= p.inicio) continue;
+        const ini = Math.max(c.ini, p.inicio) - p.inicio;
+        const fin = Math.min(c.fin, p.fin) - p.inicio;
+        if (fin <= ini) continue;
+        if (!porNodo.has(p.nodo)) porNodo.set(p.nodo, []);
+        porNodo.get(p.nodo).push({ ini, fin, grupo });
+      }
+    });
+
+    // 6) Se envuelve cada trozo en un <mark>. Una coincidencia repartida
+    // en varios nodos genera varios <mark> con el MISMO grupo: la
+    // navegacion los trata como una sola coincidencia.
+    const marcas = [];
+    const grupos = [];
+    for (const [nodo, partes] of porNodo) {
+      const valor = nodo.nodeValue;
+      partes.sort((a, b) => a.ini - b.ini);
       const fragmento = document.createDocumentFragment();
-      let ultimo = 0;
-      let m;
-      while ((m = regex.exec(texto)) !== null) {
-        if (m[0].length === 0) {
-          regex.lastIndex++;
-          continue;
-        }
-        if (m.index > ultimo) {
+      let cursor = 0;
+      for (const parte of partes) {
+        if (parte.ini > cursor) {
           fragmento.appendChild(
-            document.createTextNode(texto.slice(ultimo, m.index)),
+            document.createTextNode(valor.slice(cursor, parte.ini)),
           );
         }
         const marca = document.createElement("mark");
         marca.className = "search-hit";
-        marca.textContent = m[0];
+        marca.setAttribute("data-search-group", String(parte.grupo));
+        marca.textContent = valor.slice(parte.ini, parte.fin);
         fragmento.appendChild(marca);
         marcas.push(marca);
-        ultimo = m.index + m[0].length;
+        if (!grupos[parte.grupo]) grupos[parte.grupo] = [];
+        grupos[parte.grupo].push(marca);
+        cursor = parte.fin;
       }
-      if (ultimo < texto.length) {
-        fragmento.appendChild(document.createTextNode(texto.slice(ultimo)));
+      if (cursor < valor.length) {
+        fragmento.appendChild(document.createTextNode(valor.slice(cursor)));
       }
       nodo.parentNode.replaceChild(fragmento, nodo);
     }
 
     this.searchHits = marcas;
-    this.searchHitIndex = marcas.length ? 0 : -1;
-    this.updateSearchCounter(marcas.length, marcas.length ? 1 : 0);
-    if (marcas.length) {
-      marcas[0].classList.add("search-hit-current");
-      this.scrollToSearchHit(marcas[0]);
+    this.searchGroups = grupos.filter(Boolean);
+    this.searchHitIndex = this.searchGroups.length ? 0 : -1;
+    this.updateSearchCounter(this.searchGroups.length, 1);
+    if (this.searchGroups.length) {
+      this.markCurrentSearchGroup();
+      this.scrollToSearchHit(this.searchGroups[0][0]);
     }
-    return marcas.length;
+    return this.searchGroups.length;
   }
 
   /**
-   * E45: quita el resaltado de la busqueda.
+   * E47: quita el resaltado de la busqueda.
    *
    * Se desenvuelve cada <mark> (se devuelve su texto al nodo original) en
    * lugar de restaurar el HTML entero: asi no se pierde el estado de los
    * bloques de razonamiento (plegados/desplegados) ni se rompen los
    * botones de codigo.
+   *
+   * E47 (fallo real medido el 28/11/2026): al desenvolver el <mark> el texto
+   * queda PARTIDO en varios nodos de texto ("M" + "ARCA"). La palabra deja
+   * de existir para el buscador: al escribir "MA" no encuentra nada, y el
+   * usuario ve como el resaltado de la primera letra desaparece.
+   *
+   * Se soluciona fusionando los nodos de texto contiguos del mismo padre
+   * (lo que hace Node.normalize()): el texto vuelve a ser el que era y las
+   * busquedas siguientes funcionan.
    */
   clearSearchResults() {
     const marcas = this.searchHits || [];
+    const padres = new Set();
     for (const marca of marcas) {
       if (marca && marca.parentNode) {
-        marca.parentNode.replaceChild(
+        const padre = marca.parentNode;
+        padre.replaceChild(
           document.createTextNode(marca.textContent || ""),
           marca,
         );
+        padres.add(padre);
+      }
+    }
+    // E47: se fusionan los nodos de texto contiguos de cada padre. Sin esto
+    // el texto queda partido y las palabras dejan de encontrarse.
+    for (const padre of padres) {
+      try {
+        if (typeof padre.normalize === "function") padre.normalize();
+      } catch (e) {
+        /* si el navegador no lo soporta, se deja como esta */
       }
     }
     this.searchHits = [];
+    this.searchGroups = [];
     this.searchHitIndex = -1;
     this.updateSearchCounter(0, 0);
+  }
+
+  /**
+   * E47: marca visualmente el grupo de coincidencia en el que se esta.
+   *
+   * Una coincidencia puede estar repartida en varios <mark> (cuando la
+   * palabra la parte el resaltado de codigo): se marcan TODOS los trozos
+   * del grupo, no solo el primero.
+   */
+  markCurrentSearchGroup() {
+    const grupos = this.searchGroups || [];
+    for (const grupo of grupos) {
+      if (!grupo) continue;
+      for (const marca of grupo) {
+        if (marca && marca.classList) {
+          marca.classList.remove("search-hit-current");
+        }
+      }
+    }
+    const actual = grupos[this.searchHitIndex];
+    if (!actual) return;
+    for (const marca of actual) {
+      if (marca && marca.classList) {
+        marca.classList.add("search-hit-current");
+      }
+    }
   }
 
   /**
@@ -4601,17 +4734,15 @@ class MSNAI {
    * @param {number} direccion - 1 para la siguiente, -1 para la anterior
    */
   navigateSearchResults(direccion = 1) {
-    const marcas = this.searchHits || [];
-    if (!marcas.length) return;
+    const grupos = this.searchGroups || [];
+    if (!grupos.length) return;
     const salto = direccion >= 0 ? 1 : -1;
     this.searchHitIndex =
-      (this.searchHitIndex + salto + marcas.length) % marcas.length;
-    marcas.forEach((m, i) =>
-      m.classList.toggle("search-hit-current", i === this.searchHitIndex),
-    );
-    const actual = marcas[this.searchHitIndex];
-    this.scrollToSearchHit(actual);
-    this.updateSearchCounter(marcas.length, this.searchHitIndex + 1);
+      (this.searchHitIndex + salto + grupos.length) % grupos.length;
+    this.markCurrentSearchGroup();
+    const actual = grupos[this.searchHitIndex];
+    if (actual && actual.length) this.scrollToSearchHit(actual[0]);
+    this.updateSearchCounter(grupos.length, this.searchHitIndex + 1);
   }
 
   /**
@@ -5946,8 +6077,12 @@ class MSNAI {
         turno.buffer = saneado.texto;
         if (turno.aiMessage) turno.aiMessage.content = saneado.texto;
       }
+      // E47: solo se marca como incompleta si la corrupcion esta en la cola
+      // del texto (la respuesta se corto ahi). Si esta en medio, la
+      // respuesta estaba TERMINADA: se limpia y se entrega tal cual, sin
+      // obligar al usuario a pulsar "Continuar" sobre algo ya acabado.
       const destino = turno && turno.aiMessage;
-      if (destino) {
+      if (destino && saneado.corruptoEnCola) {
         destino.truncated = true;
         destino.truncatedReason = "corrupted";
         destino.truncatedNotice =
@@ -8828,6 +8963,7 @@ class MSNAI {
     const terminoBusqueda =
       this.searchHits && this.searchHits.length ? this.searchTerm || "" : "";
     this.searchHits = [];
+    this.searchGroups = [];
     this.searchHitIndex = -1;
 
     chat.messages.forEach((message, index) => {
@@ -9078,7 +9214,12 @@ class MSNAI {
         // "code_1735689012345.html", que no le decia nada al usuario.
         // E44: si el fichero no tiene extension (un "Dockerfile"), no se
         // deja un punto colgando al final.
-        a.download = ext ? `${nombre}.${ext}` : nombre;
+        // E47: el nombre se hace UNICO dentro de la sesion. Antes, dos
+        // descargas del mismo bloque (o de dos mensajes con el mismo
+        // nombre) llegaban al sistema con el mismo nombre y el sistema
+        // ponia "index (1).html", "index (2).html"... (medido el
+        // 28/11/2026). Ahora el segundo es "index-2.html".
+        a.download = this.nombreDescargaUnico(nombre, ext);
         a.click();
         URL.revokeObjectURL(url);
 
@@ -12797,6 +12938,45 @@ MSNAI.prototype.getBlockLanguage = function (linea) {
 };
 
 /**
+ * E47: nombre de descarga UNICO dentro de la sesion.
+ *
+ * El sistema operativo anade "(1)", "(2)"... cuando dos ficheros tienen el
+ * mismo nombre (medido el 28/11/2026: "index.html", "index (1).html"...
+ * "index (5).html" en la carpeta de descargas del usuario). Aqui el
+ * segundo fichero con el mismo nombre se llama "index-2.html": el usuario
+ * sabe CUAL es cual sin adivinar.
+ *
+ * @param {string} nombre - Nombre sin extension
+ * @param {string} ext - Extension (sin punto)
+ * @returns {string} Nombre de fichero
+ */
+MSNAI.prototype.nombreDescargaUnico = function (nombre, ext) {
+  const base = String(nombre || "").trim() || "code";
+  const sufijo = ext ? `.${ext}` : "";
+  const clave = `${base}${sufijo}`;
+  if (!this.nombresDescargados) this.nombresDescargados = {};
+  const cuenta = (this.nombresDescargados[clave] || 0) + 1;
+  this.nombresDescargados[clave] = cuenta;
+  if (cuenta === 1) return clave;
+  return `${base}-${cuenta}${sufijo}`;
+}
+
+/**
+ * E47: comprueba si un nombre de fichero se ha usado ya (para las
+ * pruebas automaticas).
+ *
+ * @param {string} nombre - Nombre sin extension
+ * @param {string} ext - Extension (sin punto)
+ * @returns {number} Numero de veces descargado
+ */
+MSNAI.prototype.vecesDescargado = function (nombre, ext) {
+  const base = String(nombre || "").trim() || "code";
+  const sufijo = ext ? `.${ext}` : "";
+  if (!this.nombresDescargados) return 0;
+  return this.nombresDescargados[`${base}${sufijo}`] || 0;
+}
+
+/**
  * E44: reparte entre los bloques los nombres de fichero que menciona el
  * modelo ("Guardalo como index.html", "styles.css", "app.js"...).
  *
@@ -13212,6 +13392,166 @@ MSNAI.prototype.esExtensionDeCodigo = function (ext) {
 };
 
 /**
+ * E47: LENGUAJES QUE REALMENTE TIENE highlight.js 11.10.
+ *
+ * El paquete "cdn-assets" publica UN fichero por lenguaje. Pedir uno que no
+ * existe es un 404: el navegador lo enseña en la consola como "error de
+ * carga" y el usuario ve una app que "no funciona" (medido el 28/11/2026 con
+ * "cobol", "rpg", "abap", "pascal", "asm" y "objective-c", que no existen).
+ *
+ * Con esta lista solo se pide lo que hay: si el lenguaje no esta, el bloque
+ * se queda plano (que es lo correcto) y la consola queda limpia.
+ *
+ * La lista sale de la API de jsDelivr del paquete
+ * "@highlightjs/cdn-assets@11.10.0" (192 lenguajes).
+ */
+MSNAI.LENGUAJES_HIGHLIGHT = [
+  "1c", "abnf", "accesslog", "actionscript", "ada", "angelscript",
+  "apache", "applescript", "arcade", "arduino", "armasm", "asciidoc",
+  "aspectj", "autohotkey", "autoit", "avrasm", "awk", "axapta", "bash",
+  "basic", "bnf", "brainfuck", "c", "cal", "capnproto", "ceylon",
+  "clean", "clojure", "clojure-repl", "cmake", "coffeescript", "coq",
+  "cos", "cpp", "crmsh", "crystal", "csharp", "csp", "css", "d", "dart",
+  "delphi", "diff", "django", "dns", "dockerfile", "dos", "dsconfig",
+  "dts", "dust", "ebnf", "elixir", "elm", "erb", "erlang", "erlang-repl",
+  "excel", "fix", "flix", "fortran", "fsharp", "gams", "gauss", "gcode",
+  "gherkin", "glsl", "gml", "go", "golo", "gradle", "graphql", "groovy",
+  "haml", "handlebars", "haskell", "haxe", "hsp", "http", "hy",
+  "inform7", "ini", "irpf90", "isbl", "java", "javascript", "jboss-cli",
+  "json", "julia", "julia-repl", "kotlin", "lasso", "latex", "ldif",
+  "leaf", "less", "lisp", "livecodeserver", "livescript", "llvm", "lsl",
+  "lua", "makefile", "markdown", "mathematica", "matlab", "maxima",
+  "mel", "mercury", "mipsasm", "mizar", "mojolicious", "monkey",
+  "moonscript", "n1ql", "nestedtext", "nginx", "nim", "nix", "node-repl",
+  "nsis", "objectivec", "ocaml", "openscad", "oxygene", "parser3",
+  "perl", "pf", "pgsql", "php", "php-template", "plaintext", "pony",
+  "powershell", "processing", "profile", "prolog", "properties",
+  "protobuf", "puppet", "purebasic", "python", "python-repl", "q", "qml",
+  "r", "reasonml", "rib", "roboconf", "routeros", "rsl", "ruby",
+  "ruleslanguage", "rust", "sas", "scala", "scheme", "scilab", "scss",
+  "shell", "smali", "smalltalk", "sml", "sqf", "sql", "stan", "stata",
+  "step21", "stylus", "subunit", "swift", "taggerscript", "tap", "tcl",
+  "thrift", "tp", "twig", "typescript", "vala", "vbnet", "vbscript",
+  "vbscript-html", "verilog", "vhdl", "vim", "wasm", "wren", "x86asm",
+  "xl", "xml", "xquery", "yaml", "zephir",
+];
+
+/**
+ * E47: como se llama en highlight.js cada lenguaje que escribe la gente.
+ *
+ * El modelo escribe "```js", "```sh", "```ps1", "```yml"...: son alias
+ * que highlight.js no tiene. Sin esta tabla esos bloques se quedaban sin
+ * resaltar y ademas se pedian al CDN con un nombre inexistente (404).
+ */
+MSNAI.ALIAS_LENGUAJE = {
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
+  ksh: "bash",
+  ps1: "powershell",
+  pwsh: "powershell",
+  ps: "powershell",
+  bat: "dos",
+  cmd: "dos",
+  py: "python",
+  py3: "python",
+  rb: "ruby",
+  rs: "rust",
+  kt: "kotlin",
+  kts: "kotlin",
+  cs: "csharp",
+  "c#": "csharp",
+  objc: "objectivec",
+  "objective-c": "objectivec",
+  cpp: "cpp",
+  "c++": "cpp",
+  cc: "cpp",
+  h: "cpp",
+  hpp: "cpp",
+  cxx: "cpp",
+  "c#-script": "csharp",
+  md: "markdown",
+  mdown: "markdown",
+  yml: "yaml",
+  toml: "ini",
+  cfg: "ini",
+  conf: "ini",
+  env: "ini",
+  ini: "ini",
+  pl: "perl",
+  pm: "perl",
+  tex: "latex",
+  text: "plaintext",
+  txt: "plaintext",
+  plain: "plaintext",
+  html: "xml",
+  xhtml: "xml",
+  svg: "xml",
+  vue: "xml",
+  svelte: "xml",
+  jsxhtml: "xml",
+  mermaid: "plaintext",
+  diagram: "plaintext",
+  proto: "protobuf",
+  graphql: "graphql",
+  gql: "graphql",
+  ipynb: "python",
+  gradle: "gradle",
+  dockerfile: "dockerfile",
+  makefile: "makefile",
+  make: "makefile",
+  asm: "x86asm",
+  assembly: "x86asm",
+  nasm: "x86asm",
+  zig: "plaintext",
+  solidity: "plaintext",
+  sol: "plaintext",
+  cobol: "plaintext",
+  rpg: "plaintext",
+  abap: "plaintext",
+  pascal: "plaintext",
+  delphi: "plaintext",
+  scala: "scala",
+  erlang: "erlang",
+  elixir: "elixir",
+  clojure: "clojure",
+  fsharp: "fsharp",
+  ocaml: "ocaml",
+  julia: "julia",
+  matlab: "matlab",
+  fortran: "fortran",
+  verilog: "verilog",
+  vhdl: "vhdl",
+  nim: "nim",
+  crystal: "crystal",
+  julia_repl: "julia-repl",
+};
+
+/**
+ * E47: traduce el nombre del lenguaje al que usa highlight.js.
+ *
+ * @param {string} lang - Nombre tal cual lo escribio el modelo
+ * @returns {string} Nombre de highlight.js ("" si no hay ninguno)
+ */
+MSNAI.prototype.normalizarLenguajeHljs = function (lang) {
+  const l = String(lang || "")
+    .toLowerCase()
+    .trim()
+    .replace(/^language-/, "");
+  if (!l) return "";
+  if (MSNAI.LENGUAJES_HIGHLIGHT.indexOf(l) !== -1) return l;
+  const alias = MSNAI.ALIAS_LENGUAJE[l];
+  if (alias && MSNAI.LENGUAJES_HIGHLIGHT.indexOf(alias) !== -1) return alias;
+  return "";
+};
+
+/**
  * E46: hljs solo trae 36 LENGUAJES en el bundle "comun" que se carga
  * por CDN (los 36 mas habituales). Los demas (PowerShell, Dockerfile,
  * Mermaid, Vue, Svelte, awk, sed, LaTeX, Prolog, Fortran, COBOL...) se
@@ -13221,10 +13561,15 @@ MSNAI.prototype.esExtensionDeCodigo = function (ext) {
  * cuanto llega el lenguaje del CDN, el chat se vuelve a pintar con el
  * resaltado. Solo se descarga el lenguaje que de verdad aparece.
  *
+ * E47: solo se pide un lenguaje que EXISTA de verdad (lista blanca). Antes
+ * se pedia el que escribia el modelo y, si no existia (cobol, rpg, abap,
+ * pascal, asm, objective-c...), el CDN contestaba 404 y el navegador lo
+ * enseaaba en la consola como error de carga.
+ *
  * @param {string} lang - Identificador del lenguaje
  */
 MSNAI.prototype.cargarLenguajeExtra = function (lang) {
-  const l = String(lang || "").toLowerCase().trim();
+  const l = this.normalizarLenguajeHljs(lang);
   if (!l || typeof hljs === "undefined") return;
   if (hljs.getLanguage(l)) return;
   if (!this.hljsCargados) this.hljsCargados = {};
@@ -13274,22 +13619,28 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
   // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
   // excepcion con codigo que no encaja con el lenguaje declarado (por
   // ejemplo, un fragmento de SQL con corchetes sin cerrar).
+  //
+  // E47: el nombre del modelo ("ps1", "yml", "sh") se traduce al que usa
+  // highlight.js ("powershell", "yaml", "bash"). Sin esa traduccion el
+  // bloque se quedaba plano: hljs no conoce "ps1" y el fichero que se
+  // descarga del CDN se registra como "powershell".
+  const langHljs = this.normalizarLenguajeHljs(lang);
   if (
-    lang &&
+    langHljs &&
     typeof hljs !== "undefined" &&
     typeof hljs.highlight === "function"
   ) {
     try {
-      if (hljs.getLanguage(lang)) {
+      if (hljs.getLanguage(langHljs)) {
         contenido = hljs.highlight(String(codigo), {
-          language: lang,
+          language: langHljs,
           ignoreIllegals: true,
         }).value;
       } else {
         // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
         // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
         // a pintar con el resaltado.
-        this.cargarLenguajeExtra(lang);
+        this.cargarLenguajeExtra(langHljs);
       }
     } catch (e) {
       /* si falla el resaltado, se deja el codigo plano */
@@ -15898,11 +16249,28 @@ MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
  */
 MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   const detalles = [];
+  // E47: la corrupcion puede estar en MEDIO de una respuesta que ya estaba
+  // TERMINADA (medido el 28/11/2026: 5 caracteres CJK en medio de una
+  // respuesta de 10.857 caracteres). En ese caso la respuesta esta completa:
+  // se limpia y se entrega, pero NO se marca como "incompleta" (el usuario
+  // pulsaba "Continuar" sobre una respuesta terminada y el modelo se
+  // ponia a escribir otra vez).
+  //
+  // Solo se marca como incompleta si la corrupcion esta en la COLA del
+  // texto: eso si que indica que la respuesta se corto.
+  let enCola = false;
+  const margenCola = 200;
   let out = String(texto || "");
-  if (!out) return { texto: out, corrupto: false, detalles };
+  const largoOriginal = out.length;
+  if (!out) {
+    return { texto: out, corrupto: false, detalles, corruptoEnCola: false };
+  }
 
   // 1) Caracteres de ancho cero: invisibles, y rompen las plantillas.
-  const sinCero = out.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  const sinCero = out.replace(/[\u200B-\u200D\uFEFF]/g, (m, offset) => {
+    if (largoOriginal - (offset + m.length) < margenCola) enCola = true;
+    return "";
+  });
   if (sinCero !== out) {
     detalles.push("caracteres de ancho cero");
     out = sinCero;
@@ -15934,6 +16302,7 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   let m;
   while ((m = RE_TAG.exec(out)) !== null) {
     detalles.push("etiquetas de razonamiento");
+    if (out.length - (m.index + m[0].length) < margenCola) enCola = true;
     const antes = out.slice(0, m.index);
     const despues = out.slice(m.index + m[0].length);
     const nA = normalizar(antes);
@@ -15984,10 +16353,16 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
     /([A-Za-z0-9_])([　-〿㐀-䶿一-鿿가-힯！-｠]+)/g;
   const sinRaros = out.replace(
     patronRaros,
-    (todo, letraPrevia, fragmentoRaro, offset, texto) => {
+    (todo, letraPrevia, fragmentoRaro, offset, textoCompleto) => {
+      // E47: si el trozo corrupto esta al FINAL del texto, la respuesta se
+      // corto ahi: hay que marcarla como incompleta. Si esta en medio, la
+      // respuesta ya estaba terminada.
+      if (textoCompleto.length - (offset + todo.length) < margenCola) {
+        enCola = true;
+      }
       // Si lo que viene detras es una letra, el trozo se pegaria a la
       // palabra: se deja un espacio ("una特征villeza" -> "una villeza").
-      const despues = texto.slice(offset + todo.length);
+      const despues = textoCompleto.slice(offset + todo.length);
       return /^[A-Za-z0-9]/.test(despues) ? `${letraPrevia} ` : letraPrevia;
     },
   );
@@ -15999,15 +16374,50 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   // Los espacios del texto NO se tocan: un bloque de codigo con sangria
   // tiene que seguir igual. Solo se quita el espacio final que dejan las
   // limpiezas.
-  out = out.trim();
+  //
+  // E47: el .trim() completo se comia la SANGRA del principio del texto
+  // (la de la primera linea del bloque de codigo). Ahora solo se quita el
+  // espacio final: la sangria se conserva.
+  out = out.replace(/\s+$/, "");
+  // E47: el modelo a veces REESCRIBE la respuesta desde el principio (el
+  // texto se repite). Eso SI que significa que la respuesta esta incompleta
+  // (el usuario ve la misma respuesta dos veces y le falta el final), aunque
+  // la basura este en medio. Se comprueba con el COMIENZO del texto: si se
+  // vuelve a aparecer mas adelante, el modelo arranco otra vez.
+  //
+  // Esto es lo que distingue los dos casos reales:
+  //  - E41: texto con basura en medio que ademas REPETIA el principio -> la
+  //    respuesta esta incompleta: se marca y se puede continuar.
+  //  - E47: 5 caracteres CJK en medio de una respuesta de 10.857 caracteres,
+  //    coherente y sin repeticion -> la respuesta ESTA TERMINADA: se limpia
+  //    y se entrega, sin obligar al usuario a pulsar "Continuar".
   if (detalles.length === 0) {
-    return { texto: String(texto || ""), corrupto: false, detalles };
+    return {
+      texto: String(texto || ""),
+      corrupto: false,
+      detalles,
+      corruptoEnCola: false,
+    };
+  }
+  const normalizado = normalizar(String(texto || "")).txt;
+  // La cabeza es corta (45 caracteres utiles): el modelo puede haber
+  // reescrito la respuesta cambiando la puntuacion del final ("1750." frente
+  // a "1750,"), asi que con mas caracteres el trozo repetido no coincidiria.
+  const cabeza = normalizado.slice(0, 45);
+  if (cabeza.length >= 40) {
+    const repeticion = normalizado.indexOf(cabeza, 1);
+    // La repeticion tiene que empezar DESPUES de la cabeza (si no, el texto
+    // seria el mismo desde el principio y no habria nada que limpiar).
+    if (repeticion !== -1 && repeticion >= 45) {
+      detalles.push("respuesta repetida");
+      enCola = true;
+    }
   }
   console.warn(
     `⚠️ [Corrupción] la respuesta del modelo llegó con texto corrupto ` +
       `(${detalles.join(", ")}): se limpia antes de mostrarla.`,
   );
-  return { texto: out, corrupto: true, detalles };
+  return { texto: out, corrupto: true, detalles, corruptoEnCola: enCola };
 };
 
 /**
@@ -16613,8 +17023,19 @@ MSNAI.prototype.analizarVallas = function (texto) {
  * lineas duplicadas.
  *
  * Se busca el solapamiento mas largo entre el FINAL de lo ya escrito y el
- * PRINCIPIO de lo nuevo y se elimina SOLO esa parte. Si no hay solapamiento,
- * se concatena normal (con un salto de linea si hace falta).
+ * PRINCIPIO de lo nuevo y se elimina SOLO esa parte.
+ *
+ * E47 (fallo real medido el 28/11/2026): la costura ARROMPIA el codigo que
+ * genera el modelo. Dos cosas:
+ *
+ *  - Se metia un "\n" entre las dos partes. Si el modelo se habia cortado
+ *    EN MEDIO de un token (num_predict se agotó), el token se partia en dos
+ *    lineas: "mov $" + "60, %rax" se quedaba como "mov $\n60, %rax", que ya
+ *    no ensambla. Ahora se pegan las partes tal cual, sin meter nada.
+ *  - Se quitaba la SANGRA del principio del fragmento nuevo (un .trim()),
+ *    de modo que la linea siguiente del HTML se quedaba pegada a la anterior
+ *    y el bloque de codigo quedaba descuadrado (41 <div> y 43 </div>).
+ *    Ahora la sangria se conserva.
  *
  * @param {string} existente - Texto ya escrito
  * @param {string} nuevo - Texto que devuelve el modelo
@@ -16633,18 +17054,46 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
     added.length,
   );
 
-  for (let n = limite; n > 0; n--) {
-    const final = previo.slice(-n);
-    const inicio = added.slice(0, n);
-    if (final === inicio) {
-      return previo + added.slice(n);
+  // El modelo puede empezar la continuacion con la sangria de la linea
+  // (por ejemplo, 16 espacios antes de "class=\"bar\""). Esa sangria NO es
+  // parte de la palabra repetida, asi que el solapamiento se busca tambien
+  // sin ella: si el modelo esta CONTINUANDO el mismo token ("<div cla" +
+  // "ss=\"bar\""), el solapamiento se encuentra y la sangria se descarta
+  // (era la del token repetido).
+  const sinSangria = added.replace(/^[ \t]+/, "");
+  const desplazamiento = added.length - sinSangria.length;
+
+  let mejorN = 0;
+  let mejorOffset = 0;
+  for (const candidato of [
+    { texto: added, offset: 0 },
+    { texto: sinSangria, offset: desplazamiento },
+  ]) {
+    const maximo = Math.min(limite, candidato.texto.length);
+    for (let n = maximo; n > mejorN; n--) {
+      const final = previo.slice(-n);
+      const inicio = candidato.texto.slice(0, n);
+      if (final === inicio) {
+        mejorN = n;
+        mejorOffset = candidato.offset;
+        break;
+      }
     }
   }
 
-  // Sin solapamiento: se une con un salto de linea si el texto previo no
-  // termina ya en uno (para no partir una linea al pegar).
-  if (!/\n$/.test(previo) && !/^\n/.test(added)) {
-    return previo + "\n" + added;
+  if (mejorN > 0) {
+    return previo + added.slice(mejorOffset + mejorN);
+  }
+
+  // Sin solapamiento. E47: se pegan las partes SIN meter un salto de linea
+  // en medio: si el modelo se habia cortado a media linea, ese "\n" partia
+  // el token. Solo se añade un salto cuando el fragmento nuevo empieza
+  // claramente en una linea nueva (con sangria) y lo anterior no lo acaba.
+  if (added !== sinSangria && !/\n$/.test(previo)) {
+    return previo + "\n" + sinSangria;
+  }
+  if (/\n$/.test(previo) && /^\n/.test(added)) {
+    return previo + added.slice(1);
   }
   return previo + added;
 };
@@ -22474,7 +22923,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   // E41: la respuesta llego corrupta. Se entrega limpia y se marca como
   // incompleta: el usuario puede continuar y el modelo sigue escribiendo.
-  if (corrupta) {
+  //
+  // E47: solo se marca como incompleta si la corrupcion estaba en la COLA
+  // del texto. Si estaba en medio, la respuesta ya estaba terminada (medido
+  // el 28/11/2026: 5 caracteres CJK en medio de 10.857 caracteres) y
+  // obligar a "Continuar" hacia que el modelo escribiera otra vez.
+  if (corrupta && saneado.corruptoEnCola) {
     console.warn(
       `⚠️ [ExpertRoom] ${model}: la respuesta llegó corrupta ` +
         `(${saneado.detalles.join(", ")}). Se limpia y se marca como incompleta.`,
@@ -23156,7 +23610,15 @@ MSNAI.prototype.stripModelPrefix = function (content, model) {
     "",
   );
 
-  return out.trim();
+  // E47: NO se hace .trim() de TODO el texto. El .trim() se comia la
+  // SANGRA del principio del fragmento: en la continuacion de una respuesta
+  // cortada, el modelo llegaba con 16 espacios de sangria (la linea de HTML
+  // que estaba escribiendo) y al pegarlos la linea se quedaba pegada a la
+  // anterior y el bloque de codigo quedaba descuadrado.
+  // Solo se quita el espacio FINAL (la respuesta suele acabar en salto de
+  // linea) y el espacio inicial que se ha comido el propio prefijo (los
+  // patrones de arriba ya lo quitan).
+  return out.replace(/\s+$/, "");
 };;
 
 /**

@@ -228,7 +228,11 @@ console.log("\n=== E36.5: la pegada no duplica lineas ===\n");
   check("existe appendWithOverlap", overlap.length > 0);
   check(
     "busca el solapamiento mas largo",
-    overlap.includes("previo.slice(-n)") && overlap.includes("added.slice(0, n)"),
+    // E47: se busca sobre el texto nuevo tal cual y tambien sin su sangria
+    // inicial (si el modelo esta CONTINUANDO el mismo token, la sangria no
+    // es parte de la palabra repetida).
+    overlap.includes("previo.slice(-n)") &&
+      overlap.includes("candidato.texto.slice(0, n)"),
   );
 
   // Comprobacion funcional: se ejecuta la funcion con un caso real.
