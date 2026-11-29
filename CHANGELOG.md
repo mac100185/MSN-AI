@@ -36,8 +36,12 @@ la sala (37,9 MB), el HAR y el log del navegador, aparecieron cuatro mas.
   - Ademas, `saveChats()` ya no puede romper la app: si el navegador no
     tiene sitio (cuota llena), **avisa al usuario** en vez de lanzar una
     excepcion en silencio.
-  - Los lanzadores de macOS, Linux y Windows ahora usan el servidor de
-    Node.js del proyecto (que trae la API) en lugar del de Python.
+  - Los lanzadores de macOS, Linux, Windows **y Docker** usan ahora un
+    servidor con esa API. Y como **no todos los equipos tienen Node**
+    (macOS no lo trae de serie y la imagen de Docker es
+    `python:3.11-slim`), se escribio tambien `tools/server.py`: el
+    servidor de Python del proyecto tiene **la misma API**, asi que la
+    copia en disco existe en cualquier despliegue.
 
 - **"EL BOTON DE BUSCAR EN EL CHAT ACTUAL NO FUNCIONA CORRECTAMENTE,
   RESALTA LA PALABRA BUSCADA, PERO NO LA MANTIENE RESALTADA SI SE CIERRA

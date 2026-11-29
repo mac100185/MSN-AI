@@ -152,6 +152,38 @@ console.log("\n=== E48.1: los chats NO se pierden al reiniciar ===\n");
       ) &&
       /nodeServer/.test(read("windows/start-msnai.ps1")),
   );
+  // E48: la API no puede depender de Node (macOS no lo trae de serie y la
+  // imagen de Docker es python:3.11-slim). El servidor de Python del
+  // proyecto tambien la trae.
+  check(
+    "existe un servidor de Python con la misma API",
+    /RUTA_API = "\/api\/msn-chats"/.test(read("tools/server.py")) &&
+      /def escribir_chats/.test(read("tools/server.py")),
+  );
+  check(
+    "macOS usa el servidor de Python del proyecto (con API) si no hay Node",
+    /python3 "\$PROJECT_ROOT\/tools\/server\.py"/.test(
+      read("macos/start-msnai-mac.sh"),
+    ),
+  );
+  check(
+    "Linux tambien",
+    /python3 "\$PROJECT_ROOT\/tools\/server\.py"/.test(read("linux/start-msnai.sh")),
+  );
+  check(
+    "Windows tambien (con las comillas para las carpetas con espacios)",
+    /tools\\server\.py/.test(read("windows/start-msnai.ps1")) &&
+      /pythonServer \+ '"'/.test(read("windows/start-msnai.ps1")),
+  );
+  check(
+    "Docker tambien (la imagen es python:3.11-slim)",
+    /python3 \/app\/tools\/server\.py/.test(read("docker/docker-entrypoint.sh")),
+  );
+  check(
+    "y la limpieza al cerrar los mata tambien (si no, el servidor se queda)",
+    /tools\/server\.py/.test(read("macos/start-msnai-mac.sh")) &&
+      /tools\/server\.py/.test(read("linux/start-msnai.sh")),
+  );
   check(
     "el servidor de pruebas usa la MISMA API (para poder probarla)",
     /manejarApiChats/.test(read("tests/e2e/helper_cdp.mjs")) &&

@@ -253,7 +253,11 @@ start_server() {
         echo "🐍 Usando Python 3..."
         # --bind 127.0.0.1: solo esta maquina. El proyecto (y los chats
         # exportados del usuario) no debe quedar accesible desde la red local.
-        python3 -m http.server $PORT --bind 127.0.0.1 &
+        #
+        # E48: se usa tools/server.py (y no "python3 -m http.server") porque
+        # tiene la API que guarda los chats en el disco del usuario. Asi la
+        # copia en disco existe tambien en las maquinas SIN Node.
+        python3 "$PROJECT_ROOT/tools/server.py" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
         SERVER_PID=$!
         SERVER_CMD="python3"
     elif command -v python &> /dev/null; then
@@ -355,6 +359,13 @@ cleanup() {
 
     # Verificar procesos restantes
     echo "🔍 Verificando limpieza..."
+    # E48: el servidor de Python ahora es tools/server.py (con la API de los
+    # chats), asi que se limpian los dos tipos: el nuevo y el antiguo
+    # ("-m http.server"), por si queda alguno de una version anterior.
+    if pgrep -f "tools/server.py" >/dev/null 2>&1; then
+        echo "⚠️ Limpiando servidores Python (tools/server.py) restantes..."
+        pkill -f "tools/server.py" 2>/dev/null
+    fi
     if pgrep -f "python.*http.server" >/dev/null 2>&1; then
         echo "⚠️ Limpiando servidores Python restantes..."
         pkill -f "python.*http.server" 2>/dev/null

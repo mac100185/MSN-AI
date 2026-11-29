@@ -213,10 +213,23 @@ start_web_server() {
     fi
 
     # Try Python first
-    if command -v python3 >/dev/null 2>&1; then
+    #
+    # E48: se usa tools/server.py (y no "python3 -m http.server") porque
+    # tiene la API que guarda los chats en el disco del contenedor, para que
+    # no se pierdan cuando el navegador borre sus datos. La imagen es
+    # "python:3.11-slim" (sin Node), asi que esta es la via normal.
+    if command -v python3 >/dev/null 2>&1 && [ -f /app/tools/server.py ]; then
+        echo "🐍 Usando Python 3 HTTP Server (con la API de los chats)"
+        echo "   Comando: python3 /app/tools/server.py $MSN_AI_PORT /app 0.0.0.0"
+        exec python3 /app/tools/server.py "$MSN_AI_PORT" /app 0.0.0.0
+    elif command -v python3 >/dev/null 2>&1; then
         echo "🐍 Usando Python 3 HTTP Server"
         echo "   Comando: python3 -m http.server $MSN_AI_PORT --bind 0.0.0.0"
         exec python3 -m http.server "$MSN_AI_PORT" --bind 0.0.0.0
+    elif command -v python >/dev/null 2>&1 && [ -f /app/tools/server.py ]; then
+        echo "🐍 Usando Python HTTP Server (con la API de los chats)"
+        echo "   Comando: python /app/tools/server.py $MSN_AI_PORT /app 0.0.0.0"
+        exec python /app/tools/server.py "$MSN_AI_PORT" /app 0.0.0.0
     elif command -v python >/dev/null 2>&1; then
         echo "🐍 Usando Python HTTP Server"
         echo "   Comando: python -m http.server $MSN_AI_PORT --bind 0.0.0.0"

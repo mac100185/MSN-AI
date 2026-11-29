@@ -112,8 +112,10 @@ console.log("\n=== E42.1: el servidor local solo se escucha en esta maquina ===\
 
   const win = read("windows/start-msnai.ps1");
   check(
+    // E48: el servidor de Python ahora es tools/server.py (con la API de los
+    // chats), y la direccion se le pasa como argumento.
     "el lanzador de Windows ata el servidor de Python al loopback",
-    /http\.server","\$script:ServerPort","--bind","127\.0\.0\.1"/.test(win),
+    /tools\\server\.py/.test(win) && /"127\.0\.0\.1"/.test(win),
   );
   check(
     "el lanzador de Windows pasa la direccion al servidor Node",
@@ -126,8 +128,10 @@ console.log("\n=== E42.1: el servidor local solo se escucha en esta maquina ===\
   ]) {
     const s = read(f);
     check(
+      // E48: el servidor de Python ahora es tools/server.py (con la API de
+      // los chats), y la direccion se le pasa como argumento.
       `${nombre} ata el servidor de Python al loopback`,
-      /http\.server \$PORT --bind 127\.0\.0\.1/.test(s),
+      /tools\/server\.py" "\$PORT" "\$PROJECT_ROOT" "127\.0\.0\.1"/.test(s),
     );
     check(
       `${nombre} pasa la direccion al servidor Node`,
@@ -137,8 +141,10 @@ console.log("\n=== E42.1: el servidor local solo se escucha en esta maquina ===\
 
   const docker = read("docker/docker-entrypoint.sh");
   check(
+    // E48: el servidor de Python ahora es tools/server.py (con la API de los
+    // chats), y la direccion se le pasa como argumento.
     "Docker SI ata a 0.0.0.0 (si no, el contenedor no es accesible)",
-    /http\.server "\$MSN_AI_PORT" --bind 0\.0\.0\.0/.test(docker),
+    /tools\/server\.py "\$MSN_AI_PORT" \/app 0\.0\.0\.0/.test(docker),
   );
   check(
     "y tambien el servidor Node del contenedor",

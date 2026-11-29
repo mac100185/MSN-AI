@@ -424,7 +424,20 @@ function Start-WebServer {
             # de esta aplicacion"), que en un equipo de pruebas se confunde
             # con un fallo. Ademas deja el proyecto (y los chats exportados
             # del usuario) accesibles desde la red local.
-            $script:ServerProcess = Start-Process -FilePath $pythonCmd -ArgumentList "-m","http.server","$script:ServerPort","--bind","127.0.0.1" -PassThru -WindowStyle Hidden
+            #
+            # E48: se usa tools/server.py (y no "-m http.server") porque tiene
+            # la API que guarda los chats en el disco del usuario, para que no
+            # se pierdan si el navegador borra sus datos. La carpeta del
+            # proyecto puede tener ESPACIOS ("C:\Users\Juan Perez\"), asi que
+            # los argumentos se entrecomillan a mano.
+            $pythonServer = Join-Path $ProjectRoot "tools\server.py"
+            $pythonArgs = @(
+                ('"' + $pythonServer + '"'),
+                ('"' + $script:ServerPort + '"'),
+                ('"' + $ProjectRoot + '"'),
+                '"127.0.0.1"'
+            )
+            $script:ServerProcess = Start-Process -FilePath $pythonCmd -ArgumentList $pythonArgs -PassThru -WindowStyle Hidden
 
             # Esperar mas tiempo para que el servidor se inicie completamente
             Write-Host "Esperando a que el servidor se inicie..." -ForegroundColor Yellow
