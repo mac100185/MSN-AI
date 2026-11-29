@@ -16482,12 +16482,20 @@ MSNAI.prototype.getEmptyUserTurnPlaceholder = function () {
 MSNAI.prototype.stripMetrics = function (texto) {
   const s = String(texto || "");
   if (!s.includes("Estadísticas de generación")) return s;
-  return s
-    .split("\n")
-    .filter((linea) => !linea.includes("Estadísticas de generación"))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trimEnd();
+  return (
+    s
+      .split("\n")
+      .filter((linea) => !linea.includes("Estadísticas de generación"))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      // E50: el salto final NO se quita. Si se quita, la respuesta acaba
+      // pegada a la linea siguiente al continuar: la costura creia que el
+      // modelo seguia escribiendo la MISMA linea y pegaba el fragmento
+      // nuevo sin salto ("ctx.fillStyle = ...;ctx.fillRect(...)").
+      // Se deja como mucho UN salto final.
+      .replace(/[ \t]+$/, "")
+      .replace(/\n+$/, "\n")
+  );
 };
 
 /**
@@ -17627,7 +17635,7 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
  * Medido el 29/11/2026 en el HAR de las pruebas de QA: el modelo repitio 114
  * y 348 caracteres de codigo ya escrito.
  *
- * El umbral es alto a proposito (120 caracteres exactos): por debajo, dos
+ * El umbral es alto a proposito (80 caracteres exactos): por debajo, dos
  * lineas parecidas (un bloque de CSS, una etiqueta) se confundirian con una
  * repeticion y se perderian.
  *
@@ -17639,7 +17647,12 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
  * @returns {string} El fragmento sin los trozos repetidos
  */
 MSNAI.prototype.quitarReemisiones = function (previo, nuevo) {
-  const MINIMO = 120;
+  // E50: 80 caracteres. Es un umbral bajo a proposito: el HAR de QA medio
+  // repeticiones de 114 y 348 caracteres, pero una repeticion de 100 (un
+  // bucle de 4 lineas) tambien parte el codigo por la mitad. Por debajo de
+  // 80 caracteres dos trozos de codigo parecidos se confundirian con una
+  // repeticion y se perderian.
+  const MINIMO = 80;
   const ventana = 60;
   const p = String(previo || "");
   const a = String(nuevo || "");
@@ -17676,26 +17689,65 @@ MSNAI.prototype.quitarReemisiones = function (previo, nuevo) {
       // precedente). Si se quita tal cual, se come un caracter de verdad (la
       // "o" de "codigo") y pega dos lineas.
       //
-      // Por eso el trozo se recorta a LINEAS COMPLETAS: se busca el primer
-      // salto de linea dentro del coincidente (la linea siguiente empieza
-      // alli) y el ultimo (la linea anterior acaba alli).
-      const trozo = a.slice(j, j + largo);
-      const primerSalto = trozo.indexOf("\n");
-      const ultimoSalto = trozo.lastIndexOf("\n");
+      // Por eso el trozo se recorta a LINEAS COMPLETAS: si el coincidente
+      // empieza a mitad de linea, se empieza en la linea siguiente; si
+      // acaba a mitad de linea, se acaba en el salto anterior.
+      const antes = j > 0 ? a[j - 1] : "\n";
+      const despues = a[j + largo] === undefined ? "\n" : a[j + largo];
       let inicio = j;
       let fin = j + largo;
-      if (primerSalto >= 0 && ultimoSalto > primerSalto) {
-        inicio = j + primerSalto + 1;
-        fin = j + ultimoSalto + 1;
+      if (antes !== "\n") {
+        const salto = a.indexOf("\n", j);
+        if (salto < 0 || salto >= j + largo) continue;
+        inicio = salto + 1;
       }
+      if (despues !== "\n") {
+        const salto = a.lastIndexOf("\n", j + largo - 1);
+        if (salto < j) continue;
+        fin = salto;
+      }
+
+      // E50: si el coincidente termina con DOS lineas de solo cierre, la
+      // ultima cierra el ambito que el modelo estaba escribiendo (la
+      // funcion nueva), NO el bloque repetido: se deja fuera.
+      //
+      // Medido el 29/11/2026: sin esto, la llave de cierre de la funcion
+      // desaparecia con el bloque repetido y el fichero no compilaba.
+      //
+      // OJO: el patron se construye con fromCharCode y no como literal,
+      // porque las llaves dentro de una expresion regular rompen la
+      // extraccion de metodos que hacen las pruebas unitarias (cuentan
+      // llaves sin mirar donde estan).
+      const llave = String.fromCharCode(125);
+      const patronCierres = new RegExp(
+        "(\\n[ \\t]*[" +
+          llave +
+          "\\])]+[;,]?[ \\t]*)(\\n[ \\t]*[" +
+          llave +
+          "\\])]+[;,]?[ \\t]*)$",
+      );
+      const trozo = a.slice(inicio, fin);
+      const dosCierres = trozo.match(patronCierres);
+      if (dosCierres) {
+        fin = inicio + dosCierres.index + dosCierres[1].length;
+      }
+
       const largoReal = fin - inicio;
-      if (largoReal >= MINIMO) {
-        // Un bloque que empieza al principio del fragmento y acaba al
-        // final de lo ya escrito es la COSTURA (el modelo repite los
-        // ultimos caracteres para ubicarse). La deja el solapamiento, que
-        // sabe exactamente cuanto quitar.
-        const esCostura = inicio === 0 && i + largo >= p.length - 2;
-        if (!esCostura) bloques.push({ inicio, largo: largoReal });
+      if (largoReal < 20) continue;
+      // Un bloque que empieza al principio del fragmento y acaba al
+      // final de lo ya escrito es la COSTURA (el modelo repite los
+      // ultimos caracteres para ubicarse). La deja el solapamiento, que
+      // sabe exactamente cuanto quitar.
+      const esCostura = inicio === 0 && i + largo >= p.length - 2;
+      // E50: si el fragmento EMPIEZA por la repeticion, el modelo ha
+      // rederivado el codigo desde ahi (no ha continued donde termino). En
+      // ese caso no se quita nada: el trozo suele traer consigo el cierre
+      // de las funciones que abria, y borrarlo deja el codigo todavia mas
+      // roto. Es un caso raro (con el prefill completo el modelo no
+      // rederiva) y perder codigo es peor que duplicarlo.
+      const esRederivacion = inicio === 0;
+      if (!esCostura && !esRederivacion) {
+        bloques.push({ inicio, largo: largoReal });
       }
       j += largo - 1;
     }
@@ -17983,7 +18035,12 @@ MSNAI.prototype.continuarEnChat = async function (
     openFence: prefill.openFence,
   };
 
-  const largoAntes = turno.buffer.length;
+  // E50: las longitudes se comparan SIN los espacios sobrantes: el bloque de
+  // estadisticas se pega al final del mensaje y el salto final no es texto
+  // nuevo del modelo. Con el salto final contando, una continuacion que
+  // solo trae razonamiento parecia "traer texto" y no se reintentaba sin
+  // razonamiento (el mensaje se quedaba cortado sin respuesta).
+  const largoAntes = String(turno.buffer || "").trim().length;
 
   await this.sendToAI(
     instruccion,
@@ -18005,7 +18062,7 @@ MSNAI.prototype.continuarEnChat = async function (
   //
   // Se comparan las longitudes SIN las estadisticas: la app las anade al
   // final del mensaje, asi que el texto grew aunque no haya llegado nada.
-  const largoDespues = this.stripMetrics(turno.buffer || "").length;
+  const largoDespues = this.stripMetrics(turno.buffer || "").trim().length;
   if (largoDespues <= largoAntes) {
     console.warn(
       `⚠️ [Continuar] ${modelo}: la continuación no trajo texto (solo ` +

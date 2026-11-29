@@ -411,6 +411,59 @@ console.log("\n=== E50.6: el resumen se parece al /compact de Zed ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E50.7: la costura no pega dos lineas ===\n");
+// ===================================================================
+{
+  const app = crearApp();
+  const quitar = app.quitarReemisiones;
+  check("existe quitarReemisiones", !!quitar);
+  if (quitar) {
+    // El modelo repite un bucle y ADEMAS cierra la funcion en la que
+    // estaba escribiendo: el "}" de cierre NO es parte del bloque
+    // repetido (si se quita, la funcion se queda sin cerrar).
+    const previo =
+      "function dibujarBolas(ctx, bolas) {\n" +
+      "  for (const bola of bolas) {\n" +
+      "    ctx.fillStyle = bola.color;\n" +
+      "    ctx.fill();\n" +
+      "  }\n" +
+      "}\n" +
+      "function disparar(ctx) {\n" +
+      '  ctx.fillStyle = "#fff";\n';
+    const repetido =
+      "  for (const bola of bolas) {\n" +
+      "    ctx.fillStyle = bola.color;\n" +
+      "    ctx.fill();\n";
+    const respuesta =
+      "  ctx.fillRect(0, 0, 640, 320);\n" + repetido + "  }\n}\nfunction nueva() {\n}\n";
+    const limpio = quitar.call(app, previo, respuesta);
+    check(
+      "el bloque repetido se quita",
+      !limpio.includes("ctx.fillStyle = bola.color;"),
+      JSON.stringify(limpio.slice(0, 60)),
+    );
+    check(
+      "pero el cierre de la funcion se conserva",
+      limpio.includes("}\nfunction nueva()"),
+      JSON.stringify(limpio.slice(-40)),
+    );
+    check(
+      "y el codigo nuevo del modelo se conserva",
+      limpio.includes("ctx.fillRect(0, 0, 640, 320);"),
+    );
+  }
+
+  // E50: stripMetrics NO puede quitar el salto final: si lo quita, la
+  // costura cree que el modelo seguia escribiendo la misma linea y pega el
+  // fragmento nuevo sin salto.
+  check(
+    "stripMetrics conserva el salto final",
+    /replace\(\/\\n\+\$\/, \"\\n\"\)/.test(src) &&
+      !/stripMetrics[\s\S]{0,400}?\.trimEnd\(\)/.test(src),
+  );
+}
+
 console.log(
   `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
 );
