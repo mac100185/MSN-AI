@@ -23872,6 +23872,24 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0, siblings 
   const requested = parseInt(this.settings.maxTokens) || 4000;
   const ctx = this.getEffectiveContextSize(model, siblings);
 
+  // E48 (nota de referencia): la CLI de Ollama (`ollama run`) NO limita la
+  // generacion: manda `num_predict: -1`, que en el servidor significa
+  // "genera hasta que el modelo pare" (llm/llama_server.go:
+  // "Ollama's default num_predict=-1 means 'generate until a stop
+  // condition'"). Por eso la prueba del usuario en la terminal NUNCA se
+  // corto.
+  //
+  // Aqui no se puede hacer lo mismo: la app tiene un tiempo de espera, un
+  // historial que no se puede perder y una pantalla que hay que repintar.
+  // Ademas, si se pidiese sin limite, el servidor acabaria desplazando el
+  // contexto (context shift) para que la generacion cupiera, y el modelo
+  // perderia el principio de la conversacion.
+  //
+  // Lo que si se hace (E29/E36): el presupuesto es una estimacion que
+  // CRECE con lo que el modelo ha demostrado necesitar (el "suelo" es el
+  // mayor presupuesto con el que se ha visto cortar) y la continuacion
+  // pide el TECHO, no la estimacion.
+
   // Si no conocemos el tamano del prompt, usar una estimacion prudente
   // del system prompt de salas (el mayor caso habitual).
   const reserved = promptTokens > 0 ? promptTokens : 2048;
