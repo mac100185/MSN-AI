@@ -336,7 +336,12 @@ if [ "$RUN_E2E" = "1" ]; then
       echo "▸ E2E: $f"
       node "$E2E/$f" 2>&1 | grep -E "^(  ✅|  ❌|=== |===$|⚠️)"
       rc=${PIPESTATUS[0]}
-      [ "$rc" != "0" ] && FALLOS=$((FALLOS + 1))
+      # E49: se dice QUE prueba ha fallado. Antes solo se contaba ("1 grupos
+      # con error") y no habia forma de saber cual era.
+      if [ "$rc" != "0" ]; then
+        echo "  ⚠️  E2E $f: el proceso terminó con código $rc"
+        FALLOS=$((FALLOS + 1))
+      fi
       E2E_TOTAL=$((E2E_TOTAL + 1))
       echo
     done

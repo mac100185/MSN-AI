@@ -324,8 +324,11 @@ function fakeApp(nombres) {
     // final es el PREFILL, no la pregunta.
     const fuente = extractMethodSource("sendToAI");
     check(
+      // E49: entre la condicion y el pop() hay ahora la comprobacion del
+      // mensaje de compactacion (que tambien es "user" pero no es una
+      // pregunta), asi que el margen es mayor.
       "el mensaje del usuario NO se saca del historial al continuar",
-      /!continuation &&[\s\S]{0,220}historyWindow\.pop\(\)/.test(fuente),
+      /!continuation &&[\s\S]{0,420}historyWindow\.pop\(\)/.test(fuente),
     );
     check(
       "el prompt de la continuacion conserva la pregunta en el historial",

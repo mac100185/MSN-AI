@@ -178,6 +178,18 @@ console.log("\n=== E49.2: el resumen llega como CONTEXTO ===\n");
     "el extracto del adjunto ya no son 400 caracteres",
     /meta\.cabeza = texto\.slice\(0, 1200\)/.test(src),
   );
+  check(
+    "en el chat INDIVIDUAL el resumen tambien se etiqueta como contexto",
+    /Contexto \(resumen de la conversacion anterior\)/.test(src),
+  );
+  check(
+    "y no se saca del historial por ser 'el ultimo mensaje del usuario'",
+    /!historyWindow\[historyWindow\.length - 1\]\.isCompaction/.test(src),
+  );
+  check(
+    "el codigo del modelo tampoco se copia al historial del chat individual",
+    /this\.marcarCodigoParaContexto\(msg\.content\)/.test(src),
+  );
 }
 
 // ===================================================================

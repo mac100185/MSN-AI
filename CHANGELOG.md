@@ -78,6 +78,20 @@ que pasaba.
   fragmento al planear el codigo), no la app: el texto almacenado es byte
   a byte lo que devolvio el servidor.
 
+- **EL RAZONAMIENTO QUE SE COME EL PRESUPUESTO.** Medido el 29/11/2026 con
+  `qwen3-vl:2b` en local: 7.800 tokens de razonamiento y **162
+  caracteres** de respuesta. El modelo terminaba "bien" (`done_reason:
+  stop`), asi que la app lo daba por bueno y el usuario se quedaba con un
+  parrafo y ninguna pista. Ahora la respuesta se marca como incompleta
+  (el usuario puede continuarla), se avisa por consola y el siguiente
+  turno de ese modelo va **sin razonamiento**.
+
+- **LA SUITE DICE QUE PRUEBA HA FALLADO.** El runner contaba ("1 grupos con
+  error") pero no decia cual. Ahora lo dice (`E2E <fichero>: el proceso
+  termino con codigo N`). Ademas, la E2E del razonamiento en vivo (que usa
+  un modelo **cloud**, con latencia variable) espera lo mismo que la app
+  (10 minutos) y acepta los casos que la app ya ha avisado.
+
 ### 🛠 Arreglado
 
 #### 💾 La ronda E48: los chats no se pierden, la costura no rompe el codigo y el buscador se queda (E48)

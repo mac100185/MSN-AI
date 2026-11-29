@@ -5806,7 +5806,11 @@ class MSNAI {
     if (
       !continuation &&
       historyWindow.length > 0 &&
-      historyWindow[historyWindow.length - 1].type === "user"
+      historyWindow[historyWindow.length - 1].type === "user" &&
+      // E49: el mensaje de COMPACTACION tambien es de tipo "user", pero no
+      // es una pregunta: si fuera el ultimo, se sacaria del historial y el
+      // modelo se quedaria sin el resumen.
+      !historyWindow[historyWindow.length - 1].isCompaction
     ) {
       historyWindow.pop(); // se envia aparte, al final del prompt
     }
@@ -5818,14 +5822,30 @@ class MSNAI {
     // tokens para un contexto de 32 768).
     const entradasHistorial = historyWindow
       .slice(-10)
-      .map(
-        (msg) =>
-          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(msg.content)}` +
+      .map((msg) => {
+        // E49: el RESUMEN de la conversacion compactada no es una pregunta
+        // del usuario: se etiqueta como contexto, o el modelo lo lee como
+        // "el usuario me ha pedido esto" y responde desde cero.
+        if (msg.isCompaction) {
+          return `Contexto (resumen de la conversacion anterior): ${this.stripMetrics(msg.content)}`;
+        }
+        // E49: el codigo del modelo no se copia al historial (son decenas de
+        // KB por turno y el modelo se queda sin sitio para generar: medido el
+        // 29/11/2026 con un prompt de 44.617 caracteres y respuestas de 106
+        // tokens). Se deja una marca con el tamano del bloque.
+        const contenido =
+          msg.type === "ai" &&
+          typeof this.marcarCodigoParaContexto === "function"
+            ? this.marcarCodigoParaContexto(msg.content)
+            : msg.content;
+        return (
+          `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(contenido)}` +
           // El razonamiento solo se reenvia si el usuario lo pide
           // (settings.sendReasoning). Por defecto no: el historial que ve el
           // modelo debe contener respuestas, no razonamientos.
-          (msg.type === "ai" ? this.getReasoningForContext(msg, 1200) : ""),
-      );
+          (msg.type === "ai" ? this.getReasoningForContext(msg, 1200) : "")
+        );
+      });
     const context = entradasHistorial.join("\n");
 
     // Cargar todos los archivos adjuntos del chat desde IndexedDB
@@ -7168,6 +7188,43 @@ class MSNAI {
           destino.truncatedReason = "length";
         }
         return sanearYRepintar(fullResponse);
+      }
+
+      // E49: el razonamiento se comio el presupuesto y la respuesta ha
+      // quedado en un parrafo.
+      //
+      // Medido el 29/11/2026 (qwen3-vl:2b en local): 7800 tokens de
+      // razonamiento y 162 caracteres de respuesta. El modelo termino
+      // "bien" (done_reason "stop"), asi que la app lo daba por bueno y
+      // el usuario se quedaba con un parrafo y sin ninguna pista de por
+      // que.
+      //
+      // Ahora: se marca la respuesta como incompleta (el usuario puede
+      // continuarla con el boton) y se avisa al modelo de que sin
+      // razonamiento para el siguiente turno (el razonamiento lento ya lo
+      // hacia, pero solo si tardaba mucho: aqui fue rapido y aun asi se
+      // comio el presupuesto).
+      const razonamientoTokens = this.estimateTokens(accumulatedThinking);
+      const presupuestoPedido = Math.max(1, firstAttemptNumPredict || 0);
+      const respuestaEnPeligro =
+        contentChars > 0 &&
+        contentChars < 200 &&
+        razonamientoTokens > presupuestoPedido * 0.6;
+      if (respuestaEnPeligro) {
+        console.warn(
+          `⚠️ [Stream] ${chat.model}: el razonamiento consumio el presupuesto ` +
+            `(${razonamientoTokens} de ${presupuestoPedido} tokens) y la ` +
+            `respuesta ha quedado en ${contentChars} caracteres. Se marca ` +
+            `como incompleta y el siguiente turno va sin razonamiento.`,
+        );
+        const destino = turno && turno.aiMessage;
+        if (destino) {
+          destino.truncated = true;
+          destino.truncatedReason = "length";
+        }
+        if (this.modelReasoningTooSlow) {
+          this.modelReasoningTooSlow[chat.model] = true;
+        }
       }
 
       // E38: el modelo se metio en un bucle de repeticion. La respuesta
