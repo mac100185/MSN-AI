@@ -280,7 +280,7 @@
     "compaction_running": "Meringkas percakapan...",
     "compaction_failed": "Percakapan tidak dapat diringkas ({reason}). Tidak ada yang diubah.",
     "compaction_unsupported": "Server Ollama ini tidak dapat meringkas percakapan ({reason}).",
-    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam bahasa Indonesia. Pertahankan keputusan yang diambil, data konkret, dan pertanyaan yang tertunda. Jangan mengarang.",
+    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam {lang}. Tulis hanya ringkasannya: jangan mengomentari.",
     "compaction_marker": "Percakapan diringkas ({count} pesan)",
     "compaction_show_summary": "Lihat ringkasan",
     "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai.",
@@ -316,7 +316,11 @@
     "long_wait": "Dengan model ini mungkin membutuhkan sekitar {minutes} menit. Anda bisa menghentikannya dengan tombol merah.",
     "no_answer_stopped": "Kueri dihentikan sebelum model menjawab: ia hanya berpikir.",
     "compaction_until_hint": "Pesan terakhir yang diganti oleh ringkasan ini",
-    "response_continued": "Jawaban ini dilanjutkan {count} kali: ini adalah gabungan dari beberapa jawaban model"
+    "response_continued": "Jawaban ini dilanjutkan {count} kali: ini adalah gabungan dari beberapa jawaban model",
+    "compaction_context_notice": "Konteks warisan: yang berikut adalah RINGKASAN percakapan sebelumnya (pesan aslinya sudah tidak ada). Lanjutkan dari sana: itulah keadaan percakapan yang sebenarnya, bukan pertanyaan baru.",
+    "compaction_system_notice": "PENTING: riwayat percakapan ini dimulai dengan RINGKASAN dari yang dibicarakan sebelumnya (pesan aslinya sudah tidak ada). Ringkasan itu adalah keadaan sebenarnya: lanjutkan seolah-olah kamu yang menulisnya, hormati keputusan yang telah diambil dan apa yang masih BELUM SELESAI (kalau ringkasan bilang sesuatu sudah selesai tapi kodenya tidak jalan, perbaikilah).",
+    "compaction_prompt_extra": "Sertakan juga: (1) tujuan tugas yang tepat dan apa yang diminta pengguna; (2) nama berkas yang diserahkan atau dilampirkan; (3) keputusan yang diambil dan persyaratan teknis; (4) apa yang masih BELUM SELESAI atau gagal (kalau pesan terakhir menyebut kodenya tidak berfungsi, itu masih belum selesai: jangan dianggap selesai).",
+    "previous_versions": "Versi sebelumnya ({count})"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

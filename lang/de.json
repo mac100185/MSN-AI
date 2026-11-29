@@ -364,7 +364,7 @@
     "compaction_running": "Unterhaltung wird zusammengefasst...",
     "compaction_failed": "Die Unterhaltung konnte nicht zusammengefasst werden ({reason}). Es wurde nichts geändert.",
     "compaction_unsupported": "Dieser Ollama-Server kann Unterhaltungen nicht zusammenfassen ({reason}).",
-    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf Deutsch zusammen. Behalte die getroffenen Entscheidungen, die konkreten Daten und die offenen Fragen. Erfinde nichts.",
+    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf {lang} zusammen. Schreibe nur die Zusammenfassung: kommentiere sie nicht.",
     "compaction_marker": "Unterhaltung zusammengefasst ({count} Nachrichten)",
     "compaction_show_summary": "Zusammenfassung anzeigen",
     "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet.",
@@ -400,7 +400,11 @@
     "long_wait": "Mit diesem Modell kann das etwa {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
     "no_answer_stopped": "Die Abfrage wurde gestoppt, bevor das Modell antwortete: es hat nur nachgedacht.",
     "compaction_until_hint": "Letzte Nachricht, die durch diese Zusammenfassung ersetzt wurde",
-    "response_continued": "Diese Antwort wurde {count}-mal fortgesetzt: sie ist die Verbindung mehrerer Antworten des Modells"
+    "response_continued": "Diese Antwort wurde {count}-mal fortgesetzt: sie ist die Verbindung mehrerer Antworten des Modells",
+    "compaction_context_notice": "Übernommener Kontext: Das Folgende ist eine ZUSAMMENFASSUNG des früheren Gesprächs (die ursprünglichen Nachrichten sind nicht mehr da). Mach dort weiter: Das ist der tatsächliche Stand des Gesprächs, keine neue Frage.",
+    "compaction_system_notice": "WICHTIG: Der Verlauf dieses Gesprächs beginnt mit einer ZUSAMMENFASSUNG dessen, was vorher besprochen wurde (die ursprünglichen Nachrichten sind nicht mehr da). Diese Zusammenfassung ist der tatsächliche Stand: arbeite weiter, als hättest du sie selbst geschrieben, beachte die getroffenen Entscheidungen und was noch OFFEN ist (steht im Protokoll, dass etwas fertig sei, der Code aber nicht lief, dann korrigiere es).",
+    "compaction_prompt_extra": "Nimm außerdem auf: (1) das genaue Ziel der Aufgabe und was der Nutzer verlangt hat; (2) die Namen der gelieferten oder angehängten Dateien; (3) die Entscheidungen und die technischen Anforderungen; (4) was noch OFFEN oder fehlgeschlagen ist (steht in der letzten Nachricht, dass der Code nicht funktioniert, ist es weiterhin offen: nicht als erledigt behandeln).",
+    "previous_versions": "Frühere Versionen ({count})"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

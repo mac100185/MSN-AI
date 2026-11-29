@@ -364,7 +364,7 @@
     "compaction_running": "Resumiendo la conversación...",
     "compaction_failed": "No se pudo resumir la conversación ({reason}). No se ha modificado nada.",
     "compaction_unsupported": "Este servidor de Ollama no admite resumir la conversación ({reason}).",
-    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en español. Conserva las decisiones tomadas, los datos concretos y las preguntas pendientes. No inventes nada y no comentes el resumen: escribe solo el resumen.",
+    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en {lang}. Escribe solo el resumen: no lo comentes.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior.",
@@ -400,7 +400,11 @@
     "long_wait": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
     "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
     "compaction_until_hint": "Último mensaje que se sustituyó por este resumen",
-    "response_continued": "Esta respuesta se continuó {count} vez/veces: es la unión de varias respuestas del modelo"
+    "response_continued": "Esta respuesta se continuó {count} vez/veces: es la unión de varias respuestas del modelo",
+    "compaction_context_notice": "Contexto heredado: lo que sigue es un RESUMEN de la conversación anterior (los mensajes concretos ya no están). Continúa desde ahí: es el estado real de la conversación, no una pregunta nueva.",
+    "compaction_system_notice": "IMPORTANTE: el historial de esta conversación empieza con un RESUMEN de lo que se habló antes (los mensajes originales ya no están). Ese resumen es el estado real de la conversación: continúalo como si lo hubieras escrito tú, respeta lo que se decidió y lo que quedó PENDIENTE (si el resumen dice que algo está terminado pero el código no funcionaba, corrígelo).",
+    "compaction_prompt_extra": "Incluye también: (1) el objetivo exacto de la tarea y lo que pidió el usuario; (2) los nombres de los ficheros entregados o adjuntados; (3) las decisiones y los requisitos técnicos; (4) lo que quedó PENDIENTE o falló (si el último mensaje dice que el código no funciona, sigue pendiente: no lo des por resuelto).",
+    "previous_versions": "Versiones anteriores ({count})"
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

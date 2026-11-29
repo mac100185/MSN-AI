@@ -364,7 +364,7 @@
     "compaction_running": "Resumindo a conversa...",
     "compaction_failed": "Não foi possível resumir a conversa ({reason}). Nada foi alterado.",
     "compaction_unsupported": "Este servidor do Ollama não admite resumir conversas ({reason}).",
-    "compaction_prompt": "Resuma esta conversa de forma fiel e compacta, em português. Preserve as decisões tomadas, os dados concretos e as perguntas pendentes. Não invente nada.",
+    "compaction_prompt": "Resume esta conversa de forma fiel e compacta, em {lang}. Escreve apenas o resumo: não o comentes.",
     "compaction_marker": "Conversa resumida ({count} mensagens)",
     "compaction_show_summary": "Ver o resumo",
     "queue_wait": "{count} requisição(ões) na fila: aguardando a anterior terminar.",
@@ -400,7 +400,11 @@
     "long_wait": "Com este modelo isto pode demorar cerca de {minutes} minutos. Pode parar com o botão vermelho.",
     "no_answer_stopped": "A consulta foi interrompida antes de o modelo responder: ele só raciocinou.",
     "compaction_until_hint": "Última mensagem substituída por este resumo",
-    "response_continued": "Esta resposta foi continuada {count} vez(es): é a junção de várias respostas do modelo"
+    "response_continued": "Esta resposta foi continuada {count} vez(es): é a junção de várias respostas do modelo",
+    "compaction_context_notice": "Contexto herdado: o que se segue é um RESUMO da conversa anterior (as mensagens originais já não existem). Continua a partir daí: é o estado real da conversa, não uma nova pergunta.",
+    "compaction_system_notice": "IMPORTANTE: o histórico desta conversa começa com um RESUMO do que foi dito antes (as mensagens originais já não existem). Esse resumo é o estado real da conversa: continua como se o tivesses escrito tu, respeita as decisões tomadas e o que está PENDENTE (se o resumo disser que algo acabou mas o código não funcionava, corrige).",
+    "compaction_prompt_extra": "Inclui também: (1) o objetivo exato da tarefa e o que o utilizador pediu; (2) os nomes dos ficheiros entregues ou anexados; (3) as decisões e os requisitos técnicos; (4) o que ficou PENDENTE ou falhou (se a última mensagem disser que o código não funciona, continua pendente: não o dês por resolvido).",
+    "previous_versions": "Versões anteriores ({count})"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

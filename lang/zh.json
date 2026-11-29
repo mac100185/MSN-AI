@@ -364,7 +364,7 @@
     "compaction_running": "正在总结对话...",
     "compaction_failed": "无法总结对话（{reason}）。未做任何更改。",
     "compaction_unsupported": "此 Ollama 服务器不支持总结对话（{reason}）。",
-    "compaction_prompt": "请忠实、简洁地用中文总结这段对话。保留已做出的决定、具体数据和待解决的问题。不要编造。",
+    "compaction_prompt": "请用{lang}忠实地、简洁地总结这段对话。只写摘要，不要评注。",
     "compaction_marker": "对话已总结（{count} 条消息）",
     "compaction_show_summary": "查看摘要",
     "queue_wait": "{count} 个请求正在排队：等待前一个完成。",
@@ -400,7 +400,11 @@
     "long_wait": "使用这个模型可能要花大约 {minutes} 分钟。你可以用红色按钮停止。",
     "no_answer_stopped": "模型回答前查询就被停止了：它只做了推理。",
     "compaction_until_hint": "被此摘要替换的最后一条消息",
-    "response_continued": "此回答已续写 {count} 次：它是模型多个回答的合并"
+    "response_continued": "此回答已续写 {count} 次：它是模型多个回答的合并",
+    "compaction_context_notice": "继承的上下文：以下是之前对话的摘要（原始消息已不在）。请从那里继续：这就是对话的真实状态，不是新的提问。",
+    "compaction_system_notice": "重要：本对话的历史以之前所谈内容的摘要开始（原始消息已不在）。该摘要就是对话的真实状态：请像你自己写的一样继续，遵守已作出的决定，并记住仍未完成的部分（若摘要说某事已完成但代码并不工作，请修正它）。",
+    "compaction_prompt_extra": "同时请写明：(1) 任务的确切目标以及用户的要求；(2) 已交付或已附加的文件名；(3) 已作出的决定和技术要求；(4) 仍未完成或失败的部分（若最后一条消息说代码无法运行，那仍未完成：不要视为已解决）。",
+    "previous_versions": "之前的版本（{count} 个）"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

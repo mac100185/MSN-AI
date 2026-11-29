@@ -55,6 +55,7 @@ tests/
     test_fixes_E46.js         el turno que se queda sin respuesta, el resaltado ampliado y el markdown
     test_fixes_E47.js         la consola sin 404, el buscador, la costura de la continuación y las descargas
     test_fixes_E48.js         la persistencia de los chats en disco, la costura y el marcador de compactación
+    test_fixes_E49.js         el arranque, el resumen como contexto y el peso del historial
     test_fixes_E43.js         la continuación no rompe el código (recorte por líneas)
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
@@ -88,6 +89,7 @@ tests/
     verify_e47.mjs           la consola sin 404, el buscador que encuentra la palabra y la costura (E47)
     verify_cosura_e47.mjs    la continuación no rompe el codigo que escribio el modelo (E47)
     verify_persistencia_e48.mjs  los chats no se pierden al reiniciar, el resaltado y el marcador (E48)
+    verify_e49.mjs            el arranque limpio, el resumen como contexto y el historial (E49)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -140,17 +142,18 @@ tests/
 | `test_fixes_E45.js` | El buscador del chat actual no rompe el HTML (resalta solo en nodos de texto, como Open WebUI), navega entre coincidencias como el Ctrl+F del navegador (Enter, Shift+Enter, F3, Escape, contador), los ejemplos de muchos lenguajes se presentan bien (sin la sangria del markdown, sin bloques acumulados, con un nombre de descarga distinto cada uno), el streaming no bloquea el hilo principal (el throttle se adapta al coste del render), exportar un chat con un PDF de 27 MB no congela la app y **el CSS esta bien formado** (comentarios cerrados, llaves balanceadas y ningun selector que sea texto suelto: un comentario roto hacia que el parser se comiera todas las reglas siguientes) | 49 |
 | `test_fixes_E47.js` | La consola del navegador sin errores de carga (la ruta del CSS que no existe y los 404 de los lenguajes que highlight.js no tiene: solo se pide lo que existe, con lista blanca y tabla de alias), el buscador del chat encuentra la palabra mientras se escribe (el texto no se parte al limpiar el resaltado y la busqueda es sobre el texto continuo, no nodo por nodo), la continuacion no rompe el codigo del modelo (un token cortado no se parte con un salto de linea y la sangria se conserva), la corrupcion en medio de una respuesta terminada NO obliga a "Continuar" (solo si esta en la cola o si la respuesta se reescribe) y las descargas no se llaman todas igual | 46 |
 | `test_fixes_E48.js` | Los chats no se pierden al reiniciar (se guardan tambien en el disco del usuario, a traves de la API del servidor local, y se restauran si el navegador borro sus datos), la costura de la continuacion no rompe el codigo (el token partido se pega entero, la sangria se conserva y el reinicio del modelo no duplica el documento), el resaltado del buscador se queda al cerrar el modal, el marcador de compactacion dice hasta donde llego el corte, las claves nuevas estan en los 22 idiomas y **todos los despliegues** (macOS, Linux, Windows y Docker) usan un servidor con la API (tambien el de Python, para los equipos sin Node) | 36 |
+| `test_fixes_E49.js` | El arranque no llena la lista de chats (se reutiliza el chat vacío y se limpian los sobrantes), el resumen llega como CONTEXTO (rol `system`, no un turno del usuario) y el system prompt lo declara, el código del otro participante no se copia al historial (con los datos reales del export: de 39.122 a 6.059 caracteres), las versiones que el modelo reescribe se conservan y las claves nuevas están en los 22 idiomas | 26 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45), la consola sin 404, el buscador que encuentra la palabra al escribirla, la costura que no rompe el código y los nombres de descarga únicos (E47) y los chats que no se pierden al reiniciar, el resaltado que se queda al cerrar el modal y el marcador de compactación (E48) | ~320 |
 
-Total de comprobaciones automáticas: **más de 1.150**.
+Total de comprobaciones automáticas: **más de 1.200**.
 
-> **Cuántos grupos hay.** La suite tiene **43 grupos** numerados (del `1/43`
-> al `43/43`). Por defecto se ejecutan **42**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **44 grupos** numerados (del `1/44`
+> al `44/44`). Por defecto se ejecutan **43**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (29 con `--e2e-all`) porque no forman parte de la suite
+> se cuentan aparte (30 con `--e2e-all`) porque no forman parte de la suite
 > numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

@@ -288,10 +288,12 @@ console.log("\n=== E37.3: los adjuntos no se acumulan ===\n");
   const setExtracto = extractFn("setAttachmentHeadExcerpt");
   const meta = { id: "z" };
   const fnSet = instantiate(setExtracto, {});
-  fnSet(meta, "a".repeat(1000));
+  fnSet(meta, "a".repeat(2000));
   check(
-    "el extracto se limita a 400 caracteres",
-    meta.cabeza && meta.cabeza.length === 400,
+    // E49: 400 caracteres eran muy pocos para distinguir un documento de
+    // otro (el modelo recibia "Archivo ya leido: index.txt" y poco mas).
+    "el extracto se limita a 1200 caracteres",
+    meta.cabeza && meta.cabeza.length === 1200,
     `len: ${meta.cabeza ? meta.cabeza.length : 0}`,
   );
 }

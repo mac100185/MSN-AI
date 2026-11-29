@@ -361,8 +361,10 @@ console.log("\n=== E21: la compactacion es manual y coherente ===\n");
       src.includes("chat.messages = [mensajeResumen, ...aConservar];"),
   );
   check(
+    // E49: el prompt lleva el idioma del usuario (para que el resumen salga
+    // en su idioma y no en el del modelo).
     "el resumen propio se puede pedir en el idioma del usuario",
-    src.includes("this.t(\"chat.compaction_prompt\")"),
+    src.includes('this.t("chat.compaction_prompt", { lang: nombreIdioma })'),
   );
   check(
     "existe el boton en el menu contextual",

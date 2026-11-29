@@ -364,7 +364,7 @@
     "compaction_running": "Summarizing the conversation...",
     "compaction_failed": "The conversation could not be summarized ({reason}). Nothing was changed.",
     "compaction_unsupported": "This Ollama server cannot summarize conversations ({reason}).",
-    "compaction_prompt": "Summarize this conversation faithfully and compactly, in English. Keep the decisions taken, the concrete data and the pending questions. Do not invent anything and do not comment on the summary: write only the summary.",
+    "compaction_prompt": "Summarize this conversation faithfully and compactly, in {lang}. Write only the summary: do not comment on it.",
     "compaction_marker": "Conversation summarized ({count} messages)",
     "compaction_show_summary": "Show the summary",
     "queue_wait": "{count} request(s) queued: waiting for the previous one to finish.",
@@ -400,7 +400,11 @@
     "long_wait": "With this model this can take about {minutes} minutes. You can stop it with the red button.",
     "no_answer_stopped": "The query was stopped before the model answered: it only reasoned.",
     "compaction_until_hint": "Last message replaced by this summary",
-    "response_continued": "This answer was continued {count} time(s): it is the join of several model answers"
+    "response_continued": "This answer was continued {count} time(s): it is the join of several model answers",
+    "compaction_context_notice": "Inherited context: what follows is a SUMMARY of the earlier conversation (the original messages are gone). Continue from there: it is the real state of the conversation, not a new question.",
+    "compaction_system_notice": "IMPORTANT: the history of this conversation starts with a SUMMARY of what was said before (the original messages are gone). That summary is the real state of the conversation: carry on as if you had written it yourself, respect the decisions that were made and what is still PENDING (if the summary says something is finished but the code did not work, fix it).",
+    "compaction_prompt_extra": "Also include: (1) the exact goal of the task and what the user asked for; (2) the names of the delivered or attached files; (3) the decisions and the technical requirements; (4) what is still PENDING or failed (if the last message says the code does not work, it is still pending: do not call it resolved).",
+    "previous_versions": "Previous versions ({count})"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

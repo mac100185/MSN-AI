@@ -281,7 +281,7 @@
     "compaction_running": "Sohbet özetleniyor...",
     "compaction_failed": "Sohbet özetlenemedi ({reason}). Hiçbir şey değiştirilmedi.",
     "compaction_unsupported": "Bu Ollama sunucusu sohbetleri özetleyemiyor ({reason}).",
-    "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde Türkçe özetle. Alınan kararları, somut verileri ve bekleyen soruları koru. Hiçbir şey uydurma.",
+    "compaction_prompt": "Bu konuşmayı sadık ve özlü biçimde {lang} dilinde özetle. Yalnızca özeti yaz: üzerine yorum yapma.",
     "compaction_marker": "Sohbet özetlendi ({count} mesaj)",
     "compaction_show_summary": "Özeti göster",
     "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor.",
@@ -317,7 +317,11 @@
     "long_wait": "Bu modelle bu yaklaşık {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
     "no_answer_stopped": "Sorgu, model yanıt vermeden önce durduruldu: yalnızca düşündü.",
     "compaction_until_hint": "Bu özetle değiştirilen son mesaj",
-    "response_continued": "Bu yanıt {count} kez sürdürüldü: modelin birkaç yanıtının birleşimidir"
+    "response_continued": "Bu yanıt {count} kez sürdürüldü: modelin birkaç yanıtının birleşimidir",
+    "compaction_context_notice": "Devralınan bağlam: aşağıdaki, önceki konuşmanın ÖZETİDİR (özgün mesajlar artık yok). Oradan devam et: bu, konuşmanın gerçek durumudur; yeni bir soru değil.",
+    "compaction_system_notice": "ÖNEMLİ: bu konuşmanın geçmişi, daha önce konuşulanların bir ÖZETİYLE başlar (özgün mesajlar artık yok). O özet, konuşmanın gerçek durumudur: sanki sen yazmışsın gibi devam et, alınan kararlara uy ve HÂLÂ tamamlanmamış olanı aklında tut (özet bir şeyin bittiğini söylüyorsa ama kod çalışmıyorsa, düzelt).",
+    "compaction_prompt_extra": "Ayrıca şunları da ekle: (1) işin tam amacı ve kullanıcının ne istediği; (2) teslim edilen veya eklenen dosyaların adları; (3) alınan kararlar ve teknik gereksinimler; (4) hâlâ tamamlanmamış ya da başarısız olan iş (son mesaj kodun çalışmadığını söylüyorsa, hâlâ eksiktir: çözülmüş sayma).",
+    "previous_versions": "Önceki sürümler ({count})"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

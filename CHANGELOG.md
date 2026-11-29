@@ -15,6 +15,71 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 🌅 La ronda E49: el arranque no llena la lista, el resumen se recuerda y el contexto no se come al modelo (E49)
+La ronda de QA (29/11/2026) reporto cuatro cosas. El usuario exporto la
+sala **antes y despues** de resumirla, lo que permitio medir exactamente lo
+que pasaba.
+
+- **"AL APERTURAR LA APP POR PRIMERA VEZ EN UN ENTORNO LIMPIO, ESTE ABRE
+  MAS DE 20 CHATS INDIVIDUALES EN BLANCO. EL USUARIO ELIMINO MANUALMENTE
+  TODAS LAS SALAS DE CHAT INDIVIDUALES."** El motivo: **cada arranque
+  creaba un chat nuevo** ("Nuevo chat 12", "Nuevo chat 13"...) y lo
+  guardaba. Tras un uso normal se acumulaban decenas de chats vacios.
+  - **Correccion**: al arrancar se **reutiliza** el ultimo chat vacio (o el
+    de bienvenida) en vez de crear otro, y los chats vacios que se han
+    quedado se limpian (se conservan 5; no se toca ninguno con
+    mensajes, con adjuntos, con el titulo puesto a mano ni ninguna sala).
+
+- **"LA OPCION DE RESUMEN DE CHAT FUNCIONA CORRECTAMENTE, SIN EMBARGO AL
+  CONTINUAR CON LA CONVERSACION LOS PARTICIPANTES NO 'RECUERDAN' NADA
+  ANTES DEL RESUMEN"** (el usuario tuvo que readjuntar el codigo cuatro
+  veces). Medido en el HAR: el resumen **si se mandaba** (1653 caracteres,
+  integros, en las 8 peticiones posteriores), pero:
+  1. Iba como un turno **`role: "user"`**: el modelo lo leia como si el
+     usuario lo hubiera escrito y respondia como si fuera lo primero
+     ("Aqui tienes una version completa..."). **Ahora va como
+     `role: "system"`**: es contexto heredado, no una pregunta.
+  2. El **system prompt** de la sala no decia que existia un resumen.
+     Ahora lo dice (y recuerda que lo pendiente sigue pendiente).
+  3. El **prompt del resumen** no pedia los nombres de fichero ni lo que
+     quedava pendiente: el modelo cerraba el resumen con "no quedan
+     preguntas pendientes" cuando el ultimo mensaje decia justo lo
+     contrario ("tu codigo no funciona"). Ahora lo pide expresamente (en
+     los 22 idiomas).
+  4. El **adjunto** se degradaba a 400 caracteres para los turnos
+     siguientes (tras resumir, el modelo se quedaba sin el codigo).
+     Ahora, tras una compactacion, los adjuntos se **vuelven a mandar
+     enteros**, y el extracto de los demas es de 1200 caracteres.
+
+- **"LA CANTIDAD DE ITERACIONES HA LLAMADO LA ATENCION A QA, QUIZAS EL
+  PORCENTAJE DE ENVIO DE TOKENS ... ESTE INTERFIERIENDO"**. La respuesta
+  es que **no era el presupuesto de generacion, era el HISTORIAL**: el
+  prompt de la sala llego a **44.617 caracteres** (varios participantes
+  con un bloque de HTML de 28 KB cada uno) y el modelo respondia con **106
+  tokens**: se quedaba sin sitio para pensar.
+  - **Correccion**: en el historial compartido, el **codigo de otro
+    participante no se copia**: se deja una marca con su tamano ("[codigo
+    html: 1.204 lineas, 28.431 caracteres]"). Con los datos reales del
+    export del usuario, el historial paso de **39.122 a 6.059 caracteres**
+    (6,5 veces menos).
+
+- **LAS VERSIONES QUE EL MODELO REESCRIBE NO SE PIERDEN.** Cuando el
+  modelo reinicia la respuesta (escribe el documento otra vez), la app se
+  queda con la version nueva (una sola version coherente es mejor que
+  tres copias), pero **la anterior se guarda plegada** en el mensaje: el
+  usuario puede haberse copiado o descargado esa version (pasó el
+  29/11/2026 con un `index.html` que se descargo y luego dejo de estar en
+  el historial).
+
+- **LO QUE NO ERA UN FALLO DE LA APP** (comprobado en el HAR): dos de los
+  veinte ficheros descargados tienen JavaScript roto (`continue` fuera de
+  bucle y una variable declarada dos veces). El fragmento `ción = cx * dx`
+  lo escribio **el propio modelo en su razonamiento** (repetia el
+  fragmento al planear el codigo), no la app: el texto almacenado es byte
+  a byte lo que devolvio el servidor.
+
+### 🛠 Arreglado
+
 #### 💾 La ronda E48: los chats no se pierden, la costura no rompe el codigo y el buscador se queda (E48)
 La ronda de QA (29/11/2026) reporto cuatro cosas y, al revisar el export de
 la sala (37,9 MB), el HAR y el log del navegador, aparecieron cuatro mas.

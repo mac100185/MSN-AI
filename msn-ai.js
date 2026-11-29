@@ -5483,6 +5483,9 @@ class MSNAI {
       this.chats = [
         {
           id: "welcome-" + Date.now(),
+          // E49: se marca como chat de bienvenida para poder reutilizarlo
+          // al arrancar (en vez de crear un chat nuevo cada vez).
+          esBienvenida: true,
           title: this.t("chat.new_chat_title", { number: this.chats.length + 1 }),
           date: new Date().toISOString(),
           model: this.settings.selectedModel,
@@ -7490,6 +7493,79 @@ class MSNAI {
     this.playSound("nudge");
   }
 
+  /**
+   * E49: el chat con el que se abre la app al arrancar.
+   *
+   * Antes, cada arranque creaba un chat NUEVO ("Nuevo chat 12", "Nuevo
+   * chat 13"...) y lo guardaba. Tras un uso normal de la app se acumulaban
+   * decenas de chats VACIOS (el usuario abria la app, no escribia nada y
+   * cerraba), hasta que la lista era un muro de chats en blanco y habia
+   * que borrarlos a mano (medido el 29/11/2026: mas de 20).
+   *
+   * Ahora, al arrancar se REUTILIZA el ultimo chat vacio (si lo hay) en
+   * lugar de crear otro. Solo si no hay ninguno se crea uno.
+   *
+   * @returns {string} Id del chat con el que se abre la app
+   */
+  abrirChatAlArrancar() {
+    const vacio = this.chats.find(
+      (c) =>
+        !c.isExpertRoom &&
+        // El chat de bienvenida solo tiene su mensaje de saludo: para el
+        // usuario esta VACIO (no ha hablado con nadie) y se puede reutilizar
+        // en lugar de crear otro.
+        (!(c.messages || []).length ||
+          (c.esBienvenida &&
+            !(c.messages || []).some((m) => m.type === "user"))),
+    );
+    if (vacio) {
+      this.renderChatList();
+      this.selectChat(vacio.id);
+      console.log(
+        `🗂 [Chats] Se abre el chat vacio existente ("${vacio.title}") en ` +
+          `lugar de crear otro.`,
+      );
+      return vacio.id;
+    }
+    this.createNewChat();
+    return this.currentChatId;
+  }
+
+  /**
+   * E49: limpia los chats VACIOS que se han ido acumulando.
+   *
+   * Un chat sin mensajes, sin adjuntos y con el titulo automatico ("Nuevo
+   * chat 12") es exactamente lo mismo que no tenerlo: no tiene nada que
+   * perder. Cuando hay mas de MAX_CHATS_VACIOS, se quitan los mas
+   * antiguos.
+   *
+   * No se toca ningun chat con mensajes, con adjuntos, con el titulo
+   * puesto a mano o que sea una sala de expertos.
+   *
+   * @returns {number} Cuantos chats se han quitado
+   */
+  limpiarChatsVacios() {
+    const MAX_CHATS_VACIOS = 5;
+    const huecos = this.chats.filter(
+      (c) =>
+        !c.isExpertRoom &&
+        !(c.messages || []).length &&
+        !(c.attachments || []).length &&
+        !c.titleManuallySet,
+    );
+    if (huecos.length <= MAX_CHATS_VACIOS) return 0;
+    // Los mas antiguos son los ultimos de la lista (esta en orden inverso:
+    // el mas nuevo primero).
+    const sobrantes = huecos.slice(MAX_CHATS_VACIOS);
+    const ids = new Set(sobrantes.map((c) => c.id));
+    this.chats = this.chats.filter((c) => !ids.has(c.id));
+    console.log(
+      `🧹 [Chats] ${sobrantes.length} chats vacios sobrantes se han quitado ` +
+        `(se conservan ${MAX_CHATS_VACIOS}).`,
+    );
+    return sobrantes.length;
+  }
+
   selectChat(chatId) {
     this.currentChatId = chatId;
     const chat = this.chats.find((c) => c.id === chatId);
@@ -8808,6 +8884,42 @@ class MSNAI {
   }
 
   /**
+   * E49: anade las VERSIONES ANTERIORES que el modelo descarto al reescribir
+   * su respuesta.
+   *
+   * El modelo a veces reinicia la respuesta (escribe el documento entero
+   * otra vez). La app se queda con la version nueva (una sola version
+   * coherente es mejor que tres copias), pero la anterior no se tira: se
+   * guarda plegada para que el usuario pueda recuperarla (igual habia
+   * copiado o descargado).
+   *
+   * @param {HTMLElement} messageElement - Elemento del mensaje
+   * @param {object} message - Mensaje
+   */
+  attachPreviousVersions(messageElement, message) {
+    const versiones = Array.isArray(message?.versionesAnteriores)
+      ? message.versionesAnteriores
+      : [];
+    if (!versiones.length) return;
+
+    const details = document.createElement("details");
+    details.className = "compaction-summary previous-versions";
+    const summary = document.createElement("summary");
+    summary.textContent =
+      this.t("chat.previous_versions", { count: versiones.length }) ||
+      `Versiones anteriores (${versiones.length})`;
+    details.appendChild(summary);
+
+    for (const version of versiones) {
+      const bloque = document.createElement("div");
+      bloque.className = "compaction-summary-body";
+      bloque.textContent = String(version.texto || "");
+      details.appendChild(bloque);
+    }
+    messageElement.appendChild(details);
+  }
+
+  /**
    * Crea y agrega un elemento de mensaje al DOM
    * Función auxiliar usada por appendMessageToDOM
    */
@@ -8870,6 +8982,16 @@ class MSNAI {
 
     // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
     this.attachStatusNotice(messageElement, message);
+
+    // E49: las versiones que el modelo DESCARTO al reescribir su respuesta.
+    //
+    // Cuando el modelo reinicia la respuesta (escribe el documento otra
+    // vez), la app se queda con la version nueva para que el chat tenga una
+    // sola version coherente. Pero el usuario puede haberse descargado la
+    // anterior (medido el 29/11/2026: se descargo un index.html que luego
+    // dejo de estar en el historial). Se guardan aqui, plegadas, para que
+    // pueda recuperarlas.
+    this.attachPreviousVersions(messageElement, message);
 
     messagesArea.appendChild(messageElement);
 
@@ -12384,7 +12506,11 @@ class MSNAI {
     this.setupUserInteractionDetection();
     await this.autoConfigureConnection();
     this.renderChatList();
-    this.createNewChat();
+    // E49: al arrancar se REUTILIZA el ultimo chat vacio en lugar de crear
+    // uno nuevo (si no, cada arranque dejaba un chat en blanco mas y la
+    // lista se llenaba de chats vacios).
+    this.limpiarChatsVacios();
+    this.abrirChatAlArrancar();
     this.playSound("login");
 
     // E39: la app queda "lista" cuando el arranque ha terminado de verdad:
@@ -16022,7 +16148,37 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 };
 
 /**
- * Construye el historial COMPARTIDO de una sala de expertos (E9).
+ * E49: sustituye los bloques de codigo por una marca con su tamaño.
+ *
+ * Cuando el historial compartido de una sala copia el codigo de otro
+ * participante, el prompt se va a decenas de KB y el modelo se queda sin
+ * sitio para GENERAR (medido el 29/11/2026: prompt de 44.617 caracteres y
+ * respuestas de 106 tokens).
+ *
+ * En su lugar se deja "[codigo html: 1.204 lineas, 28.431 caracteres]":
+ * el modelo sabe que habia codigo y de que tamano era, y el debate sigue
+ * siendo legible.
+ *
+ * @param {string} texto - Texto del mensaje
+ * @returns {string} Texto sin los bloques de codigo (con su marca)
+ */
+MSNAI.prototype.marcarCodigoParaContexto = function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("\x60\x60\x60")) return s;
+  // El grupo 1 es la valla de apertura y el cierre tiene que tener la MISMA
+  // longitud (\1): si no, un bloque de 4 backticks (el modelo envuelve a
+  // veces un documento markdown) se partia por la mitad.
+  const patron = /(\x60{3,})([A-Za-z0-9_+#.-]*)\n([\s\S]*?)\1/g;
+  return s.replace(patron, (bloqueEntero, valla, lenguaje, cuerpo) => {
+    const cuerpoLimpio = String(cuerpo || "").replace(/\n$/, "");
+    const lineasContadas = cuerpoLimpio ? cuerpoLimpio.split("\n").length : 0;
+    const nombreLenguaje = lenguaje ? lenguaje : "sin lenguaje";
+    return `[codigo ${nombreLenguaje}: ${lineasContadas} lineas, ${cuerpoLimpio.length} caracteres]`;
+  });
+};
+
+/**
+ * E49: construye el historial COMPARTIDO de una sala de expertos.
  *
  * Todos los participantes reciben el mismo hilo, con la intervención de cada
  * uno etiquetada como `[modelo]:` para que el modelo distinga lo suyo de lo
@@ -16056,7 +16212,7 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   model,
   excludeMessage = null,
 ) {
-  const MAX_FOREIGN_CHARS = 1500;
+  const MAX_FOREIGN_CHARS = 2000;
   const MAX_OWN_CHARS = 6000;
   const MAX_FOREIGN_TURNS = 3;
 
@@ -16072,8 +16228,14 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   }
 
   // E10: localizar el último mensaje del usuario (se envía como mensaje final).
+  //
+  // E49: el mensaje de COMPACTACIÓN también es de tipo "user", pero no es
+  // una pregunta: si se tomara como "la última pregunta del usuario", el
+  // resumen se quedaria FUERA del historial (o se mandaria al final, como si
+  // el usuario acabara de preguntar). Se salta a la hora de buscarlo.
   let lastUserIndex = -1;
   for (let i = chat.messages.length - 1; i >= 0; i--) {
+    if (chat.messages[i].isCompaction) continue;
     if (chat.messages[i].type === "user") {
       lastUserIndex = i;
       break;
@@ -16089,6 +16251,31 @@ MSNAI.prototype.buildExpertRoomHistory = function (
     // (prefill). Si aqui se metiera recortado, el modelo no veria el final
     // de su propia respuesta y la rehacia desde el principio.
     if (excludeMessage && m === excludeMessage) continue;
+
+    // E49: el RESUMEN de la conversación compactada.
+    //
+    // Antes salia como un turno "user" mas (el flag isSystem solo se usaba
+    // para pintar la etiqueta en la interfaz), asi que el modelo lo leia
+    // como si el usuario lo hubiera escrito: lo tomaba por una peticion mas
+    // y respondia desde cero ("Aqui tienes una version completa..."), sin
+    // saber que la version anterior estaba rota ni cual era el fichero.
+    //
+    // Ahora va como "system": es CONTEXTO heredado, no una pregunta. Y el
+    // system prompt de la sala avisa de que existe (ver
+    // getExpertRoomSystemPrompt).
+    if (m.isCompaction) {
+      const aviso =
+        this.t("chat.compaction_context_notice") ||
+        "Contexto heredado: lo que sigue es un RESUMEN de la conversacion " +
+          "anterior (los mensajes concretos ya no estan). Continua desde " +
+          "ahi y ten en cuenta lo que quedo PENDIENTE (no des por cerrado " +
+          "lo que no estaba terminado).";
+      history.push({
+        role: "system",
+        content: `${aviso}\n\n${String(m.content || "")}`,
+      });
+      continue;
+    }
 
     if (m.type === "user") {
       if (i === lastUserIndex) continue; // se envía aparte, al final
@@ -16113,11 +16300,28 @@ MSNAI.prototype.buildExpertRoomHistory = function (
       if (idx < turns.length - MAX_FOREIGN_TURNS) continue;
     }
 
+    // E49: el CODIGO de otro participante NO se copia al historial.
+    //
+    // Medido el 29/11/2026 en la sala de expertos: el prompt llego a
+    // 44.617 caracteres (varios participantes con un bloque de HTML de
+    // 28 KB cada uno) y el modelo respondio con 106 tokens: se queda sin
+    // sitio para pensar y entrega una respuesta vacia o de un parrafo.
+    // El usuario lo ofrecio como "el porcentaje de tokens esta
+    // interfiriendo": era el historial, no el presupuesto de generacion.
+    //
+    // En su lugar se deja una marca con el tamaño del bloque. El modelo
+    // sabe que habia codigo (y que no lo ve) y el debate sigue siendo
+    // legible, que es lo que importa.
+    const paraContexto =
+      isOwn || typeof this.marcarCodigoParaContexto !== "function"
+        ? body
+        : this.marcarCodigoParaContexto(body);
+
     history.push({
       role: "assistant",
       content:
         `[${author}]: ${this.truncateForContext(
-          body,
+          paraContexto,
           isOwn ? MAX_OWN_CHARS : MAX_FOREIGN_CHARS,
         )}` +
         // El razonamiento solo se comparte si el usuario lo pide
@@ -17596,6 +17800,30 @@ MSNAI.prototype.continuarEnSala = async function (
   // Tambien se quita el bloque de razonamiento plegado: si se deja, el
   // modelo ve su propio razonamiento como parte de la respuesta.
   const base = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
+
+  // E49: si el modelo REESCRIBE la respuesta (reinicia el documento), la
+  // version anterior se guarda aparte para que el usuario pueda
+  // recuperarla: puede haberse copiado o descargado antes de que
+  // llegara la nueva.
+  const reinicio =
+    typeof this.detectarReinicioRespuesta === "function"
+      ? this.detectarReinicioRespuesta(base, res.content)
+      : -1;
+  if (reinicio !== -1 && base.trim()) {
+    mensaje.versionesAnteriores = Array.isArray(mensaje.versionesAnteriores)
+      ? mensaje.versionesAnteriores
+      : [];
+    mensaje.versionesAnteriores.push({
+      texto: base,
+      motivo: "el modelo reescribio su respuesta",
+      cuando: new Date().toISOString(),
+    });
+    console.log(
+      `♻️ [Continuar] ${modelo}: el modelo reescribio su respuesta. ` +
+        `Se guarda la version anterior para poder recuperarla.`,
+    );
+  }
+
   mensaje.content = this.appendWithOverlap(base, res.content);
 
   // E48: el texto FUSIONADO se vuelve a limpiar. La union puede dejar
@@ -19682,8 +19910,23 @@ MSNAI.prototype.summarizeLocally = async function (
     return { ok: false, summary: "", reason: "nothing-to-compact" };
   }
 
-  const prompt =
-    this.t("chat.compaction_prompt") + "\n\n" + transcripcion;
+  // E49: el prompt pide expresamente el objetivo, los nombres de fichero y
+  // lo que quedo PENDIENTE. Sin eso, el modelo cerraba el resumen como si
+  // todo estuviera hecho ("no quedan preguntas pendientes") cuando el
+  // ultimo mensaje decia justo lo contrario ("tu codigo no funciona"), y
+  // los participantes rehacian el trabajo desde cero.
+  const nombreIdioma = (() => {
+    const lang = this.availableLanguages?.find(
+      (l) => l.code === this.currentLanguage,
+    );
+    return (lang && lang.name) || this.currentLanguage || "español";
+  })();
+  const prompt = [
+    this.t("chat.compaction_prompt", { lang: nombreIdioma }),
+    this.t("chat.compaction_prompt_extra"),
+    "",
+    transcripcion,
+  ].join("\n");
 
   console.log(`🗜️ [Compactar] ${modelo}: resumen propio de la app...`);
 
@@ -20762,7 +21005,9 @@ MSNAI.prototype.setAttachmentHeadExcerpt = function (meta, contenido) {
     .replace(/\s+/g, " ")
     .trim();
   if (!texto) return;
-  meta.cabeza = texto.slice(0, 400);
+  // E49: 400 caracteres eran muy pocos para distinguir un documento de
+  // otro (el modelo recibia "Archivo ya leido: index.txt" y poco mas).
+  meta.cabeza = texto.slice(0, 1200);
 };
 
 /**
@@ -20783,6 +21028,29 @@ MSNAI.prototype.setAttachmentHeadExcerpt = function (meta, contenido) {
 MSNAI.prototype.getAttachmentsToSendInFull = function (chat, texto) {
   const ids = new Set();
   if (!chat || !Array.isArray(chat.attachments)) return ids;
+
+  // E49: si la conversacion se ha COMPACTADO, los adjuntos se vuelven a
+  // mandar enteros.
+  //
+  // Motivo: al resumir, los mensajes antiguos (y el contenido del archivo
+  // que el modelo habia leido) desaparecen del contexto. Si el adjunto
+  // se sigue mandando solo como referencia (400 caracteres), el modelo
+  // recibe el codigo del juego por la ventana y no puede construir la
+  // version nueva sobre el (medido el 29/11/2026: el usuario tuvo que
+  // readjuntar el fichero a mano).
+  const compactada = (chat.messages || []).some((m) => m.isCompaction);
+  if (compactada) {
+    for (const meta of chat.attachments) {
+      if (meta && meta.id) ids.add(meta.id);
+    }
+    console.log(
+      `📎 [Adjuntos] la conversacion esta resumida: se vuelven a mandar ` +
+        `enteros los ${ids.size} adjuntos (su contenido ya no esta en el ` +
+        `contexto).`,
+    );
+    return ids;
+  }
+
   for (const meta of chat.attachments) {
     if (!meta) continue;
     if (!meta.leido) {
@@ -22045,13 +22313,30 @@ MSNAI.prototype.setExpertRoomCreationBlocked = function (bloqueado, motivo) {
  */
 MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
   const propio = String(chat?.groupChatSystemPrompt || "").trim();
-  if (propio) return propio;
+  const base = propio
+    ? propio
+    : this.settings.groupChatSystemPrompt ||
+      this.t("settings.default_group_chat_system_prompt") ||
+      "";
 
-  return (
-    this.settings.groupChatSystemPrompt ||
-    this.t("settings.default_group_chat_system_prompt") ||
-    ""
-  );
+  // E49: si la conversacion se ha compactado, el historial empieza con un
+  // RESUMEN en lugar de con los mensajes. Sin avisar, el modelo ve un
+  // contexto que no es el suyo y responde "aqui tienes una version
+  // completa..." como si fuera lo primero (medido el 29/11/2026: la sala
+  // entrego tres versiones del juego desde cero y el usuario tuvo que
+  // readjuntar el codigo).
+  const tieneResumen = (chat?.messages || []).some((m) => m.isCompaction);
+  if (!tieneResumen) return base;
+
+  const aviso =
+    this.t("chat.compaction_system_notice") ||
+    "IMPORTANTE: el historial de esta conversacion empieza con un RESUMEN " +
+      "de lo que se hablo antes (los mensajes originales ya no estan). " +
+      "Ese resumen es el estado real de la conversacion: continualo como si " +
+      "lo hubieras escrito tu, respeta lo que se decidio y lo que quedo " +
+      "PENDIENTE (si el resumen dice que algo esta terminado pero el " +
+      "codigo no funcionaba, corrigelo).";
+  return `${base}\n\n${aviso}`;
 };
 
 MSNAI.prototype.sendToAIWithoutStreaming = async function (

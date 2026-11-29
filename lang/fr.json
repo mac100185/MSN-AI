@@ -364,7 +364,7 @@
     "compaction_running": "Résumé de la conversation...",
     "compaction_failed": "Impossible de résumer la conversation ({reason}). Rien n'a été modifié.",
     "compaction_unsupported": "Ce serveur Ollama ne sait pas résumer les conversations ({reason}).",
-    "compaction_prompt": "Résume fidèlement et de façon compacte cette conversation, en français. Conserve les décisions prises, les données concrètes et les questions en attente. N'invente rien.",
+    "compaction_prompt": "Résume cette conversation de façon fidèle et compacte, en {lang}. Écris uniquement le résumé : ne le commente pas.",
     "compaction_marker": "Conversation résumée ({count} messages)",
     "compaction_show_summary": "Afficher le résumé",
     "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer.",
@@ -400,7 +400,11 @@
     "long_wait": "Avec ce modèle, cela peut prendre environ {minutes} minutes. Vous pouvez l'arrêter avec le bouton rouge.",
     "no_answer_stopped": "La requête a été arrêtée avant que le modèle ne réponde : il n'a que raisonné.",
     "compaction_until_hint": "Dernier message remplacé par ce résumé",
-    "response_continued": "Cette réponse a été poursuivie {count} fois : c'est la réunion de plusieurs réponses du modèle"
+    "response_continued": "Cette réponse a été poursuivie {count} fois : c'est la réunion de plusieurs réponses du modèle",
+    "compaction_context_notice": "Contexte hérité : ce qui suit est un RÉSUMÉ de la conversation précédente (les messages d'origine ont disparu). Continue à partir de là : c'est l'état réel de la conversation, pas une nouvelle question.",
+    "compaction_system_notice": "IMPORTANT : l'historique de cette conversation commence par un RÉSUMÉ de ce qui a été dit avant (les messages d'origine ont disparu). Ce résumé est l'état réel de la conversation : poursuis comme si tu l'avais écrit toi-même, respecte les décisions prises et ce qui reste EN COURS (si le résumé dit que quelque chose est terminé mais que le code ne fonctionnait pas, corrige-le).",
+    "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé).",
+    "previous_versions": "Versions précédentes ({count})"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",
