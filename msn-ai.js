@@ -12,6 +12,20 @@
 // - Límites de carga aumentados: 100 MB para txt, pdf e imágenes
 // ===================
 
+// E50: longitud minima (en caracteres) de un bloque repetido para que se
+// considere un REINICIO de la respuesta (el modelo reescribiendo el
+// documento desde el principio).
+//
+// Antes bastaban 60 caracteres: una repeticion de 114 en la mitad del
+// documento se tomaba por un reinicio y la app borraba 9.895 caracteres de
+// codigo correcto (medido el 29/11/2026 en el HAR de las pruebas de QA).
+// Con 150 se separan los dos casos: la repeticion falsa (114) NO es un
+// reinicio y el reinicio de verdad (150+) si lo es.
+//
+// Vive en el prototipo (y no como constante del modulo) para que tambien
+// este disponible cuando los metodos se extraen aislados en las pruebas.
+MSNAI.prototype.MINIMO_BLOQUE_REINICIO = 150;
+
 // Hashes (FNV-1a de 64 bits) de los prompts por defecto de las salas de
 // expertos publicados hasta ahora, uno por idioma.
 //
@@ -17510,7 +17524,7 @@ MSNAI.prototype.analizarVallas = function (texto) {
  */
 MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000) {
   const previo = String(existente || "");
-  const added = String(nuevo || "");
+  let added = String(nuevo || "");
   if (!previo) return added;
   if (!added) return previo;
 
@@ -17526,6 +17540,22 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
     if (corte === 0) return added;
     return previo.slice(0, corte) + added;
   }
+
+  // E50: el modelo puede REPETIR un trozo que ya habia escrito sin llegar a
+  // reiniciar la respuesta entera. Antes ese trozo se colaba en el texto y
+  // el fichero entregado tenia una funcion duplicada (que en JavaScript es un
+  // error de sintaxis si cae dentro de otra).
+  //
+  // Medido el 29/11/2026 en el HAR de las pruebas de QA: el modelo repitio
+  // 114 y 348 caracteres de codigo que ya estaban escritos.
+  //
+  // El trozo repetido se QUITA de la respuesta nueva: lo que ya estaba
+  // escrito se conserva intacto (antes la app, al tomar la repeticion por un
+  // reinicio, BORRABA 9.895 y 18.857 caracteres de codigo correcto).
+  added =
+    typeof this.quitarReemisiones === "function"
+      ? this.quitarReemisiones(previo, added)
+      : added;
 
   const limite = Math.min(
     maxSolape,
@@ -17581,6 +17611,124 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
 };
 
 /**
+ * E50: quita de la respuesta nueva los trozos que el modelo REPETIO de lo
+ * que ya habia escrito.
+ *
+ * Por que: cuando el modelo continua una respuesta puede repetir un bloque
+ * (sobre todo si el prefill era solo la cola y creia que abria un documento
+ * nuevo). Ese bloque repetido deja el fichero con una funcion duplicada, que
+ * en JavaScript es un error de sintaxis si cae dentro de otra.
+ *
+ * Medido el 29/11/2026 en el HAR de las pruebas de QA: el modelo repitio 114
+ * y 348 caracteres de codigo ya escrito.
+ *
+ * El umbral es alto a proposito (120 caracteres exactos): por debajo, dos
+ * lineas parecidas (un bloque de CSS, una etiqueta) se confundirian con una
+ * repeticion y se perderian.
+ *
+ * La costura (el modelo repitiendo sus ultimos caracteres para ubicarse) NO
+ * se toca aqui: la quita el solapamiento, que sabe exactamente cuanto quitar.
+ *
+ * @param {string} previo - Texto ya escrito
+ * @param {string} nuevo - Fragmento que devuelve el modelo
+ * @returns {string} El fragmento sin los trozos repetidos
+ */
+MSNAI.prototype.quitarReemisiones = function (previo, nuevo) {
+  const MINIMO = 120;
+  const ventana = 60;
+  const p = String(previo || "");
+  const a = String(nuevo || "");
+  if (p.length < ventana * 2 || a.length < ventana * 2) return a;
+
+  // Indice de las ventanas de lo ya escrito: si una ventana del fragmento
+  // nuevo aparece ahi, el modelo esta repitiendo.
+  const posiciones = new Map();
+  for (let i = 0; i + ventana <= p.length; i++) {
+    const clave = p.slice(i, i + ventana);
+    if (!posiciones.has(clave)) posiciones.set(clave, i);
+  }
+
+  const bloques = [];
+  for (let j = 0; j + ventana <= a.length; j++) {
+    const i = posiciones.get(a.slice(j, j + ventana));
+    // E50: si la ventana no esta en lo ya escrito, aqui no puede empezar un
+    // bloque repetido, pero el SIGUIENTE si puede: no se salta ninguna
+    // posicion (un salto de 60 caracteres se comia el principio de un bloque
+    // y la repeticion se quedaba en el texto).
+    if (i === undefined) continue;
+    // Se mide el bloque real (extendiendo la coincidencia).
+    let largo = ventana;
+    while (
+      i + largo < p.length &&
+      j + largo < a.length &&
+      p[i + largo] === a[j + largo]
+    ) {
+      largo++;
+    }
+    if (largo >= MINIMO) {
+      // E50: el coincidente puede empezar o acabar un caracter antes de la
+      // linea (el texto anterior y el nuevo comparten el final de la linea
+      // precedente). Si se quita tal cual, se come un caracter de verdad (la
+      // "o" de "codigo") y pega dos lineas.
+      //
+      // Por eso el trozo se recorta a LINEAS COMPLETAS: se busca el primer
+      // salto de linea dentro del coincidente (la linea siguiente empieza
+      // alli) y el ultimo (la linea anterior acaba alli).
+      const trozo = a.slice(j, j + largo);
+      const primerSalto = trozo.indexOf("\n");
+      const ultimoSalto = trozo.lastIndexOf("\n");
+      let inicio = j;
+      let fin = j + largo;
+      if (primerSalto >= 0 && ultimoSalto > primerSalto) {
+        inicio = j + primerSalto + 1;
+        fin = j + ultimoSalto + 1;
+      }
+      const largoReal = fin - inicio;
+      if (largoReal >= MINIMO) {
+        // Un bloque que empieza al principio del fragmento y acaba al
+        // final de lo ya escrito es la COSTURA (el modelo repite los
+        // ultimos caracteres para ubicarse). La deja el solapamiento, que
+        // sabe exactamente cuanto quitar.
+        const esCostura = inicio === 0 && i + largo >= p.length - 2;
+        if (!esCostura) bloques.push({ inicio, largo: largoReal });
+      }
+      j += largo - 1;
+    }
+  }
+
+  if (!bloques.length) return a;
+
+  // E50: al quitar un trozo no se pueden pegar dos lineas que estaban
+  // separadas (el codigo se partia al pasar de una linea a otra sin salto).
+  const juntar = (texto, cola) => {
+    if (!texto || !cola) return texto + cola;
+    const ultimo = texto.slice(-1);
+    const primero = cola.slice(0, 1);
+    if (ultimo === "\n" || primero === "\n") return texto + cola;
+    return texto + "\n" + cola;
+  };
+
+  // Se reconstruye el texto con los trozos repetidos fuera.
+  let resultado = "";
+  let cursor = 0;
+  for (const b of bloques) {
+    if (b.inicio < cursor) continue;
+    resultado = juntar(resultado, a.slice(cursor, b.inicio));
+    cursor = b.inicio + b.largo;
+  }
+  if (cursor < a.length) {
+    resultado = juntar(resultado, a.slice(cursor));
+  }
+
+  console.warn(
+    `♻️ [Continuar] el modelo repitio ${bloques.length} trozo(s) de lo que ya ` +
+      `habia escrito (${a.length - resultado.length} caracteres): se quitan ` +
+      `para no dejar el codigo duplicado.`,
+  );
+  return resultado;
+};
+
+/**
  * E48: normaliza un texto para COMPARARLO sin que estorben los espacios,
  * la puntuacion ni el idioma del modelo. Se guarda la posicion de cada
  * caracter util para poder volver al texto original.
@@ -17625,6 +17773,15 @@ MSNAI.prototype.detectarReinicioRespuesta = function (previo, added) {
   // corto puede coincidir por casualidad.
   if (p.txt.length < 80 || a.txt.length < 80) return -1;
 
+  // E50: el PREFIJO comun. Si el modelo empieza por el MISMO texto con el
+  // que empezo su respuesta anterior, esta reescribiendo el documento: eso
+  // si es un reinicio y la version nueva sustituye a la anterior.
+  const minimoBloque = this.MINIMO_BLOQUE_REINICIO || 150;
+  let prefijo = 0;
+  const maxPrefijo = Math.min(p.txt.length, a.txt.length);
+  while (prefijo < maxPrefijo && p.txt[prefijo] === a.txt[prefijo]) prefijo++;
+  if (prefijo >= minimoBloque) return 0;
+
   const ventana = 60;
   // Indice de las ventanas del texto NUEVO: si una ventana de lo que ya
   // habia escrito aparece aqui, el modelo esta repitiendo su respuesta.
@@ -17632,16 +17789,45 @@ MSNAI.prototype.detectarReinicioRespuesta = function (previo, added) {
   // Con una ventana de 60 caracteres el riesgo de coincidencia por
   // casualidad es practicamente nulo (no sirve "const ctx = canvas" como
   // senal: hacen falta 60 caracteres seguidos).
-  const ventanas = new Set();
+  const posiciones = new Map();
   for (let i = 0; i + ventana <= a.txt.length; i++) {
-    ventanas.add(a.txt.slice(i, i + ventana));
+    const clave = a.txt.slice(i, i + ventana);
+    if (!posiciones.has(clave)) posiciones.set(clave, i);
   }
+
   // Se busca la PRIMERA repeticion (la mas antigua): lo que hay antes de
   // ella es lo unico que no se repite y por tanto se conserva.
   for (let i = 0; i + ventana <= p.txt.length; i++) {
-    if (!ventanas.has(p.txt.slice(i, i + ventana))) continue;
+    const j = posiciones.get(p.txt.slice(i, i + ventana));
+    if (j === undefined) continue;
+
+    // E50: se mide el bloque REAL (extendiendo la coincidencia). Antes se
+    // daba por hecho que 60 caracteres bastaban, y una repeticion de 114
+    // caracteres en la MITAD del documento se tomaba por un reinicio: la
+    // app borraba 9.895 caracteres de codigo correcto y el fichero
+    // entregado no compilaba (medido el 29/11/2026 en el HAR de QA).
+    let largo = ventana;
+    while (
+      i + largo < p.txt.length &&
+      j + largo < a.txt.length &&
+      p.txt[i + largo] === a.txt[j + largo]
+    ) {
+      largo++;
+    }
+
+    // Un reinicio es el modelo reescribiendo el documento DESDE EL
+    // PRINCIPIO. Una repeticion en medio del texto no lo es: es el modelo
+    // repitiendo un trozo (eso lo quita la costura, no el reinicio).
+    if (largo < minimoBloque) {
+      i += largo - 1;
+      continue;
+    }
     const corte = p.pos[i];
     if (typeof corte !== "number") return -1;
+    if (corte > Math.max(600, String(previo || "").length * 0.15)) {
+      i += largo - 1;
+      continue;
+    }
     return corte;
   }
   return -1;
@@ -17661,10 +17847,68 @@ MSNAI.prototype.detectarReinicioRespuesta = function (previo, added) {
  */
 MSNAI.prototype.getContinuationTailChars = function (model, siblings = null) {
   const ctx = this.getEffectiveContextSize(model, siblings);
-  // Un cuarto del contexto, en caracteres (3,4 caracteres por token).
-  const tokens = Math.max(512, Math.floor(ctx * 0.25));
+
+  // E50: el prefill es lo que el modelo tiene que CONTINUAR, asi que se manda
+  // la respuesta ENTERA y no solo la COLA.
+  //
+  // Antes se mandaba el 25 % del contexto (14 000 caracteres como maximo). Con
+  // esa cola el modelo NO veia el principio de lo que habia escrito, creia
+  // que abria un documento nuevo y REESCRIBIA el codigo que ya estaba
+  // escrito. Medido el 29/11/2026 en el HAR de las pruebas de QA:
+  //
+  //   - 5 continuaciones, con un 23,7 %, 58,4 %, 0 %, 58,4 % y 28,5 % de la
+  //     respuesta FUERA del prefill (el <!DOCTYPE>, el <head> y el CSS
+  //     desaparecerian);
+  //   - el modelo repitio 114 y 348 caracteres de codigo ya escrito;
+  //   - la app confundio esa repeticion con un "reinicio" de la respuesta y
+  //     BORRO 9.895 y 18.857 caracteres de codigo correcto: el fichero
+  //     entregado no compilaba.
+  //
+  // Ninguna de las apps de referencia hace esto: hermes-agent, opencode y
+  // Open WebUI mandan el mensaje assistant COMPLETO (Open WebUI usa el
+  // `continue_final_message` de llama.cpp, que es el prefill nativo).
+  //
+  // El recorte al contexto se hace DESPUES, donde se sabe cuanto sitio hay
+  // de verdad (ver ajustarPrefillAlContexto y los pasos 2 y 3 de la
+  // continuacion en el chat individual).
+  const tokens = Math.max(512, Math.floor(ctx * 0.6));
   const chars = Math.floor(tokens * 3.4);
-  return Math.max(1500, Math.min(14000, chars));
+  return Math.max(1500, Math.min(120000, chars));
+};
+
+/**
+ * E50: recorta el PREFILL de una continuacion para que quepa en el contexto.
+ *
+ * Es el ultimo recurso: se pierde la parte mas antigua de lo que el modelo
+ * habia escrito, pero se pierde POR EL FINAL (la cola), que es donde el
+ * modelo tiene que continuar. Es mejor eso que devolver un HTTP 400 ("the
+ * prompt is longer than the context length") y perder el turno entero.
+ *
+ * @param {object} continuation - Objeto de continuacion (se modifica)
+ * @param {number} presupuestoTokens - Tokens que quedan para el prompt
+ * @returns {object} El mismo objeto de continuacion
+ */
+MSNAI.prototype.ajustarPrefillAlContexto = function (
+  continuation,
+  presupuestoTokens,
+) {
+  if (!continuation) return continuation;
+  const original = String(continuation.originalText || "");
+  if (!original) return continuation;
+
+  const actual = String(continuation.content || "").length;
+  // 300 tokens de margen para la instruccion y el resto del prompt.
+  const maxChars = Math.max(600, Math.floor((presupuestoTokens - 300) * 3.4));
+  if (actual <= maxChars) return continuation;
+
+  const nuevo = this.buildContinuationPrefill(original, maxChars);
+  continuation.content = nuevo.content;
+  continuation.openFence = nuevo.openFence;
+  console.warn(
+    `📐 [Continuar] el prefill se redujo de ${actual} a ${nuevo.content.length} ` +
+      `caracteres para caber en el contexto.`,
+  );
+  return continuation;
 };
 
 /**
@@ -22802,13 +23046,35 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
 
     // 2) Si todavia no cabe, soltar las intervenciones mas antiguas.
-    if (tokensPrompt > presupuestoEntrada && messages.length > 2) {
+    //
+    // E50: en una CONTINUACION no se toca la cola del prompt (el turno del
+    // usuario y el prefill): si se quitaran, el prompt acabaria con dos
+    // turnos `assistant` seguidos y el servidor responde con contenido
+    // vacio (medido el 27/11/2026). Ademas, quitar el turno del usuario
+    // dejaria al modelo contestando a una pregunta que no ve.
+    const minimoAConservar = continuation ? 3 : 2;
+    if (tokensPrompt > presupuestoEntrada && messages.length > minimoAConservar) {
       while (
         tokensPrompt > presupuestoEntrada &&
-        messages.length > 2 &&
+        messages.length > minimoAConservar &&
         messages[1].role !== "system"
       ) {
         messages.splice(1, 1);
+        tokensPrompt = this.estimateTokens(
+          messages.map((m) => m.content).join("\n"),
+        );
+      }
+    }
+
+    // E50: 3) Si AUN asi no cabe, se recorta el PREFILE (la cola de la
+    // respuesta del modelo). Es lo ultimo que se toca porque es lo que el
+    // modelo tiene que continuar, pero un prompt mayor que el contexto hace
+    // que el servidor responda HTTP 400 y el turno se pierde entero.
+    if (tokensPrompt > presupuestoEntrada && continuation) {
+      this.ajustarPrefillAlContexto(continuation, presupuestoEntrada);
+      const prefill = messages[messages.length - 1];
+      if (prefill && prefill.role === "assistant") {
+        prefill.content = continuation.content;
         tokensPrompt = this.estimateTokens(
           messages.map((m) => m.content).join("\n"),
         );
