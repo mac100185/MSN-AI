@@ -315,7 +315,9 @@
     "response_corrupted": "回答がモデルの壊れたテキストとともに返りました。清掃できた部分は清掃しました。「続行」を押すと書き続けます。",
     "retrying_without_reasoning": "モデルが予算をすべて推論に使って答えませんでした。推論なしで再試行します…",
     "long_wait": "このモデルでは約{minutes}分かかるかもしれません。赤いボタンで中止できます。",
-    "no_answer_stopped": "モデルが答える前にクエリが停止されました：推論しただけです。"
+    "no_answer_stopped": "モデルが答える前にクエリが停止されました：推論しただけです。",
+    "compaction_until_hint": "この要約に置き換えられた最後のメッセージ",
+    "response_continued": "この回答は {count} 回続けて完成されました: モデルの複数の回答をまとめたものです"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",
@@ -388,7 +390,9 @@
     "model_no_image_support": "選択されたAIモデルは画像処理をサポートしていません",
     "image_paste_failed": "画像の貼り付けエラー",
     "expert_room_modal_error": "エキスパートルームモーダルを開くエラー",
-    "no_models_for_room": "ルームを作成するために利用可能なモデルがありません"
+    "no_models_for_room": "ルームを作成するために利用可能なモデルがありません",
+    "chats_corrupted": "ブラウザーに保存された履歴が破損していました。ディスクのコピーを復元しました。",
+    "chats_not_saved": "ブラウザーにチャットを保存できませんでした（保存領域が一杯です）。ディスクには保存されますが、アプリを閉じる前にチャットをエクスポートしてください。"
   },
   "confirm": {
     "delete_attachment": "この添付ファイルを削除しますか？"

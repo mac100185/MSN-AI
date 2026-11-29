@@ -248,6 +248,10 @@ async function bloqueE43_3() {
       stripMetrics: (t) =>
         String(t || "").replace(/\n\n📊 Estadísticas de generación:[\s\S]*$/, ""),
       stripThinkingBlock: (t) => String(t || ""),
+      // E48: al continuar, el texto pegado se vuelve a limpiar (y a
+      // comprobar que no este degenerado).
+      sanearTextoCorrupto: (t) => ({ texto: String(t || ""), corrupto: false, detalles: [] }),
+      recortarRepeticionDegenerada: (t) => ({ texto: String(t || ""), degenerada: null }),
       buildContinuationPrefill: () => ({ content: "PRE", openFence: null }),
       getContinuationTailChars: () => 8000,
       sendToAIWithoutStreaming: async () => ({

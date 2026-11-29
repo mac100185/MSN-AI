@@ -315,7 +315,9 @@
     "response_corrupted": "Yanıt, modelden gelen bozuk metinle geldi: temizlenebilen kısım temizlendi. Yazmaya devam etmesi için devam edebilirsiniz.",
     "retrying_without_reasoning": "Model tüm bütçesini düşünerek harcadı ve yanıt vermedi. Düşünmeden yeniden deneniyor…",
     "long_wait": "Bu modelle bu yaklaşık {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
-    "no_answer_stopped": "Sorgu, model yanıt vermeden önce durduruldu: yalnızca düşündü."
+    "no_answer_stopped": "Sorgu, model yanıt vermeden önce durduruldu: yalnızca düşündü.",
+    "compaction_until_hint": "Bu özetle değiştirilen son mesaj",
+    "response_continued": "Bu yanıt {count} kez sürdürüldü: modelin birkaç yanıtının birleşimidir"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
@@ -384,7 +386,9 @@
     "only_image_files": "Yalnızca resim dosyalarına izin verilir (JPG, PNG, GIF, WebP)",
     "image_too_large": "Resim çok büyük. İzin verilen maksimum: 20 MB",
     "image_error": "Resim işlenirken hata: {error}",
-    "model_no_image_support": "Seçilen AI modeli resim işlemeyi desteklemiyor"
+    "model_no_image_support": "Seçilen AI modeli resim işlemeyi desteklemiyor",
+    "chats_corrupted": "Tarayıcıda kaydedilen geçmiş bozuktu. Diskteki kopya geri yüklendi.",
+    "chats_not_saved": "Sohbet tarayıcıya kaydedilemedi (depolama alanı dolu). Diskte kaydediliyor, ancak uygulamayı kapatmadan önce sohbeti dışa aktarın."
   },
   "confirm": {
     "delete_attachment": "Bu eki silmek istiyor musunuz?"

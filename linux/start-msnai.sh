@@ -249,21 +249,26 @@ start_server() {
     # Servidor web: Python 3 -> Node.js (incluido en el repo, sin
     # dependencias ni red) -> Python 2 (obsoleto).
     #
+    # E48: se prefiere Node.js porque su servidor (tools/server.mjs) tiene la
+    # API que guarda los CHATS en el disco del usuario (~/.msn-ai/chats.json).
+    # Con el servidor de Python los chats se quedan solo en el navegador, y si
+    # el navegador borra sus datos al reiniciar no hay NADA.
+    #
     # Antes el fallback era `npx http-server`, que descarga un paquete de npm
     # en cada uso: necesita conexion y falla sin ella. Node.js ya trae el
     # servidor en tools/server.mjs, asi que no hay nada que instalar.
-    if command -v python3 &> /dev/null; then
+    if command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
+        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
+        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
+        SERVER_PID=$!
+        SERVER_CMD="node"
+    elif command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."
         # --bind 127.0.0.1: solo esta maquina. El proyecto (y los chats
         # exportados del usuario) no debe quedar accesible desde la red local.
         python3 -m http.server $PORT --bind 127.0.0.1 &
         SERVER_PID=$!
         SERVER_CMD="python3"
-    elif command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
-        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
-        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
-        SERVER_PID=$!
-        SERVER_CMD="node"
     elif command -v python &> /dev/null; then
         echo "🐍 Usando Python 2..."
         python -m SimpleHTTPServer $PORT &

@@ -398,7 +398,9 @@
     "response_corrupted": "回复中包含了模型产生的乱码文本：能清理的部分已经清理。你可以继续，让它接着写。",
     "retrying_without_reasoning": "模型把全部预算都用在了思考上，没有给出回答。正在不带思考重试…",
     "long_wait": "使用这个模型可能要花大约 {minutes} 分钟。你可以用红色按钮停止。",
-    "no_answer_stopped": "模型回答前查询就被停止了：它只做了推理。"
+    "no_answer_stopped": "模型回答前查询就被停止了：它只做了推理。",
+    "compaction_until_hint": "被此摘要替换的最后一条消息",
+    "response_continued": "此回答已续写 {count} 次：它是模型多个回答的合并"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",
@@ -471,7 +473,9 @@
     "model_no_image_support": "所选的AI模型不支持图像处理",
     "image_paste_failed": "粘贴图片时出错",
     "expert_room_modal_error": "打开专家室模态框时出错",
-    "no_models_for_room": "没有可用的模型来创建房间"
+    "no_models_for_room": "没有可用的模型来创建房间",
+    "chats_corrupted": "浏览器中保存的历史记录已损坏。已从磁盘副本恢复。",
+    "chats_not_saved": "无法在浏览器中保存聊天（存储空间已满）。聊天保存在磁盘上，但请在关闭应用前导出聊天。"
   },
   "confirm": {
     "delete_attachment": "删除此附件？"

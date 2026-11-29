@@ -82,6 +82,27 @@ function extraer(nombre) {
   };
 }
 
+/**
+ * Objeto con los metodos de MSNAI que se usan entre si (la costura llama
+ * al detector de reinicio, por ejemplo).
+ */
+function crearApp() {
+  const app = {};
+  for (const nombre of [
+    "detectarReinicioRespuesta",
+    "normalizarParaComparar",
+    "stripModelPrefix",
+    "sanearTextoCorrupto",
+    "recortarRepeticionDegenerada",
+    "appendWithOverlap",
+    "normalizarLenguajeHljs",
+  ]) {
+    const m = extraer(nombre);
+    if (m) app[nombre] = m;
+  }
+  return app;
+}
+
 /** Extrae un metodo DECLARADO dentro de la clase. */
 function extraerDeClase(nombre) {
   const re = new RegExp(`\\n  ${nombre}\\s*\\(([^)]*)\\)\\s*\\{`);
@@ -179,32 +200,32 @@ console.log("\n=== E47.1: la consola del navegador no muestra errores de carga =
     !!alias && alias.ps1 === "powershell" && alias.sh === "bash",
   );
 
-  const normalizar = extraer("normalizarLenguajeHljs");
+  const appL = crearApp();
+  const normalizar = appL.normalizarLenguajeHljs;
   check("existe normalizarLenguajeHljs", !!normalizar);
   if (normalizar) {
-    const app = { normalizarLenguajeHljs: normalizar };
     check(
       '"js" se traduce a "javascript"',
-      normalizar.call(app, "js") === "javascript",
-      normalizar.call(app, "js"),
+      normalizar.call(appL, "js") === "javascript",
+      normalizar.call(appL, "js"),
     );
     check(
       '"yml" se traduce a "yaml"',
-      normalizar.call(app, "yml") === "yaml",
-      normalizar.call(app, "yml"),
+      normalizar.call(appL, "yml") === "yaml",
+      normalizar.call(appL, "yml"),
     );
     check(
       "un lenguaje que no existe NO se pide al CDN (devuelve algo de la lista o vacio)",
       (() => {
-        const r = normalizar.call(app, "cobol");
+        const r = normalizar.call(appL, "cobol");
         return r === "" || lista.includes(r);
       })(),
-      JSON.stringify(normalizar.call(app, "cobol")),
+      JSON.stringify(normalizar.call(appL, "cobol")),
     );
     check(
       "el nombre del modelo se quita antes de comparar",
-      normalizar.call(app, "language-cs") === "csharp",
-      normalizar.call(app, "language-cs"),
+      normalizar.call(appL, "language-cs") === "csharp",
+      normalizar.call(appL, "language-cs"),
     );
   }
 
@@ -267,10 +288,10 @@ console.log("\n=== E47.2: el buscador encuentra la palabra ===\n");
 console.log("\n=== E47.3: la continuacion NO rompe el codigo del modelo ===\n");
 // ===================================================================
 {
-  const pegar = extraer("appendWithOverlap");
+  const app = crearApp();
+  const pegar = app.appendWithOverlap;
   check("existe appendWithOverlap", !!pegar);
   if (pegar) {
-    const app = { appendWithOverlap: pegar };
 
     // Caso real medido el 28/11/2026: el modelo se corta EN MEDIO de un
     // token y la app metia un salto de linea que lo partia en dos.
@@ -329,15 +350,15 @@ console.log("\n=== E47.3: la continuacion NO rompe el codigo del modelo ===\n");
 console.log("\n=== E47.4: la corrupcion en medio NO marca la respuesta como incompleta ===\n");
 // ===================================================================
 {
-  const sanear = extraer("sanearTextoCorrupto");
+  const appC = crearApp();
+  const sanear = appC.sanearTextoCorrupto;
   check("existe sanearTextoCorrupto", !!sanear);
   if (sanear) {
-    const app = { sanearTextoCorrupto: sanear };
 
     // Caso real: 5 caracteres CJK pegados a una palabra, en medio de una
     // respuesta TERMINADA.
     const medio = sanear.call(
-      app,
+      appC,
       "Las citas anidadas se crean con m\u00e1s s\u00edmbolos\u66f4\u591a `>`: " +
         "x".repeat(400),
     );
@@ -353,7 +374,7 @@ console.log("\n=== E47.4: la corrupcion en medio NO marca la respuesta como inco
     );
 
     const cola = sanear.call(
-      app,
+      appC,
       "una respuesta que se corta con basura al final\u66f4\u591a",
     );
     check(
@@ -366,7 +387,7 @@ console.log("\n=== E47.4: la corrupcion en medio NO marca la respuesta como inco
     // respuesta se repite). Ahi si esta incompleta, aunque la basura este
     // en medio.
     const repetida = sanear.call(
-      app,
+      appC,
       "El arte barroco se desarrollo aproximadamente entre 1600 y 1750. " +
         "Se caracterizo por el dramatismo y la expresividad.\n\n" +
         "Busco grandeza y\u5e02\u573a\u4ef7 spectator impact, y una gran " +

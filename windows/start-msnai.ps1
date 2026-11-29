@@ -398,16 +398,21 @@ function Start-WebServer {
         $pythonCmd = "py"
     }
 
-    # Alternativa sin Python: Node.js con el servidor incluido en el repositorio
-    # (tools/server.mjs). No necesita instalar nada ni tener conexion, y Node
-    # viene de forma nativa en Windows 10/11 y en macOS.
+    # E48: se prefiere Node.js (el servidor incluido en el repositorio,
+    # tools/server.mjs) porque tiene la API que guarda los CHATS en el disco
+    # del usuario (%USERPROFILE%\.msn-ai\chats.json). Con el servidor de
+    # Python los chats se quedan solo en el navegador, y si el navegador
+    # borra sus datos al reiniciar no hay NADA (medido el 29/11/2026).
+    # Node.js viene de forma nativa en Windows 10/11, asi que no hay nada
+    # que instalar; si no esta, se cae al servidor de Python (los chats se
+    # guardan solo en el navegador).
     $nodeCmd = $null
     $nodeServer = Join-Path $ProjectRoot "tools\server.mjs"
-    if (-not $pythonCmd -and (Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path $nodeServer)) {
+    if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path $nodeServer)) {
         $nodeCmd = "node"
     }
 
-    if ($pythonCmd) {
+    if (-not $nodeCmd -and $pythonCmd) {
         try {
             Write-Host "Usando $pythonCmd para el servidor HTTP..." -ForegroundColor Green
 

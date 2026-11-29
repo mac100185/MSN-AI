@@ -398,7 +398,9 @@
     "response_corrupted": "The response arrived with corrupted text from the model: what could be cleaned was cleaned. You can continue so it keeps writing.",
     "retrying_without_reasoning": "The model spent its whole budget reasoning and did not answer. Retrying without reasoning…",
     "long_wait": "With this model this can take about {minutes} minutes. You can stop it with the red button.",
-    "no_answer_stopped": "The query was stopped before the model answered: it only reasoned."
+    "no_answer_stopped": "The query was stopped before the model answered: it only reasoned.",
+    "compaction_until_hint": "Last message replaced by this summary",
+    "response_continued": "This answer was continued {count} time(s): it is the join of several model answers"
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",
@@ -471,7 +473,9 @@
     "model_no_image_support": "The selected AI model does not support image processing",
     "image_paste_failed": "Error pasting image",
     "expert_room_modal_error": "Error opening expert room modal",
-    "no_models_for_room": "No models available to create a room"
+    "no_models_for_room": "No models available to create a room",
+    "chats_corrupted": "The history stored in the browser was corrupted. The copy on disk has been restored.",
+    "chats_not_saved": "The chat could not be saved in the browser (storage is full). It is saved on disk, but export the chat before closing the app."
   },
   "confirm": {
     "delete_attachment": "Delete this attachment?"

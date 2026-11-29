@@ -15,6 +15,83 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 💾 La ronda E48: los chats no se pierden, la costura no rompe el codigo y el buscador se queda (E48)
+La ronda de QA (29/11/2026) reporto cuatro cosas y, al revisar el export de
+la sala (37,9 MB), el HAR y el log del navegador, aparecieron cuatro mas.
+
+- **"AL CERRAR LA APP Y VOLVERLA A INICIAR, SE PIERDEN TODOS LOS CHATS, ES
+  COMO SI SE HUBIERA LIMPIADO LA CACHE DEL NAVEGADOR".** El log de arranque
+  lo confirma: `📦 Object store 'attachments' creado` (el IndexedDB se
+  creaba **de cero**) y `Estado guardado en localStorage: (ninguno, es el
+  primer arranque)`. El navegador habia borrado sus datos (Safari con
+  "borrar el historial al cerrar", ventana privada, ITP o el cuota de 5 MB
+  lleno) y los chats, que vivian **solo** en el localStorage, se fueron con
+  ellos.
+  - **Correccion**: los chats se guardan **tambien en el disco**, en
+    `~/.msn-ai/chats.json`, a traves de una API del servidor local
+    (`/api/msn-chats`, en `tools/chats-api.mjs`). Al arrancar, la app
+    compara las dos copias y se queda con la **mas reciente**: si el
+    navegador no tiene nada (o tiene una copia mas vieja), se restaura la
+    del disco.
+  - Ademas, `saveChats()` ya no puede romper la app: si el navegador no
+    tiene sitio (cuota llena), **avisa al usuario** en vez de lanzar una
+    excepcion en silencio.
+  - Los lanzadores de macOS, Linux y Windows ahora usan el servidor de
+    Node.js del proyecto (que trae la API) en lugar del de Python.
+
+- **"EL BOTON DE BUSCAR EN EL CHAT ACTUAL NO FUNCIONA CORRECTAMENTE,
+  RESALTA LA PALABRA BUSCADA, PERO NO LA MANTIENE RESALTADA SI SE CIERRA
+  EL MODAL, LA OPCION DE LIMPIAR NO SE PUEDE VERIFICAR, EL BOTON BUSCAR DEL
+  MODAL NO FUNCIONA".** El "Buscar" y el "Limpiar" funcionan (comprobado en
+  un navegador real); lo que no funcionaba era que **al cerrar el modal se
+  quitaba el resaltado**. Ahora el resaltado **se queda** (para quitarlo
+  esta el boton "Limpiar Resaltado", que deja el campo vacio y el contador a
+  cero para que se pueda comprobar).
+
+- **"EN LA SALA DE EXPERTOS CLOUD SE TUVO QUE SOLICITAR A UN LLM QUE
+  CONTINUE ENTREGANDO SU RESPUESTA EN VARIAS OPORTUNIDADES SEGUIDAS, AL
+  FINAL TERMINO DE ENTREGAR SU PROPUESTA DE CODIGO, PERO ESTE NO
+  FUNCIONO".** Reconstruyendo la costura con las respuestas crudas del HAR
+  (6 llamadas al servidor) se vio que la app **introducia** la corrupcion:
+  - Se metia un `\n` en la costura y se partia un token a media palabra
+    (`"        ai"` + `"        Score: 0,"` -> `"ai\nScore: 0,"`), que
+    rompe el JavaScript.
+  - Se perdia la **sangria** del fragmento nuevo.
+  - Y lo mas grave: cuando el modelo **reinicia** la respuesta (escribe el
+    documento otra vez), la app **concatenaba las dos versiones**: el
+    usuario recibia un fichero con **tres copias** del codigo y la prosa
+    del modelo metida dentro.
+  - **Correccion**: la costura pega el token partido **entero** y conserva
+    la sangria; y se **detecta el reinicio** (si el fragmento nuevo
+    repite un trozo largo de lo ya escrito, se conserva solo lo unico y se
+    pega la version mas reciente). Con los datos reales del HAR: el
+    resultado pasa de 92.972 caracteres con 3 copias del documento a
+    **28.430 con una sola** (que es el codigo que el modelo entrego al
+    final, y que ya compila).
+  - Ademas, el texto fusionado **se vuelve a limpiar** (basura de otro
+    idioma y repeticiones degeneradas) y el **razonamiento** del primer
+    intento **no se tira** al reintentar sin razonamiento (se perdian
+    57.989 caracteres).
+
+- **"LA OPCION DE RESUMEN DE CHAT NO FUNCIONA CORRECTAMENTE, NO SE MARCA
+  LA LINEA HASTA DONDE SE REALIZO".** El marcador de compactacion decia
+  *cuantos* mensajes se habian sustituido, pero no **hasta donde** llegaba
+  el corte. Ahora la linea divisoria dice el ultimo mensaje que se
+  sustituyo (con su hora y su modelo), como el punto de "/compact" de Zed.
+
+- **La respuesta ya no "pierde" el aviso de estar cortada.** El export y el
+  .txt registraban una respuesta **completa** como "cortada" (5 caracteres
+  de otro alfabeto en medio de 10.857) y, al revés, una respuesta que se
+  habia partido **cinco veces** aparecia como completa. Ahora:
+  - La corrupcion **en medio** de una respuesta coherente se limpia sin
+    marcar la respuesta como incompleta (solo si esta en la cola, o si el
+    modelo reescribe la respuesta).
+  - El .txt exportado deja constancia de **cuantas veces** se tuvo que
+    continuar cada respuesta.
+
+- **Las descargas ya no se llaman igual** (E47) y **el buscador encuentra
+  la palabra** (E47) siguen funcionando.
+
 #### 🔇 La ronda E47: la consola limpia, el buscador que encuentra la palabra y la costura que no rompe el codigo (E47)
 La ronda de QA (28/11/2026) reporto cuatro cosas y, al revisar el export de
 las conversaciones (37,8 MB) y el HAR, aparecieron dos mas.

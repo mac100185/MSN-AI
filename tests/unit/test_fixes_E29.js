@@ -265,7 +265,9 @@ console.log("\n=== E29.3: el marcador de respuesta incompleta ===");
   );
   check(
     "el reintento con think=false se registra como corte si tambien se corta",
-    /requestOnce\(sinRazonamiento, false\)[\s\S]{0,400}done_reason === "length"\) huboCorteReal = true/.test(
+    // E48: entre el reintento y la comprobacion hay ahora el guardado del
+    // razonamiento del primer intento, asi que la distancia es mayor.
+    /requestOnce\(sinRazonamiento, false\)[\s\S]{0,900}done_reason === "length"\) huboCorteReal = true/.test(
       src,
     ),
   );

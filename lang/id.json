@@ -314,7 +314,9 @@
     "response_corrupted": "Jawaban datang dengan teks yang rusak dari model: bagian yang bisa dibersihkan sudah dibersihkan. Kamu bisa melanjutkan agar model terus menulis.",
     "retrying_without_reasoning": "Model menghabiskan seluruh anggarannya untuk berpikir dan tidak menjawab. Mencoba lagi tanpa berpikir…",
     "long_wait": "Dengan model ini mungkin membutuhkan sekitar {minutes} menit. Anda bisa menghentikannya dengan tombol merah.",
-    "no_answer_stopped": "Kueri dihentikan sebelum model menjawab: ia hanya berpikir."
+    "no_answer_stopped": "Kueri dihentikan sebelum model menjawab: ia hanya berpikir.",
+    "compaction_until_hint": "Pesan terakhir yang diganti oleh ringkasan ini",
+    "response_continued": "Jawaban ini dilanjutkan {count} kali: ini adalah gabungan dari beberapa jawaban model"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",
@@ -383,7 +385,9 @@
     "only_image_files": "Hanya file gambar yang diizinkan (JPG, PNG, GIF, WebP)",
     "image_too_large": "Gambar terlalu besar. Maksimum yang diizinkan: 20 MB",
     "image_error": "Kesalahan memproses gambar: {error}",
-    "model_no_image_support": "Model AI yang dipilih tidak mendukung pemrosesan gambar"
+    "model_no_image_support": "Model AI yang dipilih tidak mendukung pemrosesan gambar",
+    "chats_corrupted": "Riwayat yang tersimpan di peramban rusak. Salinan dari disk telah dipulihkan.",
+    "chats_not_saved": "Obrolan tidak dapat disimpan di peramban (penyimpanan penuh). Ini disimpan di disk, tetapi ekspor obrolan sebelum menutup aplikasi."
   },
   "confirm": {
     "delete_attachment": "Hapus lampiran ini?"

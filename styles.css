@@ -2190,7 +2190,24 @@ a {
 }
 
 .compaction-marker-label:hover {
-    color: #5f5230;
+  color: #5f5230;
+}
+
+/* E48: hasta donde llego el corte del resumen. */
+.compaction-marker-until {
+  display: inline-block;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  font-size: 8pt;
+  font-style: italic;
+  color: #7a6a45;
+}
+
+.compaction-marker-until:hover {
+  color: #5f5230;
 }
 
 .compaction-summary {

@@ -398,7 +398,9 @@
     "response_corrupted": "La réponse est arrivée avec du texte corrompu du modèle : ce qui pouvait être nettoyé l'a été. Vous pouvez continuer pour qu'il poursuive.",
     "retrying_without_reasoning": "Le modèle a dépensé tout son budget en raisonnement sans répondre. Nouvelle tentative sans raisonnement…",
     "long_wait": "Avec ce modèle, cela peut prendre environ {minutes} minutes. Vous pouvez l'arrêter avec le bouton rouge.",
-    "no_answer_stopped": "La requête a été arrêtée avant que le modèle ne réponde : il n'a que raisonné."
+    "no_answer_stopped": "La requête a été arrêtée avant que le modèle ne réponde : il n'a que raisonné.",
+    "compaction_until_hint": "Dernier message remplacé par ce résumé",
+    "response_continued": "Cette réponse a été poursuivie {count} fois : c'est la réunion de plusieurs réponses du modèle"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",
@@ -467,7 +469,9 @@
     "model_no_image_support": "Le modèle d'IA sélectionné ne prend pas en charge le traitement d'images",
     "image_paste_failed": "Erreur lors du collage de l'image",
     "expert_room_modal_error": "Erreur lors de l'ouverture du modal de salle d'experts",
-    "no_models_for_room": "Aucun modèle disponible pour créer une salle"
+    "no_models_for_room": "Aucun modèle disponible pour créer une salle",
+    "chats_corrupted": "L'historique enregistré dans le navigateur était corrompu. La copie sur le disque a été restaurée.",
+    "chats_not_saved": "La conversation n'a pas pu être enregistrée dans le navigateur (stockage plein). Elle est enregistrée sur le disque, mais exportez-la avant de fermer l'application."
   },
   "confirm": {
     "delete_attachment": "Supprimer cette pièce jointe ?"

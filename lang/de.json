@@ -398,7 +398,9 @@
     "response_corrupted": "Die Antwort kam mit fehlerhaftem Text vom Modell: Das Bereinigbare wurde bereinigt. Du kannst fortsetzen, damit es weiter schreibt.",
     "retrying_without_reasoning": "Das Modell hat sein gesamtes Budget zum Denken verwendet und nicht geantwortet. Neuer Versuch ohne Denken…",
     "long_wait": "Mit diesem Modell kann das etwa {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
-    "no_answer_stopped": "Die Abfrage wurde gestoppt, bevor das Modell antwortete: es hat nur nachgedacht."
+    "no_answer_stopped": "Die Abfrage wurde gestoppt, bevor das Modell antwortete: es hat nur nachgedacht.",
+    "compaction_until_hint": "Letzte Nachricht, die durch diese Zusammenfassung ersetzt wurde",
+    "response_continued": "Diese Antwort wurde {count}-mal fortgesetzt: sie ist die Verbindung mehrerer Antworten des Modells"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
@@ -467,7 +469,9 @@
     "model_no_image_support": "Das ausgewählte KI-Modell unterstützt keine Bildverarbeitung",
     "image_paste_failed": "Fehler beim Einfügen des Bildes",
     "expert_room_modal_error": "Fehler beim Öffnen des Expertenraum-Modals",
-    "no_models_for_room": "Keine Modelle verfügbar, um einen Raum zu erstellen"
+    "no_models_for_room": "Keine Modelle verfügbar, um einen Raum zu erstellen",
+    "chats_corrupted": "Der im Browser gespeicherte Verlauf war beschädigt. Die Kopie auf der Festplatte wurde wiederhergestellt.",
+    "chats_not_saved": "Der Chat konnte nicht im Browser gespeichert werden (Speicher voll). Er wird auf der Festplatte gespeichert, exportiere den Chat aber vor dem Schließen der App."
   },
   "confirm": {
     "delete_attachment": "Diesen Anhang löschen?"

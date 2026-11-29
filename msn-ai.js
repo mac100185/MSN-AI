@@ -4248,6 +4248,14 @@ class MSNAI {
         const avisoError = m.errorNotice
           ? `\n[${String(m.errorNotice).trim()}]\n`
           : "";
+        // E48: si la respuesta se tuvo que CONTINUAR, se deja constancia
+        // (cuantas veces). Sin esto, el usuario no puede saber que el texto
+        // del modelo es la suma de varias respuestas y, al exportarlo, no
+        // hay forma de auditar si esta completo.
+        const continuaciones = Number(m.continuaciones) || 0;
+        const notaContinuacion = continuaciones
+          ? `\n[${this.t("chat.response_continued", { count: continuaciones })}]\n`
+          : "";
         // E43: el texto se exporta normalizado (vallas de codigo separadas
         // del texto), para que el fichero se lea IGUAL que se ve en
         // pantalla. Si no, el usuario recibe "```Guarda el archivo" pegado.
@@ -4255,7 +4263,7 @@ class MSNAI {
           typeof this.normalizarVallasCodigo === "function"
             ? this.normalizarVallasCodigo(String(m.content || ""))
             : String(m.content || "");
-        return `${sender}:${reasoning}${texto}${truncado}${avisoError}`;
+        return `${sender}:${reasoning}${texto}${truncado}${notaContinuacion}${avisoError}`;
       })
       .join("\n\n");
 
@@ -5427,7 +5435,31 @@ class MSNAI {
   loadChats() {
     const saved = localStorage.getItem("msnai-chats");
     if (saved) {
-      this.chats = JSON.parse(saved);
+      // E48: si el valor guardado esta CORRUPTO, la app no se queda en
+      // blanco: se avisa y se sigue con la copia del disco (si la hay).
+      try {
+        this.chats = JSON.parse(saved);
+      } catch (e) {
+        console.error(
+          "❌ [Chats] el historial del navegador está corrupto: se descarta y se busca la copia del disco.",
+          e,
+        );
+        this.chats = [];
+        this.showNotification(
+          this.t("errors.chats_corrupted"),
+          "warning",
+        );
+      }
+      // E48: la marca de tiempo de la copia del navegador (para saber cual
+      // de las dos copias es la mas reciente).
+      try {
+        const meta = JSON.parse(
+          localStorage.getItem("msnai-chats-meta") || "null",
+        );
+        this.chatsGuardadosEn = (meta && meta.savedAt) || "";
+      } catch (e) {
+        this.chatsGuardadosEn = "";
+      }
       // Asegurar que todos los chats tengan la propiedad attachments
       this.chats.forEach((chat) => {
         if (!chat.attachments) {
@@ -5444,10 +5476,14 @@ class MSNAI {
         this.migrateLegacyThinking(chat);
       });
     } else {
+      // E48: no hay nada en el navegador. Puede que el navegador haya
+      // borrado sus datos: se busca la copia del disco (el servidor local).
+      this.chats = [];
+      this.restaurarChatsDelDisco(true);
       this.chats = [
         {
           id: "welcome-" + Date.now(),
-          title: "Bienvenida a MSN-AI",
+          title: this.t("chat.new_chat_title", { number: this.chats.length + 1 }),
           date: new Date().toISOString(),
           model: this.settings.selectedModel,
           attachments: [],
@@ -5464,10 +5500,150 @@ class MSNAI {
         },
       ];
     }
+    // E48: aunque haya chats en el navegador, se comprueba la copia del
+    // disco por si es mas reciente.
+    if (saved) this.restaurarChatsDelDisco(false);
   }
 
+  /**
+   * E48: guarda los chats en el navegador Y en el disco del usuario.
+   *
+   * En el navegador (localStorage) para tener la copia rapida; en el disco
+   * (fichero ~/.msn-ai/chats.json, a traves del servidor local) porque el
+   * navegador puede borrar sus datos (Safari con "borrar el historial al
+   * cerrar", ventanas privadas, ITP o el cuota de 5 MB lleno).
+   *
+   * Medido el 29/11/2026: al reiniciar la app, el navegador habia borrado
+   * el localStorage y el IndexedDB ("primer arranque") y todos los chats
+   * habian desaparecido.
+   */
   saveChats() {
-    localStorage.setItem("msnai-chats", JSON.stringify(this.chats));
+    const ahora = new Date().toISOString();
+    try {
+      localStorage.setItem("msnai-chats", JSON.stringify(this.chats));
+      try {
+        localStorage.setItem("msnai-chats-meta", JSON.stringify({ savedAt: ahora }));
+      } catch (e) {
+        /* la marca de tiempo es un extra: si no cabe, no pasa nada */
+      }
+      this.chatsGuardadosEn = ahora;
+    } catch (e) {
+      // Cuota llena o almacenamiento no disponible: NO se pierde el chat en
+      // memoria, pero hay que avisar al usuario (si no, creera que esta
+      // guardado y lo pierdera al cerrar).
+      console.error(
+        `❌ [Chats] no se pudo guardar en el navegador (${e.name}). Se intenta solo en el disco.`,
+      );
+      this.showNotification(this.t("errors.chats_not_saved"), "error");
+    }
+    // E48: mientras se esta restaurando la copia del disco NO se guarda: si
+    // no, el guardado del chat de bienvenida (que se crea al arrancar)
+    // pisaria la copia buena del disco.
+    if (this.restaurandoChats) return;
+    this.guardarChatsEnDisco(ahora);
+  }
+
+  /**
+   * E48: envia los chats al servidor local (que los guarda en el disco).
+   *
+   * Se espera un momento antes de enviarlo: durante el streaming se llama
+   * varias veces seguidas y no hace falta escribir el fichero cada vez.
+   */
+  guardarChatsEnDisco(ahora) {
+    if (this.temporizadorGuardadoChats) {
+      clearTimeout(this.temporizadorGuardadoChats);
+    }
+    this.temporizadorGuardadoChats = setTimeout(() => {
+      this.temporizadorGuardadoChats = null;
+      this.enviarChatsAlDisco(ahora);
+    }, 900);
+  }
+
+  /**
+   * E48: POST de los chats al servidor local.
+   *
+   * @param {string} ahora - Marca de tiempo del guardado
+   */
+  async enviarChatsAlDisco(ahora) {
+    try {
+      const respuesta = await fetch("/api/msn-chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: 1,
+          savedAt: ahora,
+          chats: this.chats,
+        }),
+      });
+      if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+      this.chatsEnDisco = true;
+    } catch (e) {
+      // Sin servidor con la API (modo file:// o python http.server) no es un
+      // error: los chats siguen guardados en el navegador.
+      this.chatsEnDisco = false;
+    }
+  }
+
+  /**
+   * E48: recupera los chats de la copia del disco si es mas reciente que la
+   * del navegador (o si el navegador no tiene ninguna).
+   *
+   * @param {boolean} vacio - El navegador no tiene chats
+   */
+  async restaurarChatsDelDisco(vacio) {
+    this.restaurandoChats = true;
+    let datos = null;
+    try {
+      const respuesta = await fetch("/api/msn-chats", {
+        headers: { Accept: "application/json" },
+      });
+      if (!respuesta.ok) return;
+      datos = await respuesta.json();
+    } catch (e) {
+      // No hay servidor con la API: nada que restaurar.
+      return;
+    } finally {
+      this.restaurandoChats = false;
+    }
+    if (!datos || !Array.isArray(datos.chats) || !datos.chats.length) return;
+
+    const remoto = datos.savedAt || "";
+    const local = this.chatsGuardadosEn || "";
+    // Solo se restaura si la copia del disco es mas reciente (o si el
+    // navegador no tiene nada).
+    if (!vacio && local && remoto && local >= remoto) return;
+
+    console.log(
+      `🗄️ [Chats] Se restauran ${datos.chats.length} chats de la copia del disco (${remoto || "sin fecha"}).`,
+    );
+    this.chats = datos.chats;
+    this.chats.forEach((chat) => {
+      if (!chat.attachments) chat.attachments = [];
+      chat.isExpertRoom = !!chat.isExpertRoom;
+    });
+    this.chatsGuardadosEn = remoto;
+    try {
+      localStorage.setItem("msnai-chats", JSON.stringify(this.chats));
+      localStorage.setItem("msnai-chats-meta", JSON.stringify({ savedAt: remoto }));
+    } catch (e) {
+      /* si no cabe en el navegador, la copia del disco sigue ahi */
+    }
+    this.renderChatList();
+    // Si el chat activo (el de bienvenida que se crea al arrancar) ya no
+    // existe, se elige otro: si no, la pantalla se queda en blanco.
+    if (!this.chats.some((c) => c.id === this.currentChatId)) {
+      const primero = this.chats[0];
+      if (primero) {
+        this.selectChat(primero.id);
+      } else {
+        this.createNewChat();
+      }
+    } else {
+      this.renderMessages(this.chats.find((c) => c.id === this.currentChatId));
+    }
+    // La copia del disco y la del navegador ya son la misma: se guarda para
+    // que las dos queden alineadas.
+    this.guardarChatsEnDisco(remoto);
   }
 
   async checkConnection() {
@@ -11258,7 +11434,12 @@ class MSNAI {
       .querySelector("#search-chat-modal .modal-close")
       .addEventListener("click", () => {
         document.getElementById("search-chat-modal").style.display = "none";
-        this.clearSearchResults();
+        // E48: al cerrar el modal el resaltado SE QUEDA (el usuario quiere
+        // ver la palabra marcada). Para quitarlo esta el boton "Limpiar
+        // Resaltado", que se puede comprobar de un vistazo.
+        console.log(
+          "🔎 [Busqueda] modal cerrado: el resaltado se mantiene (se quita con el boton de limpiar)",
+        );
       });
 
     // === PICKER DE FORMATO ===
@@ -16915,9 +17096,16 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
 
   // Cola: se corta en un salto de linea para no partir una linea por la
   // mitad (el modelo la repetiria tal cual al continuar).
+  //
+  // E48: el corte tiene que caer en un SALTO DE LINEA aunque la linea sea
+  // larga. Antes solo se buscaba en los primeros 400 caracteres: con una
+  // linea de codigo larga (una linea de 3.000 caracteres) el prefill
+  // empezaba a media linea y el modelo continuaba en un sitio que no era
+  // el suyo (el resultado era un token partido y codigo que no
+  // ensamblaba).
   let cola = original.slice(-limite);
   const salto = cola.indexOf("\n");
-  if (salto >= 0 && salto < 400) cola = cola.slice(salto + 1);
+  if (salto >= 0 && salto < 2000) cola = cola.slice(salto + 1);
 
   const puntoCorte = original.length - cola.length;
 
@@ -17035,7 +17223,24 @@ MSNAI.prototype.analizarVallas = function (texto) {
  *  - Se quitaba la SANGRA del principio del fragmento nuevo (un .trim()),
  *    de modo que la linea siguiente del HTML se quedaba pegada a la anterior
  *    y el bloque de codigo quedaba descuadrado (41 <div> y 43 </div>).
- *    Ahora la sangria se conserva.
+ *
+ * E48 (medido el 29/11/2026 sobre el HAR de las pruebas de QA): el defecto
+ * seguia en dos casos REALES que rompian el JavaScript generado:
+ *
+ *  a) Sin solapamiento y con la linea anterior cortada a media linea, se
+ *     metia un "\n" y se COMIA la sangria del fragmento nuevo:
+ *        servidor: "        humanScore: 0,\n        ai" + "        Score: 0,"
+ *        app:      "        humanScore: 0,\n        ai\nScore: 0,"
+ *     La propiedad "aiScore" quedaba partida y el JavaScript no compilaba.
+ *     Ahora, si lo anterior NO termina en salto de linea, el fragmento
+ *     nuevo se pega DIRECTAMENTE (el modelo seguia escribiendo la MISMA
+ *     linea: su sangria no es una linea nueva).
+ *
+ *  b) El modelo puede REINICIAR la respuesta (empezar otra vez el
+ *     documento). Antes se concatenaban las dos versiones y el usuario
+ *     recibia un fichero con tres copias del codigo y la prosa del modelo
+ *     metida dentro. Ahora se detecta el reinicio y se conserva solo la
+ *     parte que no se repite.
  *
  * @param {string} existente - Texto ya escrito
  * @param {string} nuevo - Texto que devuelve el modelo
@@ -17047,6 +17252,19 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
   const added = String(nuevo || "");
   if (!previo) return added;
   if (!added) return previo;
+
+  // E48: el modelo puede reiniciar la respuesta. Si el fragmento nuevo
+  // contiene un trozo largo de lo que ya habia escrito, lo que hay antes de
+  // ese trozo es lo unico que no se repite: se conserva y se pega el
+  // fragmento nuevo (que es la version mas reciente del modelo).
+  const corte =
+    typeof this.detectarReinicioRespuesta === "function"
+      ? this.detectarReinicioRespuesta(previo, added)
+      : -1;
+  if (corte !== -1) {
+    if (corte === 0) return added;
+    return previo.slice(0, corte) + added;
+  }
 
   const limite = Math.min(
     maxSolape,
@@ -17085,17 +17303,87 @@ MSNAI.prototype.appendWithOverlap = function (existente, nuevo, maxSolape = 2000
     return previo + added.slice(mejorOffset + mejorN);
   }
 
-  // Sin solapamiento. E47: se pegan las partes SIN meter un salto de linea
-  // en medio: si el modelo se habia cortado a media linea, ese "\n" partia
-  // el token. Solo se añade un salto cuando el fragmento nuevo empieza
-  // claramente en una linea nueva (con sangria) y lo anterior no lo acaba.
-  if (added !== sinSangria && !/\n$/.test(previo)) {
-    return previo + "\n" + sinSangria;
+  // E48: lo anterior NO termina en salto de linea (el modelo se corto a
+  // media linea) y el fragmento nuevo empieza con sangria pero NO con un
+  // salto: el modelo seguia escribiendo la MISMA linea (su sangria es la
+  // de la linea que ya estaba a medias). Se pega directamente, sin la
+  // sangria y sin meter un "\n" (que partia el token a la mitad).
+  if (added !== sinSangria && !/\n$/.test(previo) && !/^\n/.test(added)) {
+    return previo + sinSangria;
   }
+
+  // Sin solapamiento y sin caso anterior: se pegan las partes tal cual.
   if (/\n$/.test(previo) && /^\n/.test(added)) {
     return previo + added.slice(1);
   }
   return previo + added;
+};
+
+/**
+ * E48: normaliza un texto para COMPARARLO sin que estorben los espacios,
+ * la puntuacion ni el idioma del modelo. Se guarda la posicion de cada
+ * caracter util para poder volver al texto original.
+ *
+ * @param {string} texto - Texto a normalizar
+ * @returns {{txt: string, pos: number[]}} Texto normalizado y posiciones
+ */
+MSNAI.prototype.normalizarParaComparar = function (texto) {
+  let txt = "";
+  const pos = [];
+  const s = String(texto || "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (/[A-Za-z0-9À-ÿ]/.test(c)) {
+      txt += c.toLowerCase();
+      pos.push(i);
+    }
+  }
+  return { txt, pos };
+};
+
+/**
+ * E48: detecta si el modelo REINICIO la respuesta.
+ *
+ * Cuando se continua una respuesta y el modelo vuelve a empezar (escribe
+ * otra vez el documento entero, o vuelve a decir "Aqui tienes el
+ * archivo..."), concatenar las dos versiones deja al usuario con un
+ * fichero duplicado y con la prosa del modelo metida dentro del codigo.
+ *
+ * Se busca un trozo largo de lo ya escrito dentro del fragmento nuevo. Si
+ * aparece, se devuelve el punto (en el texto original) donde empieza ese
+ * trozo: todo lo que hay antes es lo unico que no se repite.
+ *
+ * @param {string} previo - Texto ya escrito
+ * @param {string} added - Fragmento nuevo del modelo
+ * @returns {number} Punto de corte, o -1 si no hay reinicio
+ */
+MSNAI.prototype.detectarReinicioRespuesta = function (previo, added) {
+  const p = this.normalizarParaComparar(previo);
+  const a = this.normalizarParaComparar(added);
+  // Con menos de 80 caracteres utiles no se puede decir nada: un texto
+  // corto puede coincidir por casualidad.
+  if (p.txt.length < 80 || a.txt.length < 80) return -1;
+
+  const ventana = 60;
+  // Indice de las ventanas del texto NUEVO: si una ventana de lo que ya
+  // habia escrito aparece aqui, el modelo esta repitiendo su respuesta.
+  //
+  // Con una ventana de 60 caracteres el riesgo de coincidencia por
+  // casualidad es practicamente nulo (no sirve "const ctx = canvas" como
+  // senal: hacen falta 60 caracteres seguidos).
+  const ventanas = new Set();
+  for (let i = 0; i + ventana <= a.txt.length; i++) {
+    ventanas.add(a.txt.slice(i, i + ventana));
+  }
+  // Se busca la PRIMERA repeticion (la mas antigua): lo que hay antes de
+  // ella es lo unico que no se repite y por tanto se conserva.
+  for (let i = 0; i + ventana <= p.txt.length; i++) {
+    if (!ventanas.has(p.txt.slice(i, i + ventana))) continue;
+    const corte = p.pos[i];
+    if (typeof corte !== "number") return -1;
+    return corte;
+  }
+  return -1;
 };
 
 /**
@@ -17291,6 +17579,10 @@ MSNAI.prototype.continuarEnSala = async function (
 
   if (!res || !res.content) return;
 
+  // E48: se cuenta cuantas veces se ha tenido que continuar esta respuesta
+  // (para que el usuario y el exportado lo vean).
+  mensaje.continuaciones = (Number(mensaje.continuaciones) || 0) + 1;
+
   // E36: pegado inteligente: el modelo a veces reescribe la ultima linea
   // que ya estaba escrita (para tener contexto). Se elimina el solapamiento
   // para no duplicar lineas.
@@ -17305,6 +17597,24 @@ MSNAI.prototype.continuarEnSala = async function (
   // modelo ve su propio razonamiento como parte de la respuesta.
   const base = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
   mensaje.content = this.appendWithOverlap(base, res.content);
+
+  // E48: el texto FUSIONADO se vuelve a limpiar. La union puede dejar
+  // basura (el modelo escribe caracteres de otro idioma) o una repeticion
+  // degenerada (si el modelo se enrolla al continuar). Antes el texto
+  // fusionado no se volvia a revisar y el mensaje se guardaba como
+  // "completo" (truncated: false) siendo que no lo era.
+  const fusionado = this.sanearTextoCorrupto(mensaje.content);
+  mensaje.content = fusionado.texto;
+  const recorteFusion = this.recortarRepeticionDegenerada(mensaje.content);
+  mensaje.content = recorteFusion.texto;
+  if (recorteFusion.degenerada) {
+    console.warn(
+      `⚠️ [Continuar] ${modelo}: la respuesta unida estaba degenerada ` +
+        `("${recorteFusion.degenerada.palabra}" x${recorteFusion.degenerada.repeticiones}). Se corta.`,
+    );
+    mensaje.truncated = true;
+    mensaje.truncatedReason = "repetition";
+  }
   if (res.thinking) {
     mensaje.thinking = String(mensaje.thinking || "") + res.thinking;
   }
@@ -19187,7 +19497,7 @@ MSNAI.prototype.compactConversation = async function (chat) {
   // Se sustituyen los mensajes antiguos por el resumen. El resumen se guarda
   // como un mensaje de sistema: TODOS los participantes lo ven igual, asi que
   // el debate no se desincroniza.
-  this.applyCompaction(chat, resumen, aCompactar.length, aConservar);
+  this.applyCompaction(chat, resumen, aCompactar.length, aConservar, aCompactar);
 
   return { ok: true, summary: resumen, reason: "ok" };
 };
@@ -19204,8 +19514,34 @@ MSNAI.prototype.compactConversation = async function (chat) {
  * @param {string} resumen - Texto del resumen
  * @param {number} count - Cuantos mensajes se han sustituido
  * @param {Array} aConservar - Mensajes que se mantienen tal cual
+ * @param {Array} aCompactar - Mensajes que se han sustituido (para marcar
+ *   hasta donde llego el corte)
  */
-MSNAI.prototype.applyCompaction = function (chat, resumen, count, aConservar) {
+MSNAI.prototype.applyCompaction = function (
+  chat,
+  resumen,
+  count,
+  aConservar,
+  aCompactar,
+) {
+  // E48: el usuario necesita saber HASTA DONDE llego el resumen (que no se
+  // marca la linea). Se guarda el ultimo mensaje que se sustituyo: su
+  // inicio (para reconocerlo) y su hora.
+  let ultimo = null;
+  if (Array.isArray(aCompactar) && aCompactar.length) {
+    const fin = aCompactar[aCompactar.length - 1];
+    const texto = String(fin.content || "")
+      .replace(/<details>[\s\S]*?<\/details>/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    ultimo = {
+      titulo: texto.slice(0, 90),
+      modelo: fin.model || "",
+      hora: fin.timestamp || "",
+      tipo: fin.type || "",
+    };
+  }
+
   const mensajeResumen = {
     type: "user",
     isSystem: true,
@@ -19216,6 +19552,8 @@ MSNAI.prototype.applyCompaction = function (chat, resumen, count, aConservar) {
     isCompaction: true,
     compactionCount: count,
     compactionSummary: resumen,
+    // E48: hasta donde llego el corte.
+    compactionLast: ultimo,
     content: this.t("chat.compaction_summary", { summary: resumen }),
     timestamp: new Date().toISOString(),
   };
@@ -19262,6 +19600,27 @@ MSNAI.prototype.buildCompactionMarker = function (message) {
   etiqueta.className = "compaction-marker-label";
   const count = Number(message.compactionCount) || 0;
   etiqueta.textContent = `🗜️ ${this.t("chat.compaction_marker", { count })}`;
+
+  // E48: se dice HASTA DONDE llego el corte (el ultimo mensaje sustituido),
+  // que es lo que el usuario echa de menos ("no se marca la linea hasta
+  // donde se realizo").
+  const ultimo = message.compactionLast;
+  if (ultimo && ultimo.titulo) {
+    const hasta = document.createElement("span");
+    hasta.className = "compaction-marker-until";
+    const hora = ultimo.hora
+      ? new Date(ultimo.hora).toLocaleTimeString("es-ES", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+    const quien = ultimo.modelo ? ` (${ultimo.modelo})` : "";
+    hasta.textContent = `↦ ${ultimo.titulo}${quien}${hora ? ` · ${hora}` : ""}`;
+    hasta.title =
+      this.t("chat.compaction_until_hint") ||
+      "Ultimo mensaje que se sustituyo por este resumen";
+    contenedor.appendChild(hasta);
+  }
   contenedor.appendChild(etiqueta);
 
   // El resumen plegado va aparte del marcador: asi la linea divisoria queda
@@ -19393,7 +19752,7 @@ MSNAI.prototype.summarizeLocally = async function (
       return { ok: false, summary: "", reason: "no-summary" };
     }
 
-    this.applyCompaction(chat, resumen, aCompactar.length, aConservar);
+    this.applyCompaction(chat, resumen, aCompactar.length, aConservar, aCompactar);
     return { ok: true, summary: resumen, reason: "ok" };
   } catch (error) {
     console.warn(
@@ -22808,7 +23167,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         // asi que se puede usar el mayor (si cabe en el tiempo de espera).
         const sinRazonamiento = biggerIsFeasible ? biggerPredict : safeNumPredict;
         data = await requestOnce(sinRazonamiento, false);
-        thinking = data.message?.thinking || "";
+        // E48: el razonamiento del PRIMER intento no se tira: se guarda
+        // (medido el 29/11/2026: 57.989 caracteres de razonamiento del
+        // modelo se perdian al reintentar sin razonamiento, y el usuario se
+        // quedaba sin la explicacion de como el modelo llego al
+        // resultado).
+        const thinkingPrevio = thinking;
+        const thinkingNuevo = data.message?.thinking || "";
+        thinking = thinkingPrevio
+          ? `${thinkingPrevio}\n\n${thinkingNuevo}`.trim()
+          : thinkingNuevo;
         rawContent = data.message?.content || data.response || "";
         if (data.done_reason === "length") huboCorteReal = true;
       } catch (retryError) {

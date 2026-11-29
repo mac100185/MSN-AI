@@ -36,12 +36,29 @@
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import {
+  ficheroChats,
+  manejarApiChats,
+} from "./chats-api.mjs";
 
 const PORT = Number.parseInt(process.argv[2] || "8000", 10) || 8000;
 const ROOT = resolve(process.argv[3] || ".");
 // Solo esta maquina por defecto: el proyecto (con los chats exportados del
 // usuario y host-info.json) no debe quedar accesible desde la red local.
 const HOST = process.argv[4] || "127.0.0.1";
+
+// E48: donde se guardan los chats para que NO se pierdan.
+//
+// El problema: los chats vivian solo en el localStorage del navegador. Si el
+// navegador borra los datos del sitio (Safari con "borrar el historial al
+// cerrar la ventana", ventanas privadas, ITP, o simplemente el cuota de 5 MB
+// lleno), al reiniciar la app no habia NADA. Medido el 29/11/2026: al
+// arrancar, el IndexedDB se creaba de cero y el localStorage estaba vacio
+// ("primer arranque") y todos los chats habian desaparecido.
+//
+// La logica esta en tools/chats-api.mjs (la comparten el servidor de
+// pruebas y este).
+const CHATS_FILE = ficheroChats();
 
 // Tipos MIME minimos: solo los que usa la aplicacion.
 const MIME = {
@@ -74,6 +91,8 @@ function send(res, status, body, headers = {}) {
   res.end(body);
 }
 
+// E48: API de los chats (ver la nota de CHATS_FILE).
+
 const server = createServer((req, res) => {
   let urlPath;
   try {
@@ -82,6 +101,9 @@ const server = createServer((req, res) => {
     send(res, 400, "Peticion invalida");
     return;
   }
+
+  // --- E48: los chats se guardan tambien en el disco -------------------------
+  if (manejarApiChats(req, res, urlPath)) return;
 
   if (urlPath.endsWith("/")) urlPath += "index.html";
 
@@ -128,6 +150,7 @@ server.listen(PORT, HOST, () => {
   console.log(`   📗 Servidor Node.js en http://localhost:${PORT}`);
   console.log(`   📂 Sirviendo: ${ROOT}`);
   console.log(`   🔒 Escuchando solo en: ${HOST}`);
+  console.log(`   💾 Chats en disco: ${CHATS_FILE}`);
 });
 
 server.on("error", (err) => {

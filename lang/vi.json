@@ -315,7 +315,9 @@
     "response_corrupted": "Câu trả lời đến với văn bản bị hỏng từ mô hình: phần nào có thể làm sạch đã được làm sạch. Bạn có thể tiếp tục để nó viết tiếp.",
     "retrying_without_reasoning": "Mô hình đã dùng hết ngân sách để suy luận mà không trả lời. Đang thử lại mà không suy luận…",
     "long_wait": "Với mô hình này có thể mất khoảng {minutes} phút. Bạn có thể dừng bằng nút đỏ.",
-    "no_answer_stopped": "Truy vấn bị dừng trước khi mô hình trả lời: nó chỉ suy luận."
+    "no_answer_stopped": "Truy vấn bị dừng trước khi mô hình trả lời: nó chỉ suy luận.",
+    "compaction_until_hint": "Tin nhắn cuối cùng đã được thay bằng bản tóm tắt này",
+    "response_continued": "Câu trả lời này đã được tiếp tục {count} lần: đó là sự ghép của nhiều câu trả lời của mô hình"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
@@ -384,7 +386,9 @@
     "only_image_files": "Chỉ cho phép tệp hình ảnh (JPG, PNG, GIF, WebP)",
     "image_too_large": "Hình ảnh quá lớn. Tối đa cho phép: 20 MB",
     "image_error": "Lỗi xử lý hình ảnh: {error}",
-    "model_no_image_support": "Mô hình AI đã chọn không hỗ trợ xử lý hình ảnh"
+    "model_no_image_support": "Mô hình AI đã chọn không hỗ trợ xử lý hình ảnh",
+    "chats_corrupted": "Lịch sử lưu trong trình duyệt bị hỏng. Bản sao trên đĩa đã được khôi phục.",
+    "chats_not_saved": "Không thể lưu cuộc trò chuyện trong trình duyệt (bộ nhớ đã đầy). Nó được lưu trên đĩa, nhưng hãy xuất cuộc trò chuyện trước khi đóng ứng dụng."
   },
   "confirm": {
     "delete_attachment": "Xóa tệp đính kèm này?"

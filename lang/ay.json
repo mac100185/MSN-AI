@@ -315,7 +315,9 @@
     "response_corrupted": "Uta arr residualsari apachapawa, chayara uta chullachu. Canastapas k'ayara apachayatañk'ay.",
     "retrying_without_reasoning": "El modelo gastó todo su presupuesto razonando y no llegó a responder. Se reintenta sin razonamiento…",
     "long_wait": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
-    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar."
+    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
+    "compaction_until_hint": "Ukachama ukaruyi chaymanta qhipchaykusqa",
+    "response_continued": "Kay ansa {count} utaq cuta kuti llamt'atqa: modelun achka qhawaytapa apamusqa"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",
@@ -384,7 +386,9 @@
     "only_image_files": "Uñacht'awinakakiwa wakisiri (JPG, PNG, GIF, WebP)",
     "image_too_large": "Uñacht'awix jach'awa. Jach'ata: 20 MB",
     "image_error": "Uñacht'awi lurañanxa pantjata: {error}",
-    "model_no_image_support": "Ajllijata AI modelo janiwa uñacht'awi lurañarux yanapt'kiti"
+    "model_no_image_support": "Ajllijata AI modelo janiwa uñacht'awi lurañarux yanapt'kiti",
+    "chats_corrupted": "El historial guardado en el navegador estaba dañado. Se ha restaurado la copia del disco.",
+    "chats_not_saved": "No se pudo guardar el chat en el navegador (el almacenamiento está lleno). Se guarda en el disco, pero exporta el chat antes de cerrar la app."
   },
   "confirm": {
     "delete_attachment": "¿Aka wakichata qillqata chhaqtayañ munta?"

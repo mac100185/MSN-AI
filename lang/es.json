@@ -398,7 +398,9 @@
     "response_corrupted": "La respuesta llegó con texto corrupto del modelo: se ha limpiado lo que se ha podido. Puedes continuar para que siga escribiendo.",
     "retrying_without_reasoning": "El modelo gastó todo su presupuesto razonando y no llegó a responder. Se reintenta sin razonamiento…",
     "long_wait": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
-    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar."
+    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
+    "compaction_until_hint": "Último mensaje que se sustituyó por este resumen",
+    "response_continued": "Esta respuesta se continuó {count} vez/veces: es la unión de varias respuestas del modelo"
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",
@@ -471,7 +473,9 @@
     "model_no_image_support": "El modelo de IA seleccionado no soporta el procesamiento de imágenes",
     "image_paste_failed": "Error al pegar la imagen",
     "expert_room_modal_error": "Error al abrir el modal de sala de expertos",
-    "no_models_for_room": "No hay modelos disponibles para crear una sala"
+    "no_models_for_room": "No hay modelos disponibles para crear una sala",
+    "chats_corrupted": "El historial guardado en el navegador estaba dañado. Se ha restaurado la copia del disco.",
+    "chats_not_saved": "No se pudo guardar el chat en el navegador (el almacenamiento está lleno). Se guarda en el disco, pero exporta el chat antes de cerrar la app."
   },
   "confirm": {
     "delete_attachment": "¿Eliminar este archivo adjunto?"

@@ -229,26 +229,33 @@ start_server() {
         "http://localhost:11434" \
         "$PROJECT_ROOT/host-info.json" 2>/dev/null || true
 
-    # Servidor web: Python 3 -> Node.js (incluido en el repo, sin
-    # dependencias) -> Python 2 (obsoleto).
+    # Servidor web: Node.js (incluido en el repo, sin dependencias) ->
+    # Python 3 -> Python 2 (obsoleto).
+    #
+    # E48: se prefiere Node.js porque su servidor (tools/server.mjs) tiene la
+    # API que guarda los CHATS en el disco del usuario (~/.msn-ai/chats.json).
+    # Con el servidor de Python los chats se quedan solo en el navegador, y
+    # si el navegador borra sus datos (Safari con "borrar el historial al
+    # cerrar", ventana privada, cuota llena) al reiniciar no hay NADA
+    # (medido el 29/11/2026: todos los chats habian desaparecido).
     #
     # Antes, sin Python, el script intentaba `brew install python3` (descarga
     # de red, lenta) y, si fallaba, caia al "modo directo" (file://), donde la
     # app no funciona bien: sin IndexedDB, sin host-info.json y con las
     # peticiones a Ollama bloqueadas por CORS. Node.js viene ya en macOS, asi
-    # que ahora es la segunda opción y no hace falta instalar nada.
-    if command -v python3 &> /dev/null; then
+    # que no hace falta instalar nada.
+    if command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
+        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
+        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
+        SERVER_PID=$!
+        SERVER_CMD="node"
+    elif command -v python3 &> /dev/null; then
         echo "🐍 Usando Python 3..."
         # --bind 127.0.0.1: solo esta maquina. El proyecto (y los chats
         # exportados del usuario) no debe quedar accesible desde la red local.
         python3 -m http.server $PORT --bind 127.0.0.1 &
         SERVER_PID=$!
         SERVER_CMD="python3"
-    elif command -v node &> /dev/null && [ -f "$PROJECT_ROOT/tools/server.mjs" ]; then
-        echo "📗 Usando Node.js (servidor incluido en el proyecto)..."
-        node "$PROJECT_ROOT/tools/server.mjs" "$PORT" "$PROJECT_ROOT" "127.0.0.1" &
-        SERVER_PID=$!
-        SERVER_CMD="node"
     elif command -v python &> /dev/null; then
         echo "🐍 Usando Python 2..."
         python -m SimpleHTTPServer $PORT &

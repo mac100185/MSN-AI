@@ -315,7 +315,9 @@
     "response_corrupted": "Ripaymantaqa manaqsimuykiyuqmi llapanapas uywasqa... chaynata allin churaykachkan.",
     "retrying_without_reasoning": "El modelo gastó todo su presupuesto razonando y no llegó a responder. Se reintenta sin razonamiento…",
     "long_wait": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
-    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar."
+    "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
+    "compaction_until_hint": "Qhaway m hurin manaqmi kanchisqa",
+    "response_continued": "Kay ansa {count} kuti kutichisqa: manaqmi achka ansaykunapa tinkisqan"
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",
@@ -384,7 +386,9 @@
     "only_image_files": "Siq'i qillqakunallami kamachikun (JPG, PNG, GIF, WebP)",
     "image_too_large": "Siq'iqa ancha hatunmi. Ñawpaqman: 20 MB",
     "image_error": "Siq'ita ruwaypi pantasqa: {error}",
-    "model_no_image_support": "Akllasqa AI modelo mana siq'i ruwaykunata yanapanchu"
+    "model_no_image_support": "Akllasqa AI modelo mana siq'i ruwaykunata yanapanchu",
+    "chats_corrupted": "El historial guardado en el navegador estaba dañado. Se ha restaurado la copia del disco.",
+    "chats_not_saved": "No se pudo guardar el chat en el navegador (el almacenamiento está lleno). Se guarda en el disco, pero exporta el chat antes de cerrar la app."
   },
   "confirm": {
     "delete_attachment": "¿Kay tinkisqa willañiqita qichunki?"

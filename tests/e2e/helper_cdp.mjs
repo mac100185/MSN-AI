@@ -19,8 +19,15 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
+// E48: la API de los chats (la misma del servidor del proyecto).
+// Las pruebas la usan con su propia carpeta, para no tocar la del usuario.
+process.env.MSN_AI_DATA_DIR =
+  process.env.MSN_AI_DATA_DIR || join(tmpdir(), "msn-ai-e2e-chats");
+const { manejarApiChats } = await import("../../tools/chats-api.mjs");
 
 export const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname);
 
@@ -340,6 +347,17 @@ export function startServer(root = REPO_ROOT, port = E2E_PORT) {
       pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
     } catch {
       pathname = "/";
+    }
+    // E48: la API de los chats (la misma que usa el servidor del proyecto,
+    // tools/chats-api.mjs). Las pruebas pueden comprobar que los chats se
+    // guardan en el disco y se recuperan aunque el navegador los borre.
+    // La carpeta es la de las pruebas: no se toca la del usuario.
+    try {
+      if (manejarApiChats(req, res, pathname)) return;
+    } catch (e) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end('{"error":"api"}');
+      return;
     }
     if (pathname === "/") pathname = "/msn-ai.html";
 
