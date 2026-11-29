@@ -423,7 +423,12 @@ await waitFor(
 const capturados = await cdp.evaluate(`JSON.stringify(window.__captured)`);
 console.log("   payloads capturados:", capturados);
 
-const cap = JSON.parse(capturados)[0];
+// La sala tiene DOS participantes locales y el carril local serializa las
+// peticiones, pero el ORDEN con el que salen no esta garantizado: el
+// primer payload capturado puede ser de cualquiera de los dos. Se busca el
+// del modelo que razona (si no, el primer payload seria el que se capturó).
+const lista = JSON.parse(capturados);
+const cap = lista.find((c) => c.model === "qwen3.5:4b") || lista[0];
 check("el modelo capturado es el local", cap.model === "qwen3.5:4b", cap.model);
 check(
   "en modo automatico el local que razona CONSERVA el razonamiento (no se manda think:false)",
