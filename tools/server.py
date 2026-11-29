@@ -19,10 +19,10 @@ Ej.:  python3 tools/server.py 8000 . 127.0.0.1
 
 Solo usa la biblioteca estandar: no hay nada que instalar.
 """
+
+import contextlib
 import json
 import os
-import posixpath
-import socketserver
 import sys
 import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -73,10 +73,9 @@ class Manejador(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
-    def log_message(self, formato, *args):
-        # El acceso del servidor de pruebas lo lee; aqui se mantiene el
-        # formato estandar de http.server.
-        super().log_message(formato, *args)
+    # No se anula log_message: la clase base ya escribe el acceso en el
+    # formato estandar de http.server (y el nombre de sus parametros es el
+    # que espera el comprobador de tipos).
 
     def _json(self, codigo, cuerpo):
         datos = cuerpo.encode("utf-8")
@@ -125,10 +124,8 @@ class Manejador(SimpleHTTPRequestHandler):
 def main():
     # La carpeta de chats se crea al guardar, pero se anuncia desde el
     # principio (el usuario tiene que saber donde estan sus conversaciones).
-    try:
+    with contextlib.suppress(OSError):
         os.makedirs(DATA_DIR, exist_ok=True)
-    except OSError:
-        pass
     servidor = ThreadingHTTPServer((HOST, PORT), Manejador)
     servidor.daemon_threads = True
     print(f"   🐍 Servidor Python en http://{HOST}:{PORT}")
