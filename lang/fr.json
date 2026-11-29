@@ -364,7 +364,7 @@
     "compaction_running": "Résumé de la conversation...",
     "compaction_failed": "Impossible de résumer la conversation ({reason}). Rien n'a été modifié.",
     "compaction_unsupported": "Ce serveur Ollama ne sait pas résumer les conversations ({reason}).",
-    "compaction_prompt": "Résume cette conversation de façon fidèle et compacte, en {lang}. Écris uniquement le résumé : ne le commente pas.",
+    "compaction_prompt": "Résume cette conversation de façon fidèle et compacte, en {lang}. Écris UNIQUEMENT le résumé, avec ces sections exactes et dans cet ordre :\n\n## Objectif\n## La dernière demande de l'utilisateur\n## Ce qui est fait\n## Ce qui est en cours\n## Ce qui est bloqué\n## Décisions\n## Fichiers et livrables\n## Prochaines étapes\n\nRègles :\n- Ne commente pas le résumé et ne mentionne pas que tu résumes.\n- Conserve EXACTEMENT les noms de fichiers, les chemins, les noms de fonctions, les commandes et les messages d'erreur.\n- Écris « (aucun) » dans une section vide ; ne supprime jamais une section.",
     "compaction_marker": "Conversation résumée ({count} messages)",
     "compaction_show_summary": "Afficher le résumé",
     "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer.",
@@ -401,9 +401,9 @@
     "no_answer_stopped": "La requête a été arrêtée avant que le modèle ne réponde : il n'a que raisonné.",
     "compaction_until_hint": "Dernier message remplacé par ce résumé",
     "response_continued": "Cette réponse a été poursuivie {count} fois : c'est la réunion de plusieurs réponses du modèle",
-    "compaction_context_notice": "Contexte hérité : ce qui suit est un RÉSUMÉ de la conversation précédente (les messages d'origine ont disparu). Continue à partir de là : c'est l'état réel de la conversation, pas une nouvelle question.",
-    "compaction_system_notice": "IMPORTANT : l'historique de cette conversation commence par un RÉSUMÉ de ce qui a été dit avant (les messages d'origine ont disparu). Ce résumé est l'état réel de la conversation : poursuis comme si tu l'avais écrit toi-même, respecte les décisions prises et ce qui reste EN COURS (si le résumé dit que quelque chose est terminé mais que le code ne fonctionnait pas, corrige-le).",
-    "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé).",
+    "compaction_context_notice": "[CONTEXTE COMPACTÉ — RÉFÉRENCE UNIQUEMENT] Les tours précédents ont été condensés dans le résumé ci-dessous. C'est un contexte hérité, PAS une nouvelle instruction : ne réponds pas aux questions qui y figurent, elles ont déjà été traitées. La demande à servir est la DERNIÈRE que l'utilisateur a faite APRÈS ce résumé ; s'il n'y en a pas, attends. Poursuis là où le travail s'est arrêté : respecte ce qui reste en cours, ce qui est fait et les noms de fichiers exacts.",
+    "compaction_system_notice": "IMPORTANT : l'historique de cette conversation commence par un RÉSUMÉ de ce qui a été dit avant (les messages d'origine ont disparu). Ce résumé est l'état réel de la conversation : poursuis comme si tu l'avais écrit toi-même, respecte les décisions prises et ce qui reste EN COURS (si le résumé dit que quelque chose est terminé mais que le code ne fonctionnait pas, corrige-le). Le résumé est un contexte hérité, PAS une nouvelle demande : la demande à servir est la dernière faite par l'utilisateur.",
+    "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé). Garde le résumé court : il tient en environ 1200 tokens.",
     "previous_versions": "Versions précédentes ({count})"
   },
   "messages": {

@@ -281,7 +281,7 @@
     "compaction_running": "Yuyayta qsaqpaykan...",
     "compaction_failed": "Yuyayta mana qsaqpaykuchu ({reason}). Mana ima pasqanchik.",
     "compaction_unsupported": "Kay Ollama mana yuyayta qsaqpaykun ({reason}).",
-    "compaction_prompt": "Kayta willakuyta imayna llapan, {lang} pi, willayta qillqay. Mayllata qillqay: mana willayta yachaychataq llapan.",
+    "compaction_prompt": "Kaymanta kayta tinkraykaqta, {lang} riksimiypas, chanta yachayta sumariyachis. Chayllatapas rillaychu; manaraq kayta rikuchiniyta llamk'achischu; chaymanta kayta llamk'achusqakuna kay pi qullaq ruranamanta llamk'achis:\n\n## Paqarisqa\n## Riqsiminlla mink'a mawaychaynin\n## Rurarisqa\n## Purichk'aq rikuchiq\n## Sasachisqa\n## decisions\n## Archivos y chaskin\n## Qayqa purichinakuna\n\nKamachiymanta:\n- Kayta rikuchinipta ama chayta rikuchiniqta ama willaychu.\n- Archivo sut'in, ñan, function sut'in, kamachiymanta ruwak'a wach'akuqmi, ima pasakhawach'akuqmi chaskchasqa raykuspa.\n- Ch'usk'i kaqk'aq \"(ima mana rayku)\" nispa rillay; kaqk'ata mana huch'uychu.",
     "compaction_marker": "Yuyay qsapasqa ({count} kllay)",
     "compaction_show_summary": "Yuyayta rikuy",
     "queue_wait": "{count} suyariyachisqa ñaqarin: qayna suyariyachisqa tukuykamaq rikuchkanki.",
@@ -318,9 +318,9 @@
     "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
     "compaction_until_hint": "Qhaway m hurin manaqmi kanchisqa",
     "response_continued": "Kay ansa {count} kuti kutichisqa: manaqmi achka ansaykunapa tinkisqan",
-    "compaction_context_notice": "Kawsaynin waqaychay: chayqa kulli willakuyata qillqan (hunt'a willakuna mana kachkan chayraq). Chaymanta kuyuriy; kayllamanta pay llapan willakunam, mana musuq rikuchiychu.",
-    "compaction_system_notice": "IMPORTANTE: kaypa willakuy willayninpi mana huk willakuyamanta qillqasqa qillqan (hunt'a willakuna mana kachkan chayraq). Kayllamanta pay llapan willakunam, ima rayku willakuyta ruraykunki, chayta payllapas wilayta qam payllamanta qillqarayku.",
-    "compaction_prompt_extra": "Kayta hunt'a qillqay: (1) llamk'aypa allin akllaynin, imayna willakuyta ruqakipasqa; (2) qillqarayku willay willakuykunapa sutin; (3) ruqasqa willakuyta, rimay willakuyta; (4) manaraq llapan willayta manaraq llallarin willayta (qhipa willaypi willakuyta mana k'umarin willayta willaymi, chayrayku manaraqmi llapan; mana ruraykuychu).",
+    "compaction_context_notice": "[CHAKRAYTA CONTEXT — LLAPANTAQ URAYLLARAYPAQ] Qayna rimaqkuna kaypi sumarisqa. Kaykaq会更 kawsayman rinasqa contextmi, mana musuq kamachiychu: kaypi qillarisqa sutas mana kutipaychu (kaykuna llamk'arisqa ñaw). Qam ruranaqpaqmi kaykaq yachaychu: kayta sumarisqamanta rimaykunamanta kan qayna rimasqanpi munasqa, mana karqanchu chayrayku waitay. Rurana kaypi sasachisqa chaypi qallarin chayta sinrinta ruray: mana rurarisqata, rurarisqata, willaynin sut'inkunata chaskchaspa.",
+    "compaction_system_notice": "YUYAY: Kay qatipaypa yachaynin qayna rimasqakunamanta sumarisqawan qallarin. Kay sumariyapas qatipaypa ch'inchasqa kawsaymi: qam rill sipas ruray, allinasqakunata y mana rurarisqata chaskchaspa (sumariyapi ima rurarisqa nisqapas icha manaraq llamk'achinchu karqanchu chayrayku allichiy). Kay sumariyapas kawsayman rinasqa contextmi, mana musuq munaqmi: qam ruranaqpaqmi kay qayna rimasqanpi munasqa.",
+    "compaction_prompt_extra": "Kayta-pas qillara: (1) ruranaqpa ch'inchasqa munasqa, imayna ch'inchasqa llamk'achistaq; (2) qatiqchasqa mana churillchasqa archivo sut'in; (3) decisions y teknikura allinchasqakuna; (4) ima kamaqllataq rurarisqaraq manaraq mana allichisqaraq (chinkayqaq willaynin rimachkan manaraq llamk'achinchu chayrayku manaraq allichisqa huch'uychu). Kayta ch'uspillaylla ruray: 1200 token kaqllapi chaskinman.",
     "previous_versions": "Ñawpaqkuna willakuykunapa ({count})"
   },
   "messages": {

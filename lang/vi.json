@@ -281,7 +281,7 @@
     "compaction_running": "Đang tóm tắt cuộc trò chuyện...",
     "compaction_failed": "Không thể tóm tắt cuộc trò chuyện ({reason}). Không có gì thay đổi.",
     "compaction_unsupported": "Máy chủ Ollama này không hỗ trợ tóm tắt cuộc trò chuyện ({reason}).",
-    "compaction_prompt": "Tóm tắt trung thực và súc tích cuộc trò chuyện này bằng {lang}. Chỉ viết phần tóm tắt, đừng bình luận.",
+    "compaction_prompt": "Tóm tắt cuộc trò chuyện này một cách trung thành và gọn gàng, bằng {lang}. Chỉ viết phần tóm tắt, không bình luận về nó, và dùng đúng các mục sau theo đúng thứ tự này:\n\n## Mục tiêu\n## Yêu cầu mới nhất của người dùng\n## Đã hoàn thành\n## Đang thực hiện\n## Bị vướng mắc\n## Quyết định\n## Tệp và sản phẩm\n## Bước tiếp theo\n\nQuy tắc:\n- Đừng bình luận về phần tóm tắt và đừng nói rằng bạn đang tóm tắt.\n- Giữ nguyên tên tệp, đường dẫn, tên hàm, lệnh và thông báo lỗi.\n- Mục nào trống thì ghi \"(không có)\"; không được bỏ mục nào.",
     "compaction_marker": "Đã tóm tắt cuộc trò chuyện ({count} tin nhắn)",
     "compaction_show_summary": "Xem bản tóm tắt",
     "queue_wait": "{count} yêu cầu đang xếp hàng: chờ yêu cầu trước hoàn tất.",
@@ -318,9 +318,9 @@
     "no_answer_stopped": "Truy vấn bị dừng trước khi mô hình trả lời: nó chỉ suy luận.",
     "compaction_until_hint": "Tin nhắn cuối cùng đã được thay bằng bản tóm tắt này",
     "response_continued": "Câu trả lời này đã được tiếp tục {count} lần: đó là sự ghép của nhiều câu trả lời của mô hình",
-    "compaction_context_notice": "Ngữ cảnh được thừa kế: phía dưới là BẢN TÓM TẮT của cuộc trò chuyện trước đó (các tin nhắn gốc đã không còn). Hãy tiếp tục từ đó: đó là trạng thái thực sự của cuộc trò chuyện, không phải một câu hỏi mới.",
-    "compaction_system_notice": "QUAN TRỌNG: lịch sử của cuộc trò chuyện này bắt đầu bằng BẢN TÓM TẮT của những gì đã nói trước đó (các tin nhắn gốc đã không còn). Bản tóm tắt đó chính là trạng thái thực sự: hãy tiếp tục như thể bạn đã tự viết nó, tôn trọng các quyết định đã đưa ra và việc còn DỞ DANG (nếu bản tóm tắt nói đã xong mà mã không chạy, hãy sửa lại).",
-    "compaction_prompt_extra": "Cũng hãy nêu: (1) mục tiêu chính xác của công việc và điều người dùng đã yêu cầu; (2) tên các tệp đã giao hoặc đính kèm; (3) các quyết định đã đưa ra và yêu cầu kỹ thuật; (4) những gì còn DỞ DANG hoặc đã hỏng (nếu tin nhắn cuối nói mã không chạy, nó vẫn còn dở dang: đừng coi là đã xong).",
+    "compaction_context_notice": "[NGỮ CẢNH ĐÃ NÉN — CHỈ ĐỂ THAM KHẢO] Các lượt trước đã được gộp lại thành phần tóm tắt dưới đây. Đây là ngữ cảnh được thừa kế, KHÔNG phải chỉ dẫn mới: đừng trả lời lại những câu hỏi có trong đó, chúng đã được xử lý rồi. Yêu cầu mà bạn phải phục vụ là yêu cầu CUỐI CÙNG của người dùng SAU phần tóm tắt này; nếu không có thì hãy chờ. Tiếp tục từ chỗ công việc bị dừng: tôn trọng việc còn tồn đọng, việc đã xong và tên tệp chính xác.",
+    "compaction_system_notice": "QUAN TRỌNG: lịch sử cuộc trò chuyện này bắt đầu bằng một BẢN TÓM TẮT về những gì đã nói trước đó (các tin nhắn gốc không còn). Bản tóm tắt đó là trạng thái thật của cuộc trò chuyện: tiếp tục như thể chính bạn đã viết, tôn trọng các quyết định đã đưa ra và những gì còn TỒN ĐỌNG (nếu bản tóm tắt nói đã xong mà mã vẫn không chạy thì hãy sửa). Bản tóm tắt là ngữ cảnh được thừa kế, KHÔNG phải yêu cầu mới: yêu cầu cần phục vụ là yêu cầu cuối cùng của người dùng.",
+    "compaction_prompt_extra": "Cũng hãy bao gồm: (1) mục tiêu chính xác của nhiệm vụ và điều người dùng yêu cầu; (2) tên các tệp đã bàn giao hoặc đính kèm; (3) các quyết định và yêu cầu kỹ thuật; (4) những gì còn TỐI CHƯA XỬ LÝ hoặc đã thất bại (nếu tin nhắn cuối nói mã không chạy thì nó vẫn còn tồn đọng: đừng coi là đã giải quyết). Giữ phần tóm tắt ngắn gọn: khoảng 1200 token là đủ.",
     "previous_versions": "Các phiên bản trước ({count})"
   },
   "messages": {

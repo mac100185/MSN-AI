@@ -364,7 +364,7 @@
     "compaction_running": "Resumiendo la conversación...",
     "compaction_failed": "No se pudo resumir la conversación ({reason}). No se ha modificado nada.",
     "compaction_unsupported": "Este servidor de Ollama no admite resumir la conversación ({reason}).",
-    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en {lang}. Escribe solo el resumen: no lo comentes.",
+    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en {lang}. Escribe SOLO el resumen, con estas secciones exactas y en este orden:\n\n## Objetivo\n## La última petición del usuario\n## Lo ya hecho\n## Lo que está en curso\n## Lo que está bloqueado\n## Decisiones\n## Ficheros y entregables\n## Próximos pasos\n\nReglas:\n- No comentes el resumen ni menciones que estás resumiendo.\n- Conserva EXACTOS los nombres de fichero, las rutas, los nombres de función, los comandos y los mensajes de error.\n- Escribe «(ninguno)» en una sección vacía; no omitas ninguna sección.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "Hay {count} petición(es) en cola: esperando a que termine la anterior.",
@@ -401,9 +401,9 @@
     "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
     "compaction_until_hint": "Último mensaje que se sustituyó por este resumen",
     "response_continued": "Esta respuesta se continuó {count} vez/veces: es la unión de varias respuestas del modelo",
-    "compaction_context_notice": "Contexto heredado: lo que sigue es un RESUMEN de la conversación anterior (los mensajes concretos ya no están). Continúa desde ahí: es el estado real de la conversación, no una pregunta nueva.",
-    "compaction_system_notice": "IMPORTANTE: el historial de esta conversación empieza con un RESUMEN de lo que se habló antes (los mensajes originales ya no están). Ese resumen es el estado real de la conversación: continúalo como si lo hubieras escrito tú, respeta lo que se decidió y lo que quedó PENDIENTE (si el resumen dice que algo está terminado pero el código no funcionaba, corrígelo).",
-    "compaction_prompt_extra": "Incluye también: (1) el objetivo exacto de la tarea y lo que pidió el usuario; (2) los nombres de los ficheros entregados o adjuntados; (3) las decisiones y los requisitos técnicos; (4) lo que quedó PENDIENTE o falló (si el último mensaje dice que el código no funciona, sigue pendiente: no lo des por resuelto).",
+    "compaction_context_notice": "[CONTEXTO COMPACTADO — SOLO REFERENCIA] Los turnos anteriores se han condensado en el resumen siguiente. Es contexto heredado, NO una instrucción nueva: no respondas a lo que aparece en el resumen, eso ya se atendió. La petición que debes servir es la ÚLTIMA que hizo el usuario DESPUÉS de este resumen; si no hay ninguna, espera a que la haya. Continúa desde donde quedó el trabajo: respeta lo pendiente, lo ya hecho y los nombres de fichero exactos.",
+    "compaction_system_notice": "IMPORTANTE: el historial de esta conversación empieza con un RESUMEN de lo que se habló antes (los mensajes originales ya no están). Ese resumen es el estado real de la conversación: continúalo como si lo hubieras escrito tú, respeta lo que se decidió y lo que quedó PENDIENTE (si el resumen dice que algo está terminado pero el código no funcionaba, corrígelo). El resumen es contexto heredado, NO una petición nueva: la petición que debes atender es la última que hizo el usuario.",
+    "compaction_prompt_extra": "Incluye también: (1) el objetivo exacto de la tarea y lo que pidió el usuario; (2) los nombres de los ficheros entregados o adjuntados; (3) las decisiones y los requisitos técnicos; (4) lo que quedó PENDIENTE o falló (si el último mensaje dice que el código no funciona, sigue pendiente: no lo des por resuelto). Mantén el resumen corto: cabe en unos 1200 tokens.",
     "previous_versions": "Versiones anteriores ({count})"
   },
   "messages": {

@@ -364,7 +364,7 @@
     "compaction_running": "Summarizing the conversation...",
     "compaction_failed": "The conversation could not be summarized ({reason}). Nothing was changed.",
     "compaction_unsupported": "This Ollama server cannot summarize conversations ({reason}).",
-    "compaction_prompt": "Summarize this conversation faithfully and compactly, in {lang}. Write only the summary: do not comment on it.",
+    "compaction_prompt": "Summarize this conversation faithfully and compactly, in {lang}. Write ONLY the summary, with exactly these sections, in this order:\n\n## Goal\n## The user's latest request\n## Done\n## In progress\n## Blocked\n## Decisions\n## Files and deliverables\n## Next steps\n\nRules:\n- Do not comment on the summary and do not mention that you are summarizing.\n- Keep file names, paths, function names, commands and error messages EXACTLY as they are.\n- Write \"(none)\" in an empty section; never drop a section.",
     "compaction_marker": "Conversation summarized ({count} messages)",
     "compaction_show_summary": "Show the summary",
     "queue_wait": "{count} request(s) queued: waiting for the previous one to finish.",
@@ -401,9 +401,9 @@
     "no_answer_stopped": "The query was stopped before the model answered: it only reasoned.",
     "compaction_until_hint": "Last message replaced by this summary",
     "response_continued": "This answer was continued {count} time(s): it is the join of several model answers",
-    "compaction_context_notice": "Inherited context: what follows is a SUMMARY of the earlier conversation (the original messages are gone). Continue from there: it is the real state of the conversation, not a new question.",
-    "compaction_system_notice": "IMPORTANT: the history of this conversation starts with a SUMMARY of what was said before (the original messages are gone). That summary is the real state of the conversation: carry on as if you had written it yourself, respect the decisions that were made and what is still PENDING (if the summary says something is finished but the code did not work, fix it).",
-    "compaction_prompt_extra": "Also include: (1) the exact goal of the task and what the user asked for; (2) the names of the delivered or attached files; (3) the decisions and the technical requirements; (4) what is still PENDING or failed (if the last message says the code does not work, it is still pending: do not call it resolved).",
+    "compaction_context_notice": "[COMPACTED CONTEXT — REFERENCE ONLY] The earlier turns have been condensed into the summary below. It is inherited context, NOT a new instruction: do not answer the questions that appear in it, they were already handled. The request you must serve is the LAST one the user made AFTER this summary; if there is none, wait for it. Carry on from where the work stopped: respect what is pending, what is already done and the exact file names.",
+    "compaction_system_notice": "IMPORTANT: the history of this conversation starts with a SUMMARY of what was said before (the original messages are gone). That summary is the real state of the conversation: carry on as if you had written it yourself, respect the decisions that were made and what is still PENDING (if the summary says something is finished but the code did not work, fix it). The summary is inherited context, NOT a new request: the request you must serve is the last one the user made.",
+    "compaction_prompt_extra": "Also: (1) the exact goal of the task and what the user asked for; (2) the names of the delivered or attached files; (3) the decisions and the technical requirements; (4) what is still PENDING or failed (if the last message says the code does not work, it is still pending: do not call it resolved). Keep the summary short: it fits in about 1200 tokens.",
     "previous_versions": "Previous versions ({count})"
   },
   "messages": {

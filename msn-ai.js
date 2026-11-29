@@ -12,20 +12,6 @@
 // - Límites de carga aumentados: 100 MB para txt, pdf e imágenes
 // ===================
 
-// E50: longitud minima (en caracteres) de un bloque repetido para que se
-// considere un REINICIO de la respuesta (el modelo reescribiendo el
-// documento desde el principio).
-//
-// Antes bastaban 60 caracteres: una repeticion de 114 en la mitad del
-// documento se tomaba por un reinicio y la app borraba 9.895 caracteres de
-// codigo correcto (medido el 29/11/2026 en el HAR de las pruebas de QA).
-// Con 150 se separan los dos casos: la repeticion falsa (114) NO es un
-// reinicio y el reinicio de verdad (150+) si lo es.
-//
-// Vive en el prototipo (y no como constante del modulo) para que tambien
-// este disponible cuando los metodos se extraen aislados en las pruebas.
-MSNAI.prototype.MINIMO_BLOQUE_REINICIO = 150;
-
 // Hashes (FNV-1a de 64 bits) de los prompts por defecto de las salas de
 // expertos publicados hasta ahora, uno por idioma.
 //
@@ -5793,7 +5779,7 @@ class MSNAI {
     // lee como parte de la conversación y empieza a comentarlo ("el turno
     // anterior mostró un mensaje de error..."), lo que además gasta contexto
     // y confunde la conversación real.
-    const historyWindow = chat.messages
+    let historyWindow = chat.messages
       .slice(-12)
       // El marcador de posición vacío que se crea para el streaming no
       // aporta nada al contexto (y solo genera una línea "Asistente:" vacía).
@@ -5803,6 +5789,14 @@ class MSNAI {
       // se manda aparte, como PREFILL (el final de su respuesta), para que
       // el modelo lo continúe en vez de reescribirlo desde el principio.
       .filter((msg) => !(continuation && msg === continuation.excludeMessage));
+
+    // E50: el RESUMEN de la conversación compactada se manda SIEMPRE, aunque
+    // se caiga de la ventana de los ultimos 12 mensajes (ver
+    // addCompactionToHistory): si no, el modelo se queda sin saber de que
+    // iamamos y el usuario tiene que volver a explicarlo.
+    if (typeof this.addCompactionToHistory === "function") {
+      historyWindow = this.addCompactionToHistory(chat, historyWindow);
+    }
 
     // E39: el ultimo mensaje del usuario se saca del historial porque se
     // envia aparte, AL FINAL del prompt (asi el modelo no lo lee dos veces).
@@ -5840,8 +5834,16 @@ class MSNAI {
         // E49: el RESUMEN de la conversacion compactada no es una pregunta
         // del usuario: se etiqueta como contexto, o el modelo lo lee como
         // "el usuario me ha pedido esto" y responde desde cero.
+        //
+        // E50: el marco es el de Zed y el de hermes-agent: el resumen es
+        // contexto heredado y SOLO de referencia, no una peticion nueva.
         if (msg.isCompaction) {
-          return `Contexto (resumen de la conversacion anterior): ${this.stripMetrics(msg.content)}`;
+          const aviso =
+            typeof this.getCompactionContextNotice === "function"
+              ? this.getCompactionContextNotice()
+              : "Contexto heredado: lo que sigue es un RESUMEN de la " +
+                "conversacion anterior (los mensajes concretos ya no estan).";
+          return `${aviso}\n\n${this.stripMetrics(msg.content)}`;
         }
         // E49: el codigo del modelo no se copia al historial (son decenas de
         // KB por turno y el modelo se queda sin sitio para generar: medido el
@@ -16335,12 +16337,15 @@ MSNAI.prototype.buildExpertRoomHistory = function (
     // system prompt de la sala avisa de que existe (ver
     // getExpertRoomSystemPrompt).
     if (m.isCompaction) {
+      // E50: el marco es el de Zed y el de hermes-agent: el resumen es
+      // contexto heredado y SOLO de referencia. Sin este marco el modelo
+      // relee el resumen como si fuera una orden y rehace el trabajo viejo.
       const aviso =
-        this.t("chat.compaction_context_notice") ||
-        "Contexto heredado: lo que sigue es un RESUMEN de la conversacion " +
-          "anterior (los mensajes concretos ya no estan). Continua desde " +
-          "ahi y ten en cuenta lo que quedo PENDIENTE (no des por cerrado " +
-          "lo que no estaba terminado).";
+        typeof this.getCompactionContextNotice === "function"
+          ? this.getCompactionContextNotice()
+          : this.t("chat.compaction_context_notice") ||
+            "Contexto heredado: lo que sigue es un RESUMEN de la conversacion " +
+              "anterior (los mensajes concretos ya no estan).";
       history.push({
         role: "system",
         content: `${aviso}\n\n${String(m.content || "")}`,
@@ -24756,6 +24761,93 @@ MSNAI.prototype.getKeepAliveForModel = function (model, chat) {
  *   Respuesta completa del modelo. OJO: desde E12 no es un string: el
  *   razonamiento va en su propio campo (lo consume `sendToAIWithoutStreaming`).
  */
+/**
+ * E50: longitud minima (en caracteres) de un bloque repetido para que se
+ * considere un REINICIO de la respuesta (el modelo reescribiendo el
+ * documento desde el principio).
+ *
+ * Antes bastaban 60 caracteres: una repeticion de 114 en la mitad del
+ * documento se tomaba por un reinicio y la app borraba 9.895 caracteres de
+ * codigo correcto (medido el 29/11/2026 en el HAR de las pruebas de QA).
+ * Con 150 se separan los dos casos: la repeticion falsa (114) NO es un
+ * reinicio y el reinicio de verdad (150+) si lo es.
+ *
+ * Vive en el prototipo (y no como constante del modulo) para que tambien
+ * este disponible cuando los metodos se extraen aislados en las pruebas.
+ *
+ * OJO: esta asignacion va DESPUES de la clase. Antes de la declaracion de
+ * `class MSNAI` la clase todavia no existe (esta en la zona temporal
+ * muerta) y la app entera no arranca ("Cannot access 'MSNAI' before
+ * initialization").
+ */
+MSNAI.prototype.MINIMO_BLOQUE_REINICIO = 150;
+
+/**
+ * E50: el ultimo RESUMEN de conversación compactada de un chat (o null).
+ *
+ * Por que existe: la ventana de historial del chat individual son los
+ * ultimos 12 mensajes, para no gastar contexto con la conversación
+ * reciente. Pero el resumen ES la conversación antigua comprimida: si se
+ * cae de la ventana, el modelo se queda sin saber de que iamamos y el
+ * usuario tiene que volver a explicarlo ("no recuerdan nada antes del
+ * resumen", reportado por QA el 29/11/2026). El resumen es corto (unos
+ * 2 KB), asi que mandarlo siempre no ahoga el contexto.
+ *
+ * @param {object} chat - Chat
+ * @returns {object|null} El mensaje de compactacion o null
+ */
+MSNAI.prototype.getLatestCompactionMessage = function (chat) {
+  if (!chat || !Array.isArray(chat.messages)) return null;
+  for (let i = chat.messages.length - 1; i >= 0; i--) {
+    if (chat.messages[i].isCompaction) return chat.messages[i];
+  }
+  return null;
+};
+
+/**
+ * E50: mete el RESUMEN de la compactacion en la ventana de historial (si no
+ * estaba ya).
+ *
+ * @param {object} chat - Chat
+ * @param {Array} historyWindow - Ventana de historial
+ * @returns {Array} La ventana (con el resumen al principio)
+ */
+MSNAI.prototype.addCompactionToHistory = function (chat, historyWindow) {
+  const resumen = this.getLatestCompactionMessage(chat);
+  if (resumen && Array.isArray(historyWindow) && !historyWindow.includes(resumen)) {
+    historyWindow.unshift(resumen);
+  }
+  return historyWindow;
+};
+
+/**
+ * E50: el marco del RESUMEN (el de Zed y el de hermes-agent).
+ *
+ * El resumen es contexto heredado y SOLO de referencia, no una peticion
+ * nueva. Sin este marco el modelo relee el resumen como una orden y rehace
+ * el trabajo viejo en vez de seguir con el actual.
+ *
+ * @returns {string} El texto del aviso
+ */
+MSNAI.prototype.getCompactionContextNotice = function () {
+  // La traduccion puede no estar cargada todavia (o no existir este metodo
+  // en las pruebas unitarias, que extraen los metodos por separado): el
+  // aviso NUNCA puede hacer fallar la construccion del historial.
+  let aviso = null;
+  try {
+    const traducir = typeof this.t === "function" ? this.t : null;
+    aviso = traducir ? traducir("chat.compaction_context_notice") : null;
+  } catch {
+    aviso = null;
+  }
+  return (
+    aviso ||
+    "Contexto heredado: lo que sigue es un RESUMEN de la conversacion " +
+      "anterior (los mensajes concretos ya no estan). Continua desde ahi: es " +
+      "el estado real de la conversacion, no una pregunta nueva."
+  );
+};
+
 MSNAI.prototype.sendToAIWithRetry = async function (
   message,
   chatId,

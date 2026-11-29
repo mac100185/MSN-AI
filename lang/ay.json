@@ -281,7 +281,7 @@
     "compaction_running": "Resumiendo la conversación...",
     "compaction_failed": "No se pudo resumir la conversación ({reason}). No se modificó nada.",
     "compaction_unsupported": "Este servidor de Ollama no admite resumir conversaciones ({reason}).",
-    "compaction_prompt": "Resume esta conversación de forma fiel y compacta, en {lang}. Escribe solo el resumen: no lo comentes.",
+    "compaction_prompt": "Kay yuyayni {lang} kama, yachayta hunt'atas, k'ayk'atay llamk'aykuspa ukhañu. Chayllata llamk'ayku; manam chayta yachaychu; chaymanta ukha wak'isqa rikuch'aykuna kay llapanamanta llamk'ayku:\n\n## Ñawpaq\n## Runaq mink'a aski\n## Rurarisqa\n## Rurachk'aq\n## Sasachisqa\n## decisions\n## Archivos y kuynay\n## Qayna llamk'aykunakuna\n\nKama:\n- Chayta yachaychu, manam chayta llamk'aykuchuqta willaychu.\n- Archivo sut'in, ñan, function sut'in, kamachiy, jach'ak'uy willaykunata chaskchaspa.\n- Ch'usk'i kaqk'aq \"(ima mana rayku)\" nispa rillay; manam kaqk'ata huch'uychu.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "{count} solicitu(das) en cola: esperando a que termine la anterior.",
@@ -318,9 +318,9 @@
     "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
     "compaction_until_hint": "Ukachama ukaruyi chaymanta qhipchaykusqa",
     "response_continued": "Kay ansa {count} utaq cuta kuti llamt'atqa: modelun achka qhawaytapa apamusqa",
-    "compaction_context_notice": "Kunttexto heredado: lo que sigue ase un RESUMEN de la conversación anterior (los mensajes originales ya no están). Kontinúa chay: ase el estado real de la conversación, mana una pregunta nueva.",
-    "compaction_system_notice": "IMPORTANTE: el historial de esta conversación empieza con un RESUMEN de lo que se habló antes (los mensajes originales ya no están). Ese resumen es el estado real de la conversación: continuálo como si lo hubieras escrito tú, respetá las decisiones y lo que quedó PENDIENTE (si el resumen dice que algo está terminado pero el código no funcionaba, corrijelo).",
-    "compaction_prompt_extra": "También incluye: (1) el objetivo exacto de la tarea y lo que pidió el usuario; (2) los nombres de los ficheros entregados o adjuntados; (3) las decisiones y los requisitos técnicos; (4) lo que quedó PENDIENTE o falló (si el último mensaje dice que el código no funciona, sigue pendiente: no lo des por resuelto).",
+    "compaction_context_notice": "[Comprimido contexto — llapanamanta uyariypaq] Qayna rimasqakuna chaypi sumarisqa. Kaykaq kawsayman rinasqa contexto, mana musuq kamachiychu: chaypi qillarisqa sutas mana kutipaychu (kaykuna ruracrisqa ñaw). Runaqpaq ruranaqpa kaypi kaqllarisqa mink'a qhipa mink'a; mana karqanchu chayrayku suyay. Rurana sasachisqa chaypi qallarin chayta sinrinta ruray: mana rurarisqata, rurarisqata y archivo sut'in chaskchaspa.",
+    "compaction_system_notice": "YUYAY: Kay qatipaypa yachaynin qayna rimasqakunamanta sumarisqawan qallarin. Kay sumariyapas qatipaypa kawsaymi: qam rill sipas ruray, allinasqakunata y mana rurarisqata chaskchaspa (sumariyapi ima rurarisqa nisqapas icha manaraq llamk'achinchu karqanchu chayrayku allichiy). Kay sumariyapas kawsayman rinasqa contexto, mana musuq mink'a: runaqpaq ruranaqpa kaypi kaqllarisqa mink'a.",
+    "compaction_prompt_extra": "Kayta-pas qillara: (1) ruranaqpa ñawpaq ch'inchasqa, imayna ch'inchasqa llank'aychantaq; (2) qatiqchasqa archivo sut'in; (3) decisions y mawk'a ñisqakuna; (4) ima kamaqllataq rurarisqaraq manaraq mana allichisqaraq (qayna willaynin rimachkan manaraq llamk'achinchu chayrayku manam allichisqa huch'uychu). Chayta ch'uspillaylla ruray: 1200 token kaqllapi chaskinman.",
     "previous_versions": "Versiones anteriores ({count})"
   },
   "messages": {

@@ -180,7 +180,12 @@ console.log("\n=== E49.2: el resumen llega como CONTEXTO ===\n");
   );
   check(
     "en el chat INDIVIDUAL el resumen tambien se etiqueta como contexto",
-    /Contexto \(resumen de la conversacion anterior\)/.test(src),
+    /chat\.compaction_context_notice/.test(src),
+  );
+  check(
+    "y se manda SIEMPRE, aunque se caiga de la ventana de 12 mensajes (E50)",
+    /addCompactionToHistory/.test(src) &&
+      /historyWindow\.unshift\(resumen\)/.test(src),
   );
   check(
     "y no se saca del historial por ser 'el ultimo mensaje del usuario'",

@@ -336,6 +336,81 @@ console.log("\n=== E50.5: la instruccion de continuacion es explicita ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E50.6: el resumen se parece al /compact de Zed ===\n");
+// ===================================================================
+{
+  // El "/compact" de Zed y las apps de referencia (openclaw, opencode,
+  // hermes-agent) NO dejan que el modelo resuma en prosa libre: le exigen
+  // una PLANTILLA de secciones fijas. Asi el resumen conserva el objetivo,
+  // lo que queda pendiente y los nombres de fichero.
+  const idiomas = fs
+    .readdirSync(path.join(REPO, "lang"))
+    .filter((f) => f.endsWith(".json") && f !== "index.json");
+
+  let conPlantilla = 0;
+  let conMarco = 0;
+  for (const fichero of idiomas) {
+    const datos = JSON.parse(
+      fs.readFileSync(path.join(REPO, "lang", fichero), "utf8"),
+    );
+    const chat = datos.chat || {};
+    const prompt = String(chat.compaction_prompt || "");
+    // La plantilla: al menos 5 secciones ("## ...").
+    const seccionesEncontradas = (prompt.match(/##\s/g) || []).length;
+    if (seccionesEncontradas >= 5) {
+      conPlantilla++;
+    }
+    // El marco "solo referencia": empieza con una marca entre corchetes
+    // (independiente del idioma) y explica que el resumen NO es una
+    // peticion nueva.
+    const marco = String(chat.compaction_context_notice || "");
+    if (marco.trim().startsWith("[") && marco.includes("]") && marco.length > 100) {
+      conMarco++;
+    }
+  }
+  check(
+    "los 22 idiomas piden el resumen con una plantilla de secciones",
+    conPlantilla === idiomas.length,
+    `${conPlantilla} de ${idiomas.length}`,
+  );
+  check(
+    "los 22 idiomas enmarcan el resumen como 'solo referencia'",
+    conMarco === idiomas.length,
+    `${conMarco} de ${idiomas.length}`,
+  );
+
+  check(
+    "el aviso del sistema tambien dice que el resumen no es una peticion nueva",
+    (() => {
+      const datos = JSON.parse(
+        fs.readFileSync(path.join(REPO, "lang", "es.json"), "utf8"),
+      );
+      const aviso = datos.chat.compaction_system_notice || "";
+      return /NO una petici[óo]n nueva/i.test(aviso);
+    })(),
+  );
+
+  check(
+    "el chat individual manda el resumen SIEMPRE (no solo si esta en la ventana)",
+    /addCompactionToHistory/.test(src) &&
+      /historyWindow\.unshift\(resumen\)/.test(src),
+  );
+  check(
+    "el marco del resumen lo da un metodo propio (igual para chat y sala)",
+    /getCompactionContextNotice = function/.test(src),
+  );
+  check(
+    "y la sala usa ese mismo marco",
+    /getCompactionContextNotice/.test(
+      src.slice(
+        src.indexOf("MSNAI.prototype.buildExpertRoomHistory"),
+        src.indexOf("MSNAI.prototype.buildExpertRoomHistory") + 8000,
+      ),
+    ),
+  );
+}
+
 console.log(
   `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
 );
