@@ -9,6 +9,7 @@ para seguir con la tarea.
 
 Uso: python3 tools/update_compaction_i18n.py
 """
+
 from __future__ import annotations
 
 import json
@@ -71,7 +72,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- Do not comment on the summary and do not mention that you are summarizing.\n"
             "- Keep file names, paths, function names, commands and error messages "
             "EXACTLY as they are.\n"
-            "- Write \"(none)\" in an empty section; never drop a section."
+            '- Write "(none)" in an empty section; never drop a section.'
         ),
         "compaction_prompt_extra": (
             "Also: (1) the exact goal of the task and what the user asked for; "
@@ -412,7 +413,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- सार की टिप्पणी न करें और यह न लिखें कि आप सार ले रहे हैं।\n"
             "- फ़ाइल के नाम, पथ, फ़ंक्शन के नाम, कमांड और त्रुटि संदेश बिल्कुल "
             "ज्यों के त्यों रखें।\n"
-            "- खाली अनुभाग में \"(कोई नहीं)\" लिखें; कोई अनुभाग हटाएँ नहीं।"
+            '- खाली अनुभाग में "(कोई नहीं)" लिखें; कोई अनुभाग हटाएँ नहीं।'
         ),
         "compaction_prompt_extra": (
             "यह भी शामिल करें: (1) कार्य का सटीक उद्देश्य और उपयोगकर्ता ने क्या "
@@ -451,7 +452,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "meringkas.\n"
             "- Pertahankan nama berkas, jalur, nama fungsi, perintah, dan pesan "
             "kesalahan SECARA PERSIS.\n"
-            "- Tulis \"(tidak ada)\" pada bagian yang kosong; jangan pernah "
+            '- Tulis "(tidak ada)" pada bagian yang kosong; jangan pernah '
             "menghapus bagian."
         ),
         "compaction_prompt_extra": (
@@ -492,7 +493,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- Özeti yorumlama ve özetlediğini söyleme.\n"
             "- Dosya adlarını, yolları, fonksiyon adlarını, komutları ve hata "
             "mesajlarını AYNEN koru.\n"
-            "- Boş bölümde \"(yok)\" yaz; hiçbir bölümü atlama."
+            '- Boş bölümde "(yok)" yaz; hiçbir bölümü atlama.'
         ),
         "compaction_prompt_extra": (
             "Ayrıca şunları ekle: (1) görevin tam amacı ve kullanıcının ne istediği; "
@@ -529,7 +530,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "Quy tắc:\n"
             "- Đừng bình luận về phần tóm tắt và đừng nói rằng bạn đang tóm tắt.\n"
             "- Giữ nguyên tên tệp, đường dẫn, tên hàm, lệnh và thông báo lỗi.\n"
-            "- Mục nào trống thì ghi \"(không có)\"; không được bỏ mục nào."
+            '- Mục nào trống thì ghi "(không có)"; không được bỏ mục nào.'
         ),
         "compaction_prompt_extra": (
             "Cũng hãy bao gồm: (1) mục tiêu chính xác của nhiệm vụ và điều người "
@@ -568,7 +569,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "নিয়ম:\n"
             "- সারসংক্ষেপের ব্যাখ্যা দেবেন না এবং সারসংক্ষেপ করছেন তা উল্লেখ করবেন না।\n"
             "- ফাইলের নাম, পথ, ফাংশনের নাম, কমান্ড ও ত্রুটির বার্তা হুবহু রাখুন।\n"
-            "- খালি অংশে \"(কিছু নেই)\" লিখুন; কোনো অংশ বাদ দেবেন না।"
+            '- খালি অংশে "(কিছু নেই)" লিখুন; কোনো অংশ বাদ দেবেন না।'
         ),
         "compaction_prompt_extra": (
             "এছাড়াও যোগ করুন: (1) কাজের সঠিক লক্ষ্য এবং ব্যবহারকারী কী চেয়েছিলেন; "
@@ -605,7 +606,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- ਸਾਰ ਦੀ ਵਿਖਿਆਂ ਨਾ ਕਰੋ ਅਤੇ ਇਹ ਨਾ ਲਿਖੋ ਕਿ ਤੁਸੀਂ ਸਾਰ ਲੈ ਰਹੇ ਹੋ।\n"
             "- ਫਾਈਲ ਦੇ ਨਾਮ, ਪਾਥ, ਫੰਕਸ਼ਨ ਦੇ ਨਾਮ, ਕਮਾਂਡ ਅਤੇ ਗਲਤੀ ਸੁਨੇਹਾ "
             "ਬਿਲਕੁਲ ਜਿਵੇਂ ਦੇ ਰੱਖੋ।\n"
-            "- ਖਾਲੀ ਵਿਭਾਗ ਵਿੱਚ \"(ਕੁਝ ਨਹੀਂ)\" ਲਿਖੋ; ਕੋਈ ਵਿਭਾਗ ਛੱਡੋ ਨਾ ਕਰੋ।"
+            '- ਖਾਲੀ ਵਿਭਾਗ ਵਿੱਚ "(ਕੁਝ ਨਹੀਂ)" ਲਿਖੋ; ਕੋਈ ਵਿਭਾਗ ਛੱਡੋ ਨਾ ਕਰੋ।'
         ),
         "compaction_prompt_extra": (
             "ਇਹ ਵੀ ਸ਼ਾਮਲ ਕਰੋ: (1) ਕੰਮ ਦਾ ਸਹੀ ਉਦੇਸ਼ ਅਤੇ ਵਰਤੋਂਕਾਰ ਨੇ ਕੀ ਮੰਗਿਆ; "
@@ -642,7 +643,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- சுருக்கத்தை விமர்சிக்காதீர்கள், சுருக்குவதைக் குறிப்பிடாதீர்கள்.\n"
             "- கோப்பு பெயர்கள், பாதைகள், செயல்பாடு பெயர்கள், கட்டளைகள் மற்றும் பிழை "
             "செய்திகளை சரியாகவே வைத்திருக்கவும்.\n"
-            "- காலிய பகுதியில் \"(எதுவும் இல்லை)\" என எழுதுங்கள்; எந்தப் பகுதியையும் "
+            '- காலிய பகுதியில் "(எதுவும் இல்லை)" என எழுதுங்கள்; எந்தப் பகுதியையும் '
             "விடுப்படாதீர்கள்."
         ),
         "compaction_prompt_extra": (
@@ -685,7 +686,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- సారాంశాన్ని విమర్శించవద్దు, సారాంశం చేస్తున్నట్లు చెప్పవద్దు.\n"
             "- ఫైల్ పేర్లు, మార్గాలు, ఫంక్షన్ పేర్లు, కమాండ్లు మరియు లోపం "
             "సందేశాలను ఖచ్చితంగా ఉంచండి.\n"
-            "- ఖాళీ విభాగంలో \"(ఏమీ లేదు)\" అని రాయండి; ఏ విభాగాన్నీ వదిలేరు."
+            '- ఖాళీ విభాగంలో "(ఏమీ లేదు)" అని రాయండి; ఏ విభాగాన్నీ వదిలేరు.'
         ),
         "compaction_prompt_extra": (
             "ఇతర కూడా జోడించండి: (1) పని యొక్క ఖచ్చితమైన లక్ష్యం మరియు వినియోగదారు "
@@ -723,7 +724,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- सारांशावर टीका करू नका आणि सारांश करत असल्याचे सांगू नका.\n"
             "- फाइलची नावे, मार्ग, फंक्शनची नावे, कमांड्स आणि त्रुटी संदेश जसेच्या "
             "तसेच ठेवा.\n"
-            "- रिकाम्या विभागात \"(काहीही नाही)\" लिहा; कोणताही विभाग काळू नका."
+            '- रिकाम्या विभागात "(काहीही नाही)" लिहा; कोणताही विभाग काळू नका.'
         ),
         "compaction_prompt_extra": (
             "हेही समाविष्ट करा: (1) कामाचे अचूक उद्देश्य आणि वापरकर्त्याने काय मागितले; "
@@ -846,7 +847,7 @@ TEXTOS: dict[str, dict[str, str]] = {
             "- خلاصے پر تبصرہ نہ کریں اور یہ نہ کہیں کہ آپ خلاصہ کر رہے ہیں۔\n"
             "- فائل کے نام، راستے، فنکشن کے نام، کمانڈز اور غلطی کے پیغامات بالکل "
             "جیسے ہیں رکھیں۔\n"
-            "- خالی حصے میں \"(کوئی نہیں)\" لکھیں؛ کوئی حصہ ہٹائیں نہیں۔"
+            '- خالی حصے میں "(کوئی نہیں)" لکھیں؛ کوئی حصہ ہٹائیں نہیں۔'
         ),
         "compaction_prompt_extra": (
             "یہ بھی شامل کریں: (1) کام کا درست مقصد اور صارف نے کیا مانگا; (2) "
@@ -894,9 +895,7 @@ def main() -> int:
                 print(f"AVISO: {fichero.name} no tiene la clave '{clave}'")
                 continue
             chat[clave] = valor
-        fichero.write_text(
-            json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        fichero.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"OK {fichero.name}")
     if faltan:
         print(f"FALTAN traducciones para: {', '.join(faltan)}")
