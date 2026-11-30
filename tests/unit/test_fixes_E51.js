@@ -359,7 +359,13 @@ console.log("\n=== E51.6: el modelo que se come el presupuesto pensando ===\n");
   );
   check(
     "se detecta cuando la respuesta se corta y el razonamiento la domina",
-    /done_reason === "length"[\s\S]{0,400}noteReasoningBudgetEater\(model, true\)/.test(
+    /done_reason === "length"[\s\S]{0,700}noteReasoningBudgetEater\(model, true\)/.test(
+      src,
+    ),
+  );
+  check(
+    "tambien cuando la respuesta se va ENTERA al razonamiento (E29)",
+    /gastadaEnRazonamiento[\s\S]{0,2500}noteReasoningBudgetEater\(model, true\)/.test(
       src,
     ),
   );

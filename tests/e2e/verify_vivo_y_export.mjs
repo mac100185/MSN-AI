@@ -159,6 +159,19 @@ const bloque = JSON.parse(
   const body = b ? b.querySelector('.thinking-body') : null;
   const msg = b ? b.closest('.message') : null;
   const content = msg ? msg.querySelector('.message-content') : null;
+
+  // E51: los flags (truncated, errorNotice) viven en el OBJETO mensaje de
+  // chat.messages, NO en el elemento del DOM. Antes se leian del DOM
+  // (msg.truncated), donde siempre eran false: el test no podia distinguir
+  // "la app lo avisa" de "la app no dice nada".
+  const app = window.msnai;
+  const chat = app.chats.find((c) => c.id === app.currentChatId);
+  const ultimo = chat && chat.messages.length
+    ? chat.messages[chat.messages.length - 1]
+    : null;
+  const avisado = !!(ultimo && ultimo.truncated);
+  const conAvisoError = !!(ultimo && ultimo.errorNotice);
+
   return JSON.stringify({
     hay_bloque: !!b,
     tiene_open: b ? b.hasAttribute('open') : null,
@@ -174,12 +187,17 @@ const bloque = JSON.parse(
     // un parrafo. La app lo marca como incompleta (y avisa), asi que el
     // usuario tiene el boton de "Continuar": es un caso gestionado, no un
     // fallo de la app.
-    truncado: msg ? !!msg.truncated : false,
+    truncado: avisado,
     // E49: si el modelo se come el presupuesto razonando, la app avisa y
     // reintenta sin razonamiento: el mensaje queda con el aviso de error.
     // Es un caso GESTIONADO por la app, no un fallo (depende de la
     // latencia del proveedor cloud).
-    conAviso: !!(msg && msg.errorNotice),
+    conAviso: conAvisoError,
+    // E51: el aviso de la cabecera con las respuestas incompletas.
+    avisoCabecera: (() => {
+      const b2 = document.getElementById('incomplete-responses-btn');
+      return !!b2 && getComputedStyle(b2).display !== 'none';
+    })(),
   });
 })()`),
 );
@@ -201,6 +219,13 @@ check(
       : bloque.conAviso
         ? " (con aviso de la app: el presupuesto se lo comio el razonamiento)"
         : ""),
+);
+// E51: si la respuesta esta marcada como incompleta, el aviso de la
+// CABECERA tiene que estar visible (si no, el usuario no ve el boton de
+// "Continuar": es lo que reporto QA el 30/11/2026).
+check(
+  "si la respuesta esta incompleta, el aviso de la cabecera esta visible",
+  !bloque.truncado || bloque.avisoCabecera === true,
 );
 
 // ---- Exportación e impresión ---------------------------------------------

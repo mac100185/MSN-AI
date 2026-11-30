@@ -8967,11 +8967,28 @@ class MSNAI {
         const msg = chat.messages[i];
         this.createAndAppendMessageElement(chat, msg, i);
       }
+      // E51: el aviso de la cabecera tambien se actualiza aqui (mismo
+      // motivo que en el caso normal: aqui tampoco hay render completo).
+      if (chat && chat.id === this.currentChatId) {
+        this.updateIncompleteResponsesButton(chat);
+      }
       return;
     }
 
     // Agregar el mensaje actual (caso normal: DOM sincronizado)
     this.createAndAppendMessageElement(chat, message, messageIndex);
+
+    // E51: el aviso de la cabecera con el numero de respuestas incompletas
+    // tiene que actualizarse TAMBIEN cuando el mensaje se anade sin un
+    // render completo.
+    //
+    // Antes solo se actualizaba en renderMessages: en la sala de expertos
+    // los mensajes se anaden con appendMessageToDOM (no hay render), asi
+    // que el aviso NUNCA aparecia. Medido el 30/11/2026 (QA): "en ningun
+    // momento aparecio el boton continuar".
+    if (chat && chat.id === this.currentChatId) {
+      this.updateIncompleteResponsesButton(chat);
+    }
   }
 
   /**
@@ -24012,11 +24029,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   if (
     data.done_reason === "length" &&
     thinking &&
-    String(rawContent).trim().length > 0 &&
-    String(thinking).trim().length > String(rawContent).trim().length * 2 &&
     typeof this.noteReasoningBudgetEater === "function"
   ) {
-    this.noteReasoningBudgetEater(model, true);
+    const largoRazonamiento = String(thinking).trim().length;
+    const largoRespuesta = String(rawContent).trim().length;
+    // El razonamiento domina si es mas largo que la respuesta (o si la
+    // respuesta esta vacia, que es el caso extremo).
+    if (largoRazonamiento > largoRespuesta * 2) {
+      this.noteReasoningBudgetEater(model, true);
+    }
   }
 
   // E8: el razonamiento y la respuesta comparten el MISMO presupuesto
@@ -24082,6 +24103,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // NIVEL, no por modelo.
     if (typeof thinkOption === "string") {
       this.noteModelIgnoresNivel(model, thinkOption);
+    }
+    // E51: el modelo se ha comido el presupuesto de generacion pensando.
+    // Se marca para que los turnos SIGUIENTES lo pidan sin razonamiento
+    // desde el principio.
+    //
+    // Antes solo se marcaba "el razonamiento es lento", y esa marca se
+    // borraba en cuanto un turno posterior era rapido (era el reintento sin
+    // razonamiento, que es rapido por definicion): el ciclo se repetia.
+    // Medido el 30/11/2026 (QA) con minimax-m3.1-flash:cloud: respuesta
+    // vacia con 15 487 caracteres de razonamiento y 4000 tokens de
+    // presupuesto; con think=false la misma respuesta salia con 12 922
+    // caracteres de texto.
+    if (typeof this.noteReasoningBudgetEater === "function") {
+      this.noteReasoningBudgetEater(model, true);
     }
     // E29: el presupuesto con el que se cortó se aprende como suelo: el
     // modelo ha demostrado que con N tokens no cabe su respuesta.

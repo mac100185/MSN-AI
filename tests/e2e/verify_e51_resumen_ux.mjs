@@ -214,14 +214,39 @@ check(
 const cabecera = await cdp.evaluate(`(() => {
   const app = window.msnai;
   const chat = app.chats.find((c) => c.id === "chat-prueba-e51");
-  chat.messages.push({
+
+  // E51: en la SALA DE EXPERTOS los mensajes se anaden con
+  // appendMessageToDOM (no hay render completo). El aviso de la cabecera
+  // tiene que actualizarse TAMBIEN en ese camino: si no, el boton
+  // "Continuar" no aparece nunca (lo reporto QA el 30/11/2026).
+  chat.isExpertRoom = true;
+  chat.models = ["gemma4:latest"];
+
+  // El chat se deja como estaba (sin el mensaje incompleto) y se anade UN
+  // mensaje truncado por el camino de la sala, que es el que se quiere
+  // comprobar.
+  chat.messages.pop();
+
+  // Primero se anade un mensaje NORMAL (para que el DOM este sincronizado).
+  const normal = {
+    type: "ai",
+    model: "gemma4:latest",
+    content: "Una respuesta completa.",
+    timestamp: new Date().toISOString(),
+  };
+  chat.messages.push(normal);
+  app.appendMessageToDOM(chat, normal, chat.messages.length - 1);
+
+  // Y ahora el mensaje INCOMPLETO, por el mismo camino.
+  const mensaje = {
     type: "ai",
     model: "gemma4:latest",
     content: "Esta respuesta se quedo a medias y se marco como incompleta.",
     truncated: true,
     timestamp: new Date().toISOString(),
-  });
-  app.renderMessages(chat);
+  };
+  chat.messages.push(mensaje);
+  app.appendMessageToDOM(chat, mensaje, chat.messages.length - 1);
 
   const boton = document.getElementById("incomplete-responses-btn");
   const contador = document.getElementById("incomplete-responses-count");
@@ -237,7 +262,6 @@ const cabecera = await cdp.evaluate(`(() => {
     llamadoCon = { chatId, indice };
   };
   let llevoAlMensaje = false;
-  const antes = document.querySelectorAll(".message-truncated-btn").length;
   if (boton && visible) {
     boton.click();
     llevoAlMensaje =
@@ -247,7 +271,7 @@ const cabecera = await cdp.evaluate(`(() => {
   }
   app.continuarRespuesta = original;
 
-  return { visible, numero, llevoAlMensaje, antes };
+  return { visible, numero, llevoAlMensaje };
 })()`);
 
 check(
