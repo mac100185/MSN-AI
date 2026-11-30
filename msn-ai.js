@@ -5126,6 +5126,26 @@ class MSNAI {
             false,
             "lento",
           );
+          // E51: el modelo se ha comido el presupuesto de GENERACION
+          // pensando. Se marca para que los turnos SIGUIENTES se lo pidan
+          // sin razonamiento desde el principio.
+          //
+          // Antes solo se marcaba "el razonamiento es lento", y esa marca se
+          // borraba en cuanto un turno posterior era rapido (era el
+          // reintento sin razonamiento, que es rapido por definicion): el
+          // ciclo se repetia y el usuario tenía que esperar un turno entero
+          // de razonamiento inútil en CADA mensaje.
+          //
+          // Medido el 30/11/2026 (QA) con minimax-m3.1-flash:cloud: 15 487
+          // caracteres de razonamiento y 0 de respuesta en el primer
+          // intento; con think=false la misma respuesta salía con 12 922
+          // caracteres de texto.
+          if (
+            error.isEmptyResponse &&
+            typeof this.noteReasoningBudgetEater === "function"
+          ) {
+            this.noteReasoningBudgetEater(chat.model, true);
+          }
           // Reiniciar el acumulado: el primer intento no dejo texto util.
           // E33: se reinicia el buffer DE ESTE TURNO (no el del chat: otro
           // turno en marcha no se toca).
@@ -6291,6 +6311,10 @@ class MSNAI {
         `El modelo repitió "${respuestaDegenerada.palabra}" ` +
           `${respuestaDegenerada.repeticiones} veces seguidas: ` +
           `la respuesta se cortó en ese punto.`;
+      // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
+      if (typeof this.actualizarAvisoIncompletas === "function") {
+        this.actualizarAvisoIncompletas();
+      }
       console.warn(
         `⚠️ [Stream] ${chat.model} repitió "${respuestaDegenerada.palabra}" ` +
           `${respuestaDegenerada.repeticiones} veces: se corta la respuesta.`,
@@ -6322,6 +6346,10 @@ class MSNAI {
           this.t("chat.response_corrupted") ||
           "La respuesta llegó con texto corrupto del modelo: se ha limpiado " +
             "lo que se ha podido. Puedes continuar para que siga escribiendo.";
+        // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
+        if (typeof this.actualizarAvisoIncompletas === "function") {
+          this.actualizarAvisoIncompletas();
+        }
       }
       console.warn(
         `⚠️ [Stream] ${chat.model} devolvió texto corrupto ` +
@@ -6867,6 +6895,11 @@ class MSNAI {
                             `El modelo repitió "${racha.palabra}" ` +
                               `${racha.repeticiones} veces seguidas: ` +
                               `la respuesta se cortó en ese punto.`;
+                          // E51: el aviso de la cabecera (el mensaje ya
+                          // estaba pintado).
+                          if (typeof this.actualizarAvisoIncompletas === "function") {
+                            this.actualizarAvisoIncompletas();
+                          }
                         }
                       }
                       respuestaDegenerada = racha;
@@ -7194,6 +7227,10 @@ class MSNAI {
           destino.truncated = true;
           if (!destino.truncatedReason) destino.truncatedReason = "length";
         }
+        // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
+        if (typeof this.actualizarAvisoIncompletas === "function") {
+          this.actualizarAvisoIncompletas();
+        }
         console.warn(
           `⚠️ [Stream] ${chat.model}: la continuación no trajo texto nuevo ` +
             `(solo razonamiento). El mensaje sigue incompleto: se puede ` +
@@ -7216,10 +7253,26 @@ class MSNAI {
         console.warn(
           `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación). Se conserva lo escrito y se ofrece continuar.`,
         );
+        // E51: si el razonamiento es mucho mas largo que la respuesta, el
+        // presupuesto se lo llevo EL RAZONAMIENTO. Se marca el modelo para
+        // que los turnos siguientes se lo pidan sin razonamiento (si no, el
+        // chat repite el ciclo de la sala: 4 turnos con 31 496, 61 904,
+        // 83 741 y 94 398 caracteres de razonamiento, medido el 30/11).
+        if (
+          accumulatedThinking.trim() &&
+          accumulatedThinking.trim().length > contentChars * 2 &&
+          typeof this.noteReasoningBudgetEater === "function"
+        ) {
+          this.noteReasoningBudgetEater(chat.model, true);
+        }
+        // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
         const destino = turno && turno.aiMessage;
         if (destino) {
           destino.truncated = true;
           destino.truncatedReason = "length";
+          if (typeof this.actualizarAvisoIncompletas === "function") {
+            this.actualizarAvisoIncompletas();
+          }
         }
         return sanearYRepintar(fullResponse);
       }
@@ -7258,6 +7311,10 @@ class MSNAI {
         }
         if (this.modelReasoningTooSlow) {
           this.modelReasoningTooSlow[chat.model] = true;
+        }
+        // E51: el aviso de la cabecera (ver mas arriba).
+        if (typeof this.actualizarAvisoIncompletas === "function") {
+          this.actualizarAvisoIncompletas();
         }
       }
 
@@ -9677,7 +9734,26 @@ class MSNAI {
   }
 
   /**
-   * E51: avisa en la cabecera de que hay respuestas INCOMPLETAS.
+   * E51: actualiza el aviso de la cabecera con el numero de respuestas
+   * INCOMPLETAS del chat abierto.
+   *
+   * Se separa de updateIncompleteResponsesButton (que recibe el chat) porque
+   * hay puntos del flujo en los que el mensaje se marca como incompleto
+   * DESPUES de haberlo pintado (el streaming marca `truncated` al final del
+   * turno, cuando el DOM ya esta montado). En ese momento hay que
+   * actualizar el aviso a mano: si no, el chat individual muestra el boton
+   * de "Continuar" en el mensaje pero el aviso de la cabecera no lo dice, y
+   * el usuario no ve que hay una respuesta cortada.
+   */
+  actualizarAvisoIncompletas() {
+    if (typeof this.updateIncompleteResponsesButton !== "function") return;
+    const chat = this.chats.find((c) => c.id === this.currentChatId);
+    if (!chat) return;
+    this.updateIncompleteResponsesButton(chat);
+  }
+
+  /**
+   * E51: avisa en la CABECERA de que hay respuestas INCOMPLETAS.
    *
    * QA reporto (30/11/2026): "en ningún momento apareció el botón
    * continuar" en la sala de expertos. El botón de "Continuar" va debajo
@@ -17442,6 +17518,10 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     // El mensaje vuelve a quedar marcado: el usuario puede reintentarlo.
     mensaje.truncated = true;
     mensaje.truncatedReason = mensaje.truncatedReason || "length";
+    // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
+    if (typeof this.actualizarAvisoIncompletas === "function") {
+      this.actualizarAvisoIncompletas();
+    }
   } finally {
     // E40: la continuacion ha terminado (bien o mal): el chat deja de estar
     // "ocupado" y la interfaz vuelve a su estado normal.
@@ -18443,6 +18523,14 @@ MSNAI.prototype.continuarEnSala = async function (
   // actualizado) hasta el siguiente render: el usuario veia una respuesta
   // que ya habia terminado y creia que el modelo seguia trabajando.
   this.actualizarMensajeEnDOM(chat, mensaje);
+
+  // E51: el aviso de la cabecera. El mensaje se acaba de marcar (o
+  // desmarcar) como incompleto: si se ha vuelto a cortar, el usuario tiene
+  // que ver que hay otra continuacion pendiente; si se ha completado, el
+  // aviso tiene que desaparecer.
+  if (typeof this.actualizarAvisoIncompletas === "function") {
+    this.actualizarAvisoIncompletas();
+  }
 
   // Y el bloque de razonamiento plegado, si lo hay (en la sala el
   // razonamiento del turno se guarda aparte y no se repintaba).

@@ -123,6 +123,24 @@ const server = createServer((req, res) => {
     return;
   }
 
+  // OWASP A01: no se sirven los ficheros ocultos del proyecto.
+  //
+  // El servidor sirve el proyecto entero, y el proyecto tiene dentro el
+  // repositorio git (.git/config con el remoto, .git/HEAD, los hooks...), el
+  // .env con las claves del usuario y los ficheros de diagnostico. Todo eso
+  // es informacion que no debe salir por el puerto del servidor.
+  //
+  // Se comprueba cada segmento de la ruta: si alguno es un directorio
+  // oculto (.git, .env, .ssh...), se deniega el acceso entero.
+  const segmentos = urlPath.split("/").filter(Boolean);
+  const haySegmentoOculto = segmentos.some(
+    (s) => s.startsWith(".") && s !== "." && s !== "..",
+  );
+  if (haySegmentoOculto) {
+    send(res, 403, "Acceso denegado");
+    return;
+  }
+
   let stat;
   try {
     stat = statSync(target);

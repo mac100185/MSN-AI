@@ -70,6 +70,45 @@ export function escribirChats(datos) {
 }
 
 /**
+ * Comprueba si la peticion viene de la propia app (OWASP A01: CSRF).
+ *
+ * El servidor escucha en 127.0.0.1, asi que CUALQUIER sitio web abierto en
+ * el navegador del usuario puede mandarle peticiones (el navegador no
+ * respeta el "mismo origen" para las peticiones que el hace: solo protege
+ * la LECTURA de la respuesta, pero la ESCRITURA se puede hacer con un
+ * formulario o con fetch en modo "no-cors").
+ *
+ * Sin esta comprobacion, visitar una pagina cualquiera con la app abierta
+ * en otra pestana permite:
+ *   - BORRAR los chats del usuario (un POST con {"[]": ...});
+ *   - LEER los chats del usuario (una GET con CORS abierto: el atacante
+ *     puede leer la respuesta desde JavaScript).
+ *
+ * Solo se aceptan peticiones del propio origen (http://localhost:PUERTO o
+ * http://127.0.0.1:PUERTO) o sin cabecera Origin (navegador, curl o el
+ * propio script de la app).
+ *
+ * @param {object} req - Peticion de Node
+ * @returns {boolean} true si la peticion es de un origen permitido
+ */
+export function origenPermitido(req) {
+  const origen = req.headers.origin;
+  // Sin Origin: no es una peticion de un navegador (curl, la app, otro
+  // proceso). Se permite.
+  if (!origen) return true;
+
+  let host;
+  try {
+    host = new URL(origen).hostname;
+  } catch {
+    return false;
+  }
+  // Solo el equipo del propio usuario: el servidor esta atado al
+  // bucle local, asi que cualquier otro host es un sitio web cualquiera.
+  return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+}
+
+/**
  * Atiende la API de los chats.
  *
  * @param {object} req - Peticion de Node
@@ -85,21 +124,39 @@ export function manejarApiChats(req, res, urlPath) {
   // llamadas al modelo. Con "/api/msn-chats" no hay confusion.
   if (urlPath !== "/api/msn-chats") return false;
 
-  const responder = (status, cuerpo) => {
+  const responder = (status, cuerpo, cabeceras = {}) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...cabeceras,
     });
     res.end(cuerpo);
+  };
+
+  // OWASP A01 (CSRF): solo el propio origen puede usar la API.
+  if (!origenPermitido(req)) {
+    console.warn(
+      `⚠️ [Chats] peticion rechazada desde el origen ${req.headers.origin}`,
+    );
+    responder(403, '{"error":"origen no permitido"}');
+    return true;
+  }
+
+  // La respuesta lleva la cabecera que permite al navegador leerla solo
+  // desde el propio origen (con CORS abierto, cualquier sitio podria leer
+  // los chats del usuario).
+  const cabecerasCORS = {
+    "Access-Control-Allow-Origin": req.headers.origin || "http://localhost",
+    Vary: "Origin",
   };
 
   if (req.method === "GET") {
     const datos = leerChats();
     if (!datos) {
-      responder(404, "{}");
+      responder(404, "{}", cabecerasCORS);
       return true;
     }
-    responder(200, JSON.stringify(datos));
+    responder(200, JSON.stringify(datos), cabecerasCORS);
     return true;
   }
 
@@ -121,15 +178,19 @@ export function manejarApiChats(req, res, urlPath) {
       try {
         datos = JSON.parse(cuerpo);
       } catch {
-        responder(400, '{"error":"json invalido"}');
+        responder(400, '{"error":"json invalido"}', cabecerasCORS);
         return;
       }
       const ok = escribirChats(datos);
-      responder(ok ? 200 : 500, ok ? '{"ok":true}' : '{"ok":false}');
+      responder(
+        ok ? 200 : 500,
+        ok ? '{"ok":true}' : '{"ok":false}',
+        cabecerasCORS,
+      );
     });
     return true;
   }
 
-  responder(405, '{"error":"metodo no permitido"}');
+  responder(405, '{"error":"metodo no permitido"}', cabecerasCORS);
   return true;
 }

@@ -40,6 +40,46 @@ CHATS_FILE = os.path.join(DATA_DIR, "chats.json")
 RUTA_API = "/api/msn-chats"
 LIMITE_CUERPO = 200 * 1024 * 1024  # 200 MB: es mas que de sobra para los chats
 
+# Los hosts que se consideran "el propio equipo" (OWASP A01: CSRF).
+#
+# El servidor escucha en 127.0.0.1, asi que CUALQUIER sitio web abierto en
+# el navegador del usuario puede mandarle peticiones. Sin esta comprobacion,
+# visitar una pagina cualquiera con la app abierta en otra pestana permite
+# BORRAR los chats del usuario o LEERLOS (CORS abierto).
+HOSTS_PROPIOS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+
+
+def origen_permitido(headers) -> bool:
+    """¿La peticion viene de la propia app?
+
+    Sin cabecera Origin no es una peticion de un navegador (curl, otro
+    proceso): se permite.
+    """
+    origen = headers.get("Origin")
+    if not origen:
+        return True
+    try:
+        host = urllib.parse.urlparse(origen).hostname
+    except ValueError:
+        return False
+    return host in HOSTS_PROPIOS
+
+
+def ruta_con_fichero_oculto(ruta: str) -> bool:
+    """¿La ruta apunta a algo oculto (.git, .env, .ssh...)?
+
+    El servidor sirve el proyecto entero, y el proyecto tiene dentro el
+    repositorio git (.git/config con el remoto, .git/HEAD), el .env con las
+    claves del usuario y los ficheros de diagnostico. Nada de eso debe salir
+    por el puerto del servidor.
+    """
+    for segmento in ruta.split("/"):
+        if not segmento or segmento in (".", ".."):
+            continue
+        if segmento.startswith("."):
+            return True
+    return False
+
 
 def leer_chats():
     """Lee los chats guardados (None si no hay o estan danados)."""
@@ -77,23 +117,45 @@ class Manejador(SimpleHTTPRequestHandler):
     # formato estandar de http.server (y el nombre de sus parametros es el
     # que espera el comprobador de tipos).
 
-    def _json(self, codigo, cuerpo):
+    def _json(self, codigo, cuerpo, cabeceras=None):
         datos = cuerpo.encode("utf-8")
         self.send_response(codigo)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(datos)))
         self.send_header("Cache-Control", "no-store")
+        for nombre, valor in (cabeceras or {}).items():
+            self.send_header(nombre, valor)
         self.end_headers()
         self.wfile.write(datos)
+
+    def _cabeceras_cors(self):
+        """Permite leer la respuesta solo desde el propio origen."""
+        origen = self.headers.get("Origin") or "http://localhost"
+        return {
+            "Access-Control-Allow-Origin": origen,
+            "Vary": "Origin",
+        }
 
     def do_GET(self):
         ruta = urllib.parse.urlparse(self.path).path
         if ruta == RUTA_API:
+            # OWASP A01 (CSRF): solo el propio origen puede usar la API.
+            if not origen_permitido(self.headers):
+                print(
+                    f"[Chats] peticion rechazada desde el origen {self.headers.get('Origin')}",
+                    file=sys.stderr,
+                )
+                self._json(403, '{"error":"origen no permitido"}')
+                return
             datos = leer_chats()
             if datos is None:
-                self._json(404, "{}")
+                self._json(404, "{}", self._cabeceras_cors())
             else:
-                self._json(200, json.dumps(datos, ensure_ascii=False))
+                self._json(200, json.dumps(datos, ensure_ascii=False), self._cabeceras_cors())
+            return
+        # OWASP A01: no se sirven los ficheros ocultos del proyecto.
+        if ruta_con_fichero_oculto(urllib.parse.unquote(ruta)):
+            self.send_error(403, "Acceso denegado")
             return
         super().do_GET()
 
@@ -101,6 +163,14 @@ class Manejador(SimpleHTTPRequestHandler):
         ruta = urllib.parse.urlparse(self.path).path
         if ruta != RUTA_API:
             self._json(405, '{"error":"metodo no permitido"}')
+            return
+        # OWASP A01 (CSRF): solo el propio origen puede escribir los chats.
+        if not origen_permitido(self.headers):
+            print(
+                f"[Chats] peticion rechazada desde el origen {self.headers.get('Origin')}",
+                file=sys.stderr,
+            )
+            self._json(403, '{"error":"origen no permitido"}')
             return
         try:
             largo = int(self.headers.get("Content-Length") or 0)
@@ -116,9 +186,9 @@ class Manejador(SimpleHTTPRequestHandler):
             self._json(400, '{"error":"json invalido"}')
             return
         if escribir_chats(datos):
-            self._json(200, '{"ok":true}')
+            self._json(200, '{"ok":true}', self._cabeceras_cors())
         else:
-            self._json(500, '{"ok":false}')
+            self._json(500, '{"ok":false}', self._cabeceras_cors())
 
 
 def main():

@@ -345,9 +345,13 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
 
 console.log("\n=== E30.7: compatibilidad con servidores antiguos ===");
 {
+  // E51: la ventana de 40000 caracteres se queda corta: el codigo que se
+  // busca esta a 39542 (el mensaje de "invalid think value") y a 40114 (el
+  // reintento con think=true), y el metodo sendToAI es largo. Se amplia a
+  // 60000 para que el test no dependa de cuanto codigo hay por encima.
   const chat = src.slice(
     src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 40000,
+    src.indexOf("  async sendToAI(") + 60000,
   );
   check(
     "el chat individual reintenta con think=true si el servidor no conoce el nivel",
@@ -357,7 +361,7 @@ console.log("\n=== E30.7: compatibilidad con servidores antiguos ===");
   const sala = src.slice(
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      40000,
+      60000,
   );
   check(
     "la sala reintenta con think=true si el servidor no conoce el nivel",

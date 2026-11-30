@@ -48,6 +48,26 @@ function matchBrace(openIdx) {
   throw new Error("no se encontro la llave de cierre");
 }
 
+/**
+ * Devuelve el bloque que empieza en una llave, CONTANDO SUS PROPIAS LLAVES.
+ *
+ * No se puede usar matchBrace (que trabaja sobre `src`): aqui el bloque
+ * vive dentro de un texto ya recortado y hay que contar las llaves de ESE
+ * texto (si no, la llave de cierre que se encuentra es la de otro bloque
+ * y el "bloque" sale truncado).
+ */
+function bloqueDesde(texto, inicio) {
+  let depth = 0;
+  for (let i = inicio; i < texto.length; i++) {
+    if (texto[i] === "{") depth++;
+    else if (texto[i] === "}") {
+      depth--;
+      if (depth === 0) return texto.slice(inicio, i + 1);
+    }
+  }
+  return texto.slice(inicio);
+}
+
 function extractFn(name) {
   const idx = src.indexOf(`MSNAI.prototype.${name} = function`);
   const idxAsync = src.indexOf(`MSNAI.prototype.${name} = async function`);
@@ -77,9 +97,26 @@ console.log("\n=== E35.1: la respuesta cortada NO es un error ===\n");
   );
   check(
     "pero NO lanza un error si ya hay texto",
-    /if \(respuestaTruncada && contentChars > 0\) \{[\s\S]{0,900}?destino\.truncated = true;/.test(
-      stream,
-    ),
+    // Se comprueba la ESTRUCTURA, no la distancia: dentro del bloque
+    // "if (respuestaTruncada && contentChars > 0)" se marca el mensaje como
+    // incompleto y NO se lanza ningun error (el texto se devuelve tal cual).
+    //
+    // Antes se media la distancia en caracteres entre el "if" y la marca, y
+    // ese limite (900) se rompia en cuanto se anadia un comentario o una
+    // comprobacion nueva en el bloque (E51).
+    (() => {
+      const inicio = stream.indexOf(
+        "if (respuestaTruncada && contentChars > 0) {",
+      );
+      if (inicio < 0) return false;
+      const bloque = bloqueDesde(stream, stream.indexOf("{", inicio));
+      return (
+        /destino\.truncated = true;/.test(bloque) &&
+        /destino\.truncatedReason = "length";/.test(bloque) &&
+        // No se lanza un error en este camino.
+        !/throw /.test(bloque)
+      );
+    })(),
     "E35: el error sustituia el texto ya escrito",
   );
   check(
