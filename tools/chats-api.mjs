@@ -245,16 +245,31 @@ export const RECURSOS_PUBLICOS = [
 /**
  * ¿Esta ruta es uno de los recursos que la app puede cargar?
  *
+ * OJO: la ruta se NORMALIZA antes (se resuelven los ".." y los "."). Si no,
+ * "/assets/../tests/run.sh" pasaria el filtro (el primer segmento es
+ * "assets") y serviria el codigo fuente del proyecto: el servidor de Python
+ * lo hacia (medido el 30/11/2026: devolvia 200 con el contenido de
+ * tests/run.sh).
+ *
  * @param {string} urlPath - Ruta de la peticion (ya decodificada)
  * @returns {boolean} true si se puede servir
  */
 export function esRecursoPublico(urlPath) {
-  const limpio = urlPath.replace(/^\/+/, "").replace(/\/+$/, "");
-  if (!limpio) return false;
+  // Se resuelven los "." y los ".." (un ".." sube un nivel y el filtro tiene
+  // que verlo, no solo el primer segmento).
+  const segmentos = [];
+  for (const parte of String(urlPath || "").split("/")) {
+    if (!parte || parte === ".") continue;
+    if (parte === "..") {
+      segmentos.pop();
+      continue;
+    }
+    segmentos.push(parte);
+  }
+  if (segmentos.length === 0) return false;
   // El primer segmento decide: "assets/general/logo.png" es publico porque
-  // "assets" lo es, pero "assets/../tools/x.js" no (se normaliza antes).
-  const primero = limpio.split("/")[0];
-  return RECURSOS_PUBLICOS.includes(primero);
+  // "assets" lo es, pero "assets/../tools/x.js" no (el ".." ya se resolvio).
+  return RECURSOS_PUBLICOS.includes(segmentos[0]);
 }
 
 /**

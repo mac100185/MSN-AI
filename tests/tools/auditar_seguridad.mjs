@@ -225,6 +225,25 @@ async function auditar(nombreServidor) {
         `HTTP ${r.status}`,
       );
     }
+
+    // Y la lista blanca no se puede esquivar con "..": sin normalizar la
+    // ruta, "/assets/../tests/run.sh" pasaba el filtro (el primer segmento
+    // es "assets") y servia el codigo fuente del proyecto.
+    const escapes = [
+      "/assets/../tests/run.sh",
+      "/lang/../tools/server.py",
+      "/assets/../../etc/passwd",
+      "/assets/..%2f..%2fetc%2fpasswd",
+    ];
+    for (const escape of escapes) {
+      const r = await fetch(`${BASE}${escape}`, { redirect: "manual" });
+      const cuerpo = await r.text();
+      check(
+        `"${escape}" no esquiva la lista de recursos publicos`,
+        r.status !== 200 && !cuerpo.includes("# Batería de pruebas"),
+        `HTTP ${r.status}`,
+      );
+    }
   }
 
   // ===================================================================

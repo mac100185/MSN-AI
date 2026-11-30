@@ -119,13 +119,30 @@ RECURSOS_PUBLICOS = {
 
 
 def es_recurso_publico(ruta: str) -> bool:
-    """¿Esta ruta es uno de los recursos que la app puede cargar?"""
-    limpio = ruta.strip("/")
-    if not limpio:
+    """¿Esta ruta es uno de los recursos que la app puede cargar?
+
+    OJO: la ruta se NORMALIZA antes (se resuelven los ".." y los "."). Si no,
+    "/assets/../tests/run.sh" pasaria el filtro (el primer segmento es
+    "assets") y serviria el codigo fuente del proyecto: este servidor lo
+    hacia (medido el 30/11/2026: devolvia 200 con el contenido de
+    tests/run.sh).
+    """
+    segmentos: list[str] = []
+    for parte in ruta.split("/"):
+        if not parte or parte == ".":
+            continue
+        if parte == "..":
+            # Un ".." sube un nivel: el filtro tiene que verlo, no solo el
+            # primer segmento de la ruta.
+            if segmentos:
+                segmentos.pop()
+            continue
+        segmentos.append(parte)
+    if not segmentos:
         return False
     # El primer segmento decide: "assets/general/logo.png" es publico porque
-    # "assets" lo es.
-    return limpio.split("/")[0] in RECURSOS_PUBLICOS
+    # "assets" lo es, pero "assets/../tools/x.js" no (el ".." ya se resolvio).
+    return segmentos[0] in RECURSOS_PUBLICOS
 
 
 def origen_permitido(headers, host_servidor: str = "127.0.0.1") -> bool:

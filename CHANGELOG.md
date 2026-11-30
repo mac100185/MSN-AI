@@ -15,6 +15,62 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 🔐 La ronda E52: el modelo elegido es el que se usa, y el servidor no expone el proyecto (E52)
+Revisando los cambios de E51 con los **cinco escenarios** del producto (chat
+individual local y en la nube, sala solo nube, sala solo local y sala mixta) y
+con la **guía de pruebas de seguridad del OWASP**, salieron dos bugs reales de
+la app y tres fallos de seguridad que la auditoría anterior no cubría.
+
+- **EL DESPLEGABLE DE MODELO NO CAMBIABA EL MODELO DEL CHAT (grave).** Solo
+  cambiaba la preferencia global; el chat conservaba el modelo con el que se
+  creó y **ese** era el que se usaba al pedir la respuesta. Medido con la app
+  real: el usuario elegía `minimax-m3.1-flash:cloud` en el desplegable y la
+  petición se hacía a `qwen3-vl:2b` (un modelo **local**). Esto explica el
+  reporte del usuario de que "los modelos no se cargaban en la RAM": estaba
+  pidiendo un modelo en la nube y la app le contestaba con el local, que se
+  descarga a la RAM.
+  - **Corrección**: al cambiar el modelo se actualiza el modelo del chat
+    abierto (y se guarda, para que sobreviva al reinicio). Las salas de
+    expertos no se tocan: cada una tiene los suyos.
+
+- **XSS ALMACENADO (OWASP A03).** Un `.json` importado es contenido **no
+  confiable** y se pintaba sin escapar en cuatro sitios: el título de la sala
+  (`innerHTML`), el nombre del modelo del mensaje, los atributos del adjunto
+  (`data-attachment-id`, `data-attachment-key`) y el id de un prompt (dentro
+  de un `onclick`). Un `<img src=x onerror=...>` ejecutaba JavaScript.
+
+- **EL SERVIDOR SERVÍA EL PROYECTO ENTERO.** Por el puerto salían los chats
+  exportados del usuario (`tmp_msn/`), los registros de las pruebas, los
+  repositorios clonados (`tmp_msn/bases/`) y el código fuente. En Docker el
+  servidor está atado a `0.0.0.0`, así que era legible desde la red local.
+  - **Corrección**: ahora solo se sirve lo que la app necesita (la página, su
+    código, sus estilos, las imágenes y los ficheros de idioma).
+
+- **EL SERVIDOR DE PYTHON ABAJO LOS FICHEROS OCULTOS SOLO EN `GET`.** Un
+  `HEAD "/.env"` devolvía 200 y confirmaba que el fichero existe. Además
+  generaba un índice con **todos** los ficheros de cada directorio
+  (incluidos los ocultos). Ahora se comprueban los dos métodos y no se listan
+  directorios.
+
+- **LA COMPROBACIÓN DE ORIGEN ERA DEMASIADO SIMPLE.** Rechazaba cualquier
+  origen que no fuera `localhost`, lo que rompía la app en Docker (el
+  servidor está atado a `0.0.0.0` y el usuario puede abrirla desde otro
+  equipo). Ahora se comparan tres señales, de la más fuerte a la más débil:
+  `Sec-Fetch-Site` (no la puede falsear el JavaScript de la página), `Origin`
+  frente al `Host` de la petición, y la ausencia de `Origin` (curl o
+  scripts). En un servidor local se exige además que el `Host` sea de esta
+  máquina, para que un "DNS rebinding" no pueda usar la API.
+
+- **CABECERAS DE SEGURIDAD** en todas las respuestas: `X-Content-Type-Options`
+  (`nosniff`), `X-Frame-Options` (`SAMEORIGIN`, contra el clickjacking) y
+  `Referrer-Policy` (`no-referrer`: la app carga marked, DOMPurify y
+  highlight.js de un CDN).
+
+- **Pruebas**: la auditoría de seguridad crece a 60 comprobaciones y cubre
+  ahora las categorías A01, A02, A03, A04, A05, A07, A08, A09 y A10 sobre
+  los **dos** servidores y sobre la app. Se añaden 8 pruebas de regresión
+  (el selector de modelo y los cuatro XSS).
+
 #### 🌅 La ronda E49: el arranque no llena la lista, el resumen se recuerda y el contexto no se come al modelo (E49)
 La ronda de QA (29/11/2026) reporto cuatro cosas. El usuario exporto la
 sala **antes y despues** de resumirla, lo que permitio medir exactamente lo
