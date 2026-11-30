@@ -231,14 +231,13 @@ console.log("\n=== E49.3: el historial no se come el contexto ===\n");
 
   check(
     "el historial de la sala marca el codigo de los OTROS participantes",
-    /paraContexto = isOwn\s*\n?\s*body\s*\n?\s*:\s*this\.marcarCodigoParaContexto\(body\)/.test(
-      src,
-    ) || /this\.marcarCodigoParaContexto\(body\)/.test(src),
+    /paraContexto\s*=\s*\n?\s*isOwn/.test(src) &&
+      /this\.marcarCodigoParaContexto\(body, MAX_FOREIGN_CHARS\)/.test(src),
   );
   check(
     "y el recorte por turno se ha mantenido acotado",
     /MAX_FOREIGN_CHARS = \d+/.test(src) &&
-      /MAX_FOREIGN_CHARS = 2000/.test(src),
+      /MAX_FOREIGN_CHARS = 3000/.test(src),
   );
 }
 

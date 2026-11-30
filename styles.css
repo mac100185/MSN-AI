@@ -2273,6 +2273,38 @@ a {
   flex-wrap: wrap;
 }
 
+/* E51: aviso de la CABECERA con el numero de respuestas incompletas.
+   QA reporto (30/11/2026) que en la sala de expertos el boton de
+   "Continuar" no aparecia nunca: va al final del mensaje y en una sala las
+   respuestas son larguisimas (miles de lineas), asi que quedaba fuera de
+   la vista. Este aviso vive en la barra del chat (siempre visible) y al
+   pulsarlo lleva al primer mensaje que se puede continuar.
+
+   Usa el MISMO lenguaje visual que el resto de botones MSN (el fondo y el
+   borde de los assets): un boton con fondo blanco rompe la armonia de la
+   barra (lo reporto QA antes con el boton de razonamiento). */
+#incomplete-responses-btn {
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 21px;
+  padding: 1px 6px;
+  background-image: url("assets/general/button_inside.png");
+  background-size: 100% auto;
+  border: 3px solid transparent;
+  border-image: url("assets/general/button_border.png") 3;
+}
+
+#incomplete-responses-btn:hover {
+  border-image: url("assets/general/button_border_focus.png") 3;
+}
+
+#incomplete-responses-count:empty {
+  display: none;
+}
+
 /* E38: aviso de error de un turno, DEBAJO del contenido del modelo.
    El texto del modelo nunca lleva el aviso dentro: el contenido se le
    reenvia al modelo en los turnos siguientes. */

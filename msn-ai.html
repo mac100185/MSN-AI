@@ -115,6 +115,20 @@
                     -->
                 </div>
                 <div id="chat-navbars">
+                    <!--
+                         E51: AVISO DE RESPUESTAS INCOMPLETAS.
+
+                         QA reporto (30/11/2026): "en ningún momento apareció el
+                         botón continuar" en la sala de expertos. El botón de
+                         "Continuar" va DEBAJO del mensaje, y en una sala las
+                         respuestas son larguísimas: el botón queda al final
+                         de miles de líneas y no se ve sin hacer scroll (y si
+                         el scroll falla, no se ve nunca).
+
+                         Este aviso vive en la cabecera, siempre a la vista, y
+                         lleva al usuario al mensaje que se puede continuar.
+                    -->
+                    <button class="aerobutton chat-nav-action" id="incomplete-responses-btn" data-i18n-title="tooltips.incomplete_responses" title="Respuestas incompletas" style="display: none;"><img id="incomplete-responses-icon" src="assets/chat-window/1539.png" style="height: 16px;"><span id="incomplete-responses-count"></span></button>
                     <ul class="chatnav" id="left">
                         <button class="textoption" style="background: url(assets/chat-window/20204.png) no-repeat center; border: none;"></button>
                         <button class="aerobutton chat-nav-action" id="decrease-font-size-btn" data-i18n-title="tooltips.decrease_font" title="Disminuir tamaño del texto" style="background:url(assets/chat-window/1402.png) no-repeat center;"></button>

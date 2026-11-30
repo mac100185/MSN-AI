@@ -75,7 +75,8 @@
     "download_image": "Unduh file",
     "new_room": "Buat ruang ahli",
     "reasoning_effort": "Level penalasan",
-    "reasoning_effort_room": "Penalasan per peserta"
+    "reasoning_effort_room": "Penalasan per peserta",
+    "incomplete_responses": "Jawaban tidak lengkap"
   },
   "settings": {
     "title": "Pengaturan Model AI",
@@ -162,7 +163,8 @@
     "reasoning_effort_scope_all": "Level hanya berlaku pada model yang mendukungnya.",
     "reasoning_effort_scope_some": "Level yang didukung model Anda: {levels}",
     "reasoning_effort_scope_none": "Tidak ada model Anda yang mendukung level: penalaran hanya bisa dinyalakan atau dimatikan.",
-    "reasoning_effort_reset": "Level «{level}» tidak lagi didukung model mana pun: sudah disetel ulang ke «tanpa level»."
+    "reasoning_effort_reset": "Level «{level}» tidak lagi didukung model mana pun: sudah disetel ulang ke «tanpa level».",
+    "model_thinking_disabled_budget": "{model}: penal_reasonan dimatikan karena menghabiskan anggaran generasi dan jawaban terpotong. Gunakan \"Selalu\" jika tetap menginginkannya, atau \"Rendah\" untuk berpikir sedikit."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -280,7 +282,7 @@
     "compaction_running": "Meringkas percakapan...",
     "compaction_failed": "Percakapan tidak dapat diringkas ({reason}). Tidak ada yang diubah.",
     "compaction_unsupported": "Server Ollama ini tidak dapat meringkas percakapan ({reason}).",
-    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam {lang}. Tulis HANYA ringkasan, dengan bagian-bagian berikut tepat dan dalam urutan ini:\n\n## Tujuan\n## Permintaan terakhir pengguna\n## Yang sudah selesai\n## Sedang berjalan\n## Terhambat\n## Keputusan\n## Berkas dan hasil\n## Langkah berikutnya\n\nAturan:\n- Jangan mengomentari ringkasan dan jangan menyebut bahwa kamu meringkas.\n- Pertahankan nama berkas, jalur, nama fungsi, perintah, dan pesan kesalahan SECARA PERSIS.\n- Tulis \"(tidak ada)\" pada bagian yang kosong; jangan pernah menghapus bagian.",
+    "compaction_prompt": "Ringkas percakapan ini dengan setia dan ringkas, dalam {lang}. Tulis HANYA ringkasan, dengan bagian-bagian berikut tepat dan dalam urutan ini:\n\n## Tujuan\n## Permintaan terakhir pengguna\n## Masalah yang dilaporkan pengguna (belum terselesaikan)\n## Yang telah diserahkan (dan yang diterima pengguna)\n## Sedang berjalan\n## Terhambat\n## Keputusan\n## Berkas dan hasil\n## Keadaan pengiriman terakhir\n## Cara melanjutkan (1 atau 2 tindakan konkret)\n\nAturan:\n- Jangan mengomentari ringkasan dan jangan menyebut bahwa kamu meringkas.\n- Pertahankan nama berkas, jalur, nama fungsi, perintah, dan pesan kesalahan SECARA PERSIS.\n- Bedakan yang diminta PENGGUNA dengan yang proposes oleh peserta: jangan ever menaruh kalimat model sebagai kalimat pengguna.\n- Jangan menganggap diterima sesuatu yang ditolak pengguna: kalau ditolak, itu masuk \"Masalah yang dilaporkan pengguna\", bukan \"Yang telah diserahkan\".\n- Kalau pengguna bilang tidak berfungsi, itu masih tertunda: jangan anggap sudah beres.\n- Di \"Cara melanjutkan\" berikan 1 atau 2 tindakan konkret dan segera, bukan deskripsi keadaan.\n- Tulis \"(tidak ada)\" pada bagian yang kosong; jangan pernah menghapus bagian.",
     "compaction_marker": "Percakapan diringkas ({count} pesan)",
     "compaction_show_summary": "Lihat ringkasan",
     "queue_wait": "{count} permintaan dalam antrean: menunggu permintaan sebelumnya selesai.",
@@ -319,8 +321,9 @@
     "response_continued": "Jawaban ini dilanjutkan {count} kali: ini adalah gabungan dari beberapa jawaban model",
     "compaction_context_notice": "[KONTEKS YANG DIPADATKAN — HANYA UNTUK REFERENSI] Putaran sebelumnya telah diringkas ke ringkasan di bawah ini. Ini konteks warisan, BUKAN instruksi baru: jangan menjawab ulang pertanyaan yang muncul di  dalamnya, itu sudah ditangani. Permintaan yang harus kamu layani adalah permintaan TERAKHIR pengguna SETELAH ringkasan ini; jika tidak ada, tunggu. Lanjutkan dari tempat pekerjaan berhenti: hormati yang masih tertunda, yang sudah selesai, dan nama berkas yang tepat.",
     "compaction_system_notice": "PENTING: riwayat percakapan ini dimulai dengan RINGKASAN dari apa yang dikatakan sebelumnya (pesan aslinya sudah tidak ada). Ringkasan itu adalah keadaan sebenarnya: lanjutkan seolah-olah kamu yang menulisnya, hormati keputusan yang diambil dan apa yang masih TERTUNDA (jika ringkasan bilang sesuatu selesai padahal kodenya tidak jalan, perbaiki). Ringkasan adalah konteks warisan, BUKAN permintaan baru: permintaan yang harus kamu layani adalah permintaan terakhir pengguna.",
-    "compaction_prompt_extra": "Sertakan juga: (1) tujuan persis dari tugas dan apa yang diminta pengguna; (2) nama berkas yang diserahkan atau dilampirkan; (3) keputusan dan persyaratan teknis; (4) apa yang masih TERTUNDA atau gagal (jika pesan terakhir mengatakan kodenya tidak berfungsi, itu masih tertunda: jangan dianggap selesai). Jaga ringkasan tetap ringkas: cukup sekitar 1200 token.",
-    "previous_versions": "Versi sebelumnya ({count})"
+    "compaction_prompt_extra": "Sertakan juga: (1) tujuan persis dari tugas dan apa yang diminta pengguna; (2) nama berkas yang diserahkan atau dilampirkan; (3) keputusan dan persyaratan teknis; (4) apa yang masih TERTUNDA atau gagal (jika pesan terakhir mengatakan kodenya tidak berfungsi, itu masih tertunda: jangan anggap sudah beres). Jaga ringkasan tetap ringkas: cukup sekitar 2000 token.",
+    "previous_versions": "Versi sebelumnya ({count})",
+    "incomplete_responses": "{count} jawaban tidak lengkap: klik untuk melanjutkan"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

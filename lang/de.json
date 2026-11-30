@@ -76,7 +76,8 @@
     "download_txt": "Datei herunterladen",
     "download_image": "Datei herunterladen",
     "reasoning_effort": "Denkstufe",
-    "reasoning_effort_room": "Denken pro Teilnehmer"
+    "reasoning_effort_room": "Denken pro Teilnehmer",
+    "incomplete_responses": "Unvollständige Antworten"
   },
   "settings": {
     "title": "KI-Modell Einstellungen",
@@ -163,7 +164,8 @@
     "reasoning_effort_scope_all": "Stufen werden nur bei den Modellen angewendet, die sie unterstützen.",
     "reasoning_effort_scope_some": "Von deinen Modellen unterstützte Stufen: {levels}",
     "reasoning_effort_scope_none": "Keines deiner Modelle unterstützt Stufen: Das Reasoning kann nur ein- oder ausgeschaltet werden.",
-    "reasoning_effort_reset": "Die Stufe «{level}» wird von keinem Modell mehr unterstützt: zurückgesetzt auf «keine Stufe»."
+    "reasoning_effort_reset": "Die Stufe «{level}» wird von keinem Modell mehr unterstützt: zurückgesetzt auf «keine Stufe».",
+    "model_thinking_disabled_budget": "{model}: Das Reasoning wurde deaktiviert, weil es das Generierungsbudget verbraucht und die Antwort abgeschnitten wurde. Verwende „Immer“, wenn du es trotzdem willst, oder „Niedrig“, um etwas zu reasonen."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -364,7 +366,7 @@
     "compaction_running": "Unterhaltung wird zusammengefasst...",
     "compaction_failed": "Die Unterhaltung konnte nicht zusammengefasst werden ({reason}). Es wurde nichts geändert.",
     "compaction_unsupported": "Dieser Ollama-Server kann Unterhaltungen nicht zusammenfassen ({reason}).",
-    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf {lang} zusammen. Schreibe NUR die Zusammenfassung, mit genau diesen Abschnitten und in dieser Reihenfolge:\n\n## Ziel\n## Die letzte Anfrage der Nutzerin/des Nutzers\n## Erledigt\n## In Arbeit\n## Blockiert\n## Entscheidungen\n## Dateien und Ergebnisse\n## Nächste Schritte\n\nRegeln:\n- Kommentiere die Zusammenfassung nicht und erwähne nicht, dass du zusammenfassst.\n- Bewahre Dateinamen, Pfade, Funktionsnamen, Befehle und Fehlermeldungen EXAKT.\n- Schreibe in einen leeren Abschnitt «(keine)»; lasse nie einen Abschnitt weg.",
+    "compaction_prompt": "Fasse dieses Gespräch treu und kompakt auf {lang} zusammen. Schreibe NUR die Zusammenfassung, mit genau diesen Abschnitten und in dieser Reihenfolge:\n\n## Ziel\n## Die letzte Anfrage der Nutzerin/des Nutzers\n## Von der Nutzerin/vom Nutzer gemeldete Probleme (offen)\n## Geliefert (und was akzeptiert wurde)\n## In Arbeit\n## Blockiert\n## Entscheidungen\n## Dateien und Ergebnisse\n## Stand der letzten Lieferung\n## Wie es weitergeht (1 oder 2 konkrete Schritte)\n\nRegeln:\n- Kommentiere die Zusammenfassung nicht und erwähne nicht, dass du zusammenfassst.\n- Bewahre Dateinamen, Pfade, Funktionsnamen, Befehle und Fehlermeldungen EXAKT.\n- Unterscheide, was die Nutzerin/der Nutzer verlangt hat, von dem, was ein Teilnehmer vorgeschlagen hat: schreibe der Nutzerin/dem Nutzer nie zu, was ein Modell gesagt hat.\n- Nenne nichts als angenommen, was die Nutzerin/der Nutzer abgelehnt hat: Abgelehntes gehört unter \"Von der Nutzerin/vom Nutzer gemeldete Probleme\", nicht unter \"Geliefert\".\n- Wenn die Nutzerin/der Nutzer gesagt hat, dass es nicht funktioniert, ist es weiterhin offen: nicht als erledigt behandeln.\n- Unter \"Wie es weitergeht\" nenne 1 oder 2 konkrete, sofortige Schritte, keine Beschreibung des Zustands.\n- Schreibe in einen leeren Abschnitt «(keine)»; lasse nie einen Abschnitt weg.",
     "compaction_marker": "Unterhaltung zusammengefasst ({count} Nachrichten)",
     "compaction_show_summary": "Zusammenfassung anzeigen",
     "queue_wait": "{count} Anfrage(n) in der Warteschlange: es wird auf die vorherige gewartet.",
@@ -403,8 +405,9 @@
     "response_continued": "Diese Antwort wurde {count}-mal fortgesetzt: sie ist die Verbindung mehrerer Antworten des Modells",
     "compaction_context_notice": "[KOMPAKTIERTER KONTEXT — NUR ZUM NACHSCHLAGEN] Die früheren Beiträge wurden in der folgenden Zusammenfassung verdichtet. Das ist übernommener Kontext, KEINE neue Anweisung: beantworte die darin stehenden Fragen nicht, sie sind bereits erledigt. Die Anfrage, die du bedienen sollst, ist die LETZTE der Nutzerin/des Nutzers NACH dieser Zusammenfassung; gibt es keine, warte darauf. Mach dort weiter, wo die Arbeit stehen blieb: beachte, was offen ist, was erledigt ist und die genauen Dateinamen.",
     "compaction_system_notice": "WICHTIG: Der Verlauf dieses Gesprächs beginnt mit einer ZUSAMMENFASSUNG dessen, was vorher besprochen wurde (die ursprünglichen Nachrichten sind nicht mehr da). Diese Zusammenfassung ist der tatsächliche Stand: arbeite weiter, als hättest du sie selbst geschrieben, beachte die getroffenen Entscheidungen und was noch OFFEN ist (steht im Protokoll, dass etwas fertig sei, der Code aber nicht lief, dann korrigiere es). Die Zusammenfassung ist übernommener Kontext, KEINE neue Anfrage: die Anfrage, die du bedienen sollst, ist die letzte der Nutzerin/des Nutzers.",
-    "compaction_prompt_extra": "Nimm außerdem auf: (1) das genaue Ziel der Aufgabe und was verlangt wurde; (2) die Namen der gelieferten oder angehängten Dateien; (3) die Entscheidungen und die technischen Anforderungen; (4) was noch OFFEN oder fehlgeschlagen ist (steht in der letzten Nachricht, dass der Code nicht funktioniert, ist es weiterhin offen: nicht als erledigt behandeln). Halte die Zusammenfassung kurz: sie passt in etwa 1200 Tokens.",
-    "previous_versions": "Frühere Versionen ({count})"
+    "compaction_prompt_extra": "Nimm außerdem auf: (1) das genaue Ziel der Aufgabe und was verlangt wurde; (2) die Namen der gelieferten oder angehängten Dateien; (3) die Entscheidungen und die technischen Anforderungen; (4) was noch OFFEN oder fehlgeschlagen ist (steht in der letzten Nachricht, dass der Code nicht funktioniert, ist es weiterhin offen: nicht als erledigt behandeln). Halte die Zusammenfassung kurz: sie passt in etwa 2000 Tokens.",
+    "previous_versions": "Frühere Versionen ({count})",
+    "incomplete_responses": "{count} unvollständige Antwort(en): zum Fortsetzen klicken"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

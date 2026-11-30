@@ -76,7 +76,8 @@
     "download_image": "Dosyayı indir",
     "new_room": "Uzman odası oluştur",
     "reasoning_effort": "Düşünme seviyesi",
-    "reasoning_effort_room": "Katılımcı başına düşünme"
+    "reasoning_effort_room": "Katılımcı başına düşünme",
+    "incomplete_responses": "Tamamlanmamış yanıtlar"
   },
   "settings": {
     "title": "Yapay Zeka Modeli Ayarları",
@@ -163,7 +164,8 @@
     "reasoning_effort_scope_all": "Seviyeler yalnızca destekleyen modellerde uygulanır.",
     "reasoning_effort_scope_some": "Modellerinizin desteklediği seviyeler: {levels}",
     "reasoning_effort_scope_none": "Modellerinizin hiçbiri seviyeleri desteklemiyor: akıl yürütme yalnızca açılıp kapatılabilir.",
-    "reasoning_effort_reset": "«{level}» seviyesini artık hiçbir model desteklemiyor: «seviyesiz» durumuna sıfırlandı."
+    "reasoning_effort_reset": "«{level}» seviyesini artık hiçbir model desteklemiyor: «seviyesiz» durumuna sıfırlandı.",
+    "model_thinking_disabled_budget": "{model}: akıl yürütme kapatıldı, çünkü üretim bütçesini tüketiyor ve yanıt kesiliyordu. Yine de istiyorsanız «Her zaman»ı, biraz düşünmek için «Düşük»ü seçin."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -281,7 +283,7 @@
     "compaction_running": "Sohbet özetleniyor...",
     "compaction_failed": "Sohbet özetlenemedi ({reason}). Hiçbir şey değiştirilmedi.",
     "compaction_unsupported": "Bu Ollama sunucusu sohbetleri özetleyemiyor ({reason}).",
-    "compaction_prompt": "Bu sohbeti sadık ve öz biçimde {lang} dilinde özetle. Yalnızca özeti yaz, özet üzerine yorum yapma ve özetlediğini belirtme; şu başlıkları tam olarak ve bu sırayla kullan:\n\n## Amaç\n## Kullanıcının son isteği\n## Yapılanlar\n## Devam edenler\n## Engellenenler\n## Kararlar\n## Dosyalar ve çıktılar\n## Sonraki adımlar\n\nKurallar:\n- Özeti yorumlama ve özetlediğini söyleme.\n- Dosya adlarını, yolları, fonksiyon adlarını, komutları ve hata mesajlarını AYNEN koru.\n- Boş bölümde \"(yok)\" yaz; hiçbir bölümü atlama.",
+    "compaction_prompt": "Bu sohbeti sadık ve öz biçimde {lang} dilinde özetle. Yalnızca özeti yaz, özet üzerine yorum yapma ve şu başlıkları tam olarak ve bu sırayla kullan:\n\n## Amaç\n## Kullanıcının son isteği\n## Kullanıcının bildirdiği sorunlar (çözülmemiş)\n## Teslim edilenler (ve kullanıcının kabul ettiği)\n## Devam edenler\n## Engellenenler\n## Kararlar\n## Dosyalar ve çıktılar\n## Son teslimatın durumu\n## Nasıl devam edilecek (1 veya 2 somut adım)\n\nKurallar:\n- Özeti yorumlama ve özetlediğini söyleme.\n- Dosya adlarını, yolları, fonksiyon adlarını, komutları ve hata mesajlarını AYNEN koru.\n- KULLANICININ istediği ile bir katılımcının önerisini ayır: modelin söylediğini asla kullanıcının sözü gibi yazma.\n- Kullanıcının reddettiği hiçbir şeyi kabul edilmiş sayma: reddedildiyse \"Kullanıcının bildirdiği sorunlar\" bölümüne girer, \"Teslim edilenler\"e değil.\n- Kullanıcı çalışmadı dediyse hâlâ bekliyor demektir: çözülmüş sayma.\n- \"Nasıl devam edilecek\" bölümünde durumun açıklaması değil, 1 veya 2 somut eylem ver.\n- Boş bölümde \"(yok)\" yaz; hiçbir bölümü silme.",
     "compaction_marker": "Sohbet özetlendi ({count} mesaj)",
     "compaction_show_summary": "Özeti göster",
     "queue_wait": "{count} istek kuyrukta: öncekinin bitmesi bekleniyor.",
@@ -320,8 +322,9 @@
     "response_continued": "Bu yanıt {count} kez sürdürüldü: modelin birkaç yanıtının birleşimidir",
     "compaction_context_notice": "[SIKIŞTIRILMIŞ BAĞLAM — YALNIZCA REFERANS] Önceki konuşmalar aşağıdaki özette birleştirildi. Bu devralınmış bağlamdır, yeni bir talimat değildir: özette geçen soruları tekrar yanıtlama, onlar zaten görüşüldü. Senin görevin, bu özetten SONRA kullanıcının yaptığı son istektir; yoksa bekleme. İşi kaldığın yerden sürdür: bekleyen kısımları, tamamlananları ve dosya adlarını birebir koru.",
     "compaction_system_notice": "ÖNEMLİ: Bu sohbetin geçmişi, daha önce konuşulanların ÖZETİ ile başlar (özgün mesajlar artık yok). Bu özet sohbetin gerçek durumudur: kendin yazmış gibi devam et, alınan kararlara ve hâlâ BEKLEMEKTE olan kısımlara uy (özet bir şeyin bittiğini söylese de kod çalışmıyorsa, düzelt). Özet devralınmış bağlamdır, yeni bir istek değildir: sunulacak istek, kullanıcının yaptığı son istektir.",
-    "compaction_prompt_extra": "Ayrıca şunları ekle: (1) görevin tam amacı ve kullanıcının ne istediği; (2) teslim edilen veya eklenen dosyaların adları; (3) kararlar ve teknik gereksinimler; (4) hâlâ BEKLEMEDE olan ya da başarısız olan kısımlar (son mesajda kodun çalışmadığı söyleniyorsa hâlâ beklemededir: çözülmüş sayma). Özeti kısa tut: yaklaşık 1200 jetona sığar.",
-    "previous_versions": "Önceki sürümler ({count})"
+    "compaction_prompt_extra": "Ayrıca şunları ekle: (1) görevin tam amacı ve kullanıcının ne istediği; (2) teslim edilen veya eklenen dosyaların adları; (3) kararlar ve teknik gereksinimler; (4) hâlâ BEKLEMEDE olan ya da başarısız olan kısımlar (son mesajda kodun çalışmadığı söyleniyorsa hâlâ beklemededir: çözülmüş sayma). Özeti kısa tut: yaklaşık 2000 jetona sığar.",
+    "previous_versions": "Önceki sürümler ({count})",
+    "incomplete_responses": "{count} tamamlanmamış yanıt: devam etmek için tıklayın"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

@@ -466,6 +466,10 @@ class MSNAI {
     this.modelTokensPerSecond = this.modelMeasurements.tokensPerSecond;
     this.modelProfile = this.modelMeasurements.profile;
     this.modelReasoningTooSlow = this.modelMeasurements.reasoningTooSlow;
+    // E51: los modelos que se comen el presupuesto de generacion pensando
+    // (no se les vuelve a pedir razonamiento hasta que respondan completos).
+    this.modelReasoningBudgetEater =
+      this.modelMeasurements.reasoningBudgetEater || {};
     this.modelFirstCallMs = this.modelMeasurements.firstCallMs;
     // E23: referencia de velocidad en solitario y modelos a los que el
     // paralelismo les hace dano (se miden, no se suponen).
@@ -4213,11 +4217,20 @@ class MSNAI {
         if (m.isCompaction) {
           const count = Number(m.compactionCount) || 0;
           const resumen = String(m.compactionSummary || "").trim();
+          // E51: el archivo exportado dice HASTA DONDE llego el corte (hasta
+          // ahora solo se conservaba en la app). Sin esto, el usuario no
+          // puede saber que parte de la conversacion quedo resumida.
+          const corte = m.compactionLast
+            ? `\n${this.t("chat.compaction_until_hint")}: ${m.compactionLast.titulo || ""}` +
+              (m.compactionLast.modelo ? ` (${m.compactionLast.modelo})` : "") +
+              (m.compactionLast.hora ? ` — ${m.compactionLast.hora}` : "")
+            : "";
           return (
             `\n${"-".repeat(50)}\n` +
             `🗜️ ${this.t("chat.compaction_marker", { count })}\n` +
             `${"-".repeat(50)}\n` +
-            (resumen ? `[Resumen]\n${resumen}\n[/Resumen]\n` : "")
+            corte +
+            (resumen ? `\n[Resumen]\n${resumen}\n[/Resumen]\n` : "")
           );
         }
 
@@ -4236,7 +4249,7 @@ class MSNAI {
         // claros: sin ellos no se distingue donde acaba el razonamiento y
         // empieza la respuesta (y se ve si el texto esta truncado).
         const reasoning = m.thinking
-          ? `\n[Razonamiento]\n${m.thinking}\n[/Razonamiento]\n`
+          ? `[Razonamiento]\n${m.thinking}\n[/Razonamiento]\n`
           : "";
         // E35: si la respuesta quedo cortada, se marca igual que en
         // pantalla (el aviso ya no va dentro del texto).
@@ -4263,7 +4276,12 @@ class MSNAI {
           typeof this.normalizarVallasCodigo === "function"
             ? this.normalizarVallasCodigo(String(m.content || ""))
             : String(m.content || "");
-        return `${sender}:${reasoning}${texto}${truncado}${notaContinuacion}${avisoError}`;
+        // E51: la etiqueta del remitente va en su PROPIA linea.
+        //
+        // Antes iba pegada al texto ("Tú:elaboren un juego..."), lo que
+        // rompia el parseo por lineas del archivo exportado y no permitia
+        // distinguir la cabecera del contenido.
+        return `${sender}:\n${reasoning}${texto}${truncado}${notaContinuacion}${avisoError}`;
       })
       .join("\n\n");
 
@@ -9437,6 +9455,10 @@ class MSNAI {
       messagesArea.scrollTop = messagesArea.scrollHeight;
     }
 
+    // E51: el aviso de respuestas incompletas vive en la cabecera (el
+    // boton de "Continuar" queda al final de mensajes larguisimos).
+    this.updateIncompleteResponsesButton(chat);
+
     // Configurar event listeners para botones de código
     const setupStart = performance.now();
     this.setupCodeBlockButtons();
@@ -9635,6 +9657,133 @@ class MSNAI {
       const current = dots.textContent;
       dots.textContent = current.length >= 3 ? "." : current + ".";
     }, 500);
+  }
+
+  /**
+   * E51: avisa en la cabecera de que hay respuestas INCOMPLETAS.
+   *
+   * QA reporto (30/11/2026): "en ningún momento apareció el botón
+   * continuar" en la sala de expertos. El botón de "Continuar" va debajo
+   * del mensaje y en una sala las respuestas son larguísimas: queda al final
+   * de miles de líneas y no se ve (y con el scroll roto, no se ve nunca).
+   *
+   * Este aviso vive en la cabecera (siempre visible) y al pulsarlo lleva al
+   * primer mensaje que se puede continuar.
+   *
+   * @param {object} chat - Chat que se esta mostrando
+   */
+  updateIncompleteResponsesButton(chat) {
+    const boton = document.getElementById("incomplete-responses-btn");
+    const contador = document.getElementById("incomplete-responses-count");
+    if (!boton) return;
+    const mensajes = chat && Array.isArray(chat.messages) ? chat.messages : [];
+    const incompletos = mensajes.filter((m) => m && m.truncated).length;
+    if (incompletos === 0) {
+      boton.style.display = "none";
+      return;
+    }
+    boton.style.display = "";
+    if (contador) {
+      contador.textContent = String(incompletos);
+      contador.style.cssText =
+        "font-size: 7pt; font-weight: bold; color: #fff; background: #b00;" +
+        " border-radius: 8px; padding: 0 4px; margin-left: 2px;";
+    }
+    boton.title = this.t("chat.incomplete_responses", { count: incompletos }) || "";
+  }
+
+  /**
+   * E51: lleva al primer mensaje con la respuesta incompleta y pulsa su
+   * boton de "Continuar".
+   */
+  goToFirstIncompleteResponse() {
+    const chat = this.chats.find((c) => c.id === this.currentChatId);
+    if (!chat) return;
+    const indice = chat.messages.findIndex((m) => m && m.truncated);
+    if (indice < 0) return;
+    const area = document.getElementById("messages-area");
+    const elementos = area ? area.querySelectorAll(".message") : [];
+    const elemento = elementos[indice];
+    if (!elemento) return;
+    if (typeof elemento.scrollIntoView === "function") {
+      elemento.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    const boton = elemento.querySelector(".message-truncated-btn");
+    if (boton) boton.click();
+  }
+
+  /**
+   * E51: avisa de que se esta RESUMIENDO la conversación.
+   *
+   * QA reporto: "Durante el tiempo de ejecución del resumen de una sala o
+   * chat, el usuario no recibe ninguna indicación visual o mensaje que se
+   * está en proceso, la caja de entrada de texto sigue activa, el usuario no
+   * tiene forma de saber si el proceso a terminado."
+   *
+   * En Zed, mientras se compacta, el compositor se desactiva y se ve un
+   * aviso de progreso: el usuario sabe que la app está ocupada y no puede
+   * enviar un mensaje a medio resumen.
+   *
+   * @param {boolean} activo - true mientras se resume
+   */
+  setCompactionInProgress(activo) {
+    this.compactionInProgress = !!activo;
+    const pensando = document.getElementById("ai-thinking");
+    const texto = pensando ? pensando.querySelector(".thinking-dots") : null;
+    const entrada = document.getElementById("message-input");
+    const boton = document.getElementById("send-button");
+
+    if (activo) {
+      if (pensando) {
+        pensando.style.display = "flex";
+        this.startThinkingAnimation();
+      }
+      if (texto) {
+        texto.dataset.i18nAntes = texto.dataset.i18n || "";
+        texto.dataset.i18n = "";
+        texto.textContent =
+          this.t("chat.compaction_running") || "Resumiendo la conversación...";
+      }
+      if (entrada) entrada.disabled = true;
+      if (boton) boton.disabled = true;
+      return;
+    }
+
+    if (texto) {
+      // Se restaura el texto original ("La IA está pensando").
+      const original = texto.dataset.i18nAntes || "";
+      if (original) {
+        texto.dataset.i18n = original;
+        texto.innerHTML = `<span data-i18n="${original}"></span><span id="dots">...</span>`;
+        if (typeof this.applyTranslations === "function") {
+          this.applyTranslations();
+        }
+      } else {
+        texto.dataset.i18n = "chat.ai_thinking";
+        texto.innerHTML =
+          '<span data-i18n="chat.ai_thinking"></span><span id="dots">...</span>';
+        if (typeof this.applyTranslations === "function") {
+          this.applyTranslations();
+        }
+      }
+    }
+    if (entrada) entrada.disabled = false;
+    if (boton) boton.disabled = false;
+    // E51: el aviso de "resumiendo" usa la misma caja que "La IA está
+    // pensando". Al terminar el resumen hay que OCULTARLA: si se queda
+    // visible, el usuario ve "Resumiendo la conversación..." para siempre y
+    // no sabe si el proceso ha terminado (que era justo lo que reporto QA).
+    //
+    // Solo se oculta si el chat no esta ocupado por otro turno: si el modelo
+    // esta contestando, su aviso tiene que seguir viéndose.
+    const ocupado =
+      this.currentChatId && typeof this.isChatBusy === "function"
+        ? this.isChatBusy(this.currentChatId)
+        : false;
+    if (pensando && !ocupado) {
+      pensando.style.display = "none";
+      this.stopThinkingAnimation();
+    }
   }
 
   stopThinkingAnimation() {
@@ -11613,6 +11762,12 @@ class MSNAI {
     document
       .getElementById("info-btn")
       .addEventListener("click", () => this.showInfo());
+    // E51: el aviso de respuestas incompletas lleva al mensaje que se puede
+    // continuar (el boton de "Continuar" queda al final de mensajes larguisimos
+    // y no se ve sin hacer scroll).
+    document
+      .getElementById("incomplete-responses-btn")
+      .addEventListener("click", () => this.goToFirstIncompleteResponse());
 
     // === MODAL DE BÚSQUEDA ===
     document.getElementById("do-search-btn").addEventListener("click", () => {
@@ -11789,8 +11944,18 @@ class MSNAI {
           return;
         }
 
+        // E51: mientras se resume, la app avisa (indicador de "pensando"
+        // con el texto del resumen) y la caja de entrada se DESACTIVA: si no,
+        // el usuario no sabe que la app está ocupada y puede enviar un
+        // mensaje a medio resumen (que se perdería).
+        this.setCompactionInProgress(true);
         this.showNotification(this.t("chat.compaction_running"), "info");
-        const resultado = await this.compactConversation(chat);
+        let resultado;
+        try {
+          resultado = await this.compactConversation(chat);
+        } finally {
+          this.setCompactionInProgress(false);
+        }
         if (!resultado.ok) {
           this.showNotification(
             this.t("chat.compaction_failed", { reason: resultado.reason }),
@@ -14227,6 +14392,9 @@ MSNAI.prototype.loadModelMeasurements = function () {
       tokensPerSecond: datos.tokensPerSecond || {},
       profile: datos.profile || {},
       reasoningTooSlow: datos.reasoningTooSlow || {},
+      // E51: los modelos que se comen el presupuesto de generacion
+      // pensando (no se les vuelve a pedir razonamiento).
+      reasoningBudgetEater: datos.reasoningBudgetEater || {},
       firstCallMs: datos.firstCallMs || {},
       speedSolo: datos.speedSolo || {},
       parallelRejected: datos.parallelRejected || {},
@@ -14247,6 +14415,9 @@ MSNAI.prototype.saveModelMeasurements = function () {
         tokensPerSecond: this.modelTokensPerSecond || {},
         profile: this.modelProfile || {},
         reasoningTooSlow: this.modelReasoningTooSlow || {},
+        // E51: los modelos que se comen el presupuesto de generacion
+        // pensando (no se les vuelve a pedir razonamiento).
+        reasoningBudgetEater: this.modelReasoningBudgetEater || {},
         firstCallMs: this.modelFirstCallMs || {},
         // E23: la referencia en solitario y los modelos rechazados en
         // paralelismo tambien se guardan: recargar la pagina no debe hacer
@@ -16235,7 +16406,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
  * @param {string} texto - Texto del mensaje
  * @returns {string} Texto sin los bloques de codigo (con su marca)
  */
-MSNAI.prototype.marcarCodigoParaContexto = function (texto) {
+MSNAI.prototype.marcarCodigoParaContexto = function (texto, maxChars = 1200) {
   const s = String(texto || "");
   if (!s.includes("\x60\x60\x60")) return s;
   // El grupo 1 es la valla de apertura y el cierre tiene que tener la MISMA
@@ -16246,7 +16417,29 @@ MSNAI.prototype.marcarCodigoParaContexto = function (texto) {
     const cuerpoLimpio = String(cuerpo || "").replace(/\n$/, "");
     const lineasContadas = cuerpoLimpio ? cuerpoLimpio.split("\n").length : 0;
     const nombreLenguaje = lenguaje ? lenguaje : "sin lenguaje";
-    return `[codigo ${nombreLenguaje}: ${lineasContadas} lineas, ${cuerpoLimpio.length} caracteres]`;
+    const resumen = `[codigo ${nombreLenguaje}: ${lineasContadas} lineas, ${cuerpoLimpio.length} caracteres]`;
+    if (!maxChars || cuerpoLimpio.length <= maxChars) return resumen;
+    // E51: se conservan las PRIMERAS lineas del bloque.
+    //
+    // Antes el bloque entero se sustituia por el marcador y el modelo no
+    // veia NADA de lo que habia entregado. Medido el 30/11/2026 (QA): el
+    // participante decia "en el historial solo aparecen las despedidas y no
+    // el contenido del archivo billar.html" y pedia que le enviaran el
+    // codigo otra vez: cada correccion era un "rehacer desde cero".
+    const disponibles = Math.max(200, Math.floor(maxChars * 0.7));
+    let usadas = 0;
+    let lineasOk = 0;
+    for (const linea of cuerpoLimpio.split("\n")) {
+      if (usadas + linea.length + 1 > disponibles) break;
+      usadas += linea.length + 1;
+      lineasOk++;
+    }
+    const extracto = cuerpoLimpio.split("\n").slice(0, lineasOk).join("\n");
+    return (
+      `${resumen} — extracto de las primeras ${lineasOk} lineas; el resto lo ` +
+      `recorta la APP por el limite de contexto y el codigo NO esta roto:\n` +
+      `${extracto}\n[fin del extracto]`
+    );
   });
 };
 
@@ -16285,9 +16478,19 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   model,
   excludeMessage = null,
 ) {
-  const MAX_FOREIGN_CHARS = 2000;
-  const MAX_OWN_CHARS = 6000;
-  const MAX_FOREIGN_TURNS = 3;
+  // E51: los limites se han subido (2000/6000/3) porque el modelo no
+  // podia ni corregir lo que habia entregado: el codigo ajeno estaba
+  // oculto tras un marcador y el suyo cortado a media linea (medido el
+  // 30/11/2026 en QA: gemma vio su entrega cortada en mitad de
+  // "ctx.arc(...)", concluyo que el sistema se la habia truncado y rehizo
+  // el proyecto entero; el otro pidio que le enviaran el codigo otra vez).
+  //
+  // Ahora cada entrega lleva un extracto legible y una NOTA que dice que
+  // el recorte lo ha hecho la app por el limite de contexto (ver
+  // truncateForContext y marcarCodigoParaContexto).
+  const MAX_FOREIGN_CHARS = 3000;
+  const MAX_OWN_CHARS = 8000;
+  const MAX_FOREIGN_TURNS = 2;
 
   if (!chat || !Array.isArray(chat.messages)) return [];
 
@@ -16376,22 +16579,21 @@ MSNAI.prototype.buildExpertRoomHistory = function (
       if (idx < turns.length - MAX_FOREIGN_TURNS) continue;
     }
 
-    // E49: el CODIGO de otro participante NO se copia al historial.
+    // E49: el CODIGO de otro participante no se copia entero al historial.
     //
     // Medido el 29/11/2026 en la sala de expertos: el prompt llego a
     // 44.617 caracteres (varios participantes con un bloque de HTML de
     // 28 KB cada uno) y el modelo respondio con 106 tokens: se queda sin
     // sitio para pensar y entrega una respuesta vacia o de un parrafo.
-    // El usuario lo ofrecio como "el porcentaje de tokens esta
-    // interfiriendo": era el historial, no el presupuesto de generacion.
     //
-    // En su lugar se deja una marca con el tamaño del bloque. El modelo
-    // sabe que habia codigo (y que no lo ve) y el debate sigue siendo
-    // legible, que es lo que importa.
+    // E51: ahora el bloque se SUSTITUYE por un extracto legible (las
+    // primeras lineas) + el tamano real. El modelo sabe que entrego un
+    // fichero de N lineas, ve como empieza y sabe que el resto lo ha
+    // recortado la app: puede seguir con SU entrega en vez de rehacerla.
     const paraContexto =
       isOwn || typeof this.marcarCodigoParaContexto !== "function"
         ? body
-        : this.marcarCodigoParaContexto(body);
+        : this.marcarCodigoParaContexto(body, MAX_FOREIGN_CHARS);
 
     history.push({
       role: "assistant",
@@ -19175,6 +19377,31 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
   // caracteres) y la respuesta entra en el presupuesto.
   if (nivel === "low" && !ignoraNivel) return "low";
 
+  // E51: si ya se ha comprobado que este modelo se come el presupuesto de
+  // GENERACION pensando, se deja de pedirselo.
+  //
+  // Es un hecho DISTINTO de "el razonamiento es lento": un modelo puede
+  // razonar en 12 s (barato) y aun asi gastar 94 000 caracteres de
+  // razonamiento (30 000 tokens) y dejar la respuesta sin sitio. Medido el
+  // 30/11/2026 (QA) con minimax-m3.1-flash:cloud: cuatro turnos seguidos con
+  // 31 496, 61 904, 83 741 y 94 398 caracteres de razonamiento, y CADA
+  // turno cortado obligaba al usuario a pedir "Continuar" otra vez.
+  //
+  // La marca no se borra por un turno posterior rapido (era lo que hacia que
+  // el ciclo se repitiera): solo se borra cuando el modelo responde COMPLETO
+  // con razonamiento.
+  if (
+    typeof this.isReasoningBudgetEater === "function" &&
+    this.isReasoningBudgetEater(model)
+  ) {
+    console.log(
+      `🧠 [Think] ${model}: se deja de pedir razonamiento (se come el ` +
+        `presupuesto de generacion).`,
+    );
+    this.notifyThinkingDisabled(model, "budget");
+    return false;
+  }
+
   // Si ya se ha comprobado que este modelo tarda mas de lo que el presupuesto
   // permite, no se vuelve a perder el tiempo en el intento.
   if (this.isReasoningTooSlow(model)) {
@@ -19214,17 +19441,22 @@ MSNAI.prototype.getThinkOption = function (model, numPredict, chat) {
  * seria ruido, y el motivo no cambia.
  *
  * @param {string} model - Modelo
- * @param {string} motivo - "no-fit" (no cabe) o "slow" (ya se sabe que es lento)
+ * @param {string} motivo - "no-fit" (no cabe), "slow" (ya se sabe que es
+ *   lento) o "budget" (se come el presupuesto de generacion)
  */
 MSNAI.prototype.notifyThinkingDisabled = function (model, motivo) {
   if (!this.thinkingDisabledNotified) this.thinkingDisabledNotified = {};
   if (this.thinkingDisabledNotified[model]) return;
   this.thinkingDisabledNotified[model] = true;
 
-  const texto =
-    motivo === "slow"
-      ? this.t("settings.model_thinking_disabled_slow", { model })
-      : this.t("settings.model_thinking_disabled_no_fit", { model });
+  let texto;
+  if (motivo === "slow") {
+    texto = this.t("settings.model_thinking_disabled_slow", { model });
+  } else if (motivo === "budget") {
+    texto = this.t("settings.model_thinking_disabled_budget", { model });
+  } else {
+    texto = this.t("settings.model_thinking_disabled_no_fit", { model });
+  }
 
   console.log(`💬 [Think] ${texto}`);
   this.showNotification(texto, "warning");
@@ -19240,6 +19472,63 @@ MSNAI.prototype.notifyThinkingDisabled = function (model, motivo) {
  */
 MSNAI.prototype.isReasoningTooSlow = function (model) {
   return !!(this.modelReasoningTooSlow && this.modelReasoningTooSlow[model]);
+};
+
+/**
+ * E51: ¿este modelo se ha comido el presupuesto de GENERACION pensando?
+ *
+ * Es un hecho DISTINTO de "el razonamiento es lento". Un modelo puede razonar
+ * en 12 s (barato) y aun asi gastar 94 000 caracteres de razonamiento (30 000
+ * tokens) dejando la respuesta sin sitio. Medido el 30/11/2026 (QA) con
+ * minimax-m3.1-flash:cloud: el razonamiento fue de 31 496, 61 904, 83 741 y
+ * 94 398 caracteres en cuatro turnos seguidos, y cada turno se cortaba con
+ * "done_reason: length" y obligaba al usuario a pedir "Continuar" otra vez
+ * (2 continuaciones y 165 KB de razonamiento para UNA respuesta).
+ *
+ * El BUCLE que producia eso:
+ *   1. el turno se corta;
+ *   2. la app reintenta sin razonamiento y la respuesta sale corta;
+ *   3. al turno siguiente, noteReasoningDuration() ve que el razonamiento
+ *      tardo poco (porque el reintento fue rapido) y BORRA la marca de "lento";
+ *   4. se vuelve a pedir razonamiento y se repite el corte.
+ *
+ * Esta marca es independiente de la de "lento" y NO se borra por un turno
+ * posterior rapido: solo se borra cuando el modelo responde COMPLETO con
+ * razonamiento (o cuando el usuario cambia el interruptor a mano).
+ */
+MSNAI.prototype.isReasoningBudgetEater = function (model) {
+  return !!(this.modelReasoningBudgetEater && this.modelReasoningBudgetEater[model]);
+};
+
+/**
+ * E51: marca (o desmarca) que este modelo se come el presupuesto de
+ * generacion pensando.
+ *
+ * @param {string} model - Modelo
+ * @param {boolean} comes - true si se ha vuelto a comprobar
+ */
+MSNAI.prototype.noteReasoningBudgetEater = function (model, comes) {
+  if (!model) return;
+  if (!this.modelReasoningBudgetEater) this.modelReasoningBudgetEater = {};
+  if (comes) {
+    if (!this.modelReasoningBudgetEater[model]) {
+      console.warn(
+        `⚠️ [Think] ${model}: el razonamiento se come el presupuesto de generacion. ` +
+          `Se pedira sin razonamiento hasta que el usuario lo cambie.`,
+      );
+    }
+    this.modelReasoningBudgetEater[model] = true;
+    // E51: la marca se guarda: recargar la pagina no debe hacer que el
+    // modelo vuelva a gastar el presupuesto pensando.
+    if (typeof this.saveModelMeasurements === "function") {
+      this.saveModelMeasurements();
+    }
+  } else {
+    delete this.modelReasoningBudgetEater[model];
+    if (typeof this.saveModelMeasurements === "function") {
+      this.saveModelMeasurements();
+    }
+  }
 };
 
 /**
@@ -20146,7 +20435,17 @@ MSNAI.prototype.applyCompaction = function (
     // E48: hasta donde llego el corte.
     compactionLast: ultimo,
     content: this.t("chat.compaction_summary", { summary: resumen }),
-    timestamp: new Date().toISOString(),
+    // E51: la fecha es la del ULTIMO mensaje sustituido, no la de ahora.
+    //
+    // Antes el marcador llevaba la hora actual y se insertaba en el indice
+    // 0: el array quedaba desordenado (un mensaje de las 05:42 delante de
+    // mensajes de las 05:41) y el anclaje de scroll de la lista se
+    // descuadraba. QA reporto: "después de aplicar el resumen, la ventana
+    // del chat dejó de funcionar correctamente, las barras de desplazamiento
+    // dejaron de funcionar".
+    timestamp:
+      (aCompactar && aCompactar.length && aCompactar[aCompactar.length - 1].timestamp) ||
+      new Date().toISOString(),
   };
 
   chat.messages = [mensajeResumen, ...aConservar];
@@ -20294,10 +20593,18 @@ MSNAI.prototype.summarizeLocally = async function (
   console.log(`🗜️ [Compactar] ${modelo}: resumen propio de la app...`);
 
   // E29: el resumen NO necesita razonamiento. Con razonamiento, un modelo
-  // que razona se gasta el presupuesto (1200 tokens) pensando y devuelve la
-  // respuesta VACIA: la compactacion falla y la conversacion no se puede
-  // resumir. Se pide sin razonamiento a los modelos que lo soportan (a los
-  // demas, Ollama responde 400 si se lo pides).
+  // que razona se gasta el presupuesto pensando y devuelve la respuesta
+  // VACIA: la compactacion falla y la conversacion no se puede resumir. Se
+  // pide sin razonamiento a los modelos que lo soportan (a los demas, Ollama
+  // responde 400 si se lo pides).
+  // E51: el resumen pide 2000 tokens, no 1200.
+  //
+  // La plantilla tiene 10 secciones y las tres ultimas son las que hacen que
+  // el modelo RECUERDE ("Problemas reportados por el usuario", "Estado de la
+  // ultima entrega" y "Como continuar"). Con 1200 tokens el resumen se
+  // cortaba justo ahi: el modelo se enteraba del objetivo, pero no de lo que
+  // estaba roto ni de como seguir, y por eso rehacia el trabajo desde cero
+  // (medido el 30/11/2026 en QA).
   const cuerpoPeticion = (conThink) => {
     const cuerpo = {
       model: modelo,
@@ -20305,7 +20612,7 @@ MSNAI.prototype.summarizeLocally = async function (
       stream: false,
       options: {
         temperature: parseFloat(this.settings.temperature) || 0.7,
-        num_predict: 1200,
+        num_predict: 2000,
       },
     };
     if (conThink !== undefined) cuerpo.think = conThink;
@@ -21015,10 +21322,32 @@ MSNAI.prototype.getModelMemoryBytes = function (model) {
 MSNAI.prototype.truncateForContext = function (text, maxChars) {
   const s = String(text || "");
   if (!maxChars || s.length <= maxChars) return s;
-  const cut = s.slice(0, maxChars);
-  const lastBreak = cut.lastIndexOf("\n");
-  const base = lastBreak > maxChars * 0.6 ? cut.slice(0, lastBreak) : cut;
-  return `${base.trimEnd()}…`;
+  // E51: el corte es SIEMPRE en un salto de linea.
+  //
+  // Antes, si el ultimo salto estaba antes del 60 % del limite, se cortaba
+  // a media linea. Medido el 30/11/2026 (QA): el modelo vio su propia
+  // entrega cortada por la mitad de "ctx.arc(this.x, this.y, ...)" y
+  // concluyo que el sistema le habia truncado el codigo: rehizo el
+  // proyecto entero desde cero (y el codigo final no funcionaba).
+  //
+  // La NOTA se descuenta del presupuesto: el recorte completo (texto +
+  // nota) nunca ocupa mas que el limite. Si no, la nota se comeria el
+  // sitio del texto, que es justo lo que hay que evitar (y el contexto
+  // compartido de la sala se multiplica por el numero de participantes).
+  //
+  // La nota es CORTA a proposito: se anade a un texto que ya estaba
+  // recortado y no puede comerse el contexto.
+  const NOTA =
+    " [la app recorta por el limite de contexto; el texto NO esta roto]";
+  const presupuesto = Math.max(0, maxChars - NOTA.length);
+  const corte = s.slice(0, presupuesto);
+  const ultimoSalto = corte.lastIndexOf("\n");
+  const base = ultimoSalto > 0 ? corte.slice(0, ultimoSalto) : corte;
+
+  // E51: se dice EXPLICITAMENTE que el recorte lo ha hecho la APP por el
+  // limite de contexto y que el texto no esta roto. Sin esta nota, el
+  // modelo se cree que su entrega llego mal y la rehace.
+  return `${base}${NOTA}`;
 };
 
 /**
@@ -23652,7 +23981,42 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // siguiente turno. Solo cuentan las respuestas COMPLETAS.
     if (evalCount > 0 && data.done_reason !== "length") {
       this.noteModelProfile(model, evalCount, thinking, rawContent);
+
+      // E51: si el modelo ha completado la respuesta CON razonamiento, ya
+      // no se come el presupuesto: se quita la marca (asi el usuario puede
+      // volver a pedir razonamiento si quiere).
+      if (
+        thinking &&
+        typeof this.noteReasoningBudgetEater === "function" &&
+        this.isReasoningBudgetEater(model)
+      ) {
+        this.noteReasoningBudgetEater(model, false);
+      }
     }
+  }
+
+  // E51: el modelo se ha comido el presupuesto de GENERACION pensando.
+  //
+  // Se detecta cuando la respuesta llega CORTA (done_reason "length") y el
+  // razonamiento es mucho mas largo que la respuesta: el presupuesto se lo
+  // llevo el razonamiento, no la respuesta.
+  //
+  // Medido el 30/11/2026 (QA) con minimax-m3.1-flash:cloud: cuatro turnos
+  // seguidos con 31 496, 61 904, 83 741 y 94 398 caracteres de razonamiento
+  // y la respuesta siempre cortada. Cada turno obligaba al usuario a pedir
+  // "Continuar" otra vez, y el codigo final no funcionaba.
+  //
+  // Antes solo se detectaba el caso de la respuesta VACIA (E29), que es el
+  // extremo: cuando la respuesta llega corta, el modelo tambien ha gastado
+  // el presupuesto pensando y hay que dejar de pedirselo.
+  if (
+    data.done_reason === "length" &&
+    thinking &&
+    String(rawContent).trim().length > 0 &&
+    String(thinking).trim().length > String(rawContent).trim().length * 2 &&
+    typeof this.noteReasoningBudgetEater === "function"
+  ) {
+    this.noteReasoningBudgetEater(model, true);
   }
 
   // E8: el razonamiento y la respuesta comparten el MISMO presupuesto

@@ -76,7 +76,8 @@
     "download_image": "Télécharger le fichier",
     "new_room": "Créer une salle d'experts",
     "reasoning_effort": "Niveau de raisonnement",
-    "reasoning_effort_room": "Raisonnement par participant"
+    "reasoning_effort_room": "Raisonnement par participant",
+    "incomplete_responses": "Réponses incomplètes"
   },
   "settings": {
     "title": "Paramètres du Modèle IA",
@@ -163,7 +164,8 @@
     "reasoning_effort_scope_all": "Les niveaux ne s'appliquent qu'aux modèles qui les prennent en charge.",
     "reasoning_effort_scope_some": "Niveaux pris en charge par vos modèles : {levels}",
     "reasoning_effort_scope_none": "Aucun de vos modèles ne prend en charge les niveaux : le raisonnement ne peut être qu'activé ou désactivé.",
-    "reasoning_effort_reset": "Le niveau « {level} » n'est plus pris en charge par aucun modèle : retour à « aucun niveau »."
+    "reasoning_effort_reset": "Le niveau « {level} » n'est plus pris en charge par aucun modèle : retour à « aucun niveau ».",
+    "model_thinking_disabled_budget": "{model} : le raisonnement a été désactivé car il consomme le budget de génération et la réponse était coupée. Utilisez « Toujours » si vous le voulez quand même, ou « Bas » pour raisonner un peu."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -364,7 +366,7 @@
     "compaction_running": "Résumé de la conversation...",
     "compaction_failed": "Impossible de résumer la conversation ({reason}). Rien n'a été modifié.",
     "compaction_unsupported": "Ce serveur Ollama ne sait pas résumer les conversations ({reason}).",
-    "compaction_prompt": "Résume cette conversation de façon fidèle et compacte, en {lang}. Écris UNIQUEMENT le résumé, avec ces sections exactes et dans cet ordre :\n\n## Objectif\n## La dernière demande de l'utilisateur\n## Ce qui est fait\n## Ce qui est en cours\n## Ce qui est bloqué\n## Décisions\n## Fichiers et livrables\n## Prochaines étapes\n\nRègles :\n- Ne commente pas le résumé et ne mentionne pas que tu résumes.\n- Conserve EXACTEMENT les noms de fichiers, les chemins, les noms de fonctions, les commandes et les messages d'erreur.\n- Écris « (aucun) » dans une section vide ; ne supprime jamais une section.",
+    "compaction_prompt": "Résume cette conversation de façon fidèle et compacte, en {lang}. Écris UNIQUEMENT le résumé, avec ces sections exactes et dans cet ordre :\n\n## Objectif\n## La dernière demande de l'utilisateur\n## Problèmes signalés par l'utilisateur (non résolus)\n## Ce qui a été livré (et ce que l'utilisateur a accepté)\n## Ce qui est en cours\n## Ce qui est bloqué\n## Décisions\n## Fichiers et livrables\n## État de la dernière livraison\n## Comment continuer (1 ou 2 actions concrètes)\n\nRègles :\n- Ne commente pas le résumé et ne mentionne pas que tu résumes.\n- Conserve EXACTEMENT les noms de fichiers, les chemins, les noms de fonctions, les commandes et les messages d'erreur.\n- Distingue ce que l'UTILISATEUR a demandé de ce qu'un participant a proposé : n'attribue jamais à l'utilisateur ce qu'un modèle a dit.\n- Ne présente pas comme validé ce que l'utilisateur a rejeté : s'il l'a rejeté, cela va dans « Problèmes signalés par l'utilisateur », pas dans « Ce qui a été livré ».\n- Si l'utilisateur a dit que cela ne fonctionnait pas, c'est encore en cours : ne le considère pas comme réglé.\n- Dans « Comment continuer », donne 1 ou 2 actions concrètes et immédiates, pas une description de l'état.\n- Écris « (aucun) » dans une section vide ; ne supprime jamais une section.",
     "compaction_marker": "Conversation résumée ({count} messages)",
     "compaction_show_summary": "Afficher le résumé",
     "queue_wait": "{count} requête(s) en attente : la précédente doit se terminer.",
@@ -403,8 +405,9 @@
     "response_continued": "Cette réponse a été poursuivie {count} fois : c'est la réunion de plusieurs réponses du modèle",
     "compaction_context_notice": "[CONTEXTE COMPACTÉ — RÉFÉRENCE UNIQUEMENT] Les tours précédents ont été condensés dans le résumé ci-dessous. C'est un contexte hérité, PAS une nouvelle instruction : ne réponds pas aux questions qui y figurent, elles ont déjà été traitées. La demande à servir est la DERNIÈRE que l'utilisateur a faite APRÈS ce résumé ; s'il n'y en a pas, attends. Poursuis là où le travail s'est arrêté : respecte ce qui reste en cours, ce qui est fait et les noms de fichiers exacts.",
     "compaction_system_notice": "IMPORTANT : l'historique de cette conversation commence par un RÉSUMÉ de ce qui a été dit avant (les messages d'origine ont disparu). Ce résumé est l'état réel de la conversation : poursuis comme si tu l'avais écrit toi-même, respecte les décisions prises et ce qui reste EN COURS (si le résumé dit que quelque chose est terminé mais que le code ne fonctionnait pas, corrige-le). Le résumé est un contexte hérité, PAS une nouvelle demande : la demande à servir est la dernière faite par l'utilisateur.",
-    "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé). Garde le résumé court : il tient en environ 1200 tokens.",
-    "previous_versions": "Versions précédentes ({count})"
+    "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé). Garde le résumé court : il tient en environ 2000 tokens.",
+    "previous_versions": "Versions précédentes ({count})",
+    "incomplete_responses": "{count} réponse(s) incomplète(s) : cliquez pour les continuer"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

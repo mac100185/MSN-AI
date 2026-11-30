@@ -76,7 +76,8 @@
     "download_image": "Qillqata apaqaña",
     "new_room": "Yatiqirinaka utapa lurañ",
     "reasoning_effort": "Rikuchiq ch'askasqa",
-    "reasoning_effort_room": "Llank'achaq rikuchiy"
+    "reasoning_effort_room": "Llank'achaq rikuchiy",
+    "incomplete_responses": "Mana hunt'ata apu"
   },
   "settings": {
     "title": "AI Modelo Wakicht'awinaka",
@@ -163,7 +164,8 @@
     "reasoning_effort_scope_all": "Kullakaypi llamk'achisqa kullaka yachaykullata qichay qichanta rikuchisqa llapanmantaw mana apachisqachu.",
     "reasoning_effort_scope_some": "Kullakayniklla yachaykullata qichan: {levels}",
     "reasoning_effort_scope_none": "Kullakayniklla mana yachaykullata qichan: llamk'achisqa llamk'achiyata utaq tinkichiyata llamk'achisqallatipas.",
-    "reasoning_effort_reset": "Kullaka «{level}» mana achka llapanmantaw mana qichan chayta: mana kullakaspa ruwarpas."
+    "reasoning_effort_reset": "Kullaka «{level}» mana achka llapanmantaw mana qichan chayta: mana kullakaspa ruwarpas.",
+    "model_thinking_disabled_budget": "{model}: yachayta apaqapchi, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. «Siempre» ñank'aqsiqtamañchata, «Baja» ñank'aqsiqtamañchata."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -281,7 +283,7 @@
     "compaction_running": "Resumiendo la conversación...",
     "compaction_failed": "No se pudo resumir la conversación ({reason}). No se modificó nada.",
     "compaction_unsupported": "Este servidor de Ollama no admite resumir conversaciones ({reason}).",
-    "compaction_prompt": "Kay yuyayni {lang} kama, yachayta hunt'atas, k'ayk'atay llamk'aykuspa ukhañu. Chayllata llamk'ayku; manam chayta yachaychu; chaymanta ukha wak'isqa rikuch'aykuna kay llapanamanta llamk'ayku:\n\n## Ñawpaq\n## Runaq mink'a aski\n## Rurarisqa\n## Rurachk'aq\n## Sasachisqa\n## decisions\n## Archivos y kuynay\n## Qayna llamk'aykunakuna\n\nKama:\n- Chayta yachaychu, manam chayta llamk'aykuchuqta willaychu.\n- Archivo sut'in, ñan, function sut'in, kamachiy, jach'ak'uy willaykunata chaskchaspa.\n- Ch'usk'i kaqk'aq \"(ima mana rayku)\" nispa rillay; manam kaqk'ata huch'uychu.",
+    "compaction_prompt": "Kay yuyayni {lang} kama, yachayta hunt'atas, k'ayk'atay llamk'aykuspa ukhañu. Chayllatapas rillaychu; manam chayta yachaychu; chaymanta ukha wak'isqa rikuch'aykuna kay llapanamanta llamk'ayku:\n\n## Ñawpaq\n## Runaq mink'a aski\n## Runaq willarin mana allichisqa samas (mana huch'uychasqa)\n## Qatiqchasqa (rimpura riksimillna allin chaskchasqan)\n## Rurachk'aq\n## Sasachisqa\n## decisions\n## Archivos y kuynay\n## Qayna qatiqchasqanpaq kawsaynin\n## Qayna purichinaqpa imayna (1 utaq 2 ruray)\n\nKama:\n- Chayta yachaychu, manam chayta llamk'aykuchuqta willaychu.\n- Archivo sut'in, ñan, function sut'in, kamachiy, jach'ak'uy willaykunata chaskchaspa.\n- Runaq mink'a ruwayta, hinaqta huk isk'ay chinkanchata runch'akuy: mana modelpa willayninta runaqpa rinaspa.\n- Runaq mana chaskchasqanta mana allichisqa ruwaqta chaskchaychu: mana chaskchasqa chayqa \"Runaq willarin mana allichisqa samas\"pi rinq, \"Qatiqchasqa\"pi mana.\n- Runaq mana allichisqa nisqapas icha manaraq allichisqa huch'uychu.\n- \"Qayna purichinaqpa imayna\"pi willaypi mana chaskchasqa 1 utaq 2 ruray ruway.\n- Ch'usk'i kaqk'aq \"(ima mana rayku)\" nispa rillay; kaqk'ata mana huch'uychu.",
     "compaction_marker": "Conversación resumida ({count} mensajes)",
     "compaction_show_summary": "Ver el resumen",
     "queue_wait": "{count} solicitu(das) en cola: esperando a que termine la anterior.",
@@ -318,10 +320,11 @@
     "no_answer_stopped": "Se detuvo la consulta antes de que el modelo respondiera: solo llegó a razonar.",
     "compaction_until_hint": "Ukachama ukaruyi chaymanta qhipchaykusqa",
     "response_continued": "Kay ansa {count} utaq cuta kuti llamt'atqa: modelun achka qhawaytapa apamusqa",
-    "compaction_context_notice": "[Comprimido contexto — llapanamanta uyariypaq] Qayna rimasqakuna chaypi sumarisqa. Kaykaq kawsayman rinasqa contexto, mana musuq kamachiychu: chaypi qillarisqa sutas mana kutipaychu (kaykuna ruracrisqa ñaw). Runaqpaq ruranaqpa kaypi kaqllarisqa mink'a qhipa mink'a; mana karqanchu chayrayku suyay. Rurana sasachisqa chaypi qallarin chayta sinrinta ruray: mana rurarisqata, rurarisqata y archivo sut'in chaskchaspa.",
+    "compaction_context_notice": "[COMPRIMIDO CONTEXT — LLAPANAMANTA UYARIYPaq] Qayna rimasqakuna chaypi sumarisqa. Kaykaq kawsayman rinasqa contexto, mana musuq kamachiychu: chaypi qillarisqa sutas mana kutipaychu (kaykuna ruracrisqa ñaw). Runaqpaq ruranaqpa kaypi kaqllarisqa mink'a qhipa mink'a; mana karqanchu chayrayku suyay. Rurana sasachisqa chaypi qallarin chayta sinrinta ruray: mana rurarisqata, rurarisqata y archivo sut'in chaskchaspa.",
     "compaction_system_notice": "YUYAY: Kay qatipaypa yachaynin qayna rimasqakunamanta sumarisqawan qallarin. Kay sumariyapas qatipaypa kawsaymi: qam rill sipas ruray, allinasqakunata y mana rurarisqata chaskchaspa (sumariyapi ima rurarisqa nisqapas icha manaraq llamk'achinchu karqanchu chayrayku allichiy). Kay sumariyapas kawsayman rinasqa contexto, mana musuq mink'a: runaqpaq ruranaqpa kaypi kaqllarisqa mink'a.",
-    "compaction_prompt_extra": "Kayta-pas qillara: (1) ruranaqpa ñawpaq ch'inchasqa, imayna ch'inchasqa llank'aychantaq; (2) qatiqchasqa archivo sut'in; (3) decisions y mawk'a ñisqakuna; (4) ima kamaqllataq rurarisqaraq manaraq mana allichisqaraq (qayna willaynin rimachkan manaraq llamk'achinchu chayrayku manam allichisqa huch'uychu). Chayta ch'uspillaylla ruray: 1200 token kaqllapi chaskinman.",
-    "previous_versions": "Versiones anteriores ({count})"
+    "compaction_prompt_extra": "Kayta-pas qillara: (1) ruranaqpa ñawpaq ch'inchasqa, imayna ch'inchasqa llank'aychantaq; (2) qatiqchasqa archivo sut'in; (3) decisions y mawk'a ñisqakuna; (4) ima kamaqllataq rurarisqaraq manaraq mana allichisqaraq (qayna willaynin rimachkan manaraq llamk'achinchu chayrayku manam allichisqa huch'uychu). Chayta ch'uspillaylla ruray: 2000 token kaqllapi chaskinman.",
+    "previous_versions": "Versiones anteriores ({count})",
+    "incomplete_responses": "{count} mana hunt'ata apu: chaskichayta rurarinpaq click"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",
