@@ -56,6 +56,8 @@ tests/
     test_fixes_E47.js         la consola sin 404, el buscador, la costura de la continuación y las descargas
     test_fixes_E48.js         la persistencia de los chats en disco, la costura y el marcador de compactación
     test_fixes_E49.js         el arranque, el resumen como contexto y el peso del historial
+    test_fixes_E50.js         la continuación no parte el código ni lo pega
+    test_fixes_E51.js         el modelo ve su entrega, el resumen recuerda y el presupuesto del razonamiento
     test_fixes_E43.js         la continuación no rompe el código (recorte por líneas)
     test_fixes_E17.js          velocidad de generación, presupuesto y contexto por RAM
     test_fixes_E18.js          respuestas cortadas por el límite de generación
@@ -90,6 +92,14 @@ tests/
     verify_cosura_e47.mjs    la continuación no rompe el codigo que escribio el modelo (E47)
     verify_persistencia_e48.mjs  los chats no se pierden al reiniciar, el resaltado y el marcador (E48)
     verify_e49.mjs            el arranque limpio, el resumen como contexto y el historial (E49)
+    verify_continuacion_e50.mjs  la continuación no borra el código ya escrito (E50)
+    verify_consola_limpia_e50.mjs  la consola del navegador está limpia al arrancar (E50)
+    verify_e51_resumen_ux.mjs  la experiencia del resumen: aviso, entrada desactivada, orden
+                               cronológico, scroll operativo y el aviso de la cabecera con
+                               las respuestas incompletas (E51)
+    qa_real_e51_resumen.mjs   QA de mesa (modelo real): el modelo NO rehace el trabajo
+                               cuando su entrega se recorta y el resumen recuerda los
+                               problemas que reportó el usuario (E51)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -143,18 +153,20 @@ tests/
 | `test_fixes_E47.js` | La consola del navegador sin errores de carga (la ruta del CSS que no existe y los 404 de los lenguajes que highlight.js no tiene: solo se pide lo que existe, con lista blanca y tabla de alias), el buscador del chat encuentra la palabra mientras se escribe (el texto no se parte al limpiar el resaltado y la busqueda es sobre el texto continuo, no nodo por nodo), la continuacion no rompe el codigo del modelo (un token cortado no se parte con un salto de linea y la sangria se conserva), la corrupcion en medio de una respuesta terminada NO obliga a "Continuar" (solo si esta en la cola o si la respuesta se reescribe) y las descargas no se llaman todas igual | 46 |
 | `test_fixes_E48.js` | Los chats no se pierden al reiniciar (se guardan tambien en el disco del usuario, a traves de la API del servidor local, y se restauran si el navegador borro sus datos), la costura de la continuacion no rompe el codigo (el token partido se pega entero, la sangria se conserva y el reinicio del modelo no duplica el documento), el resaltado del buscador se queda al cerrar el modal, el marcador de compactacion dice hasta donde llego el corte, las claves nuevas estan en los 22 idiomas y **todos los despliegues** (macOS, Linux, Windows y Docker) usan un servidor con la API (tambien el de Python, para los equipos sin Node) | 36 |
 | `test_fixes_E49.js` | El arranque no llena la lista de chats (se reutiliza el chat vacío y se limpian los sobrantes), el resumen llega como CONTEXTO (rol `system`, no un turno del usuario) y el system prompt lo declara, el código del otro participante no se copia al historial (con los datos reales del export: de 39.122 a 6.059 caracteres), las versiones que el modelo reescribe se conservan y las claves nuevas están en los 22 idiomas | 26 |
+| `test_fixes_E50.js` | La continuación no parte el código por un token cortado, no lo pega en medio y el final del mensaje conserva el salto de línea | 20 |
+| `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas y el modelo que se come el presupuesto de generación pensando deja de razonar | 40 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
-| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45), la consola sin 404, el buscador que encuentra la palabra al escribirla, la costura que no rompe el código y los nombres de descarga únicos (E47) y los chats que no se pierden al reiniciar, el resaltado que se queda al cerrar el modal y el marcador de compactación (E48) | ~320 |
+| E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45), la consola sin 404, el buscador que encuentra la palabra al escribirla, la costura que no rompe el código y los nombres de descarga únicos (E47) y los chats que no se pierden al reiniciar, el resaltado que se queda al cerrar el modal y el marcador de compactación (E48), la continuación que no borra el código (E50) y la experiencia del resumen con el aviso de la cabecera de respuestas incompletas (E51) | ~360 |
 
-Total de comprobaciones automáticas: **más de 1.200**.
+Total de comprobaciones automáticas: **más de 1.300**.
 
-> **Cuántos grupos hay.** La suite tiene **44 grupos** numerados (del `1/44`
-> al `44/44`). Por defecto se ejecutan **43**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **46 grupos** numerados (del `1/46`
+> al `46/46`). Por defecto se ejecutan **45**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (30 con `--e2e-all`) porque no forman parte de la suite
-> numerada.
+> se cuentan aparte (31 con `--e2e`, más las 7 lentas con `--e2e-all`)
+> porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
 > las etiquetas van del 1 al último sin repeticiones, que el denominador
@@ -224,10 +236,33 @@ Ese `timeout esperando: carga` **no significa que la app esté rota**: significa
 que no había nadie sirviéndola. Es el fallo más desconcertante de la batería,
 porque parece un error de la aplicación.
 
+> **No es un defecto del código de la app.** Se comprobó con `git stash` sobre
+> el commit anterior: las E2E fallan igual si se lanzan sueltas. Lo que falta
+> no es el código, es el **servidor de pruebas**, que arranca el runner, no
+> cada script.
+
+Para lanzar una E2E suelta hay que **arrancar primero el servidor**:
+
+```bash
+# 1. Arrancar el servidor de pruebas (en otra terminal, o con &)
+node tests/e2e/servidor.mjs &
+
+# 2. Ahora sí, la E2E suelta
+E2E_PORT=8097 node tests/e2e/verify_e51_resumen_ux.mjs
+```
+
+Y hay que **cerrarlo al terminar** (si no, sigue escuchando en el puerto 8097
+y ocupa unos 63 MB de RAM sin que nadie lo use):
+
+```bash
+pkill -f "tests/e2e/servidor.mjs"
+```
+
 El runner (`tests/run.sh --e2e`) ya lo hace bien: levanta
 `tests/e2e/servidor.mjs`, exporta `E2E_PORT` y `E2E_BASE_URL`, y ejecuta las
 E2E **en secuencia** (comparten el puerto del Chrome DevTools Protocol, así que
-en paralelo se pisan).
+en paralelo se pisan). Al terminar, cierra el servidor él mismo (incluido si
+se interrumpe con Ctrl+C).
 
 ### Las pruebas NO deben dejar basura en tu equipo
 
@@ -300,7 +335,7 @@ La batería **mezcla** las dos cosas, y conviene saber cuál es cuál:
 | Tipo | E2E | Nota |
 |------|-----|------|
 | **Servidor simulado** | `verify_texto_corrupto_e41`, `verify_continuar_ux_e40`, `verify_respuesta_cortada`, `verify_stream_partido`, `verify_recorte_cards` | Interceptan `fetch` y devuelven una respuesta preparada. **Deterministas**: dan el mismo resultado siempre. |
-| **Servidor real** | `verify_thinking_e2e` (fase A), `verify_chat_thinking`, `verify_sala_ram`, `qa_real_e38`, `qa_real_continuar_e39`, `diag_*`, `verify_razonamiento_off`, `verify_cpu_y_cola` | Hablan con el Ollama de verdad. Dependen de lo que conteste el modelo. |
+| **Servidor real** | `verify_thinking_e2e` (fase A), `verify_chat_thinking`, `verify_sala_ram`, `qa_real_e38`, `qa_real_continuar_e39`, `qa_real_e51_resumen`, `diag_*`, `verify_razonamiento_off`, `verify_cpu_y_cola`, `verify_vivo_y_export` | Hablan con el Ollama de verdad. Dependen de lo que conteste el modelo. |
 
 Por qué importa: **una E2E que va contra el servidor real y depende de que el
 modelo razone (o de que conteste entero) es inherentemente inestable**. Un modelo
