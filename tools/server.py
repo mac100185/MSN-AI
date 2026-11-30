@@ -40,29 +40,158 @@ CHATS_FILE = os.path.join(DATA_DIR, "chats.json")
 RUTA_API = "/api/msn-chats"
 LIMITE_CUERPO = 200 * 1024 * 1024  # 200 MB: es mas que de sobra para los chats
 
-# Los hosts que se consideran "el propio equipo" (OWASP A01: CSRF).
+# Los hosts que son "esta misma maquina" (OWASP A01: CSRF).
 #
 # El servidor escucha en 127.0.0.1, asi que CUALQUIER sitio web abierto en
 # el navegador del usuario puede mandarle peticiones. Sin esta comprobacion,
 # visitar una pagina cualquiera con la app abierta en otra pestana permite
 # BORRAR los chats del usuario o LEERLOS (CORS abierto).
-HOSTS_PROPIOS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+#
+# "localhost" y "127.0.0.1" son la misma maquina aunque se escriban distinto.
+HOSTS_LOOPBACK = {"localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"}
 
 
-def origen_permitido(headers) -> bool:
+def es_loopback(host) -> bool:
+    """¿Es este host el de esta misma maquina?"""
+    if not host:
+        return False
+    limpio = str(host).lower().strip("[]")
+    if limpio in HOSTS_LOOPBACK:
+        return True
+    return limpio.startswith("127.")
+
+
+def _host_y_puerto(valor):
+    """Separa "host:puerto" en sus dos partes (puerto vacio si no lo hay)."""
+    if not valor:
+        return None
+    if "://" in valor:
+        try:
+            parseado = urllib.parse.urlparse(valor)
+        except ValueError:
+            return None
+        host = (parseado.hostname or "").lower()
+        puerto = str(parseado.port or "")
+    else:
+        bruto = valor.strip()
+        if bruto.startswith("["):
+            fin = bruto.find("]")
+            if fin < 0:
+                return None
+            host = bruto[: fin + 1].lower()
+            resto = bruto[fin + 1 :]
+            puerto = resto[1:] if resto.startswith(":") else ""
+        else:
+            if ":" in bruto:
+                trozo_host, _, trozo_puerto = bruto.rpartition(":")
+                host, puerto = trozo_host.lower(), trozo_puerto
+            else:
+                host, puerto = bruto.lower(), ""
+    if not host:
+        return None
+    return host, puerto
+
+
+# Los UNICOS recursos que el servidor deja ver (OWASP A01: control de acceso
+# roto).
+#
+# Antes el servidor servia el proyecto ENTERO. Eso exposia por el puerto
+# cosas que no deben salir de la maquina del usuario:
+#   - tmp_msn/ con los chats exportados, los registros de las pruebas y los
+#     repositorios clonados (bases/);
+#   - tests/, docker/, tools/ (el codigo fuente del proyecto);
+#   - .git/ y .env (el remoto del repositorio y las claves del usuario).
+#
+# La app solo necesita esta lista: la pagina, su codigo, sus estilos, las
+# imagenes y los ficheros de idioma.
+RECURSOS_PUBLICOS = {
+    "msn-ai.html",
+    "msn-ai.js",
+    "styles.css",
+    "host-info.json",
+    "favicon.ico",
+    "apple-touch-icon.png",
+    "apple-touch-icon-precomposed.png",
+    "assets",
+    "lang",
+    "types",
+}
+
+
+def es_recurso_publico(ruta: str) -> bool:
+    """¿Esta ruta es uno de los recursos que la app puede cargar?"""
+    limpio = ruta.strip("/")
+    if not limpio:
+        return False
+    # El primer segmento decide: "assets/general/logo.png" es publico porque
+    # "assets" lo es.
+    return limpio.split("/")[0] in RECURSOS_PUBLICOS
+
+
+def origen_permitido(headers, host_servidor: str = "127.0.0.1") -> bool:
     """¿La peticion viene de la propia app?
 
-    Sin cabecera Origin no es una peticion de un navegador (curl, otro
-    proceso): se permite.
+    SeAccepted tres pruebas, de la mas fuerte a la mas debil:
+
+      1. ``Sec-Fetch-Site``: la envia el navegador moderno y NO la puede
+         falsear el JavaScript de la pagina. "same-origin" es la app;
+         "cross-site" es un sitio cualquiera (se rechaza).
+      2. ``Origin`` frente al ``Host`` de la peticion: si coinciden, la
+         peticion viene de esta misma pagina. "localhost:8000" y
+         "127.0.0.1:8000" son la misma maquina.
+      3. Sin ``Origin`` y sin ``Sec-Fetch-Site``: no es una peticion de
+         navegador (curl, el script del propio usuario) y se permite.
+
+    En un servidor atado al bucle local (el caso normal) se exige ademas que
+    el ``Host`` sea de esta maquina: asi ni un "DNS rebinding" (un dominio
+    del atacante que apunta a 127.0.0.1) puede usar la API.
     """
+    servidor_es_local = es_loopback(host_servidor)
+    host_peticion = _host_y_puerto(headers.get("Host"))
     origen = headers.get("Origin")
+
+    # --- 1) Sec-Fetch-Site: la senal mas fuerte ---------------------------
+    sitio = headers.get("Sec-Fetch-Site")
+    if sitio:
+        if sitio in ("same-origin", "none"):
+            return True
+        if sitio == "cross-site":
+            return False
+        # "same-site": otro origen del mismo dominio. Solo se acepta si el
+        # Host de la peticion es de esta maquina (localhost/127.0.0.1).
+        if servidor_es_local:
+            return bool(host_peticion) and es_loopback(host_peticion[0])
+        return _mismo_equipo(origen, host_peticion)
+
+    # --- 2) Origin frente a Host ------------------------------------------
     if not origen:
         return True
-    try:
-        host = urllib.parse.urlparse(origen).hostname
-    except ValueError:
+    if not _mismo_equipo(origen, host_peticion):
         return False
-    return host in HOSTS_PROPIOS
+
+    # --- 3) Servidor local: el Host tiene que ser de esta maquina ---------
+    if servidor_es_local:
+        return bool(host_peticion) and es_loopback(host_peticion[0])
+    return True
+
+
+def _mismo_equipo(origen, host_peticion) -> bool:
+    """¿El origen de la peticion y el host al que se pidio son el mismo?"""
+    if not origen:
+        return True
+    parsed = urllib.parse.urlparse(origen)
+    host_origen = (parsed.hostname or "").lower()
+    puerto_origen = str(parsed.port or "")
+    if not host_origen or not host_peticion:
+        return False
+    if host_origen == host_peticion[0] and puerto_origen == host_peticion[1]:
+        return True
+    # "http://localhost:8000" y "http://127.0.0.1:8000" son la misma maquina.
+    return (
+        es_loopback(host_origen)
+        and es_loopback(host_peticion[0])
+        and puerto_origen == host_peticion[1]
+    )
 
 
 def ruta_con_fichero_oculto(ruta: str) -> bool:
@@ -117,6 +246,22 @@ class Manejador(SimpleHTTPRequestHandler):
     # formato estandar de http.server (y el nombre de sus parametros es el
     # que espera el comprobador de tipos).
 
+    def end_headers(self):
+        # OWASP A05: cabeceras de seguridad en TODAS las respuestas.
+        #
+        # - X-Content-Type-Options: el navegador no interpreta un fichero
+        #   como HTML si el servidor dice que es otra cosa (evita que un
+        #   .txt subido se convierta en una pagina con codigo).
+        # - X-Frame-Options: la app no se puede embeber en un iframe de
+        #   otro sitio (clickjacking).
+        # - Referrer-Policy: no se manda la direccion de la app a los
+        #   servidores externos (la app carga marked, DOMPurify y
+        #   highlight.js de un CDN).
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
     def _json(self, codigo, cuerpo, cabeceras=None):
         datos = cuerpo.encode("utf-8")
         self.send_response(codigo)
@@ -140,7 +285,7 @@ class Manejador(SimpleHTTPRequestHandler):
         ruta = urllib.parse.urlparse(self.path).path
         if ruta == RUTA_API:
             # OWASP A01 (CSRF): solo el propio origen puede usar la API.
-            if not origen_permitido(self.headers):
+            if not origen_permitido(self.headers, HOST):
                 print(
                     f"[Chats] peticion rechazada desde el origen {self.headers.get('Origin')}",
                     file=sys.stderr,
@@ -157,7 +302,42 @@ class Manejador(SimpleHTTPRequestHandler):
         if ruta_con_fichero_oculto(urllib.parse.unquote(ruta)):
             self.send_error(403, "Acceso denegado")
             return
+        # OWASP A01: solo se sirven los recursos que la app necesita (antes
+        # se servia el proyecto entero, con los chats del usuario dentro).
+        if not es_recurso_publico(urllib.parse.unquote(ruta)):
+            self.send_error(404, "No encontrado")
+            return
+        # OWASP A01: tampoco se lista el contenido de los directorios (la
+        # clase base genera un indice con TODOS los ficheros, incluidos los
+        # ocultos: eso ya revelaba que hay un .env o un .git).
+        if self._es_directorio(ruta):
+            self.send_error(403, "Acceso denegado")
+            return
         super().do_GET()
+
+    def do_HEAD(self):
+        # OWASP A01: la comprobacion de ficheros ocultos tambien tiene que
+        # aplicarse a HEAD (con GET bloqueado, un HEAD ".env" devolvia 200 y
+        # confirmaba que el fichero existe y de que tamano es).
+        ruta = urllib.parse.urlparse(self.path).path
+        if ruta_con_fichero_oculto(urllib.parse.unquote(ruta)):
+            self.send_error(403, "Acceso denegado")
+            return
+        if not es_recurso_publico(urllib.parse.unquote(ruta)):
+            self.send_error(404, "No encontrado")
+            return
+        if self._es_directorio(ruta):
+            self.send_error(403, "Acceso denegado")
+            return
+        super().do_HEAD()
+
+    def _es_directorio(self, ruta) -> bool:
+        """¿La ruta apunta a un directorio del proyecto?"""
+        try:
+            camino = self.translate_path(urllib.parse.unquote(ruta))
+        except Exception:  # noqa: BLE001 - una ruta rara no debe tumbar el servidor
+            return True
+        return os.path.isdir(camino)
 
     def do_POST(self):
         ruta = urllib.parse.urlparse(self.path).path
@@ -165,7 +345,7 @@ class Manejador(SimpleHTTPRequestHandler):
             self._json(405, '{"error":"metodo no permitido"}')
             return
         # OWASP A01 (CSRF): solo el propio origen puede escribir los chats.
-        if not origen_permitido(self.headers):
+        if not origen_permitido(self.headers, HOST):
             print(
                 f"[Chats] peticion rechazada desde el origen {self.headers.get('Origin')}",
                 file=sys.stderr,

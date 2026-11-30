@@ -403,6 +403,66 @@ console.log("\n=== E51.5: el exportado se puede parsear ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E51.6: el selector de modelo cambia el modelo del chat ===\n");
+// ===================================================================
+{
+  // QA (30/11/2026): el usuario elegia "minimax-m3.1-flash:cloud" en el
+  // desplegable y la peticion se hacia a "qwen3-vl:2b" (un modelo LOCAL
+  // que se descarga a la RAM). Explica el reporte de "los modelos no se
+  // cargaron en la RAM": estaba pidiendo nube y le contestaba el local.
+  //
+  // La causa: el evento "change" solo cambiaba settings.selectedModel,
+  // pero el chat conserva su propio chat.model (copiado al crearlo) y
+  // ESE es el que se usa al pedir la respuesta.
+  const bloque = src.slice(
+    src.indexOf('document.getElementById("model-select").addEventListener'),
+    src.indexOf('document.getElementById("model-select").addEventListener') + 2200,
+  );
+  check(
+    "el evento change del selector actualiza el chat abierto",
+    /chat\.model\s*=\s*e\.target\.value/.test(bloque),
+  );
+  check(
+    "y guarda el cambio (para que sobreviva al reinicio)",
+    /saveChats\(\)/.test(bloque),
+  );
+  check(
+    "y no toca las salas de expertos (cada una tiene sus modelos)",
+    /isExpertRoom/.test(bloque),
+  );
+  check(
+    "y refresca el nivel de razonamiento (depende del modelo)",
+    /updateReasoningEffortUI\(\)/.test(bloque),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E51.7: XSS almacenado (OWASP A03) ===\n");
+// ===================================================================
+{
+  // Un .json importado es contenido NO CONFIABLE: el titulo de una sala, el
+  // nombre del modelo de un mensaje y los atributos de un adjunto se
+  // pintaban con innerHTML sin escapar. Un "<img src=x onerror=...>"
+  // ejecutaba JavaScript.
+  check(
+    "el titulo de la sala NO se pinta con innerHTML",
+    !/titleDiv\.innerHTML\s*=\s*`/.test(src),
+  );
+  check(
+    "el nombre del modelo del mensaje se escapa",
+    /escapeHtml\(message\.model\)/.test(src),
+  );
+  check(
+    "los atributos del adjunto se escapan",
+    /data-attachment-id="\$\{this\.escapeHtml\(attachment\.id/.test(src),
+  );
+  check(
+    "el id del prompt viaja codificado (no rompe el onclick)",
+    /encodeURIComponent\(String\(prompt\.id\)\)/.test(src),
+  );
+}
+
 console.log(
   `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
 );

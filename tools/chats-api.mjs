@@ -70,7 +70,54 @@ export function escribirChats(datos) {
 }
 
 /**
- * Comprueba si la peticion viene de la propia app (OWASP A01: CSRF).
+ * Los hosts que son "esta misma maquina" (OWASP A01: CSRF).
+ *
+ * "localhost" y "127.0.0.1" son el mismo equipo aunque se escriban
+ * distinto: el navegador puede usar uno en la pagina y otro en la
+ * peticion, y los dos siguen siendo la maquina del usuario.
+ */
+const HOSTS_LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "::ffff:127.0.0.1"]);
+
+/**
+ * ¿Es este host el de esta misma maquina?
+ *
+ * @param {string} host - Nombre de host (sin puerto)
+ * @returns {boolean} true si es loopback
+ */
+export function esLoopback(host) {
+  if (!host) return false;
+  const limpio = String(host).toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    HOSTS_LOOPBACK.has(limpio) ||
+    HOSTS_LOOPBACK.has(`[${limpio}]`) ||
+    limpio === "::1" ||
+    limpio.startsWith("127.")
+  );
+}
+
+/**
+ * Separa "host:puerto" en sus dos partes (el puerto por defecto es "").
+ *
+ * @param {string} valor - "localhost:8000", "127.0.0.1", "[::1]:8000"...
+ * @returns {{host: string, puerto: string}|null} null si no se puede leer
+ */
+function partirHostPuerto(valor) {
+  if (!valor) return null;
+  let url;
+  try {
+    // Se pasa el valor como host: se le añade el esquema para que el
+    // parser de URL lo reparta bien (including los IPv6 con corchetes).
+    url = new URL(`http://${valor}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (!host) return null;
+  return { host, puerto: url.port || "" };
+}
+
+/**
+ * ¿La peticion viene de la propia app (OWASP A01: CSRF)?
  *
  * El servidor escucha en 127.0.0.1, asi que CUALQUIER sitio web abierto en
  * el navegador del usuario puede mandarle peticiones (el navegador no
@@ -84,28 +131,130 @@ export function escribirChats(datos) {
  *   - LEER los chats del usuario (una GET con CORS abierto: el atacante
  *     puede leer la respuesta desde JavaScript).
  *
- * Solo se aceptan peticiones del propio origen (http://localhost:PUERTO o
- * http://127.0.0.1:PUERTO) o sin cabecera Origin (navegador, curl o el
- * propio script de la app).
+ * SeAccepted tres pruebas, de la mas fuerte a la mas debil:
+ *
+ *  1. `Sec-Fetch-Site`: la envia el navegador moderno y NO la puede
+ *     falsear el JavaScript de la pagina. "same-origin" es la app;
+ *     "cross-site" es un sitio cualquiera (se rechaza).
+ *  2. `Origin` frente al `Host` de la peticion: si el origen y el host
+ *     coinciden, la peticion viene de esta misma pagina. Ademas
+ *     "localhost:8000" y "127.0.0.1:8000" se consideran la misma
+ *     maquina (el navegador cambia uno por otro).
+ *  3. Sin `Origin` y sin `Sec-Fetch-Site`: no es una peticion de navegador
+ *     (curl, el script del propio usuario) y se permite.
+ *
+ * En un servidor atado al bucle local (el caso normal) se exige ademas que
+ * el `Host` de la peticion sea de esta maquina: asi ni un "DNS rebinding"
+ * (un dominio del atacante que apunta a 127.0.0.1) puede usar la API.
  *
  * @param {object} req - Peticion de Node
+ * @param {string} [hostServidor] - A donde esta atado el servidor
+ *   ("127.0.0.1" por defecto; "0.0.0.0" cuando se usa desde la red)
  * @returns {boolean} true si la peticion es de un origen permitido
  */
-export function origenPermitido(req) {
-  const origen = req.headers.origin;
-  // Sin Origin: no es una peticion de un navegador (curl, la app, otro
-  // proceso). Se permite.
-  if (!origen) return true;
+export function origenPermitido(req, hostServidor = "127.0.0.1") {
+  const headers = req.headers || {};
+  const servidorEsLocal = esLoopback(hostServidor);
+  const hostPeticion = partirHostPuerto(headers.host);
+  const origen = headers.origin;
 
-  let host;
+  // --- 1) Sec-Fetch-Site: la senal mas fuerte ---------------------------
+  const sitio = headers["sec-fetch-site"];
+  if (sitio) {
+    if (sitio === "same-origin" || sitio === "none") return true;
+    if (sitio === "cross-site") return false;
+    // "same-site": otro origen del mismo dominio. Solo se acepta si el
+    // Host de la peticion es de esta maquina (localhost/127.0.0.1).
+    if (servidorEsLocal) return hostPeticion ? esLoopback(hostPeticion.host) : false;
+    return mismoEquipo(origen, hostPeticion);
+  }
+
+  // --- 2) Origin frente a Host ------------------------------------------
+  if (!origen) return true; // curl, scripts, el propio arranque
+  if (!mismoEquipo(origen, hostPeticion)) return false;
+
+  // --- 3) Servidor local: el Host tiene que ser de esta maquina ---------
+  if (servidorEsLocal) {
+    return hostPeticion ? esLoopback(hostPeticion.host) : false;
+  }
+  return true;
+}
+
+/**
+ * ¿El origen de la peticion y el host al que se pidio son el mismo equipo?
+ *
+ * @param {string} origen - Cabecera Origin
+ * @param {{host: string, puerto: string}|null} hostPeticion - Host de la peticion
+ * @returns {boolean} true si coinciden
+ */
+function mismoEquipo(origen, hostPeticion) {
+  if (!origen) return true;
+  let origenParseado;
   try {
-    host = new URL(origen).hostname;
+    origenParseado = new URL(origen);
   } catch {
     return false;
   }
-  // Solo el equipo del propio usuario: el servidor esta atado al
-  // bucle local, asi que cualquier otro host es un sitio web cualquiera.
-  return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+  const hostOrigen = {
+    host: origenParseado.hostname.toLowerCase(),
+    puerto: origenParseado.port || "",
+  };
+  if (!hostPeticion) return false;
+  if (hostOrigen.host === hostPeticion.host && hostOrigen.puerto === hostPeticion.puerto) {
+    return true;
+  }
+  // "http://localhost:8000" y "http://127.0.0.1:8000" son la misma maquina.
+  return (
+    esLoopback(hostOrigen.host) &&
+    esLoopback(hostPeticion.host) &&
+    hostOrigen.puerto === hostPeticion.puerto
+  );
+}
+
+/**
+ * Los UNICOS recursos que el servidor deja ver (OWASP A01: control de
+ * acceso roto).
+ *
+ * Antes el servidor servia el proyecto ENTERO. Eso exposia por el puerto
+ * cosas que no deben salir de la maquina del usuario:
+ *   - tmp_msn/ con los chats exportados, los registros de las pruebas y
+ *     los repositorios clonados (bases/);
+ *   - tests/, docker/, tools/ (el codigo fuente del proyecto);
+ *   - .git/ y .env (el remoto del repositorio y las claves del usuario).
+ *
+ * La app solo necesita esta lista: la pagina, su codigo, sus estilos, las
+ * imagenes y los ficheros de idioma.
+ *
+ * Los ficheros OCULTOS ya se bloquean aparte (esta lista no los incluye,
+ * pero un ".git/config" con un nombre que emplace a uno de estos pasaria
+ * el filtro de la lista, asi que los dos filtros se necesitan).
+ */
+export const RECURSOS_PUBLICOS = [
+  "msn-ai.html",
+  "msn-ai.js",
+  "styles.css",
+  "host-info.json",
+  "favicon.ico",
+  "apple-touch-icon.png",
+  "apple-touch-icon-precomposed.png",
+  "assets",
+  "lang",
+  "types",
+];
+
+/**
+ * ¿Esta ruta es uno de los recursos que la app puede cargar?
+ *
+ * @param {string} urlPath - Ruta de la peticion (ya decodificada)
+ * @returns {boolean} true si se puede servir
+ */
+export function esRecursoPublico(urlPath) {
+  const limpio = urlPath.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!limpio) return false;
+  // El primer segmento decide: "assets/general/logo.png" es publico porque
+  // "assets" lo es, pero "assets/../tools/x.js" no (se normaliza antes).
+  const primero = limpio.split("/")[0];
+  return RECURSOS_PUBLICOS.includes(primero);
 }
 
 /**
@@ -114,10 +263,12 @@ export function origenPermitido(req) {
  * @param {object} req - Peticion de Node
  * @param {object} res - Respuesta de Node
  * @param {string} urlPath - Ruta de la peticion
+ * @param {string} [hostServidor] - A donde esta atado el servidor
+ *   ("127.0.0.1" por defecto; "0.0.0.0" cuando se usa desde la red)
  * @returns {boolean} True si la peticion era de la API (y ya se ha
  *   respondido)
  */
-export function manejarApiChats(req, res, urlPath) {
+export function manejarApiChats(req, res, urlPath, hostServidor = "127.0.0.1") {
   // E48: la ruta NO es "/api/chats": los mocks de las pruebas (y algunos
   // scripts del usuario) buscan "/api/chat" con "includes", y "/api/chats"
   // la contiene: sus peticiones al servidor de chats se contarian como
@@ -134,7 +285,7 @@ export function manejarApiChats(req, res, urlPath) {
   };
 
   // OWASP A01 (CSRF): solo el propio origen puede usar la API.
-  if (!origenPermitido(req)) {
+  if (!origenPermitido(req, hostServidor)) {
     console.warn(
       `⚠️ [Chats] peticion rechazada desde el origen ${req.headers.origin}`,
     );

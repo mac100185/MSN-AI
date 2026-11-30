@@ -21,6 +21,7 @@ TESTS="$REPO/tests"
 UNIT="$TESTS/unit"
 LIVE_DIR="$TESTS/live"
 E2E="$TESTS/e2e"
+TOOLS="$TESTS/tools"
 
 RUN_LIVE=0
 RUN_E2E=0
@@ -116,7 +117,7 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/46 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/47 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
@@ -129,141 +130,144 @@ TOTAL=$((TOTAL + 1))
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/46 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/47 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/46 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/47 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/46 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/47 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/46 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/47 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/46 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/47 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/46 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/47 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/46 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/47 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/46 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+echo "▸ 9/47 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
 run "E18" "$UNIT/test_fixes_E18.js"
 
-echo "▸ 10/46 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
+echo "▸ 10/47 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
 run "E20-E21" "$UNIT/test_fixes_E20_E21.js"
 
-echo "▸ 11/46 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
+echo "▸ 11/47 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
 run "E22" "$UNIT/test_fixes_E22.js"
 
-echo "▸ 12/46 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
+echo "▸ 12/47 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
 run "E23" "$UNIT/test_fixes_E23.js"
 
-echo "▸ 13/46 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
+echo "▸ 13/47 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
 run "E24" "$UNIT/test_fixes_E24.js"
 
-echo "▸ 14/46 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
+echo "▸ 14/47 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
 run "E25" "$UNIT/test_fixes_E25.js"
 
-echo "▸ 15/46 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
+echo "▸ 15/47 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
 run "E26" "$UNIT/test_fixes_E26.js"
 
-echo "▸ 16/46 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
+echo "▸ 16/47 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
 run "E28" "$UNIT/test_fixes_E28.js"
 
-echo "▸ 17/46 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
+echo "▸ 17/47 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
 run "E29" "$UNIT/test_fixes_E29.js"
 
-echo "▸ 18/46 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
+echo "▸ 18/47 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
 run "E30" "$UNIT/test_fixes_E30.js"
 
-echo "▸ 19/46 Pruebas de las correcciones E31 (nivel por chat y por participante)"
+echo "▸ 19/47 Pruebas de las correcciones E31 (nivel por chat y por participante)"
 run "E31" "$UNIT/test_fixes_E31.js"
 
-echo "▸ 20/46 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
+echo "▸ 20/47 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
 run "E32" "$UNIT/test_fixes_E32.js"
 
-echo "▸ 21/46 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
+echo "▸ 21/47 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
 run "E33" "$UNIT/test_fixes_E33.js"
 
-echo "▸ 22/46 Pruebas de las correcciones E34 (niveles honestos por modelo)"
+echo "▸ 22/47 Pruebas de las correcciones E34 (niveles honestos por modelo)"
 run "E34" "$UNIT/test_fixes_E34.js"
 
-echo "▸ 23/46 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
+echo "▸ 23/47 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
 run "E35" "$UNIT/test_fixes_E35.js"
 
-echo "▸ 24/46 Pruebas de las correcciones E36 (la continuacion por prefill)"
+echo "▸ 24/47 Pruebas de las correcciones E36 (la continuacion por prefill)"
 run "E36" "$UNIT/test_fixes_E36.js"
 
-echo "▸ 25/46 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
+echo "▸ 25/47 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
 run "E37" "$UNIT/test_fixes_E37.js"
 
-echo "▸ 26/46 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
+echo "▸ 26/47 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
 run "E38" "$UNIT/test_fixes_E38.js"
 
-echo "▸ 27/46 Pruebas de las correcciones E39 (el boton Continuar)"
+echo "▸ 27/47 Pruebas de las correcciones E39 (el boton Continuar)"
 run "E39" "$UNIT/test_fixes_E39.js"
 
-echo "▸ 28/46 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
+echo "▸ 28/47 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
 run "E40" "$UNIT/test_fixes_E40.js"
 
-echo "▸ 29/46 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
+echo "▸ 29/47 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
 run "E41" "$UNIT/test_fixes_E41.js"
 
-echo "▸ 30/46 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
+echo "▸ 30/47 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
 run "E43" "$UNIT/test_fixes_E43.js"
 
-echo "▸ 31/46 Pruebas de las correcciones E44 (la presentacion del codigo)"
+echo "▸ 31/47 Pruebas de las correcciones E44 (la presentacion del codigo)"
 run "E44" "$UNIT/test_fixes_E44.js"
 
-echo "▸ 32/46 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
+echo "▸ 32/47 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
 run "E45" "$UNIT/test_fixes_E45.js"
 
-echo "▸ 33/46 Pruebas de las correcciones E46 (el turno avisa y el degradado se corta)"
+echo "▸ 33/47 Pruebas de las correcciones E46 (el turno avisa y el degradado se corta)"
 run "E46" "$UNIT/test_fixes_E46.js"
 
-echo "▸ 34/46 Pruebas de las correcciones E47 (consola limpia, buscador y costura)"
+echo "▸ 34/47 Pruebas de las correcciones E47 (consola limpia, buscador y costura)"
 run "E47" "$UNIT/test_fixes_E47.js"
 
-echo "▸ 35/46 Pruebas de las correcciones E48 (persistencia, costura y buscador)"
+echo "▸ 35/47 Pruebas de las correcciones E48 (persistencia, costura y buscador)"
 run "E48" "$UNIT/test_fixes_E48.js"
 
-echo "▸ 36/46 Pruebas de las correcciones E49 (arranque, resumen y contexto)"
+echo "▸ 36/47 Pruebas de las correcciones E49 (arranque, resumen y contexto)"
 run "E49" "$UNIT/test_fixes_E49.js"
 
-echo "▸ 37/46 Pruebas de las correcciones E50 (la continuacion no rompe el codigo)"
+echo "▸ 37/47 Pruebas de las correcciones E50 (la continuacion no rompe el codigo)"
 run "E50" "$UNIT/test_fixes_E50.js"
 
-echo "▸ 38/46 Pruebas de las correcciones E51 (el modelo ve su entrega y el resumen recuerda)"
+echo "▸ 38/47 Pruebas de las correcciones E51 (el modelo ve su entrega y el resumen recuerda)"
 run "E51" "$UNIT/test_fixes_E51.js"
 
-echo "▸ 39/46 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 39/47 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 40/46 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 40/47 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 41/46 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 41/47 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 42/46 Auditoría de la higiene de las pruebas (no dejan basura)"
+echo "▸ 42/47 Auditoría de la higiene de las pruebas (no dejan basura)"
 run "higiene" "$UNIT/test_higiene_pruebas.js"
 
-echo "▸ 43/46 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 43/47 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 44/46 Auditoría del propio runner (los grupos están bien numerados)"
+echo "▸ 44/47 Auditoría del propio runner (los grupos están bien numerados)"
 run "auditor-runner" "$UNIT/test_auditor_runner.js"
 
-echo "▸ 45/46 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 45/47 Auditoría de seguridad (OWASP): la API de chats, el path traversal y el XSS"
+run "seguridad" "$TOOLS/auditar_seguridad.mjs"
+
+echo "▸ 46/47 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 46/46 Prueba contra el servidor Ollama real"
+echo "▸ 47/47 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
@@ -336,7 +340,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
     E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs verify_codigo_presentacion_e44.mjs verify_continuar_bloque_e44.mjs verify_buscador_e45.mjs verify_e46.mjs verify_e47.mjs verify_cosura_e47.mjs verify_persistencia_e48.mjs verify_e49.mjs verify_continuacion_e50.mjs verify_consola_limpia_e50.mjs verify_e51_resumen_ux.mjs"
-    E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs qa_real_e38.mjs qa_real_continuar_e39.mjs qa_real_e51_resumen.mjs qa_real_sala_cloud_e51.mjs"
+    E2E_LENTAS="diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs qa_real_e38.mjs qa_real_continuar_e39.mjs qa_real_e51_resumen.mjs qa_real_sala_cloud_e51.mjs qa_real_escenarios_app_e51.mjs"
 
     for f in $E2E_RAPIDAS; do
       echo "▸ E2E: $f"

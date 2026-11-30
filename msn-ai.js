@@ -8528,8 +8528,13 @@ class MSNAI {
     titleDiv.className = "chat-title";
 
     // Agregar icono especial para salas de expertos
+    //
+    // E52 (OWASP A03: XSS almacenado): el titulo se ponia con innerHTML, sin
+    // escapar. Un chat importado con un titulo malicioso ("<img onerror=...>")
+    // ejecutaba JavaScript en la app. Ahora se pinta el icono como texto y el
+    // titulo con textContent (que escapa).
     if (chat.isExpertRoom) {
-      titleDiv.innerHTML = `🏢 ${chat.title}`;
+      titleDiv.textContent = `🏢 ${chat.title}`;
     } else {
       titleDiv.textContent = chat.title;
     }
@@ -9105,8 +9110,12 @@ class MSNAI {
       message.type === "user" ? this.t("chat.you") : this.t("chat.ai");
 
     // Para salas de expertos, mostrar el nombre del modelo
+    //
+    // E52 (OWASP A03: XSS almacenado): el nombre del modelo viene del
+    // fichero importado y se pintaba sin escapar. Un chat importado con
+    // model: '<img src=x onerror=...>' ejecutaba JavaScript.
     if (chat.isExpertRoom && message.type === "ai" && message.model) {
-      sender = `${this.t("chat.ai")} (${message.model})`;
+      sender = `${this.t("chat.ai")} (${this.escapeHtml(message.model)})`;
     }
 
     // E22: un mensaje de compactacion se pinta como un punto divisorio con
@@ -9283,9 +9292,12 @@ class MSNAI {
         }
 
         const downloadButton = hasFileAttachment
-          ? `<button class="download-attachment-btn" data-attachment-key="${attachment.fileAttachmentKey}" data-attachment-name="${this.escapeHtml(attachment.name)}" style="background: #0066cc; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 7pt; margin-right: 4px;" title="${downloadBtnTooltip}">💾</button>`
+          ? `<button class="download-attachment-btn" data-attachment-key="${this.escapeHtml(attachment.fileAttachmentKey || "")}" data-attachment-name="${this.escapeHtml(attachment.name)}" style="background: #0066cc; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 7pt; margin-right: 4px;" title="${downloadBtnTooltip}">💾</button>`
           : "";
 
+        // E52 (OWASP A03: XSS almacenado): los atributos salen del fichero
+        // importado. Sin escapar, un id con comillas rompia el atributo y
+        // dejaba inyectar manejadores (onmouseover=...).
         attachmentItem.innerHTML = `
           <span style="font-size: 16px;">${icon}</span>
           <div style="flex: 1;">
@@ -9294,7 +9306,7 @@ class MSNAI {
           </div>
           <div style="display: flex; gap: 4px;">
             ${downloadButton}
-            <button class="delete-attachment-btn" data-attachment-id="${attachment.id}" data-attachment-key="${attachment.fileAttachmentKey || ""}" style="background: #ff4444; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 7pt;" title="${this.t("tooltips.delete_attachment")}">🗑️</button>
+            <button class="delete-attachment-btn" data-attachment-id="${this.escapeHtml(attachment.id || "")}" data-attachment-key="${this.escapeHtml(attachment.fileAttachmentKey || "")}" style="background: #ff4444; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 7pt;" title="${this.t("tooltips.delete_attachment")}">🗑️</button>
           </div>
         `;
 
@@ -9444,8 +9456,10 @@ class MSNAI {
         message.type === "user" ? this.t("chat.you") : this.t("chat.ai");
 
       // Para salas de expertos, mostrar el nombre del modelo
+      //
+      // E52 (OWASP A03: XSS almacenado): ver createAndAppendMessageElement.
       if (chat.isExpertRoom && message.type === "ai" && message.model) {
-        sender = `${this.t("chat.ai")} (${message.model})`;
+        sender = `${this.t("chat.ai")} (${this.escapeHtml(message.model)})`;
       }
 
       // E22: un mensaje de compactacion se pinta como un punto divisorio con
@@ -11767,6 +11781,29 @@ class MSNAI {
 
     document.getElementById("model-select").addEventListener("change", (e) => {
       this.settings.selectedModel = e.target.value;
+      // E52: el modelo del chat ABIERTO tiene que cambiar con el selector.
+      //
+      // Antes solo cambiaba la preferencia global: el chat conservaba el
+      // modelo con el que se creo (chat.model) y la peticion se hacia a
+      // ESE, no al que el usuario acababa de elegir. El desplegable
+      // mostraba un modelo y la app respondia con otro.
+      //
+      // Medido el 30/11/2026 (QA) con la app real: el usuario elegia
+      // "minimax-m3.1-flash:cloud" en el desplegable y la peticion se
+      // hacia a "qwen3-vl:2b" (un modelo LOCAL). Explica el reporte del
+      // usuario de que "los modelos no se cargaban en la RAM": estaba
+      // pidiendo un modelo en la nube y la app le contestaba con el local,
+      // que se descarga a la RAM.
+      const chat = this.chats.find((c) => c.id === this.currentChatId);
+      if (chat && !chat.isExpertRoom && chat.model !== e.target.value) {
+        chat.model = e.target.value;
+        this.saveChats();
+        this.updateModelStatus();
+        this.updateModelHeadersVisual();
+        console.log(
+          `🤖 Modelo del chat "${chat.title}": ${chat.model}`,
+        );
+      }
       // E31: si el chat actual usa ese modelo, el selector de nivel tiene
       // que cambiar (razona o no razona).
       this.updateReasoningEffortUI();
@@ -14986,10 +15023,16 @@ MSNAI.prototype.createPromptCard = function (prompt) {
     ? `<p class="prompt-card-description">${this.escapeHtml(prompt.description)}</p>`
     : "";
 
-  const escapedId = String(prompt.id).replace(/'/g, "\\'");
+  // E52 (OWASP A03: XSS almacenado): el id se mete dentro de un onclick.
+  // Escapar solo la comilla simple no basta: un id con "'; ... ;' cerraba el
+  // evento e inyectaba codigo. Con encodeURIComponent el id viaja como
+  // texto (los caracteres peligrosos van escapados) y se decodifica en el
+  // JavaScript, que es donde se usa.
+  const idSeguro = encodeURIComponent(String(prompt.id));
+  const escapedId = idSeguro;
 
   return `
-    <div class="prompt-card" onclick="msnai.showPromptDetails('${escapedId}')">
+    <div class="prompt-card" onclick="msnai.showPromptDetails(decodeURIComponent('${escapedId}'))">
       <h4>${this.escapeHtml(prompt.name)}</h4>
       <p style="margin: 0 0 8px 0; font-size: 7pt; color: #666;">${date}</p>
       ${descHtml}
@@ -14998,16 +15041,16 @@ MSNAI.prototype.createPromptCard = function (prompt) {
         ${tagsHtml}
       </div>
       <div class="prompt-card-actions" onclick="event.stopPropagation()">
-        <button class="aerobutton" onclick="msnai.usePrompt('${escapedId}')" style="font-size: 7pt; padding: 4px 8px;">
+        <button class="aerobutton" onclick="msnai.usePrompt(decodeURIComponent('${escapedId}'))" style="font-size: 7pt; padding: 4px 8px;">
           ${this.t("prompt_manager.use_prompt")}
         </button>
-        <button class="aerobutton" onclick="msnai.showPromptDetails('${escapedId}')" style="font-size: 7pt; padding: 4px 8px;">
+        <button class="aerobutton" onclick="msnai.showPromptDetails(decodeURIComponent('${escapedId}'))" style="font-size: 7pt; padding: 4px 8px;">
           ${this.t("prompt_manager.view_prompt")}
         </button>
-        <button class="aerobutton" onclick="msnai.exportSinglePrompt('${escapedId}')" style="font-size: 7pt; padding: 4px 8px;">
+        <button class="aerobutton" onclick="msnai.exportSinglePrompt(decodeURIComponent('${escapedId}'))" style="font-size: 7pt; padding: 4px 8px;">
           💾 Exportar
         </button>
-        <button class="aerobutton" onclick="msnai.deletePrompt('${escapedId}')" style="font-size: 7pt; padding: 4px 8px;">
+        <button class="aerobutton" onclick="msnai.deletePrompt(decodeURIComponent('${escapedId}'))" style="font-size: 7pt; padding: 4px 8px;">
           ${this.t("prompt_manager.delete_prompt")}
         </button>
       </div>

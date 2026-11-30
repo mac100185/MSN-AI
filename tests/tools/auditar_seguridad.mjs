@@ -180,7 +180,111 @@ async function auditar(nombreServidor) {
         r.status !== 200,
         `HTTP ${r.status}`,
       );
+      // HEAD tambien: con el GET bloqueado, un HEAD ".env" devolvia 200 y
+      // confirmaba que el fichero existe (y de que tamano es).
+      const h = await fetch(`${BASE}${secreto}`, { method: "HEAD" });
+      check(
+        `"${secreto}" tampoco con HEAD`,
+        h.status !== 200,
+        `HTTP ${h.status}`,
+      );
     }
+  }
+
+  // ===================================================================
+  console.log(`\n▸ [${nombreServidor}] OWASP A01: El servidor NO expone el proyecto\n`);
+  // ===================================================================
+  {
+    // El servidor sirve el proyecto entero: con eso salen por el puerto los
+    // chats exportados del usuario, los registros de las pruebas, los
+    // repositorios clonados y el codigo fuente. Solo se sirve lo que la
+    // app necesita.
+    const privados = [
+      "/tmp_msn/logs.txt",
+      "/tests/run.sh",
+      "/tools/server.mjs",
+      "/tools/server.py",
+      "/docker/docker-entrypoint.sh",
+      "/CHANGELOG.md",
+      "/README.md",
+    ];
+    for (const privado of privados) {
+      const r = await fetch(`${BASE}${privado}`);
+      check(`"${privado}" no se sirve`, r.status !== 200, `HTTP ${r.status}`);
+    }
+
+    // Y tampoco se lista el contenido de los directorios (el indice
+    // generado por el servidor enumeraba TODOS los ficheros, ocultos
+    // incluidos).
+    for (const dir of ["/", "/assets/", "/lang/"]) {
+      const r = await fetch(`${BASE}${dir}`);
+      const cuerpo = await r.text();
+      check(
+        `"${dir}" no devuelve un listado de ficheros`,
+        !cuerpo.includes("Directory listing"),
+        `HTTP ${r.status}`,
+      );
+    }
+  }
+
+  // ===================================================================
+  console.log(`\n▸ [${nombreServidor}] OWASP A05: Cabeceras de seguridad\n`);
+  // ===================================================================
+  {
+    const r = await fetch(`${BASE}/msn-ai.html`);
+    check(
+      "X-Content-Type-Options: nosniff",
+      r.headers.get("x-content-type-options") === "nosniff",
+      r.headers.get("x-content-type-options") || "(sin cabecera)",
+    );
+    check(
+      "X-Frame-Options (clickjacking)",
+      r.headers.get("x-frame-options") === "SAMEORIGIN",
+      r.headers.get("x-frame-options") || "(sin cabecera)",
+    );
+    check(
+      "Referrer-Policy",
+      Boolean(r.headers.get("referrer-policy")),
+      r.headers.get("referrer-policy") || "(sin cabecera)",
+    );
+  }
+
+  // ===================================================================
+  console.log(`\n▸ [${nombreServidor}] OWASP A01: Sec-Fetch-Site\n`);
+  // ===================================================================
+  {
+    // "Sec-Fetch-Site" la envia el navegador moderno y no la puede falsear
+    // el JavaScript de la pagina: es la senal mas fuerte contra el CSRF.
+    const cruce = await fetch(`${BASE}/api/msn-chats`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://atacante.example",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: JSON.stringify([{ id: "x" }]),
+    });
+    check(
+      "un POST con Sec-Fetch-Site: cross-site se rechaza",
+      cruce.status === 403 || cruce.status === 401,
+      `HTTP ${cruce.status}`,
+    );
+
+    // Y la app de verdad (same-origin) sigue funcionando.
+    const propio = await fetch(`${BASE}/api/msn-chats`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: `http://127.0.0.1:${PUERTO}`,
+        "Sec-Fetch-Site": "same-origin",
+      },
+      body: JSON.stringify([]),
+    });
+    check(
+      "un POST con Sec-Fetch-Site: same-origin SI se acepta",
+      propio.status === 200 || propio.status === 404,
+      `HTTP ${propio.status}`,
+    );
   }
 
   // ===================================================================
@@ -222,10 +326,30 @@ console.log("\n▸ OWASP A03: Inyeccion (XSS) — en la APP\n");
     ),
     "el contenido del modelo no se inyecta crudo en innerHTML",
   );
+
+  // E52: XSS ALMACENADO. Un .json importado es contenido NO CONFIABLE:
+  // el titulo de la sala, el nombre del modelo de un mensaje y los
+  // atributos de un adjunto se pintaban con innerHTML sin escapar.
+  check(
+    "el titulo de la sala NO se pinta con innerHTML",
+    !/titleDiv\.innerHTML\s*=\s*`/.test(js),
+  );
+  check(
+    "el nombre del modelo del mensaje se escapa",
+    /escapeHtml\(message\.model\)/.test(js),
+  );
+  check(
+    "los atributos del adjunto se escapan",
+    /data-attachment-id="\$\{this\.escapeHtml\(attachment\.id/.test(js),
+  );
+  check(
+    "el id del prompt viaja codificado (no rompe el onclick)",
+    /encodeURIComponent\(String\(prompt\.id\)\)/.test(js),
+  );
 }
 
 // ===================================================================
-console.log("\n▸ OWASP A05/A07: Configuracion y sesiones — en la APP\n");
+console.log("\n▸ OWASP A02/A07: Claves y sesiones — en la APP\n");
 // ===================================================================
 {
   const js = readFileSync(join(REPO, "msn-ai.js"), "utf8");
@@ -235,18 +359,89 @@ console.log("\n▸ OWASP A05/A07: Configuracion y sesiones — en la APP\n");
     !/sk-[A-Za-z0-9]{20,}/.test(js),
   );
   check(
-    "el servidor escucha solo en 127.0.0.1 por defecto",
-    /process\.argv\[4\]\s*\|\|\s*"127\.0\.0\.1"/.test(
-      readFileSync(join(REPO, "tools", "server.mjs"), "utf8"),
-    ),
-  );
-  check(
     "no hay claves privadas en el HTML",
     !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(html),
   );
   check(
     "no hay claves privadas en el codigo de la app",
     !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(js),
+  );
+  // A07: la app guarda la sesion en el navegador; las claves no viajan en
+  // las URLs (no acaban en el historial ni en un log del servidor).
+  check(
+    "las claves NO van en la URL (no quedan en el historial)",
+    !/apiKey=.*location|api_key=.*location/.test(js),
+  );
+}
+
+// ===================================================================
+console.log("\n▸ OWASP A08: Integridad del software — en la APP\n");
+// ===================================================================
+{
+  const html = readFileSync(join(REPO, "msn-ai.html"), "utf8");
+  // Las librerias externas se cargan de un CDN: tienen que ir CON PIN (la
+  // version exacta) para que no cambien debajo de los pies del usuario.
+  const remotos = [...html.matchAll(/src="(https:\/\/[^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  check(
+    "las librerias externas van con la version fijada",
+    remotos.length === 0 || remotos.every((u) => /@\d+\.\d+/.test(u)),
+    remotos.join(", ") || "sin recursos externos",
+  );
+  check(
+    "y se sirven por HTTPS",
+    remotos.every((u) => u.startsWith("https://")),
+  );
+}
+
+// ===================================================================
+console.log("\n▸ OWASP A09/A10: Registro y peticiones salientes\n");
+// ===================================================================
+{
+  const js = readFileSync(join(REPO, "msn-ai.js"), "utf8");
+  const servidorJs = readFileSync(join(REPO, "tools", "server.mjs"), "utf8");
+  const apiJs = readFileSync(join(REPO, "tools", "chats-api.mjs"), "utf8");
+  const servidorPy = readFileSync(join(REPO, "tools", "server.py"), "utf8");
+  // A09: el servidor deja rastro de las peticiones rechazadas.
+  check(
+    "el servidor registra las peticiones rechazadas",
+    /peticion rechazada/.test(apiJs) && /peticion rechazada/.test(servidorPy),
+  );
+  // A10: el servidor NO hace peticiones salientes por cuenta del usuario
+  // (eso seria una puerta a SSRF).
+  check(
+    "el servidor no hace peticiones salientes (no hay SSRF)",
+    !/fetch\(|requests\.|urlopen\(|urllib\.request/.test(servidorJs) &&
+      !/requests\.|urlopen\(|urllib\.request/.test(servidorPy),
+  );
+  // A10: la app solo habla con Ollama y con el proveedor del modelo: no con
+  // una URL que venga del contenido de un chat.
+  check(
+    "la app no pide URLs que vengan de un chat",
+    !/fetch\(\s*(message|msg|chat)\./.test(js),
+  );
+}
+
+// ===================================================================
+console.log("\n▸ OWASP A05: Configuracion — en la APP\n");
+// ===================================================================
+{
+  const js = readFileSync(join(REPO, "msn-ai.js"), "utf8");
+  const servidorJs = readFileSync(join(REPO, "tools", "server.mjs"), "utf8");
+  check(
+    "el servidor escucha solo en 127.0.0.1 por defecto",
+    /process\.argv\[4\]\s*\|\|\s*"127\.0\.0\.1"/.test(servidorJs),
+  );
+  check(
+    "y el de Python tambien",
+    /HOST\s*=\s*sys\.argv\[3\].*127\.0\.0\.1/.test(
+      readFileSync(join(REPO, "tools", "server.py"), "utf8"),
+    ),
+  );
+  check(
+    "la app no guarda secretos en el codigo",
+    !/sk-[A-Za-z0-9]{20,}/.test(js),
   );
 }
 

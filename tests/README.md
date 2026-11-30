@@ -104,12 +104,17 @@ tests/
                                entrega un archivo utilizable y, si la respuesta se
                                corta, la continuación por prefill deja el código
                                completo y balanceado (E51)
+    qa_real_escenarios_app_e51.mjs  QA de los CINCO escenarios del producto (chat
+                               individual local y en la nube, sala solo nube, sala
+                               solo local y sala mixta) sobre la APP real (E51)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
     update_*_i18n.py       scripts que añaden claves a los 22 idiomas
     medir_*.py             mediciones que documentan el comportamiento real
     liberar_modelos_ollama.mjs  descarga de la RAM los modelos que dejaron las E2E
+    auditar_seguridad.mjs  auditoría de seguridad (OWASP Testing Guide) sobre los
+                            DOS servidores (Node y Python) y sobre la app
 ```
 
 ---
@@ -158,18 +163,19 @@ tests/
 | `test_fixes_E48.js` | Los chats no se pierden al reiniciar (se guardan tambien en el disco del usuario, a traves de la API del servidor local, y se restauran si el navegador borro sus datos), la costura de la continuacion no rompe el codigo (el token partido se pega entero, la sangria se conserva y el reinicio del modelo no duplica el documento), el resaltado del buscador se queda al cerrar el modal, el marcador de compactacion dice hasta donde llego el corte, las claves nuevas estan en los 22 idiomas y **todos los despliegues** (macOS, Linux, Windows y Docker) usan un servidor con la API (tambien el de Python, para los equipos sin Node) | 36 |
 | `test_fixes_E49.js` | El arranque no llena la lista de chats (se reutiliza el chat vacío y se limpian los sobrantes), el resumen llega como CONTEXTO (rol `system`, no un turno del usuario) y el system prompt lo declara, el código del otro participante no se copia al historial (con los datos reales del export: de 39.122 a 6.059 caracteres), las versiones que el modelo reescribe se conservan y las claves nuevas están en los 22 idiomas | 26 |
 | `test_fixes_E50.js` | La continuación no parte el código por un token cortado, no lo pega en medio y el final del mensaje conserva el salto de línea | 20 |
-| `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas y el modelo que se come el presupuesto de generación pensando deja de razonar | 40 |
+| `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas, el modelo que se come el presupuesto de generación pensando deja de razonar, **el selector de modelo cambia de verdad el modelo del chat** (antes la app pedía al modelo antiguo) y **no hay XSS almacenado** al importar un chat o unos prompts | 48 |
+| `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45), la consola sin 404, el buscador que encuentra la palabra al escribirla, la costura que no rompe el código y los nombres de descarga únicos (E47) y los chats que no se pierden al reiniciar, el resaltado que se queda al cerrar el modal y el marcador de compactación (E48), la continuación que no borra el código (E50) y la experiencia del resumen con el aviso de la cabecera de respuestas incompletas (E51) | ~360 |
 
-Total de comprobaciones automáticas: **más de 1.300**.
+Total de comprobaciones automáticas: **más de 1.400**.
 
-> **Cuántos grupos hay.** La suite tiene **46 grupos** numerados (del `1/46`
-> al `46/46`). Por defecto se ejecutan **45**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **47 grupos** numerados (del `1/47`
+> al `47/47`). Por defecto se ejecutan **46**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (31 con `--e2e`, más las 7 lentas con `--e2e-all`)
+> se cuentan aparte (31 con `--e2e`, más las 9 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

@@ -37,6 +37,7 @@ import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import {
+  esRecursoPublico,
   ficheroChats,
   manejarApiChats,
 } from "./chats-api.mjs";
@@ -86,6 +87,17 @@ const MIME = {
 function send(res, status, body, headers = {}) {
   res.writeHead(status, {
     "Content-Type": "text/plain; charset=utf-8",
+    // OWASP A05: cabeceras de seguridad en TODAS las respuestas.
+    //
+    // - X-Content-Type-Options: el navegador no interpreta un fichero como
+    //   HTML si el servidor dice que es otra cosa.
+    // - X-Frame-Options: la app no se puede embeber en un iframe de otro
+    //   sitio (clickjacking).
+    // - Referrer-Policy: no se manda la direccion de la app a los servidores
+    //   externos (la app carga marked, DOMPurify y highlight.js de un CDN).
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "no-referrer",
     ...headers,
   });
   res.end(body);
@@ -103,7 +115,7 @@ const server = createServer((req, res) => {
   }
 
   // --- E48: los chats se guardan tambien en el disco -------------------------
-  if (manejarApiChats(req, res, urlPath)) return;
+  if (manejarApiChats(req, res, urlPath, HOST)) return;
 
   if (urlPath.endsWith("/")) urlPath += "index.html";
 
@@ -113,6 +125,19 @@ const server = createServer((req, res) => {
   // (no lo es). Se responde con un JSON vacio y ya esta.
   if (urlPath === "/.well-known/appspecific/com.chrome.devtools.json") {
     send(res, 200, "{}", { "Content-Type": "application/json; charset=utf-8" });
+    return;
+  }
+
+  // OWASP A01: solo se sirven los recursos que la app necesita.
+  //
+  // Antes se servia el proyecto entero: eso exponia por el puerto los
+  // chats exportados del usuario (tmp_msn/), los registros de las pruebas,
+  // los repositorios clonados (tmp_msn/bases/) y el codigo fuente
+  // (tests/, tools/, docker/). En Docker el servidor esta atado a 0.0.0.0
+  // (para poder abrirlo desde otro equipo), asi que eso era legible desde
+  // la red local.
+  if (!esRecursoPublico(urlPath)) {
+    send(res, 404, `No encontrado: ${urlPath}`);
     return;
   }
 
@@ -160,6 +185,10 @@ const server = createServer((req, res) => {
     // Sin cache: el lanzador regenera host-info.json en cada arranque y la
     // app lo pide con cache:"no-store".
     "Cache-Control": "no-cache",
+    // OWASP A05: cabeceras de seguridad (ver send()).
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "no-referrer",
   });
   createReadStream(target).pipe(res);
 });
