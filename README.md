@@ -1299,6 +1299,36 @@ Al sugerir una feature:
 
 ---
 
+## 🔐 Seguridad
+
+La app se sirve en `http://localhost:PUERTO` (en Docker, también en la red
+local). Como el navegador no protege las peticiones entre sitios, el
+servidor tiene que hacerlo. Estas son las medidas que hay:
+
+| Riesgo | Medida |
+|---|---|
+| **CSRF** (un sitio cualquiera borra o lee los chats del usuario) | La API de los chats solo acepta peticiones del propio origen: se comparan `Sec-Fetch-Site` (que no se puede falsear desde JavaScript), `Origin` y el `Host` de la petición. En un servidor local se exige además que el `Host` sea de esta máquina (evita el "DNS rebinding"). |
+| **Fuga de datos del proyecto** (chats exportados, registros, repositorios clonados, código fuente) | El servidor **solo** sirve lo que la app necesita: la página, su código, sus estilos, las imágenes y los ficheros de idioma. Todo lo demás da 404. |
+| **Ficheros ocultos** (`.git/config`, `.env`) | Se deniega cualquier ruta con un segmento oculto, en `GET` y en `HEAD`. |
+| **Listado de directorios** | No se genera ningún índice de ficheros. |
+| **Path traversal** (`/../../etc/passwd`) | Se normaliza la ruta y se comprueba que no salga del directorio servido. |
+| **XSS** (el modelo o un chat importado ejecuta JavaScript) | El Markdown se limpia con DOMPurify, el código se inserta con `textContent`, y los datos que vienen de un fichero importado (título de la sala, nombre del modelo, atributos de los adjuntos, id de un prompt) se escapan. |
+| **Clickjacking** | `X-Frame-Options: SAMEORIGIN` y `X-Content-Type-Options: nosniff` en todas las respuestas. |
+| **Claves de API** | Se guardan en el navegador (`localStorage`), nunca en el código ni en la URL. |
+
+Todo esto se comprueba automáticamente:
+
+```bash
+node tests/tools/auditar_seguridad.mjs
+```
+
+La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
+los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 45
+de 47).
+
+---
+
 ## 📞 Contacto y Soporte
 
 **Desarrollador**: Alan Mac-Arthur García Díaz

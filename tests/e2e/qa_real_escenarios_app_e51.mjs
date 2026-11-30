@@ -145,9 +145,15 @@ await cdp.evaluate(`(() => { ${HELPERS} return true; })()`);
 
 /**
  * Escribe un mensaje en un chat individual y espera a que termine el turno.
+ *
+ * El turno NO se espera con un "await" dentro del evaluate: se LANZA y se
+ * sondea con waitFor. Asi un turno lento (dos modelos locales en CPU pueden
+ * tardar diez minutos) no mata la prueba por el timeout del CDP, y un
+ * cuelgue real de la app se sigue detectando (waitFor tiene su propio
+ * limite).
  */
 async function turnoIndividual(modelo, etiqueta) {
-  const r = await cdp.evaluate(`(async () => {
+  await cdp.evaluate(`(() => {
     const app = window.msnai;
     const id = "qa-individual-" + ${JSON.stringify(etiqueta)};
     const chat = {
@@ -159,11 +165,29 @@ async function turnoIndividual(modelo, etiqueta) {
     const c = app.chats.find(x => x.id === id);
     const entrada = document.getElementById("message-input");
     entrada.value = ${JSON.stringify(PETICION)};
-    const t0 = Date.now();
-    await app.sendMessage();
+    window.__qa = window.__qa || {};
+    window.__qa.t0 = Date.now();
+    window.__qa.id = id;
+    window.__qa.terminado = false;
+    window.__qa.error = null;
+    // El turno se lanza sin esperar: se sondea desde fuera.
+    app.sendMessage().then(() => { window.__qa.terminado = true; })
+      .catch((e) => { window.__qa.error = String(e); window.__qa.terminado = true; });
+    return true;
+  })()`);
+  await waitFor(
+    cdp,
+    "!!(window.__qa && window.__qa.terminado)",
+    900000,
+    "turno del chat individual",
+  );
+  const r = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const c = app.chats.find(x => x.id === window.__qa.id);
     const ultimo = c.messages[c.messages.length - 1] || {};
     return {
-      ms: Date.now() - t0,
+      ms: Date.now() - window.__qa.t0,
+      errorTurno: window.__qa.error,
       contenido: ultimo.content || "",
       esError: !!ultimo.isError,
       truncado: !!ultimo.truncated,
@@ -183,9 +207,12 @@ async function turnoIndividual(modelo, etiqueta) {
 
 /**
  * Crea una sala de expertos con los participantes dados y envia un turno.
+ *
+ * Igual que arriba: el turno se lanza y se sondea (una sala con dos modelos
+ * locales en CPU puede tardar mas que el limite del CDP).
  */
 async function turnoSala(modelosSala, etiqueta) {
-  const r = await cdp.evaluate(`(async () => {
+  await cdp.evaluate(`(() => {
     const app = window.msnai;
     const id = "qa-sala-" + ${JSON.stringify(etiqueta)};
     const sala = {
@@ -198,8 +225,24 @@ async function turnoSala(modelosSala, etiqueta) {
     const c = app.chats.find(x => x.id === id);
     const entrada = document.getElementById("message-input");
     entrada.value = ${JSON.stringify(PETICION)};
-    const t0 = Date.now();
-    await app.sendExpertRoomMessage();
+    window.__qa = window.__qa || {};
+    window.__qa.t0 = Date.now();
+    window.__qa.id = id;
+    window.__qa.terminado = false;
+    window.__qa.error = null;
+    app.sendExpertRoomMessage().then(() => { window.__qa.terminado = true; })
+      .catch((e) => { window.__qa.error = String(e); window.__qa.terminado = true; });
+    return true;
+  })()`);
+  await waitFor(
+    cdp,
+    "!!(window.__qa && window.__qa.terminado)",
+    900000,
+    "turno de la sala de expertos",
+  );
+  const r = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const c = app.chats.find(x => x.id === window.__qa.id);
     const respuestas = c.messages
       .filter(m => m.type === "ai")
       .map(m => ({
@@ -210,7 +253,8 @@ async function turnoSala(modelosSala, etiqueta) {
         util: window.__qa.codigoUtilizable(m.content || ""),
       }));
     return {
-      ms: Date.now() - t0,
+      ms: Date.now() - window.__qa.t0,
+      errorTurno: window.__qa.error,
       respuestas,
       hayBotonMensaje: !!document.querySelector(".message-truncated-btn"),
       avisoCabecera: (() => {

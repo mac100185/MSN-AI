@@ -160,6 +160,24 @@ export class CDP {
       awaitPromise: true,
     });
     if (r.exceptionDetails) {
+      // Si el codigo tiene un error de SINTAXIS, se guarda en un fichero
+      // para poder mirarlo (si no, el error no dice nada util: solo la
+      // posicion, que puede estar lejos de la causa).
+      const descripcion = String(
+        r.exceptionDetails.exception?.description || "",
+      );
+      if (/SyntaxError/.test(descripcion)) {
+        try {
+          const { writeFileSync } = await import("node:fs");
+          writeFileSync("/tmp/evaluate_con_error.js", expression);
+          console.error(
+            "💾 [helper] El codigo con error de sintaxis se guardo en " +
+              "/tmp/evaluate_con_error.js",
+          );
+        } catch {
+          /* si no se puede guardar, sigue */
+        }
+      }
       throw new Error(
         "JS error: " +
           JSON.stringify(
