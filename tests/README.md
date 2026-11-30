@@ -100,6 +100,10 @@ tests/
     qa_real_e51_resumen.mjs   QA de mesa (modelo real): el modelo NO rehace el trabajo
                                cuando su entrega se recorta y el resumen recuerda los
                                problemas que reportó el usuario (E51)
+    qa_real_sala_cloud_e51.mjs  QA de mesa (modelos reales de la sala): el participante
+                               entrega un archivo utilizable y, si la respuesta se
+                               corta, la continuación por prefill deja el código
+                               completo y balanceado (E51)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -335,7 +339,7 @@ La batería **mezcla** las dos cosas, y conviene saber cuál es cuál:
 | Tipo | E2E | Nota |
 |------|-----|------|
 | **Servidor simulado** | `verify_texto_corrupto_e41`, `verify_continuar_ux_e40`, `verify_respuesta_cortada`, `verify_stream_partido`, `verify_recorte_cards` | Interceptan `fetch` y devuelven una respuesta preparada. **Deterministas**: dan el mismo resultado siempre. |
-| **Servidor real** | `verify_thinking_e2e` (fase A), `verify_chat_thinking`, `verify_sala_ram`, `qa_real_e38`, `qa_real_continuar_e39`, `qa_real_e51_resumen`, `diag_*`, `verify_razonamiento_off`, `verify_cpu_y_cola`, `verify_vivo_y_export` | Hablan con el Ollama de verdad. Dependen de lo que conteste el modelo. |
+| **Servidor real** | `verify_thinking_e2e` (fase A), `verify_chat_thinking`, `verify_sala_ram`, `qa_real_e38`, `qa_real_continuar_e39`, `qa_real_e51_resumen`, `qa_real_sala_cloud_e51`, `diag_*`, `verify_razonamiento_off`, `verify_cpu_y_cola`, `verify_vivo_y_export` | Hablan con el Ollama de verdad. Dependen de lo que conteste el modelo. |
 
 Por qué importa: **una E2E que va contra el servidor real y depende de que el
 modelo razone (o de que conteste entero) es inherentemente inestable**. Un modelo
