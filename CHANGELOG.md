@@ -31,6 +31,39 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 🎯 El presupuesto se inflaba cuando el modelo se comia el razonamiento (E53)
+
+Bug encontrado en la consola de la E2E de la sala cloud (01/12/2026):
+
+```
+[ExpertRoom] minimax-m3.1-flash:cloud gastó todo el presupuesto en
+razonamiento (95381 caracteres) y no dejó sitio para la respuesta.
+Se reintenta sin razonamiento (think=false).
+[Presupuesto] minimax-m3.1-flash:cloud: se cortó con 24000 tokens.
+Los siguientes turnos pedirán al menos 33600.
+```
+
+- **La app guardaba como "suelo" del presupuesto** (el minimo que se le
+  pide al modelo) el presupuesto que se habia comido el **razonamiento**.
+  Pero eso esta al reves: el modelo no necesita **mas** tokens, necesita
+  **menos razonamiento**.
+- Y como el techo del cloud multiplica el suelo por 3, el turno siguiente
+  pedia **72 000 tokens** (24 000 x 3) para un modelo que respondia de
+  sobra con 8 000. Cada turno de la sala se volvia mas caro de lo
+  necesario.
+- **Correccion**: los dos motivos de corte se separan. Si la respuesta
+  **iba en camino** y se corto, el suelo sube (el modelo necesita mas
+  tokens). Si el presupuesto se lo comio el **razonamiento**, el suelo NO
+  sube: se guarda aparte, como dato, en `sueloRazonamiento`.
+- El **reintento sin razonamiento** recibe un margen (x1,5 del presupuesto
+  gastado) **solo en ese reintento**: con el mismo presupuesto la
+  respuesta podria volver a cortarse. Ese margen no se persiste (que era
+  justo el bug).
+- **Migracion**: los usuarios que ya tienen el suelo inflado guardado en
+  el navegador lo pierden. Solo se toca el suelo de los modelos que ya
+  son "comedores de presupuesto"; los suelos de verdad (respuestas
+  cortadas) se conservan.
+
 #### 🎯 El turno que se come el presupuesto en razonamiento (E53)
 
 El sintoma: un turno fallido **se paga entero**. El modelo razona, se queda

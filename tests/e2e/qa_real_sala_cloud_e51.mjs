@@ -184,8 +184,22 @@ for (const modelo of aUsar) {
     );
     huboContinuacion = true;
 
-    // El prefill: la cola de lo ya escrito, como un turno assistant.
-    const cola = respuesta.slice(-6000);
+    // El prefill: lo ya escrito, como un turno assistant.
+    //
+    // E50: la app manda la respuesta ENTERA, no solo la cola. Con una cola
+    // (6000 chars) el modelo NO veia el principio de lo que habia escrito
+    // (<!DOCTYPE>, <head>, el CSS) y creia que abria un documento nuevo:
+    // REESCRIBIA el codigo y el fichero entregado no ensamblaba. Medido el
+    // 29/11/2026 en el HAR de QA: 5 continuaciones con el 23,7 %, 58,4 %,
+    // 0 %, 58,4 % y 28,5 % de la respuesta fuera del prefill.
+    //
+    // Aqui se manda la respuesta completa, como hace la app.
+    const cola = respuesta;
+    // E43/E44: la app avisa al modelo de que el bloque de codigo sigue
+    // ABIERTO (para que lo cierre al terminar y no siga escribiendo fuera).
+    // Sin este aviso el modelo deja el html sin cerrar (medido: el modelo
+    // cierra el bloque solo si se le recuerda).
+    const fenceAbierto = /```html\s*\n[\s\S]+$/.test(cola);
     const mensajesContinuacion = [
       ...peticion,
       { role: "assistant", content: cola },
@@ -194,7 +208,12 @@ for (const modelo of aUsar) {
         content:
           "Continua la respuesta anterior exactamente donde se cortó, sin " +
           "repetir lo ya escrito. Cierra el bloque de codigo y entrega el " +
-          "archivo completo.",
+          "archivo completo." +
+          (fenceAbierto
+            ? " El bloque de codigo```html que tenias abierto sigue abierto: " +
+              "sigue escribiendo su contenido y cierralo con ``` solo cuando lo " +
+              "termines."
+            : ""),
       },
     ];
     const cont = await pedir(modelo, mensajesContinuacion, { think: false });

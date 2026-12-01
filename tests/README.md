@@ -577,6 +577,17 @@ Conclusiones:
   presupuesto de 300 y responder sin problema), ni por debajo de la norma
   medida del modelo.
 
+- El corte **no** se confunde con la cancelacion del usuario (el boton
+  rojo): el corte reintenta solo; el boton rojo para en seco.
+
+**Y el presupuesto NO se infla por culpa del razonamiento** (E53): si el
+modelo se come el presupuesto *razonando*, el "suelo" (el minimo que se le
+pide) NO sube, porque el modelo no necesita mas tokens: necesita menos
+razonamiento. Antes el suelo subia y, como el techo del cloud lo
+multiplica por 3, el turno siguiente pedia 72 000 tokens para un modelo que
+respondia de sobra con 8 000. Hay una migracion que retira el suelo ya
+inflado a los usuarios que lo tengan guardado.
+
 Para repetir la medición:
 
 ```bash
