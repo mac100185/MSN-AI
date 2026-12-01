@@ -41,6 +41,26 @@ midieron y los tres estaban rotos por la misma causa.
     normalizaba las vallas y el pegado no, así que el modelo veía una cosa
     y el usuario recibía otra.
 
+- **EL MODELO NO VEÍA SU PROPIA ENTREGA** ("revisa tu código, pacman no
+  puede avanzar" → *"No dispongo del archivo completo actual, solo de los
+  fragmentos mostrados"*). Dos causas:
+
+  1. El código del modelo se sustituía **siempre** por una marca ("[código
+     html: 400 líneas...]") al armar el historial. Los mensajes antiguos
+     pueden seguir resumidos (son decenas de KB por turno), pero el
+     **último** es justo el que el usuario está pidiendo corregir: ahora se
+     envía con su código.
+  2. Cuando el prompt no dejaba sitio para generar, el historial se
+     recortaba **línea a línea**, partiendo el mensaje más antiguo por la
+     mitad: el modelo recibía un fragmento de su entrega anterior. Ahora se
+     sueltan **intervenciones completas**.
+
+  - Además, el recorte del contexto conserva el **principio y el final** del
+    código (no solo el principio): la lógica que hay que corregir suele
+    estar al final del archivo. Es lo que hace la sala (que ya lo hacía bien)
+    y lo que hacen el resto de aplicaciones: el historial que se reenvía al
+    modelo lleva el contenido.
+
 - **UNA RESPUESTA CON EL BLOQUE DE CÓDIGO ABIERTO NO SE MARCABA COMO
   COMPLETA.** Al terminar una continuación, la app quitaba la marca de
   "incompleta" sin comprobar que el bloque de código hubiera quedado
@@ -83,11 +103,13 @@ midieron y los tres estaban rotos por la misma causa.
   una condición de parada", y por eso en la terminal la respuesta nunca se
   corta.
 
-- **Pruebas**: 28 comprobaciones nuevas en `test_fixes_E51.js`→
-  `test_fixes_E53.js` y una QA nueva con modelo real
-  (`qa_real_codigo_ensambla_e53.mjs`) que corta la respuesta a propósito,
-  pulsa "Continuar" y comprueba que el HTML final tiene el JavaScript con
-  sintaxis válida.
+- **Pruebas**: 38 comprobaciones nuevas en `test_fixes_E53.js` y una QA
+  nueva con modelo real (`qa_real_codigo_ensambla_e53.mjs`) que corta la
+  respuesta a propósito, pulsa "Continuar" y comprueba que el HTML final
+  tiene el JavaScript con sintaxis válida, que el scroll interno aguanta y
+  que el modelo recibe su código. Además, el `helper_cdp` guarda ahora la
+  consola del navegador en `/tmp/msn_console_e2e.log` (sin ella, un fallo
+  transitorio de un proveedor se queda sin explicación).
 
 #### 🔐 La ronda E52: el modelo elegido es el que se usa, y el servidor no expone el proyecto (E52)
 Revisando los cambios de E51 con los **cinco escenarios** del producto (chat
