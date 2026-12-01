@@ -407,7 +407,9 @@
     "compaction_system_notice": "IMPORTANT: the history of this conversation starts with a SUMMARY of what was said before (the original messages are gone). That summary is the real state of the conversation: carry on as if you had written it yourself, respect the decisions that were made and what is still PENDING (if the summary says something is finished but the code did not work, fix it). The summary is inherited context, NOT a new request: the request you must serve is the last one the user made.",
     "compaction_prompt_extra": "Also: (1) the exact goal of the task and what the user asked for; (2) the names of the delivered or attached files; (3) the decisions and the technical requirements; (4) what is still PENDING or failed (if the last message says the code does not work, it is still pending: do not call it resolved). Keep the summary short: it fits in about 2000 tokens.",
     "previous_versions": "Previous versions ({count})",
-    "incomplete_responses": "{count} incomplete response(s): click to continue them"
+    "incomplete_responses": "{count} incomplete response(s): click to continue them",
+    "reasoning_effort_inherit_auto_off_budget": "General (auto-off)",
+    "reasoning_effort_auto_off_budget": "{model}: reasoning was turned off automatically because this model uses up the generation budget thinking and the answer was getting cut off. You can turn it back on with \"Always\" or with a specific level; the next turn will include reasoning."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

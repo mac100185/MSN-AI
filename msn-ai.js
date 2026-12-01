@@ -7906,6 +7906,26 @@ class MSNAI {
     // Marcar como leído
     this.unreadChats.delete(chatId);
 
+    // E53: si el modelo del chat esta MARCADO (se come el presupuesto de
+    // generacion pensando), el usuario tiene que saberlo al ABRIR el chat:
+    // si no, ve que el modelo no razona y no entiende por que. El aviso
+    // general (notifyThinkingDisabled) sale una sola vez por sesion, y si
+    // el modelo ya venia marcado de antes no sale en absoluto.
+    if (
+      !chat.isExpertRoom &&
+      chat.model &&
+      typeof this.isReasoningBudgetEater === "function" &&
+      this.isReasoningBudgetEater(chat.model)
+    ) {
+      this.showNotification(
+        this.t("chat.reasoning_effort_auto_off_budget", {
+          model: chat.model,
+        }),
+        "warning",
+        9000,
+      );
+    }
+
     document
       .querySelectorAll(".chat-item")
       .forEach((item) => item.classList.remove("active"));
@@ -8024,10 +8044,16 @@ class MSNAI {
 
     const propio =
       typeof chat.reasoningEffort === "string" ? chat.reasoningEffort : null;
-    this.construirOpcionesNivel(select, modelo, propio);
 
     // E34: "" (sin nivel) es un valor propio: se muestra como tal, no como
     // "heredado".
+    //
+    // E53: el title lo pone construirOpcionesNivel (que sabe si el modelo
+    // esta marcado y por que). Antes se sobrescribia aqui con el texto
+    // generico y el aviso se perdia. Por eso se llama AL FINAL (que es lo
+    // que reconstruye las opciones) y despues se vuelve a poner el valor
+    // (que la reconstruccion borra).
+    this.construirOpcionesNivel(select, modelo, propio);
     select.value =
       propio === null
         ? "inherit"
@@ -8040,7 +8066,6 @@ class MSNAI {
     // usuario no podia ni encender ni apagar el razonamiento de ese chat.
     // Lo que se marca ahora es el nivel concreto que el modelo no respeta.
     select.disabled = false;
-    select.title = this.t("tooltips.reasoning_effort");
   }
 
   /**
@@ -8163,6 +8188,10 @@ class MSNAI {
     select.value = valores.includes(actual) ? actual : "inherit";
 
     // El texto de "hereda" depende del nivel general, que puede cambiar.
+    //
+    // E53: si el modelo esta marcado (se come el presupuesto razonando), el
+    // texto avisa de que, aunque el selector diga "General", el
+    // razonamiento NO se le va a pedir. Sin esto, el estado es invisible.
     const opHeredar = select.querySelector('option[value="inherit"]');
     if (opHeredar) {
       opHeredar.textContent = this.t("chat.reasoning_effort_inherit", {
@@ -8170,12 +8199,36 @@ class MSNAI {
           `settings.reasoning_effort_${general || "default"}_short`,
         ),
       });
+      const marcadoHeredar =
+        typeof this.isReasoningBudgetEater === "function" &&
+        this.isReasoningBudgetEater(model);
+      if (marcadoHeredar) {
+        opHeredar.textContent = this.t(
+          "chat.reasoning_effort_inherit_auto_off_budget",
+        );
+        opHeredar.title = this.t("chat.reasoning_effort_auto_off_budget", {
+          model,
+        });
+      }
     }
 
     // E34: el titulo explica el motivo cuando el nivel general no le sirve a
     // este modelo, o cuando solo admite encendido/apagado.
+    //
+    // E53: si el modelo esta MARCADO (se come el presupuesto de generacion
+    // pensando), el selector lo dice. Antes el estado era invisible: el
+    // usuario veia "General" y no tenia ni idea de que, en la practica, el
+    // razonamiento ya no se le iba a pedir a ese modelo. Es el estado que
+    // hace que "el primer turno siempre empiece sin razonamiento".
     const nivelGeneral = this.getReasoningEffort();
-    if (nivelGeneral && !general && contratoConocido) {
+    const marcado =
+      typeof this.isReasoningBudgetEater === "function" &&
+      this.isReasoningBudgetEater(model);
+    if (marcado) {
+      select.title = this.t("chat.reasoning_effort_auto_off_budget", {
+        model,
+      });
+    } else if (nivelGeneral && !general && contratoConocido) {
       select.title = this.t("chat.reasoning_effort_general_not_admitted", {
         model,
         level: this.t(`settings.reasoning_effort_${nivelGeneral}_short`),
@@ -8277,14 +8330,22 @@ class MSNAI {
         // E34: el nivel heredado se calcula POR MODELO (un modelo puede no
         // admitir el nivel general: heredaria "sin nivel").
         const general = this.nivelEfectivoGeneral(modelo);
+        // E53: si el modelo esta MARCADO (se come el presupuesto de
+        // generacion pensando), la opcion "hereda" lo dice. Sin esto el
+        // estado es invisible en el panel de la sala.
+        const marcadoSala =
+          typeof this.isReasoningBudgetEater === "function" &&
+          this.isReasoningBudgetEater(modelo);
         const opciones = [
           [
             "inherit",
-            this.t("chat.reasoning_effort_inherit", {
-              value: this.t(
-                `settings.reasoning_effort_${general || "default"}_short`,
-              ),
-            }),
+            marcadoSala
+              ? this.t("chat.reasoning_effort_inherit_auto_off_budget")
+              : this.t("chat.reasoning_effort_inherit", {
+                  value: this.t(
+                    `settings.reasoning_effort_${general || "default"}_short`,
+                  ),
+                }),
           ],
           // E34: "sin nivel" (decide el modelo) tambien por participante.
           ["none", this.t("chat.reasoning_effort_none") || "Sin nivel"],
@@ -8333,6 +8394,12 @@ class MSNAI {
           sel.title = this.t("chat.reasoning_effort_ignored_model", {
             model: modelo,
           });
+        } else if (marcadoSala) {
+          // E53: el modelo esta marcado: se explica (el estado era
+          // invisible).
+          sel.title = this.t("chat.reasoning_effort_auto_off_budget", {
+            model: modelo,
+          });
         } else if (niveles.length === 0) {
           sel.title = this.t("chat.reasoning_effort_only_on_off", {
             model: modelo,
@@ -8349,6 +8416,24 @@ class MSNAI {
             chat.reasoningEffortByModel[modelo] = "";
           } else {
             chat.reasoningEffortByModel[modelo] = v;
+          }
+          // E53: si el usuario FUERZA el razonamiento para este
+          // participante, se retira su marca de "se come el presupuesto".
+          // Antes la marca seguia ahi y la app se lo volvia a apagar sin
+          // avisar en cuanto el modelo tenia un turno malo.
+          if (
+            v !== "inherit" &&
+            v !== "none" &&
+            v !== "off" &&
+            typeof this.isReasoningBudgetEater === "function" &&
+            this.isReasoningBudgetEater(modelo)
+          ) {
+            this.noteReasoningBudgetEater(modelo, false);
+            console.log(
+              `🧠 [Razonamiento] ${modelo}: el usuario fuerza el razonamiento, ` +
+                `asi que se retira la marca de "se come el presupuesto de ` +
+                `generacion".`,
+            );
           }
           this.saveChats();
           console.log(
@@ -11437,6 +11522,28 @@ class MSNAI {
           // guardan tal cual: "on"/"off" son controles booleanos y valen
           // para cualquier modelo que razone.
           chat.reasoningEffort = valor;
+        }
+        // E53: si el usuario FUERZA el razonamiento ("Razona" o un nivel),
+        // se retira la marca de "este modelo se come el presupuesto". Antes
+        // la marca seguia ahi: el usuario forzaba el razonamiento, el
+        // modelo tenia un turno malo y la app se lo volvia a apagar sin
+        // avisar. Forzar tiene que ser una decision con efecto.
+        //
+        // La marca solo se retira si el usuario pide razonamiento (no si
+        // lo apaga o lo deja heredado: ahi la marca sigue siendo cierta).
+        if (
+          valor !== "inherit" &&
+          valor !== "none" &&
+          valor !== "off" &&
+          typeof this.isReasoningBudgetEater === "function" &&
+          this.isReasoningBudgetEater(chat.model)
+        ) {
+          this.noteReasoningBudgetEater(chat.model, false);
+          console.log(
+            `🧠 [Razonamiento] ${chat.model}: el usuario fuerza el ` +
+              `razonamiento, asi que se retira la marca de "se come el ` +
+              `presupuesto de generacion".`,
+          );
         }
         this.saveChats();
         console.log(
@@ -20130,7 +20237,10 @@ MSNAI.prototype.notifyThinkingDisabled = function (model, motivo) {
   }
 
   console.log(`💬 [Think] ${texto}`);
-  this.showNotification(texto, "warning");
+  // E53: el aviso dura 9 s (no 3). Dice QUE modelo es y QUE puede hacer
+  // el usuario: con 3 s no hay tiempo de leerlo y se pierde. Es el
+  // unico sitio donde se explica por que el modelo no va a razonar.
+  this.showNotification(texto, "warning", 9000);
 };
 
 /**

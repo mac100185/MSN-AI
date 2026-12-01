@@ -37,6 +37,49 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 🎯 El razonamiento "apagado automaticamente" ahora se ve y se puede deshacer (E53)
+
+El usuario observo que **"tanto salas individuales como grupales, el primer
+turno siempre inicia con el razonamiento apagado"** y no tenia forma de
+saber por que.
+
+- **La causa**: no era que la app apagase el razonamiento de entrada (eso
+  no pasa: sin mediciones, la app pide `think = undefined`, o sea "decide
+  el modelo"). Era la **marca de "este modelo se come el presupuesto de
+  generacion pensando"**: cuando un modelo se come el presupuesto
+  razonando (medido: `minimax-m3.1-flash:cloud` con 32 874 caracteres de
+  razonamiento y 0 de respuesta), la app lo marca y deja de pedirle
+  razonamiento.
+
+  Esa marca es **por modelo** y **se guarda en `localStorage`**, asi que
+  sobrevive a la recarga: por eso "el primer turno" de cada sesion ya
+  empieza sin razonamiento y parece una regla en vez de un estado
+  aprendido.
+
+- **El estado era INVISIBLE**: el selector ponia "General" y ahi se
+  acababa. El usuario no tenia ni idea de que existia una marca.
+
+- **Correccion** (tres cosas):
+
+  1. **El aviso dura 9 s** (estaba en 3 s, que no dan tiempo a leerlo) y
+     **sale al abrir un chat** con un modelo marcado (antes solo salia una
+     vez por sesion, y si el modelo ya venia marcado de antes no salia en
+     absoluto).
+  2. **El selector muestra el estado**: la opcion dice "General (apagado
+     automaticamente)" y el tooltip explica el motivo y como volver a
+     activarlo. En la sala, tambien en el panel por participante.
+  3. **Forzar el razonamiento retira la marca**: si el usuario elige
+     "Razona" (o un nivel), la marca se borra y el siguiente turno cuenta
+     con razonamiento. Antes la marca seguia ahi y la app se lo volvia a
+     apagar sin avisar en cuanto el modelo tenia un turno malo.
+
+- Traducido a los **22 idiomas**.
+
+- Ademas se corrigio un fallo propio: el `title` del selector se
+  sobrescribia despues de construir las opciones, asi que el aviso se
+  perdia. Ahora la funcion que construye las opciones es la unica que
+  deja el `title` en su sitio.
+
 #### 🎯 El presupuesto se inflaba cuando el modelo se comia el razonamiento (E53)
 
 Bug encontrado en la consola de la E2E de la sala cloud (01/12/2026):

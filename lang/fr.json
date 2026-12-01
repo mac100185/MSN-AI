@@ -407,7 +407,9 @@
     "compaction_system_notice": "IMPORTANT : l'historique de cette conversation commence par un RÉSUMÉ de ce qui a été dit avant (les messages d'origine ont disparu). Ce résumé est l'état réel de la conversation : poursuis comme si tu l'avais écrit toi-même, respecte les décisions prises et ce qui reste EN COURS (si le résumé dit que quelque chose est terminé mais que le code ne fonctionnait pas, corrige-le). Le résumé est un contexte hérité, PAS une nouvelle demande : la demande à servir est la dernière faite par l'utilisateur.",
     "compaction_prompt_extra": "Inclue aussi : (1) l'objectif exact de la tâche et ce que l'utilisateur a demandé ; (2) les noms des fichiers fournis ou joints ; (3) les décisions et les exigences techniques ; (4) ce qui reste EN COURS ou a échoué (si le dernier message dit que le code ne fonctionne pas, cela reste en cours : ne le considère pas comme réglé). Garde le résumé court : il tient en environ 2000 tokens.",
     "previous_versions": "Versions précédentes ({count})",
-    "incomplete_responses": "{count} réponse(s) incomplète(s) : cliquez pour les continuer"
+    "incomplete_responses": "{count} réponse(s) incomplète(s) : cliquez pour les continuer",
+    "reasoning_effort_inherit_auto_off_budget": "Général (désactivé auto)",
+    "reasoning_effort_auto_off_budget": "{model}: la réflexion a été désactivée automatiquement parce que ce modèle consomme le budget de génération en réfléchissant et que la réponse était coupée. Vous pouvez la réactiver avec « Toujours » ou un niveau précis ; le prochain tour incluera alors la réflexion."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

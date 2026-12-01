@@ -324,7 +324,9 @@
     "compaction_system_notice": "QUAN TRỌNG: lịch sử cuộc trò chuyện này bắt đầu bằng một BẢN TÓM TẮT về những gì đã nói trước đó (các tin nhắn gốc không còn). Bản tóm tắt đó là trạng thái thật của cuộc trò chuyện: tiếp tục như thể chính bạn đã viết, tôn trọng các quyết định đã đưa ra và những gì còn TỒN ĐỌNG (nếu bản tóm tắt nói đã xong mà mã vẫn không chạy thì hãy sửa). Bản tóm tắt là ngữ cảnh được thừa kế, KHÔNG phải yêu cầu mới: yêu cầu cần phục vụ là yêu cầu cuối cùng của người dùng.",
     "compaction_prompt_extra": "Cũng hãy bao gồm: (1) mục tiêu chính xác của nhiệm vụ và điều người dùng yêu cầu; (2) tên các tệp đã bàn giao hoặc đính kèm; (3) các quyết định và yêu cầu kỹ thuật; (4) những gì còn TỐI CHƯA XỬ LÝ hoặc đã thất bại (nếu tin nhắn cuối nói mã không chạy thì nó vẫn còn tồn đọng: đừng coi là đã giải quyết). Giữ phần tóm tắt ngắn gọn: khoảng 2000 token là đủ.",
     "previous_versions": "Các phiên bản trước ({count})",
-    "incomplete_responses": "Có {count} câu trả lời chưa hoàn tất: bấm để tiếp tục"
+    "incomplete_responses": "Có {count} câu trả lời chưa hoàn tất: bấm để tiếp tục",
+    "reasoning_effort_inherit_auto_off_budget": "Chung (tự động tắt)",
+    "reasoning_effort_auto_off_budget": "{model}: suy luận đã bị tắt tự động vì mô hình này dùng hết ngân sách sinh khi suy luận và câu trả lời bị cắt. Bạn có thể bật lại bằng «Luôn» hoặc một mức cụ thể; lượt tiếp theo sẽ có suy luận."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

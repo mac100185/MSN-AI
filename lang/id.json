@@ -323,7 +323,9 @@
     "compaction_system_notice": "PENTING: riwayat percakapan ini dimulai dengan RINGKASAN dari apa yang dikatakan sebelumnya (pesan aslinya sudah tidak ada). Ringkasan itu adalah keadaan sebenarnya: lanjutkan seolah-olah kamu yang menulisnya, hormati keputusan yang diambil dan apa yang masih TERTUNDA (jika ringkasan bilang sesuatu selesai padahal kodenya tidak jalan, perbaiki). Ringkasan adalah konteks warisan, BUKAN permintaan baru: permintaan yang harus kamu layani adalah permintaan terakhir pengguna.",
     "compaction_prompt_extra": "Sertakan juga: (1) tujuan persis dari tugas dan apa yang diminta pengguna; (2) nama berkas yang diserahkan atau dilampirkan; (3) keputusan dan persyaratan teknis; (4) apa yang masih TERTUNDA atau gagal (jika pesan terakhir mengatakan kodenya tidak berfungsi, itu masih tertunda: jangan anggap sudah beres). Jaga ringkasan tetap ringkas: cukup sekitar 2000 token.",
     "previous_versions": "Versi sebelumnya ({count})",
-    "incomplete_responses": "{count} jawaban tidak lengkap: klik untuk melanjutkan"
+    "incomplete_responses": "{count} jawaban tidak lengkap: klik untuk melanjutkan",
+    "reasoning_effort_inherit_auto_off_budget": "Umum (mati otomatis)",
+    "reasoning_effort_auto_off_budget": "{model}: penal Penalan dimatikan otomatis karena model ini menghabiskan anggaran generasi saat berpikir dan jawabannya terpotong. Kamu bisa menyalakannya kembali dengan \"Selalu\" atau level tertentu; putaran berikutnya akan menyertakan penalan."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

@@ -324,7 +324,9 @@
     "compaction_system_notice": "YUYAY: Kay qatipaypa yachaynin qayna rimasqakunamanta sumarisqawan qallarin. Kay sumariyapas qatipaypa kawsaymi: qam rill sipas ruray, allinasqakunata y mana rurarisqata chaskchaspa (sumariyapi ima rurarisqa nisqapas icha manaraq llamk'achinchu karqanchu chayrayku allichiy). Kay sumariyapas kawsayman rinasqa contextmi, mana musuq munaqmi: qam ruranaqpaqmi kay qayna rimasqanpi munasqa.",
     "compaction_prompt_extra": "Kayta-pas qillara: (1) ruranaqpa ch'inchasqa munasqa, imayna ch'inchasqa llank'aychantaq; (2) qatiqchasqa mana churillchasqa archivo sut'in; (3) decisions y teknikura allinchasqakuna; (4) ima kamaqllataq rurarisqaraq manaraq mana allichisqaraq (chinkayqaq willaynin rimachkan manaraq llamk'achinchu chayrayku manaraq allichisqa huch'uychu). Kayta ch'uspillaylla ruray: 2000 token kaqllapi chaskinman.",
     "previous_versions": "Ñawpaqkuna willakuykunapa ({count})",
-    "incomplete_responses": "{count} respuesta mana hunt'aq: chaskichayta rurarinpaq click"
+    "incomplete_responses": "{count} respuesta mana hunt'aq: chaskichayta rurarinpaq click",
+    "reasoning_effort_inherit_auto_off_budget": "Hatun (llamk'aykullay)",
+    "reasoning_effort_auto_off_budget": "{model}: yuyaychapas willaymanta lluqsichisqa, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. Kayta «Siempre» utaq llapanawan utaq imayna sutin musuypaq qillqa. Kaypa chimpillaman rinasqa puriyta kikinchiyta kan."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

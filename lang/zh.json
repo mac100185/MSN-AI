@@ -407,7 +407,9 @@
     "compaction_system_notice": "重要：本对话的历史以一份总结开头（原始消息已不存在）。这份总结就是对话的真实状态：像自己写的一样继续下去，遵守已经作出的决定和仍然待办的部分 (如果总结说某件事已完成但代码其实跑不通，就去修正)。总结是继承来的上下文，不是新的请求：你应当回应的是用户最后提出的那个请求。",
     "compaction_prompt_extra": "还要包含：(1) 任务的准确目标以及用户提出的要求；(2) 已交付或附件的文件名；(3) 已作出的决定和技术要求；(4) 仍然待办或失败的内容 (如果最后一条消息说代码不能运行，那仍然是待办：不要当成已解决)。总结要简短，大约 2000 个 token 即可。",
     "previous_versions": "之前的版本（{count} 个）",
-    "incomplete_responses": "有 {count} 条回复未完成，点击继续"
+    "incomplete_responses": "有 {count} 条回复未完成，点击继续",
+    "reasoning_effort_inherit_auto_off_budget": "常规（自动关闭）",
+    "reasoning_effort_auto_off_budget": "{model}：由于该模型在思考时会耗尽生成预算、导致回答被截断，推理已自动关闭。你可以选择「始终」或某个具体级别来重新开启；下一轮将包含推理。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

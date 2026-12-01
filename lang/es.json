@@ -407,7 +407,9 @@
     "compaction_system_notice": "IMPORTANTE: el historial de esta conversación empieza con un RESUMEN de lo que se habló antes (los mensajes originales ya no están). Ese resumen es el estado real de la conversación: continúalo como si lo hubieras escrito tú, respeta lo que se decidió y lo que quedó PENDIENTE (si el resumen dice que algo está terminado pero el código no funcionaba, corrígelo). El resumen es contexto heredado, NO una petición nueva: la petición que debes atender es la última que hizo el usuario.",
     "compaction_prompt_extra": "Incluye también: (1) el objetivo exacto de la tarea y lo que pidió el usuario; (2) los nombres de los ficheros entregados o adjuntados; (3) las decisiones y los requisitos técnicos; (4) lo que quedó PENDIENTE o falló (si el último mensaje dice que el código no funciona, sigue pendiente: no lo des por resuelto). Mantén el resumen corto: cabe en unos 2000 tokens.",
     "previous_versions": "Versiones anteriores ({count})",
-    "incomplete_responses": "{count} respuesta(s) incompleta(s): pulsa para continuarlas"
+    "incomplete_responses": "{count} respuesta(s) incompleta(s): pulsa para continuarlas",
+    "reasoning_effort_inherit_auto_off_budget": "General (apagado automáticamente)",
+    "reasoning_effort_auto_off_budget": "{model}: el razonamiento se ha apagado automáticamente porque este modelo se come el presupuesto de generación pensando y la respuesta salía cortada. Puedes volver a activarlo con «Siempre» o con un nivel concreto; el próximo turno ya contará con razonamiento."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

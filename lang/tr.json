@@ -324,7 +324,9 @@
     "compaction_system_notice": "ÖNEMLİ: Bu sohbetin geçmişi, daha önce konuşulanların ÖZETİ ile başlar (özgün mesajlar artık yok). Bu özet sohbetin gerçek durumudur: kendin yazmış gibi devam et, alınan kararlara ve hâlâ BEKLEMEKTE olan kısımlara uy (özet bir şeyin bittiğini söylese de kod çalışmıyorsa, düzelt). Özet devralınmış bağlamdır, yeni bir istek değildir: sunulacak istek, kullanıcının yaptığı son istektir.",
     "compaction_prompt_extra": "Ayrıca şunları ekle: (1) görevin tam amacı ve kullanıcının ne istediği; (2) teslim edilen veya eklenen dosyaların adları; (3) kararlar ve teknik gereksinimler; (4) hâlâ BEKLEMEDE olan ya da başarısız olan kısımlar (son mesajda kodun çalışmadığı söyleniyorsa hâlâ beklemededir: çözülmüş sayma). Özeti kısa tut: yaklaşık 2000 jetona sığar.",
     "previous_versions": "Önceki sürümler ({count})",
-    "incomplete_responses": "{count} tamamlanmamış yanıt: devam etmek için tıklayın"
+    "incomplete_responses": "{count} tamamlanmamış yanıt: devam etmek için tıklayın",
+    "reasoning_effort_inherit_auto_off_budget": "Genel (otomatik kapalı)",
+    "reasoning_effort_auto_off_budget": "{model}: bu model düşünürken üretim bütçesini tükettiği ve yanıt kesildiği için akıl yürütme otomatik olarak kapatıldı. «Her zaman» veya belirli bir düzey seçerek yeniden açabilirsiniz; sonraki turda akıl yürütme yer alır."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
