@@ -213,7 +213,11 @@ console.log(
   );
   check(
     "el bucle de LECTURA entero se para (no solo el de lineas)",
-    /if \(degeneracionDetectada\) \{\s*\n\s*break;/.test(fuente),
+    // E53: la condicion se amplio para que el corte por razonamiento (que
+    // tambien tiene que parar el stream) use el mismo break.
+    /if \(degeneracionDetectada(\s*\|\|\s*cortePorRazonamiento)?\) \{\s*\n\s*break;/.test(
+      fuente,
+    ),
   );
   check(
     "el abort por racha NO se confunde con el usuario cancelando",

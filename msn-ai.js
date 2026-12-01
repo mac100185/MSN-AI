@@ -6385,6 +6385,10 @@ class MSNAI {
     // parar el bucle de lectura entero (no solo el de lineas), porque el
     // navegador puede tener el stream ya en su buffer y seguir sirviendo.
     let degeneracionDetectada = false;
+    // E53: el modelo se ha gastado el presupuesto razonando y no ha
+    // escrito nada de respuesta. Se corta el turno ANTES de que se agote
+    // (ver evaluarCortePorRazonamiento).
+    let cortePorRazonamiento = null;
 
     // E40: el corte por racha se marca en un sitio para los dos finales
     // posibles del turno: el stream puede acabar normal (el modelo se
@@ -6904,6 +6908,57 @@ class MSNAI {
                 // respuesta, por lo que el contador de contenido no avanza y
                 // la publicacion solo se disparaba al terminar.
                 this.publishStreamingThinking(chat, accumulatedThinking);
+
+                // E53: CORTE TEMPRANO por razonamiento que se come el
+                // presupuesto.
+                //
+                // Medido el 01/12/2026 con qwen3-vl:2b: el modelo se gasto
+                // 6723 caracteres de razonamiento (1977 tokens) y NO dejo
+                // NINGUNA respuesta. La app lo detectaba al final del turno
+                // (80 s de espera para nada) y reintentaba sin razonamiento.
+                // Aqui se corta ANTES: en cuanto el razonamiento ha comido
+                // una parte importante del presupuesto y no hay ni una letra
+                // de respuesta, se para la peticion y se reintenta sin
+                // razonamiento (el mecanismo de reintento ya existe, ver
+                // sendMessage).
+                if (!cortePorRazonamiento && contentChars === 0) {
+                  const tokensRazonamiento = this.estimateTokens(
+                    accumulatedThinking,
+                    { charsPorToken: 4.3 },
+                  );
+                  const evaluacion = this.evaluarCortePorRazonamiento({
+                    tokensRazonamiento,
+                    tokensRespuesta: contentChars,
+                    presupuesto: firstAttemptNumPredict,
+                    // E53: la norma del modelo (cuanto razona normalmente
+                    // cuando SI responde). Un modelo que razona mucho de
+                    // forma normal no se le corta.
+                    razonamientoMedido:
+                      typeof this.getModelObservedReasoning === "function"
+                        ? this.getModelObservedReasoning(chat.model)
+                        : 0,
+                  });
+                  if (evaluacion.cortar) {
+                    cortePorRazonamiento = evaluacion;
+                    console.warn(
+                      `⚠️ [Stream] ${chat.model} lleva ${tokensRazonamiento} ` +
+                        `tokens de razonamiento y ninguna respuesta ` +
+                        `(${evaluacion.porcentaje ?? "?"} % del presupuesto de ` +
+                        `${firstAttemptNumPredict}). Se corta AHORA y se ` +
+                        `reintenta sin razonamiento.`,
+                    );
+                    // La peticion se para: el modelo seguiria quemando
+                    // presupuesto sin llegar a responder.
+                    try {
+                      if (this.abortControllers[chatId]) {
+                        this.abortControllers[chatId].abort();
+                      }
+                    } catch (e) {
+                      /* si no se puede abortar, sigue: el corte ya esta hecho */
+                    }
+                    break;
+                  }
+                }
               }
 
               if (json.message?.content || json.response) {
@@ -7187,7 +7242,11 @@ class MSNAI {
           // bastaba: el navegador puede tener el stream ya en su buffer y
           // seguir sirviendo lineas (medido: el aviso salia 6 veces seguidas
           // y el texto seguia creciendo con la racha).
-          if (degeneracionDetectada) {
+          //
+          // E53: lo mismo con el corte por razonamiento: si no se para el
+          // bucle entero, el stream sigue sirviendo lineas del modelo que ya
+          // no va a responder.
+          if (degeneracionDetectada || cortePorRazonamiento) {
             break;
           }
 
@@ -7424,6 +7483,25 @@ class MSNAI {
         if (respuestaDegenerada) {
           marcarDegeneracion();
           return fullResponse;
+        }
+        // E53: el corte por razonamiento TAMPOCO es una cancelacion del
+        // usuario: el modelo se esta comiendo el presupuesto sin responder.
+        // Se propaga como respuesta vacia para que el llamante reintente SIN
+        // razonamiento (que es la unica palanca que funciona).
+        //
+        // En una CONTINUACION no se propaga el error: la continuacion ya
+        // tiene su propio reintento sin razonamiento (ver continuarEnChat,
+        // que compara el largo antes y despues). Aqui solo se devuelve lo
+        // que haya para que ese mecanismo decida.
+        const esContinuacion = !!(turno && turno.conservarBuffer);
+        if (cortePorRazonamiento && !esContinuacion) {
+          const emptyError = new Error(
+            `El modelo ${chat.model} consumió todo su presupuesto razonando y no llegó a responder.`,
+          );
+          emptyError.isEmptyResponse = true;
+          emptyError.model = chat.model;
+          emptyError.cortePorRazonamiento = true;
+          throw emptyError;
         }
         console.log("⏹️ Respuesta de IA detenida por el usuario");
         this.wasAborted = true;
@@ -17176,6 +17254,109 @@ MSNAI.prototype.detectarRepeticionDeBloque = function (texto) {
 };
 
 /**
+ * E53: decide si un turno en curso se ha de CORRAR porque el modelo se esta
+ * gastando el presupuesto en razonamiento y no deja sitio para la respuesta.
+ *
+ * El problema (medido el 01/12/2026 con qwen3-vl:2b): el razonamiento y la
+ * respuesta COMPARTEN el mismo presupuesto (`num_predict`). Un modelo que
+ * razona mucho se lo lleva TODO y devuelve la respuesta VACIA
+ * (`done_reason: "length"`). La app ya lo detecta al FINAL del turno y
+ * reintenta sin razonamiento, pero para entonces el usuario ha esperado
+ * minutos enteros (80 s solo con 1500 tokens) para no recibir nada.
+ *
+ * Aqui se decide CORTE TEMPRANO: si a mitad del turno el modelo ya ha
+ * consumido una parte importante del presupuesto y TODAVIA no ha escrito
+ * nada de respuesta, es muy probable que se lo coma todo. Se corta antes de
+ * tiempo y se reintenta sin razonamiento.
+ *
+ * MEDIDAS (tests/tools/medir_presupuesto_real.py), con qwen3-vl:2b:
+ *
+ *   num_predict= 300  -> eval_count=300 EXACTOS | 1369 chars de razonamiento
+ *                         | 0 de respuesta | 25 s
+ *   num_predict=1500  -> eval_count=1500 EXACTOS| 6425 chars de razonamiento
+ *                         | 0 de respuesta | 114 s
+ *   num_predict=4000  -> eval_count=2673     | 9439 chars de razonamiento
+ *                         | 1971 chars de respuesta | 225 s
+ *
+ *   De ahi se sacan DOS decisiones:
+ *
+ *   1) El razonamiento CUENTA contra `num_predict` (eval_count = num_predict
+ *      exactos cuando el turno se agota). El presupuesto se puede medir
+ *      DURANTE el turno, sin esperar al final.
+ *
+ *   2) Los chars por token del RAZONAMIENTO son ~4.3 (no los ~3.4 que
+ *      usa estimateTokens para texto normal: el razonamiento esenglish
+ *      denso y empaqueta mas caracteres por token). Medido: 6425 chars de
+ *      razonamiento = 1500 tokens reales = 4.28 chars/token. Con el factor
+ *      equivocado, el corte saltaria ANTES de tiempo y se perderian
+ *      respuestas que iban a llegar (el caso de 4000 tokens de arriba:
+ *      el modelo razonaba 2204 tokens reales y luego respondia, y con un
+ *      umbral mal calibrado se le habria cortado justo antes).
+ *
+ * El umbral es PORCENTUAL y con un minimo absoluto:
+ *   - Porcentual (70 % del presupuesto): si el modelo razonando ya se ha
+ *     comido el 70 % de lo que se le dio, es que el resto no le da para una
+ *     respuesta util.
+ *   - Minimo absoluto (600 tokens): con presupuestos pequenos (300 tokens)
+ *     el 70 % son 210 tokens, y un modelo puede razonar eso sin que su
+ *     presupuesto este en peligro (medido: con 300 tokens, qwen3.5:0.8b uso
+ *     172 tokens de razonamiento Y DEJO respuesta).
+ *
+ * @param {object} estado - {tokensRazonamiento, tokensRespuesta, presupuesto,
+ *                           razonamientoMedido}
+ * @returns {object} {cortar: boolean, motivo: string, razonTokens: number}
+ */
+MSNAI.prototype.evaluarCortePorRazonamiento = function (estado) {
+  const razonTokens = Math.max(0, Number(estado?.tokensRazonamiento) || 0);
+  const respuestaTokens = Math.max(0, Number(estado?.tokensRespuesta) || 0);
+  const presupuesto = Math.max(0, Number(estado?.presupuesto) || 0);
+  // E53: cuanto razona normalmente este modelo (medido en turnos anteriores
+  // donde SI respondio). Un modelo que razona mucho de forma normal no se
+  // corta: solo se corta el que se pasa de su propio norma.
+  const medido = Math.max(0, Number(estado?.razonamientoMedido) || 0);
+
+  // Si ya hay respuesta, el turno va bien: no se toca.
+  if (respuestaTokens > 0) {
+    return { cortar: false, motivo: "hay-respuesta", razonTokens };
+  }
+  // Sin razonamiento no hay nada que cortar.
+  if (razonTokens <= 0) {
+    return { cortar: false, motivo: "sin-razonamiento", razonTokens };
+  }
+  // Sin presupuesto conocido no hay referencia contra la que medir.
+  if (presupuesto <= 0) {
+    return { cortar: false, motivo: "sin-presupuesto", razonTokens };
+  }
+
+  const PORCENTAJE = 0.7;
+  const MINIMO_ABSOLUTO = 600;
+
+  const porPorcentaje = presupuesto * PORCENTAJE;
+  let umbral = Math.max(MINIMO_ABSOLUTO, porPorcentaje);
+
+  // Si el modelo tiene una norma medida, el umbral sube: se le da margen
+  // para razonar lo que siempre razona (y a veces un poco mas).
+  if (medido > 0) {
+    umbral = Math.max(umbral, medido * 1.3);
+  }
+
+  if (razonTokens >= umbral) {
+    return {
+      cortar: true,
+      motivo:
+        razonTokens >= porPorcentaje
+          ? "razonamiento-consume-presupuesto"
+          : "razonamiento-sin-respuesta",
+      razonTokens,
+      umbral,
+      porcentaje: Math.round((razonTokens / presupuesto) * 100),
+    };
+  }
+
+  return { cortar: false, motivo: "a-tiempo", razonTokens, umbral };
+};
+
+/**
  * E40: detecta una repeticion degenerada en la COLA del texto.
  *
  * La racha siempre esta al final (el modelo la esta escribiendo ahora), asi
@@ -20210,6 +20391,28 @@ MSNAI.prototype.getModelObservedTokens = function (model) {
   for (const s of perfil.samples) {
     const total = Number(s.totalTokens) || (s.reasoningTokens || 0) + (s.answerTokens || 0);
     if (total > mayor) mayor = total;
+  }
+  return mayor;
+};
+
+/**
+ * E53: mayor razonamiento observado en las respuestas COMPLETAS de un modelo.
+ *
+ * Cada modelo razona distinto (medido el 01/12/2026 con 8 modelos): un
+ * modelo puede razonar 200 tokens y otro 2200. Por eso el corte por
+ * presupuesto tiene que ser POR MODELO: si se sabe que este modelo razona
+ * mucho (y aun asi responde), no se le corta antes de tiempo.
+ *
+ * @param {string} model - Modelo
+ * @returns {number} Tokens de razonamiento (0 si no se ha medido)
+ */
+MSNAI.prototype.getModelObservedReasoning = function (model) {
+  const perfil = this.modelProfile?.[model];
+  if (!perfil || !Array.isArray(perfil.samples)) return 0;
+  let mayor = 0;
+  for (const s of perfil.samples) {
+    const r = Number(s.reasoningTokens) || 0;
+    if (r > mayor) mayor = r;
   }
   return mayor;
 };
@@ -25476,12 +25679,22 @@ MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0, siblings 
 /**
  * Estima el numero de tokens de un texto (aproximacion por caracteres).
  * Se usa para reservar espacio del contexto antes de enviar la peticion.
+ *
+ * @param {string} text - Texto a medir
+ * @param {object} [opciones] - {charsPorToken} para cambiar el factor.
+ *   El factor por defecto (3.4) es el de texto normal (espanol/ingles
+ *   mixto). El RAZONAMIENTO de un modelo empaqueta mas caracteres por
+ *   token: medido el 01/12/2026 con qwen3-vl:2b, 6425 caracteres de
+ *   razonamiento fueron 1500 tokens reales (4.28 chars/token). Medir el
+ *   razonamiento con el factor equivocado hace que el corte por presupuesto
+ *   salte antes de tiempo.
  */
-MSNAI.prototype.estimateTokens = function (text) {
+MSNAI.prototype.estimateTokens = function (text, opciones) {
   if (!text) return 0;
   // ~3.6 caracteres por token en espanol/ingles mixto (aproximacion
   // conservadora para texto con acentos y puntuacion).
-  return Math.ceil(String(text).length / 3.4);
+  const factor = Number(opciones?.charsPorToken) || 3.4;
+  return Math.ceil(String(text).length / factor);
 };
 /**
  * Normaliza la respuesta de un modelo en una sala de expertos (E2, E3, E6).

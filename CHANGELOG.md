@@ -13,7 +13,67 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **`tests/tools/medir_presupuesto_real.py`**: mide si el razonamiento
+  **cuenta** contra `num_predict` y cuanto presupuesto real consume cada
+  modelo local.
+- **`tests/tools/medir_lineas_por_token.py`**: mide si cada linea del
+  stream NDJSON equivale a un token (para saber si el conteo de lineas sirve
+  como reloj de presupuesto).
+- **`tests/tools/medir_corte_temprano.py`**: mide **cuánto ahorra** el corte
+  temprano con el umbral real de la app.
+- **`tests/tools/medir_razonamiento_modelos.py`**: mide **cómo entrega cada
+  modelo local** su razonamiento y su respuesta (que campo usa, cuánto
+  razonamiento, cuánto presupuesto se come).
+- **`tests/unit/test_fixes_E53_presupuesto.js`**: 39 comprobaciones sobre
+  el corte por presupuesto (que no corte con respuesta en camino, que
+  respete presupuestos pequenos y la norma de cada modelo, que el corte no
+  se confunda con la cancelacion del usuario, ...).
+
 ### 🛠 Arreglado
+
+#### 🎯 El turno que se come el presupuesto en razonamiento (E53)
+
+El sintoma: un turno fallido **se paga entero**. El modelo razona, se queda
+sin sitio para la respuesta y el usuario espera minutos (114 s solo con 1500
+tokens, medido) para no recibir nada. La app lo detectaba al **final** del
+turno y reintentaba sin razonamiento, pero para entonces el turno fallido ya
+se habia pagado.
+
+- **La causa de fondo**: en Ollama, el razonamiento y la respuesta
+  **COMPARTEN el mismo presupuesto** (`num_predict`). No hay dos
+  presupuestos: hay uno. (Medido: con presupuesto 300 el servidor informa
+  `eval_count = 300` exactos.) El CLI de Ollama no lo nota porque usa
+  `num_predict = -1` ("genera hasta el final"), asi que en la terminal se
+  ven el razonamiento y la respuesta completos.
+
+- **Corrección**: el turno se **corta antes de tiempo**. En cuanto el
+  razonamiento ha consumido una parte importante del presupuesto y **no hay
+  ni una letra de respuesta**, se para la peticion y se reintenta **sin
+  razonamiento** (la unica palanca que ofrece Ollama).
+
+- El corte es **por modelo**, no una heuristica ciega: cada modelo razona
+  distinto (medido con 8 modelos: hay los que razonan 200 tokens y los que
+  razonan 2 200). La app aprende la norma de cada modelo
+  (`getModelObservedReasoning`) y no le corta antes de tiempo a quien
+  normalmente razona mucho y aun asi responde.
+
+- El razonamiento se mide con **su propio factor de caracteres por token**
+  (~4,3, no los ~3,4 del texto normal): con el factor equivocado el corte
+  saltaba antes de tiempo y se perdian respuestas que iban a llegar (el
+  caso real de `qwen3-vl:2b` con 4000 tokens, que razonaba 2 204 tokens y
+  luego respondia).
+
+- El corte **no** se dispara si ya hay respuesta en camino, ni con
+  presupuestos pequenos (un modelo puede razonar 172 tokens de un
+  presupuesto de 300 y responder sin problema), ni por debajo de la norma
+  medida del modelo.
+
+- El corte **no** se confunde con la cancelacion del usuario (el boton
+  rojo): el corte reintenta solo; el boton rojo para en seco.
+
+- La estimacion de tokens admite ahora un factor configurable
+  (`estimateTokens(texto, {charsPorToken})`); el valor por defecto (3,4) no
+  cambia, asi que el calculo del contexto sigue igual.
 
 #### 🎯 La ronda E53: el codigo que entrega el modelo tiene que ensamblar (E53)
 La ronda de QA (01/12/2026) reporto cuatro cosas. La causa de la primera

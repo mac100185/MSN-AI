@@ -172,6 +172,7 @@ tests/
 | `test_fixes_E49.js` | El arranque no llena la lista de chats (se reutiliza el chat vacío y se limpian los sobrantes), el resumen llega como CONTEXTO (rol `system`, no un turno del usuario) y el system prompt lo declara, el código del otro participante no se copia al historial (con los datos reales del export: de 39.122 a 6.059 caracteres), las versiones que el modelo reescribe se conservan y las claves nuevas están en los 22 idiomas | 26 |
 | `test_fixes_E50.js` | La continuación no parte el código por un token cortado, no lo pega en medio y el final del mensaje conserva el salto de línea | 20 |
 | `test_fixes_E53.js` | El prefill de la continuacion es el texto EXACTO del modelo (sin el salto artificial que la app anade con las estadisticas: partia el codigo a media linea), el texto que se pega se normaliza igual que el prefill (si no, el modelo ve una cosa y el usuario recibe otra), una valla con texto dentro de un bloque no lo rompe (CommonMark), una respuesta con el bloque de codigo abierto NO se marca como completa, el scroll interno de los bloques se conserva al repintar, el aviso de "esto puede tardar 13 minutos" no se queda pegado, el techo de tokens en la nube no se recorta por el tiempo de espera minimo, el modelo ve su propia entrega cuando le pides que la revise y el recorte del contexto conserva el principio Y el final del codigo | 38 |
+| `test_fixes_E53_presupuesto.js` | El turno que se come el presupuesto en razonamiento se **corta antes de tiempo** (no se paga entero para nada): la decision de cortar es una funcion aislada, no corta si ya hay respuesta en camino, no corta con presupuestos pequenos, respeta la norma medida de cada modelo, el razonamiento se mide con su factor real de chars/token, el corte no se confunde con la cancelacion del usuario y la peticion pide UN solo `num_predict` | 39 |
 | `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas, el modelo que se come el presupuesto de generación pensando deja de razonar, **el selector de modelo cambia de verdad el modelo del chat** (antes la app pedía al modelo antiguo) y **no hay XSS almacenado** al importar un chat o unos prompts | 48 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
@@ -515,7 +516,73 @@ real. No fallan ni pasan: describen lo que pasa, para decidir con datos.
 |---|---|
 | `medir_razonamiento_off.py` | Si apagar el razonamiento (`think=false`) compensa en los modelos **locales**, con un contexto realista (documento + pregunta) |
 | `medir_razonamiento_corto.py` | Si se puede acortar el razonamiento de `qwen3.5:4b` desde el prompt |
+| `medir_razonamiento_modelos.py` | **Cómo entrega cada modelo local su razonamiento y su respuesta** (que campo usa, cuanto razonamiento, cuanto presupuesto se come) |
+| `medir_presupuesto_real.py` | Si el **razonamiento cuenta contra `num_predict`** (y cuanto es el presupuesto real de cada turno) |
+| `medir_lineas_por_token.py` | Si cada linea del stream NDJSON equivale a un token (para saber si el conteo de lineas sirve como reloj de presupuesto) |
+| `medir_corte_temprano.py` | **Cuánto ahorra el corte temprano** con el umbral real de la app |
 | `medir_ctx.py`, `medir_locales.py`, `medir_truncamiento.py` | Contexto real que pide el servidor, modelos locales que hay y respuestas truncadas |
+
+### El presupuesto: UNO, no dos (E53, 01/12/2026)
+
+La pregunta mas importante sobre el presupuesto es: **¿hay un presupuesto para el
+razonamiento y otro para la respuesta?** La respuesta es **NO: hay UNO**.
+
+- En Ollama, `num_predict` es el **total** de tokens generados: el
+  razonamiento y la respuesta se lo reparten. No hay dos campos ni dos
+  presupuestos.
+- **El CLI de Ollama no pone limite**: usa `num_predict = -1`, que significa
+  "genera hasta el final" (`api/types.go`, `DefaultOptions`). Por eso en la
+  terminal se ven el razonamiento Y la respuesta completos: no hay nada que
+  los separe y nada que se agote. La app, en cambio, si lo pone (para poder
+  avisar al usuario y medir las estadisticas), y por eso tiene este problema.
+- En Ollama 0.40 el campo `think` tambien admite **niveles**
+  (`"low"`, `"medium"`, `"high"`, `"max"`), pero son una instruccion
+  *semantica* ("razona mas o menos"), **no** un presupuesto de tokens.
+
+**Medido** (el 01/12/2026, `tests/tools/medir_presupuesto_real.py`, Ollama
+0.40.17 en CPU) con `qwen3-vl:2b`, el modelo que peor se porta:
+
+| `num_predict` | `eval_count` del servidor | Razonamiento | Respuesta | Tiempo |
+|---|---|---|---|---|
+| 300 | **300** (exacto) | 1 369 chars | **0** | 25,2 s |
+| 1500 | **1500** (exacto) | 6 425 chars | **0** | 114,3 s |
+| 4000 | 2 673 | 9 439 chars | 1 971 chars | 224,9 s |
+
+Conclusiones:
+
+1. **El razonamiento CUENTA contra `num_predict`**: con el presupuesto
+   agotado, el servidor informa `eval_count` exactamente igual a
+   `num_predict`. Eso permite medir el presupuesto **durante** el turno.
+2. **Cada modelo se porta de forma distinta** (medido con 8 modelos): hay
+   los que razonan 200 tokens y los que razonan 2 200. Por eso la app
+   aprende la "norma" de cada modelo (`getModelObservedReasoning`) y no
+   aplica el mismo corte a todos.
+3. Los caracteres por token del **razonamiento** son ~4,3 (no los ~3,4 del
+   texto normal): el razonamiento es ingles denso y empaqueta mas
+   caracteres por token. Medirlo con el factor equivocado hacia que el corte
+   salte antes de tiempo y se pierdan respuestas que iban a llegar.
+4. Una linea del stream **no** es un token (medido: 802 lineas = 920
+   tokens), asi que el conteo de lineas no sirve como reloj de presupuesto:
+   se mide por caracteres.
+
+**Lo que hace la app con esto** (E53):
+
+- Si el modelo se gasta el presupuesto **razonando** y no deja nada de
+  respuesta, el turno se **corta antes de tiempo** y se reintenta **sin
+  razonamiento** (la unica palanca que ofrece Ollama). Antes se pagaba el
+  turno entero para nada (114 s con 1500 tokens) y solo despues se
+  reintentaba.
+- El corte **no** se dispara si ya hay respuesta en camino, ni con
+  presupuestos pequenos (un modelo puede razonar 172 tokens de un
+  presupuesto de 300 y responder sin problema), ni por debajo de la norma
+  medida del modelo.
+
+Para repetir la medición:
+
+```bash
+python3 tests/tools/medir_presupuesto_real.py [modelo ...]
+python3 tests/tools/medir_corte_temprano.py [modelo ...]
+```
 
 ### Cómo se mide lo de apagar el razonamiento
 
