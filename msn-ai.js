@@ -5938,13 +5938,24 @@ class MSNAI {
         // 29/11/2026 con un prompt de 44.617 caracteres y respuestas de 106
         // tokens). Se deja una marca con el tamano del bloque.
         //
-        // E53: salvo el ULTIMO, que se envia entero (ver arriba).
-        const contenido =
-          msg.type === "ai" && msg !== ultimoDelModelo
-            ? typeof this.marcarCodigoParaContexto === "function"
+        // E53: salvo el ULTIMO, que se envia con su codigo (recortado con
+        // principio y final, como hace la sala): es el que el usuario esta
+        // pidiendo corregir. Ver arriba.
+        let contenido;
+        if (msg.type === "ai" && msg !== ultimoDelModelo) {
+          contenido =
+            typeof this.marcarCodigoParaContexto === "function"
               ? this.marcarCodigoParaContexto(msg.content)
-              : msg.content
-            : msg.content;
+              : msg.content;
+        } else if (msg.type === "ai") {
+          // El ultimo: con su codigo, recortado con principio y final.
+          contenido =
+            typeof this.recorteConPrincipioYFinal === "function"
+              ? this.recorteConPrincipioYFinal(msg.content, 8000)
+              : msg.content;
+        } else {
+          contenido = msg.content;
+        }
         return (
           `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(contenido)}` +
           // El razonamiento solo se reenvia si el usuario lo pide
@@ -16829,9 +16840,15 @@ MSNAI.prototype.buildExpertRoomHistory = function (
     // primeras lineas) + el tamano real. El modelo sabe que entrego un
     // fichero de N lineas, ve como empieza y sabe que el resto lo ha
     // recortado la app: puede seguir con SU entrega en vez de rehacerla.
+    //
+    // E53: la entrega PROPIA se recorta con principio y final (no solo con
+    // el principio): el usuario suele pedir que se corrija la logica, que
+    // esta al final del archivo.
     const paraContexto =
       isOwn || typeof this.marcarCodigoParaContexto !== "function"
-        ? body
+        ? typeof this.recorteConPrincipioYFinal === "function"
+          ? this.recorteConPrincipioYFinal(body, MAX_OWN_CHARS)
+          : body
         : this.marcarCodigoParaContexto(body, MAX_FOREIGN_CHARS);
 
     history.push({
@@ -21722,6 +21739,41 @@ MSNAI.prototype.getModelMemoryBytes = function (model) {
  * Recorta un texto para el contexto, cortando por línea cuando es posible
  * para no partir frases a la mitad.
  */
+/**
+ * Recorta un texto largo conservando el PRINCIPIO y el FINAL (E53).
+ *
+ * Para el codigo de un modelo, el principio (la estructura) y el final (la
+ * logica, que es lo que el usuario suele pedir que se corrija) son las dos
+ * partes que importan. Un recorte que solo deja el principio deja al modelo
+ * sin la parte que hay que arreglar (medido el 01/12/2026: "revisa tu
+ * codigo, pacman no puede avanzar" -> el modelo solo veia el HTML/CSS).
+ *
+ * El corte se hace SIEMPRE en un salto de linea (E51: nunca a media linea)
+ * y se dice explicitamente que el recorte lo ha hecho la APP (si no, el
+ * modelo cree que su entrega llego mal y la rehace).
+ *
+ * @param {string} texto - Texto a recortar
+ * @param {number} maxChars - Presupuesto de caracteres
+ * @returns {string} Texto recortado (con la nota)
+ */
+MSNAI.prototype.recorteConPrincipioYFinal = function (texto, maxChars) {
+  const s = String(texto || "");
+  if (!maxChars || s.length <= maxChars) return s;
+  const NOTA =
+    "\n[... la app recorta por el limite de contexto; el texto NO esta roto ...]\n";
+  const presupuesto = Math.max(400, maxChars - NOTA.length);
+  const mitad = Math.floor(presupuesto / 2);
+  const principio = s.slice(0, mitad);
+  const final = s.slice(s.length - mitad);
+  const cortePrincipio = principio.lastIndexOf("\n");
+  const corteFinal = final.indexOf("\n");
+  return (
+    (cortePrincipio > 0 ? principio.slice(0, cortePrincipio) : principio) +
+    NOTA +
+    (corteFinal >= 0 ? final.slice(corteFinal + 1) : final)
+  );
+};
+
 MSNAI.prototype.truncateForContext = function (text, maxChars) {
   const s = String(text || "");
   if (!maxChars || s.length <= maxChars) return s;

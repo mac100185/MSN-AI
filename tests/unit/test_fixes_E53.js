@@ -32,6 +32,9 @@ const REPO = path.join(__dirname, "..", "..");
 const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
 const src = read("msn-ai.js");
 
+// Los backticks se escriben asi para no romper el troceado del propio test.
+const TICK = "\x60";
+
 let passed = 0;
 let failed = 0;
 function check(nombre, cond, detalle = "") {
@@ -359,6 +362,46 @@ console.log("\n=== E53.7: el modelo ve su propia entrega para poder corregirla =
     "y NO quita lineas sueltas (que partian los mensajes)",
     !/lineas\.shift\(\)/.test(recorte),
   );
+}
+
+// ===================================================================
+console.log("\n=== E53.8: el recorte conserva el principio y el final ===\n");
+// ===================================================================
+{
+  const metodo = extraerCuerpo("recorteConPrincipioYFinal");
+  check("existe recorteConPrincipioYFinal", !!metodo);
+
+  if (metodo) {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function("texto", "maxChars", metodo);
+    const cuerpo = Array.from(
+      { length: 200 },
+      (_, i) => "  linea " + i + " del codigo;",
+    ).join("\n");
+    const texto = `Aqui tienes el juego:\n\n${TICK}html\n${cuerpo}\n${TICK}\n`;
+
+    const recortado = fn(texto, 1000);
+    check(
+      "conserva el principio del codigo",
+      recortado.includes("linea 0 del codigo;"),
+    );
+    check(
+      "y el FINAL (donde suele estar la logica que hay que corregir)",
+      recortado.includes("linea 199 del codigo;"),
+    );
+    check(
+      "pero no el medio (no cabe)",
+      !recortado.includes("linea 100 del codigo;"),
+    );
+    check(
+      "y dice que el recorte lo ha hecho la app",
+      recortado.includes("la app recorta por el limite de contexto"),
+    );
+    check(
+      "un texto que cabe no se toca",
+      fn("corto", 1000) === "corto",
+    );
+  }
 }
 
 console.log(
