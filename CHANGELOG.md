@@ -15,6 +15,80 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+#### 🎯 La ronda E53: el codigo que entrega el modelo tiene que ensamblar (E53)
+La ronda de QA (01/12/2026) reporto cuatro cosas. La causa de la primera
+estaba en **tres** ficheros que QA descargo y que **no funcionaban**: se
+midieron y los tres estaban rotos por la misma causa.
+
+- **"EN LAS SALAS INDIVIDUALES, SE TUBO QUE SOLICITAR A UN LLM QUE CONTINÚE
+  ENTREGANDO SU RESPUESTA EN VARIAS OPORTUNIDADES SEGUIDAS, AL FINAL
+  TERMINÓ DE ENTREGAR SU PROPUESTA DE CÓDIGO EL CUAL NO FUNCIONÓ"**.
+
+  La causa: la app anade las estadisticas al final del mensaje ("...codigo"
+  + "\n\n" + "Estadísticas de generación: ...") y, al quitarlas para
+  construir el **prefill** de la continuación, dejaba un salto de línea que
+  el modelo **nunca había escrito**. El modelo veía que la línea había
+  terminado y hacía una de estas dos cosas:
+
+  - continuaba en la línea siguiente, dejando el código partido a media
+    línea ("setInterval(move" + "Ghosts, 300);" → error de sintaxis);
+  - reiniciaba el bloque de código metiendo una valla en medio
+    ("document.getElementById('" + "```javascript" + "game-container')").
+
+  - **Corrección**: el prefill es ahora el texto **EXACTO** que escribió el
+    modelo (sin las estadisticas ni el salto que las precede). Y el texto
+    que se pega se **normaliza igual que el prefill**: antes el prefill
+    normalizaba las vallas y el pegado no, así que el modelo veía una cosa
+    y el usuario recibía otra.
+
+- **UNA RESPUESTA CON EL BLOQUE DE CÓDIGO ABIERTO NO SE MARCABA COMO
+  COMPLETA.** Al terminar una continuación, la app quitaba la marca de
+  "incompleta" sin comprobar que el bloque de código hubiera quedado
+  cerrado: el usuario se encontraba un fichero a medio hacer y sin botón de
+  "Continuar". Ahora se comprueba.
+
+- **UNA VALLA CON TEXTO DENTRO DE UN BLOQUE ROMPÍA EL BLOQUE.** En
+  CommonMark la valla de cierre no puede llevar "info string": si lo lleva,
+  es texto del bloque. El modelo metió un "```javascript" dentro de su
+  "```html" y la app lo tomaba por un cierre: el bloque se partía a partir
+  de ahí y la mitad del documento se quedaba fuera.
+
+- **"EL MENSAJE: 'CON ESTE MODELO ESTO PUEDE TARDAR UNOS 13 MINUTOS.
+  PUEDES DETENERLO CON EL BOTÓN ROJO' QUEDA PEGADO EN LOS DIFERENTES
+  CHATS"**. El aviso se escribía en el mensaje y **solo se quitaba en el
+  camino de éxito**: si el turno terminaba con error o lo cancelaba el
+  usuario, el aviso se quedaba para siempre. Ahora se limpia en el
+  `finally`.
+
+- **"DURANTE EL TIEMPO EN QUE SE PIDE CONTINUAR, LAS BARRAS DE
+  DESPLAZAMIENTO DE LOS OBJETOS INTERNOS DEJAN DE FUNCIONAR"**. Al
+  repintar el mensaje durante el streaming, el contenido se reemplaza
+  entero y los `<pre>` se recrean: su barra de desplazamiento volvía a 0
+  en cada fotograma. Ahora se guardan las posiciones y se restauran.
+
+- **MENOS VUELTAS DE "CONTINUAR"**. El techo de tokens se recortaba por
+  el tiempo de espera **mínimo**, aunque el tiempo de espera se **ajusta**
+  al presupuesto que se pide (hasta 45 minutos) y el usuario está avisado.
+  En la nube eso hacía que la respuesta se cortara siempre en el mismo
+  sitio: con `gemma4:31b-cloud` el techo se quedaba en 4 320 tokens y un
+  juego de billar (que necesita unas 10 000) se cortaba **tres veces**.
+  Ahora, en la nube, el techo no se recorta por el tiempo y el margen del
+  "suelo" (con qué se cortó el modelo) es del 300 % en vez del 190 %.
+
+  En los modelos **locales** el recorte se mantiene: la CPU es el cuello de
+  botella y pedir más es pedir más minutos de espera.
+
+  Como referencia, esto es lo que hace Ollama: su `num_predict = -1` (el
+  valor por defecto del servidor) significa "genera hasta que se cumpla
+  una condición de parada", y por eso en la terminal la respuesta nunca se
+  corta.
+
+- **Pruebas**: 28 comprobaciones nuevas en `test_fixes_E51.js`→
+  `test_fixes_E53.js` y una QA nueva con modelo real
+  (`qa_real_codigo_ensambla_e53.mjs`) que corta la respuesta a propósito,
+  pulsa "Continuar" y comprueba que el HTML final tiene el JavaScript con
+  sintaxis válida.
+
 #### 🔐 La ronda E52: el modelo elegido es el que se usa, y el servidor no expone el proyecto (E52)
 Revisando los cambios de E51 con los **cinco escenarios** del producto (chat
 individual local y en la nube, sala solo nube, sala solo local y sala mixta) y

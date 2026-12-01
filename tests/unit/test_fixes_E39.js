@@ -201,9 +201,22 @@ function fakeApp(nombres) {
       "stripThinkingBlock",
       "buildContinuationPrefill",
       "getContinuationTailChars",
+      "textoDelModelo",
+      "analizarVallas",
     ]);
     app.stripMetrics = (t) => String(t || "").replace(/\n📊.*$/s, "");
     app.stripThinkingBlock = (t) => String(t || "");
+    // E53: el prefill usa el texto EXACTO del modelo (sin las estadisticas
+    // ni el salto que la app anade con ellas).
+    app.textoDelModelo = (t) =>
+      String(t || "").replace(/\n*📊.*$/s, "").replace(/\n+$/, "");
+    // E53: una respuesta con el bloque de codigo abierto NO esta completa.
+    // E53: las vallas se normalizan igual que en el prefill.
+    app.normalizarVallasCodigo = (t) => String(t || "");
+    app.analizarVallas = (t) => {
+      const total = (String(t || "").match(/^\s*`{3,}/gm) || []).length;
+      return { total, abierta: total % 2 === 1, lenguaje: "", largo: 3 };
+    };
     app.buildContinuationPrefill = (t) => ({
       content: String(t || ""),
       openFence: null,

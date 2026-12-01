@@ -247,7 +247,20 @@ async function bloqueE43_3() {
     const app = {
       stripMetrics: (t) =>
         String(t || "").replace(/\n\n📊 Estadísticas de generación:[\s\S]*$/, ""),
+      // E53: el pegado usa el texto EXACTO del modelo (sin las estadisticas
+      // ni el salto que la app anade con ellas).
+      textoDelModelo: (t) =>
+        String(t || "")
+          .replace(/\n\n📊 Estadísticas de generación:[\s\S]*$/, "")
+          .replace(/\n+$/, ""),
       stripThinkingBlock: (t) => String(t || ""),
+      // E53: las vallas se normalizan igual que en el prefill.
+      normalizarVallasCodigo: (t) => String(t || ""),
+      // E53: una respuesta con el bloque de codigo abierto NO esta completa.
+      analizarVallas: (t) => {
+        const total = (String(t || "").match(/^\s*`{3,}/gm) || []).length;
+        return { total, abierta: total % 2 === 1, lenguaje: "", largo: 3 };
+      },
       // E48: al continuar, el texto pegado se vuelve a limpiar (y a
       // comprobar que no este degenerado).
       sanearTextoCorrupto: (t) => ({ texto: String(t || ""), corrupto: false, detalles: [] }),

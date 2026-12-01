@@ -237,8 +237,13 @@ console.log("\n=== E35.4: el boton de 'Continuar' ===\n");
     // control que el resto del turno (getThinkOption): si el usuario ha
     // puesto "Razona" o un nivel, razona; si ha puesto "Sin
     // razonamiento", no razona.
-    /continuarEnChat[\s\S]{0,3000}?undefined,/.test(src) &&
-      /continuarEnSala[\s\S]{0,2000}?undefined,/.test(src),
+    //
+    // E53: la ventana se amplia (3000 -> 5000) porque el metodo grew al
+    // explicar el prefill (textoDelModelo). Lo que se comprueba es que el
+    // argumento del razonamiento sea "undefined" (que es lo que hace que
+    // lo decida getThinkOption) y no "false".
+    /continuarEnChat[\s\S]{0,5000}?undefined,/.test(src) &&
+      /continuarEnSala[\s\S]{0,3000}?undefined,/.test(src),
     "E35: antes se forzaba think=false (QA lo pidio al reves)",
   );
   check(

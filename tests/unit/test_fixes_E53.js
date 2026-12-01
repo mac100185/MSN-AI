@@ -1,0 +1,327 @@
+/**
+ * Pruebas de la ronda E53 (01/12/2026): el codigo que entrega el modelo tiene
+ * que ENSEMBLAR, el scroll interno tiene que funcionar y los avisos no se
+ * pueden quedar pegados.
+ *
+ * Lo que reporto QA en esta ronda:
+ *
+ *  1. "En las salas individuales, se tubo que solicitar a un llm que continue
+ *      entregando su respuesta en varias oportunidades seguidas, al final
+ *      termino de entregar su propuesta de codigo el cual no funciono, ademas
+ *      la cantidad de iteraciones ha llamado la atencion de QA".
+ *  2. "El mensaje: 'Con este modelo esto puede tardar unos 13 minutos.
+ *      Puedes detenerlo con el boton rojo.' queda pegado en los diferentes
+ *      chats".
+ *  3. "Durante el tiempo en que se pide continuar con la generacion de la
+ *      respuesta del llm, las barras de desplazamiento de los objetos internos
+ *      (por ejemplo donde se presenta el codigo generado por el llm) dejan de
+ *      funcionar".
+ *
+ * El fallo de fondo (1) lo Chrysalis de medir en los ficheros que QA
+ * descargo: tres de los HTML estaban ROTOS, y los tres por la misma causa:
+ * un salto de linea que la APP anade al final (para separar las
+ * estadisticas) se colaba en el prefill de la continuacion. El modelo
+ * creia que la linea habia terminado, asi que continuaba en la linea
+ * siguiente ("setInterval(move" + "Ghosts, 300);") o reiniciaba el bloque
+ * de codigo ("document.getElementById('" + "```javascript").
+ */
+const fs = require("fs");
+const path = require("path");
+
+const REPO = path.join(__dirname, "..", "..");
+const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
+const src = read("msn-ai.js");
+
+let passed = 0;
+let failed = 0;
+function check(nombre, cond, detalle = "") {
+  if (cond) {
+    passed++;
+    console.log(`  ✅ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+  } else {
+    failed++;
+    console.log(`  ❌ ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+  }
+}
+
+/**
+ * Extrae un metodo suelto de msn-ai.js para poder probarlo.
+ *
+ * Devuelve el cuerpo del metodo (sus llaves), tanto si esta escrito como
+ * "MSNAI.prototype.x = function (...) {...}" como si es un metodo de clase
+ * ("  x(...) {...}").
+ */
+function extraerCuerpo(nombre) {
+  // 1) MSNAI.prototype.x = function
+  const i = src.indexOf(`MSNAI.prototype.${nombre} = function`);
+  if (i >= 0) {
+    const desde = src.indexOf("{", i);
+    let prof = 0;
+    for (let k = desde; k < src.length; k++) {
+      if (src[k] === "{") prof++;
+      else if (src[k] === "}") {
+        prof--;
+        if (prof === 0) return src.slice(desde, k + 1);
+      }
+    }
+    return null;
+  }
+  // 2) Metodo de clase: "  nombre(args) { ... }"
+  const re = new RegExp(`\\n  ${nombre}\\([^)]*\\) \\{`);
+  const m = re.exec(src);
+  if (!m) return null;
+  const desde = src.indexOf("{", m.index);
+  let prof = 0;
+  for (let k = desde; k < src.length; k++) {
+    if (src[k] === "{") prof++;
+    else if (src[k] === "}") {
+      prof--;
+      if (prof === 0) return src.slice(desde, k + 1);
+    }
+  }
+  return null;
+}
+
+// ===================================================================
+console.log("\n=== E53.1: el prefill es el texto EXACTO del modelo ===\n");
+// ===================================================================
+{
+  const metodo = extraerCuerpo("textoDelModelo");
+  check("existe el metodo textoDelModelo", !!metodo);
+
+  const app = {};
+  if (metodo) {
+    // eslint-disable-next-line no-new-func
+    app.textoDelModelo = new Function("texto", metodo);
+
+    // El caso REAL de QA: el modelo se corto a media linea y la app anadio
+    // las estadisticas al final.
+    const conEstadisticas =
+      "        setInterval(move\n\n" +
+      "📊 Estadísticas de generación: Tiempo total: 31.70s, Tokens de salida: 900";
+    const exacto = app.textoDelModelo(conEstadisticas);
+
+    check(
+      "las estadisticas se quitan",
+      !exacto.includes("Estadísticas de generación"),
+      JSON.stringify(exacto.slice(-30)),
+    );
+    check(
+      "y NO queda el salto artificial que puso la app",
+      !exacto.endsWith("\n"),
+      JSON.stringify(exacto.slice(-25)),
+    );
+    check(
+      "el texto acaba EXACTAMENTE donde lo dejo el modelo",
+      exacto === "        setInterval(move",
+      JSON.stringify(exacto.slice(-25)),
+    );
+
+    // Sin estadisticas: el texto no se toca NADA (ni los saltos del modelo).
+    const sinEstadisticas = "linea 1\nlinea 2\n";
+    check(
+      "sin estadisticas, el texto no se toca",
+      app.textoDelModelo(sinEstadisticas) === sinEstadisticas,
+    );
+  }
+
+  // Y los DOS caminos de continuacion tienen que usarlo.
+  const continuarChat = src.slice(
+    src.indexOf("MSNAI.prototype.continuarEnChat"),
+    src.indexOf("MSNAI.prototype.continuarEnChat") + 4000,
+  );
+  const continuarSala = src.slice(
+    src.indexOf("MSNAI.prototype.continuarEnSala"),
+    src.indexOf("MSNAI.prototype.continuarEnSala") + 4000,
+  );
+  check(
+    "el chat individual usa textoDelModelo para el prefill",
+    /const fuente = this\.normalizarVallasCodigo\(\s*this\.textoDelModelo\(/.test(
+      continuarChat,
+    ),
+  );
+  check(
+    "y tambien para el buffer del turno",
+    /buffer: this\.normalizarVallasCodigo\(\s*this\.textoDelModelo\(/.test(
+      continuarChat,
+    ),
+  );
+  check(
+    "la sala usa textoDelModelo para el prefill",
+    /const fuente = this\.normalizarVallasCodigo\(\s*this\.textoDelModelo\(/.test(
+      continuarSala,
+    ),
+  );
+  check(
+    "y para el pegado de la respuesta nueva",
+    /const base = this\.normalizarVallasCodigo\(\s*this\.textoDelModelo\(/.test(
+      continuarSala,
+    ),
+  );
+  check(
+    "el prefill NO usa stripMetrics (que deja el salto artificial)",
+    !/const fuente = this\.stripMetrics\(/.test(continuarChat + continuarSala),
+  );
+  check(
+    "y el texto que se pega se NORMALIZA igual que el prefill",
+    /normalizarVallasCodigo/.test(continuarChat) &&
+      /normalizarVallasCodigo/.test(continuarSala),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E53.2: una respuesta con el bloque abierto NO esta completa ===\n");
+// ===================================================================
+{
+  const chat = src.slice(
+    src.indexOf("MSNAI.prototype.continuarEnChat"),
+    src.indexOf("MSNAI.prototype.continuarEnChat") + 9000,
+  );
+  const sala = src.slice(
+    src.indexOf("MSNAI.prototype.continuarEnSala"),
+    src.indexOf("MSNAI.prototype.continuarEnSala") + 9000,
+  );
+  check(
+    "el chat individual comprueba si el bloque de codigo ha quedado abierto",
+    /analisis\.abierta/.test(chat),
+  );
+  check(
+    "y en ese caso el mensaje sigue incompleto",
+    /analisis\.abierta[\s\S]{0,400}truncated = true/.test(chat),
+  );
+  check(
+    "la sala tambien lo comprueba",
+    /analisis\.abierta/.test(sala),
+  );
+  check(
+    "y deja el mensaje incompleto",
+    /analisis\.abierta[\s\S]{0,400}truncated = true/.test(sala),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E53.3: una valla con texto NO cierra un bloque (CommonMark) ===\n");
+// ===================================================================
+{
+  const metodo = extraerCuerpo("normalizarVallasCodigo");
+  check("existe normalizarVallasCodigo", !!metodo);
+
+  if (metodo) {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function("texto", metodo);
+    const app = { normalizarVallasCodigo: fn };
+
+    // El caso REAL: el modelo metio un "```javascript" dentro de su bloque
+    // "```html". Antes la app lo tomaba por un cierre y partia el bloque.
+    const texto =
+      "```html\n<!DOCTYPE html>\n<script>\n```javascript\nconst a = 1;\n```\n";
+    const normalizado = app.normalizarVallasCodigo(texto);
+    check(
+      "la valla con texto DENTRO de un bloque no parte el bloque",
+      normalizado.includes("```javascript\nconst a = 1;"),
+      JSON.stringify(normalizado.slice(0, 60)),
+    );
+    check(
+      "y no se convierte en un cierre + una linea suelta",
+      !/\n```\njavascript\n/.test(normalizado),
+    );
+
+    // El caso normal (valla de cierre desnuda) sigue funcionando.
+    const normal = app.normalizarVallasCodigo("```html\n<x>\n```\n");
+    check(
+      "la valla de cierre desnuda se deja como estaba",
+      normal.includes("```html\n<x>\n```"),
+      JSON.stringify(normal),
+    );
+  }
+}
+
+// ===================================================================
+console.log("\n=== E53.4: el aviso de espera larga no se queda pegado ===\n");
+// ===================================================================
+{
+  // El aviso ("Con este modelo esto puede tardar unos 13 minutos...") se
+  // escribia en el mensaje y SOLO se quitaba en el camino de exito: si el
+  // turno terminaba con error o lo cancelaba el usuario, el aviso se
+  // quedaba en el mensaje para siempre.
+  check(
+    "el aviso se limpia en el finally del turno",
+    /E53: el aviso de estado[\s\S]{0,400}setStatusNotice\(chat, aiMessage, ""\)/.test(
+      src,
+    ),
+  );
+  check(
+    "y sigue habiendolo en el camino de exito",
+    /turno ha terminado: el aviso de estado ya no hace falta[\s\S]{0,200}setStatusNotice\(chat, aiMessage, ""\)/.test(
+      src,
+    ),
+  );
+  check(
+    "el aviso se escribe con el texto de espera larga",
+    /chat\.long_wait/.test(src),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E53.5: el scroll interno de los bloques de codigo ===\n");
+// ===================================================================
+{
+  const stream = src.slice(
+    src.indexOf("updateLastMessageStream(chat) {"),
+    src.indexOf("updateLastMessageStream(chat) {") + 6000,
+  );
+  check(
+    "se guardan las posiciones de scroll de los bloques",
+    /scrollsBloques/.test(stream) && /scrollTop/.test(stream),
+  );
+  check(
+    "y se restauran despues de repintar el contenido",
+    /scrollsBloques\[indice\]/.test(stream),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
+// ===================================================================
+{
+  // E53: el techo de tokens se recortaba por el tiempo de espera MINIMO
+  // (getMaxTokensForTimeout). En los modelos CLOUD eso hacia que la
+  // respuesta se cortara siempre en el mismo sitio y el usuario tuviera
+  // que pulsar "Continuar" varias veces seguidas (lo reporto QA el
+  // 01/12/2026). El tiempo de espera se AJUSTA al presupuesto (hasta 45
+  // minutos) y el usuario esta avisado, asi que en la nube el recorte no
+  // tiene sentido. En los LOCALES se mantiene (la CPU es el cuello de
+  // botella).
+  const maxPorTiempo = src.slice(
+    src.indexOf("getMaxTokensForTimeout = function"),
+    src.indexOf("getMaxTokensForTimeout = function") + 2000,
+  );
+  check(
+    "en los modelos cloud el techo NO se recorta por el tiempo de espera",
+    /if \(cloud\) return 0;/.test(maxPorTiempo),
+  );
+  check(
+    "en los locales el recorte se mantiene",
+    /isLocalModel\(model\)/.test(maxPorTiempo),
+  );
+
+  // Y el suelo (con que se corto) crece mas en la nube, para que una
+  // sola continuacion baste.
+  const techo = src.slice(
+    src.indexOf("getBudgetCeiling = function"),
+    src.indexOf("getBudgetCeiling = function") + 3000,
+  );
+  check(
+    "el margen del suelo es mayor en la nube",
+    /factorSuelo = cloud \? 3 : 1\.5/.test(techo),
+  );
+  check(
+    "el techo sigue limitado por el contexto disponible",
+    /Math\.min\(disponible/.test(techo),
+  );
+}
+
+console.log(
+  `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
+);
+process.exit(failed > 0 ? 1 : 0);

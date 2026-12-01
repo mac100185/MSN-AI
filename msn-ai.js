@@ -1014,7 +1014,8 @@ class MSNAI {
     // bloque entero.
     let dentroDeBloque = 0;
 
-    for (const linea of lineas) {
+    for (let indice = 0; indice < lineas.length; indice++) {
+      const linea = lineas[indice];
       // Valla al PRINCIPIO de la linea: abre o cierra un bloque.
       const m = linea.match(/^(\s*)(`{3,})(.*)$/);
       if (m) {
@@ -1040,6 +1041,29 @@ class MSNAI {
         // (puede haber un bloque de 3 dentro de uno de 4): se deja como
         // estaba.
         if (largo < dentroDeBloque) {
+          salida.push(linea);
+          continue;
+        }
+
+        // E53: una valla CON TEXTO DETRAS.
+        //
+        // En CommonMark, la valla de cierre no puede llevar "info string":
+        // si lo lleva, el texto es del bloque, no un cierre. Pero hay dos
+        // casos distintos y se distinguen por lo que viene DESPUES:
+        //
+        //  - Si NO hay ninguna valla mas en el texto, el modelo cerro el
+        //    bloque y escribio un comentario pegado a la valla ("```Guarda
+        //    el archivo como index.html"). Eso se separa: la valla queda
+        //    sola y el comentario fuera del bloque (E43, QA del 28/11).
+        //  - Si hay mas vallas despues, la valla con texto es del PROPIO
+        //    bloque (el modelo metio un "```javascript" dentro de su
+        //    "```html"): no cierra nada y se deja como estaba. Antes se
+        //    partia y el bloque de codigo se rompia a partir de ahi (QA
+        //    del 30/11/2026).
+        const masVallasDespues = lineas
+          .slice(indice + 1)
+          .some((otra) => /^\s*`{3,}/.test(otra));
+        if (despues.trim() !== "" && masVallasDespues) {
           salida.push(linea);
           continue;
         }
@@ -5360,6 +5384,15 @@ class MSNAI {
         this.renderMessages(chat);
       }
     } finally {
+      // E53: el aviso de estado ("Con este modelo esto puede tardar unos 13
+      // minutos...") se queda PEGADO si el turno termina con error o si el
+      // usuario lo cancela: solo se quitaba en el camino de exito. El
+      // usuario encontraba el aviso en mensajes viejos y creia que la app
+      // seguia trabajando.
+      if (aiMessage && aiMessage.statusNotice) {
+        this.setStatusNotice(chat, aiMessage, "");
+      }
+
       // Verificar si fue abortado y añadir marcador SIEMPRE
       if (this.wasAborted) {
         if (aiMessage.content && !aiMessage.content.includes("[⏹️")) {
@@ -8737,12 +8770,36 @@ class MSNAI {
       // Esto permite al usuario ver el formato mientras se genera la respuesta
       const contentLength = lastMessage.content.length;
 
+      // E53: el scroll INTERNO de los bloques de codigo se conserva.
+      //
+      // El contenido del mensaje se reemplaza ENTERO en cada frame, asi que
+      // los <pre> se recrean y su barra de desplazamiento vuelve a 0: el
+      // usuario veia que "las barras de desplazamiento de los objetos
+      // internos dejan de funcionar" mientras el modelo escribia (y el
+      // bloque de codigo era largo: 400+ lineas).
+      const scrollsBloques = [];
+      contentDiv.querySelectorAll("pre").forEach((pre) => {
+        scrollsBloques.push({
+          top: pre.scrollTop,
+          left: pre.scrollLeft,
+        });
+      });
+
       // Renderizar markdown de forma segura (sin caché durante streaming)
       const formattedContent = this.renderMarkdownSafe(
         lastMessage.content,
         false,
       );
       contentDiv.innerHTML = formattedContent;
+
+      // Y se devuelven los bloques de codigo a donde estaban.
+      const bloquesNuevos = contentDiv.querySelectorAll("pre");
+      bloquesNuevos.forEach((pre, indice) => {
+        const guardado = scrollsBloques[indice];
+        if (!guardado) return;
+        if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
+        if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
+      });
 
       // Bloque de razonamiento plegado: se actualiza en el mismo elemento
       // (no se duplica) y con la etiqueta de "pensando" porque el modelo
@@ -16837,6 +16894,54 @@ MSNAI.prototype.stripMetrics = function (texto) {
 };
 
 /**
+ * E53: el texto EXACTO que escribio el modelo (sin las estadisticas que la
+ * app anade al final, ni el salto que las precede).
+ *
+ * Esto es lo que hay que mandar como PREFILL al continuar una respuesta.
+ *
+ * Por que no vale stripMetrics: la app anade las estadisticas al final del
+ * mensaje ("...codigo" + "\n\n" + "Estadisticas de generacion: ..."), y
+ * stripMetrics deja un salto final. Ese salto NO lo escribio el modelo: lo
+ * puso la app para separar las estadisticas.
+ *
+ * Con ese salto en el prefill, el modelo ve que la linea TERMINO y hace una
+ * de estas dos cosas (medido el 30/11/2026 en los ficheros que QA descargo):
+ *
+ *   - continua en la linea siguiente, dejando el codigo partido a media
+ *     linea ("setInterval(move" + "Ghosts, 300);" -> error de sintaxis);
+ *   - reinicia el bloque de codigo metiendo una valla en medio
+ *     ("document.getElementById('" + "```javascript" + "game-container')").
+ *
+ * Los tres ficheros que el usuario descargo y que NO FUNCIONABAN estaban
+ * rotos exactamente por esto.
+ *
+ * @param {string} texto - Contenido del mensaje
+ * @returns {string} El texto tal cual lo escribio el modelo
+ */
+MSNAI.prototype.textoDelModelo = function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("Estadísticas de generación")) return s;
+
+  const lineas = s.split("\n");
+  const salida = [];
+  for (const linea of lineas) {
+    if (linea.includes("Estadísticas de generación")) {
+      // La linea de las estadisticas Y el salto que la precedia los puso la
+      // app: el texto del modelo acaba justo antes de ese salto.
+      while (salida.length && salida[salida.length - 1].trim() === "") {
+        salida.pop();
+      }
+      continue;
+    }
+    salida.push(linea);
+  }
+  // Si las estadisticas estaban al final no puede quedar un salto final:
+  // el modelo no lo escribio (y el prefill tiene que acabar exactamente
+  // donde el modelo dejo la respuesta).
+  return salida.join("\n").replace(/\n+$/, "");
+};
+
+/**
  * E38: separa las lineas COMPLETAS del buffer de un stream NDJSON.
  *
  * Un chunk de red NO es una linea NDJSON: el servidor puede partir un
@@ -17795,7 +17900,8 @@ MSNAI.prototype.analizarVallas = function (texto) {
   const lineas = String(texto || "").split("\n");
   let abierta = null;
   let total = 0;
-  for (const linea of lineas) {
+  for (let indice = 0; indice < lineas.length; indice++) {
+    const linea = lineas[indice];
     // Valla al principio de la linea: abre o cierra.
     const m = linea.match(/^\s*(`{3,})(.*)$/);
     if (m) {
@@ -17809,7 +17915,17 @@ MSNAI.prototype.analizarVallas = function (texto) {
       }
       // Para CERRAR hace falta una valla tan larga como la de apertura y SIN
       // info string ("```js" abre otro bloque, no cierra).
-      if (largo >= abierta.largo && !info) {
+      //
+      // E53: con una excepcion: si NO hay ninguna valla mas despues, la
+      // valla con texto CIERRA el bloque (el modelo cerro y escribio un
+      // comentario pegado a la valla: "```Guarda el archivo como
+      // index.html"). Si hay mas vallas despues, es texto del propio
+      // bloque (el modelo metio un "```javascript" dentro de su "```html")
+      // y NO cierra nada.
+      const masVallasDespues = lineas
+        .slice(indice + 1)
+        .some((otra) => /^\s*`{3,}/.test(otra));
+      if (largo >= abierta.largo && (!info || !masVallasDespues)) {
         abierta = null;
       }
       continue;
@@ -18331,7 +18447,21 @@ MSNAI.prototype.continuarEnChat = async function (
   // Antes se le reenviaba el historial entero con el turno recortado a los
   // primeros 6000 caracteres: el modelo no veia donde se habia quedado,
   // volvia a abrir el bloque de codigo y rehacia los puntos ya escritos.
-  const fuente = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
+  // E53: el prefill es el texto EXACTO del modelo (sin las estadisticas que
+  // la app anade al final, ni el salto que las precede). Con ese salto
+  // artificial el modelo creia que la linea habia terminado y reiniciaba
+  // el bloque de codigo (el fichero descargado no funcionaba).
+  //
+  // Y ademas se NORMALIZAN las vallas (igual que hace el prefill): si el
+  // prefill normaliza y el texto que se pega no, el modelo ve una cosa y el
+  // usuario recibe otra. Medido el 01/12/2026: el modelo metio un
+  // "```javascript" dentro de su "```html" y, al normalizar el prefill, la
+  // valla se partia ("```" + "javascript"); al pegar el texto SIN
+  // normalizar, la valla se quedaba EN MEDIO de una linea y el codigo
+  // descargado no tenia sintaxis valida.
+  const fuente = this.normalizarVallasCodigo(
+    this.textoDelModelo(this.stripThinkingBlock(mensaje.content || "")),
+  );
   const prefill = this.buildContinuationPrefill(
     fuente,
     this.getContinuationTailChars(modelo, chat.models),
@@ -18344,8 +18474,15 @@ MSNAI.prototype.continuarEnChat = async function (
   // al final del mensaje). Si se dejaran, al continuar el mensaje tendria
   // dos bloques de estadisticas y el primero quedaria en MEDIO del texto, con
   // la respuesta partida en dos.
+  //
+  // E53: se quita el bloque de estadisticas CON su salto (con
+  // textoDelModelo, no con stripMetrics) y se normalizan las vallas: el
+  // buffer tiene que acabar exactamente donde el modelo dejo la respuesta y
+  // ser IGUAL que lo que el modelo va a ver en el prefill.
   const turno = {
-    buffer: this.stripMetrics(mensaje.content || ""),
+    buffer: this.normalizarVallasCodigo(
+      this.textoDelModelo(mensaje.content || ""),
+    ),
     aiMessage: mensaje,
     conservarBuffer: true,
   };
@@ -18427,12 +18564,28 @@ MSNAI.prototype.continuarEnChat = async function (
 
     // E39: si el reintento trae texto, la respuesta ya esta completa: se
     // quita la marca de incompleta que puso el intento anterior (que solo
-    // produzco razonamiento).
+    // produjo razonamiento).
     const largoFinal = this.stripMetrics(turno.buffer || "").length;
     if (largoFinal > largoAntes) {
       mensaje.truncated = false;
       delete mensaje.truncatedReason;
       delete mensaje.truncatedNotice;
+      // E53: pero solo si el bloque de codigo ha quedado CERRADO. Si la
+      // respuesta termina con un bloque de codigo abierto, NO esta
+      // completa: el usuario tiene que poder seguir continuando para
+      // cerrarlo. Antes se marcaba como completa y el usuario se
+      // encontraba un fichero a medio hacer (medido el 30/11/2026: el
+      // bloque "```html" segia abierto y el codigo no ensamblaba).
+      const analisis = this.analizarVallas(mensaje.content || "");
+      if (analisis.abierta) {
+        mensaje.truncated = true;
+        mensaje.truncatedReason = "length";
+        delete mensaje.truncatedNotice;
+        console.warn(
+          `⚠️ [Continuar] ${modelo}: la respuesta sigue con el bloque de ` +
+            `código abierto: se puede seguir continuando para cerrarlo.`,
+        );
+      }
     }
   }
 
@@ -18460,7 +18613,15 @@ MSNAI.prototype.continuarEnSala = async function (
   // E36: PREFILL. Se manda el FINAL (integro) de la respuesta del
   // participante como ultimo turno `assistant` (ver sendToAIWithoutStreaming)
   // para que el modelo lo CONTINUE en vez de empezar de nuevo.
-  const fuente = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
+  //
+  // E53: el texto es el EXACTO que escribio el modelo (sin las estadisticas
+  // que la app anade al final, ni el salto que las precede) y con las
+  // vallas NORMALIZADAS (igual que el prefill): si el prefill normaliza y
+  // el texto que se pega no, el modelo ve una cosa y el usuario recibe
+  // otra (y el codigo queda partido).
+  const fuente = this.normalizarVallasCodigo(
+    this.textoDelModelo(this.stripThinkingBlock(mensaje.content || "")),
+  );
   const prefill = this.buildContinuationPrefill(
     fuente,
     this.getContinuationTailChars(modelo, chat.models),
@@ -18504,7 +18665,14 @@ MSNAI.prototype.continuarEnSala = async function (
   //
   // Tambien se quita el bloque de razonamiento plegado: si se deja, el
   // modelo ve su propio razonamiento como parte de la respuesta.
-  const base = this.stripMetrics(this.stripThinkingBlock(mensaje.content || ""));
+  //
+  // E53: con textoDelModelo (y no con stripMetrics) para que no quede el
+  // salto artificial que la app anade con las estadisticas: el modelo
+  // creeria que la linea habia terminado y reiniciaba el bloque de codigo.
+  // Y con las vallas normalizadas, igual que el prefill.
+  const base = this.normalizarVallasCodigo(
+    this.textoDelModelo(this.stripThinkingBlock(mensaje.content || "")),
+  );
 
   // E49: si el modelo REESCRIBE la respuesta (reinicia el documento), la
   // version anterior se guarda aparte para que el usuario pueda
@@ -18559,6 +18727,18 @@ MSNAI.prototype.continuarEnSala = async function (
     mensaje.truncated = false;
     delete mensaje.truncatedReason;
     delete mensaje.truncatedNotice;
+    // E53: pero solo si el bloque de codigo ha quedado CERRADO. Con el
+    // bloque abierto la respuesta no esta completa (el usuario tiene que
+    // poder seguir continuando para cerrarlo).
+    const analisis = this.analizarVallas(mensaje.content || "");
+    if (analisis.abierta) {
+      mensaje.truncated = true;
+      mensaje.truncatedReason = "length";
+      console.warn(
+        `⚠️ [Continuar] ${modelo}: la respuesta sigue con el bloque de ` +
+          `código abierto: se puede seguir continuando para cerrarlo.`,
+      );
+    }
   }
 
   // E43: el mensaje se PINTA. Sin esto, el texto nuevo se guardaba pero la
@@ -19975,13 +20155,24 @@ MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0, siblings =
   // margen: un 60 % por encima de lo observado y un 150 % por encima del
   // suelo (el corte dice "necesita mas", no "necesita esto y poco mas").
   //
-  // E29: para los modelos CLOUD el margen del suelo es mayor. El suelo es
-  // el presupuesto con el que el modelo se CORTÓ: necesita estrictamente
+  // E29: para los modelos CLOUD el margen del suelo es mayor. El suelo es el
+  // presupuesto con el que el modelo se CORTÓ: necesita estrictamente
   // mas que eso. Con un 150 % todavia se cortaba (medido: minimax-cloud se
   // corto con 8385 tokens y volvio a cortarse con 12578; con 16000
   // completo). Un 190 % da margen real sin llegar al limite del contexto.
+  //
+  // E53: para el cloud el margen es del 300 %. Con el 190 % el usuario
+  // tenia que pulsar "Continuar" TRES o CUATRO veces seguidas para terminar
+  // un codigo largo (medido el 01/12/2026 con gemma4:31b-cloud: se corto
+  // con 4833 tokens -> 9183 -> 11288 -> 16336, tres continuaciones para
+  // un juego de billar). Con el 300 %: 4833 -> 14499, y el juego entra en
+  // una o dos.
+  //
+  // Esto no pide mas de lo que cabe: el techo sigue limitado por el
+  // contexto disponible (min(techo, disponible)) y por el tiempo de
+  // espera (que se AJUSTA al presupuesto y se avisa al usuario).
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
-  const factorSuelo = cloud ? 1.9 : 1.5;
+  const factorSuelo = cloud ? 3 : 1.5;
   const necesario = Math.max(
     base,
     observado * 1.6,
@@ -20040,6 +20231,24 @@ MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0, siblings =
  * @returns {number} Tokens (0 si no hay limite que aplicar)
  */
 MSNAI.prototype.getMaxTokensForTimeout = function (model) {
+  // E53: en los modelos CLOUD el tiempo de espera NO es un limite: se
+  // AJUSTA al presupuesto que se pide (ver getTimeoutMsForModel, que lo
+  // sube hasta 45 minutos) y el usuario esta avisado ("Con este modelo esto
+  // puede tardar unos 13 minutos..."). Recortar el presupuesto por el
+  // tiempo de espera MINIMO hacia que la respuesta se cortara SIEMPRE en
+  // el mismo sitio y el usuario tuviera que pulsar "Continuar" varias
+  // veces seguidas.
+  //
+  // Medido el 01/12/2026 con gemma4:31b-cloud: el techo se quedaba en
+  // 4 320 tokens (lo que cabia en los 180 s minimos) y un codigo de juego
+  // (que necesita unas 10 000) se cortaba tres veces: tres vueltas de
+  // "Continuar" y un fichero que no funcionaba.
+  //
+  // En los LOCALES el limite se mantiene (E25): la CPU es el cuello de
+  // botella y pedir mas es pedir mas minutos de espera.
+  const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
+  if (cloud) return 0;
+
   const speed = this.getEstimatedTokensPerSecond(model);
   if (!(speed > 0)) return 0;
 

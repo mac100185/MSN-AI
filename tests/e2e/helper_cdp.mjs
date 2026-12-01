@@ -153,9 +153,19 @@ export class CDP {
     });
   }
 
-  async evaluate(expression) {
+  /**
+   * Evalua una expresion en la pagina.
+   *
+   * @param {string} expression - Codigo a evaluar
+   * @param {...any} args - Valores para "__args[0]", "__args[1]"...
+   *   (pasarlos aqui evita tener que escaparlos a mano dentro del codigo)
+   */
+  async evaluate(expression, ...args) {
+    const expr = args.length
+      ? `(() => { const __args = ${JSON.stringify(args)}; return (${expression}); })()`
+      : expression;
     const r = await this.send("Runtime.evaluate", {
-      expression,
+      expression: expr,
       returnByValue: true,
       awaitPromise: true,
     });

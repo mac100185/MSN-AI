@@ -107,6 +107,10 @@ tests/
     qa_real_escenarios_app_e51.mjs  QA de los CINCO escenarios del producto (chat
                                individual local y en la nube, sala solo nube, sala
                                solo local y sala mixta) sobre la APP real (E51)
+    qa_real_codigo_ensambla_e53.mjs  QA del codigo entregado: la respuesta se corta
+                               a proposito, se pulsa "Continuar" y se comprueba que
+                               el HTML final tiene el JavaScript con sintaxis
+                               valida (E53)
     diag_contexto_razonamiento.mjs   qué se envía realmente al modelo
     diag_ui.mjs                     estado de la interfaz al arrancar
   tools/                 utilidades de mantenimiento
@@ -163,6 +167,7 @@ tests/
 | `test_fixes_E48.js` | Los chats no se pierden al reiniciar (se guardan tambien en el disco del usuario, a traves de la API del servidor local, y se restauran si el navegador borro sus datos), la costura de la continuacion no rompe el codigo (el token partido se pega entero, la sangria se conserva y el reinicio del modelo no duplica el documento), el resaltado del buscador se queda al cerrar el modal, el marcador de compactacion dice hasta donde llego el corte, las claves nuevas estan en los 22 idiomas y **todos los despliegues** (macOS, Linux, Windows y Docker) usan un servidor con la API (tambien el de Python, para los equipos sin Node) | 36 |
 | `test_fixes_E49.js` | El arranque no llena la lista de chats (se reutiliza el chat vacío y se limpian los sobrantes), el resumen llega como CONTEXTO (rol `system`, no un turno del usuario) y el system prompt lo declara, el código del otro participante no se copia al historial (con los datos reales del export: de 39.122 a 6.059 caracteres), las versiones que el modelo reescribe se conservan y las claves nuevas están en los 22 idiomas | 26 |
 | `test_fixes_E50.js` | La continuación no parte el código por un token cortado, no lo pega en medio y el final del mensaje conserva el salto de línea | 20 |
+| `test_fixes_E53.js` | El prefill de la continuacion es el texto EXACTO del modelo (sin el salto artificial que la app anade con las estadisticas: partia el codigo a media linea), el texto que se pega se normaliza igual que el prefill (si no, el modelo ve una cosa y el usuario recibe otra), una valla con texto dentro de un bloque no lo rompe (CommonMark), una respuesta con el bloque de codigo abierto NO se marca como completa, el scroll interno de los bloques se conserva al repintar, el aviso de "esto puede tardar 13 minutos" no se queda pegado y el techo de tokens en la nube no se recorta por el tiempo de espera minimo | 28 |
 | `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas, el modelo que se come el presupuesto de generación pensando deja de razonar, **el selector de modelo cambia de verdad el modelo del chat** (antes la app pedía al modelo antiguo) y **no hay XSS almacenado** al importar un chat o unos prompts | 48 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
@@ -172,10 +177,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.400**.
 
-> **Cuántos grupos hay.** La suite tiene **47 grupos** numerados (del `1/47`
-> al `47/47`). Por defecto se ejecutan **46**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **48 grupos** numerados (del `1/48`
+> al `48/48`). Por defecto se ejecutan **47**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (31 con `--e2e`, más las 9 lentas con `--e2e-all`)
+> se cuentan aparte (31 con `--e2e`, más las 10 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
