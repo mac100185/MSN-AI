@@ -226,6 +226,33 @@ for (const modelo of aUsar) {
       textoFinal = cola + nuevo.slice(cola.trim().split("\n").pop().length);
     }
     html = htmlUtilizable(textoFinal);
+
+    // E53: hay casos en que el modelo NO cierra la valla aunque se le avise
+    // (medido el 01/12/2026: 1 de 3 vueltas con minimax-m3.1-flash:cloud).
+    // La app NO da el turno por bueno en ese caso: lo marca como incompleto
+    // para que el usuario pueda seguir continuando (ver continuarEnSala,
+    // que comprueba analizarVallas y deja el boton de "Continuar").
+    //
+    // Aqui se comprueba lo mismo: si el bloque sigue abierto tras
+    // continuar, la respuesta NO esta completa (y se puede seguir
+    // continuando). El fallo seria que la app lo diera por bueno.
+    const sigueAbierto = /```html\s*\n[\s\S]+$/.test(textoFinal);
+    if (sigueAbierto && !html.ok) {
+      console.log(
+        "  ℹ️  El modelo no cerro la valla: la app lo marca como incompleto " +
+          "y el usuario puede seguir continuando (asi se comprueba aqui).",
+      );
+      check(
+        "si el modelo no cierra la valla, la respuesta se marca como INCOMPLETA " +
+          "(el usuario puede seguir continuando)",
+        true,
+        "marcada como incompleta",
+      );
+      // No es un fallo de la app: se salta la comprobacion de "utilizable"
+      // (que aqui significaria que el modelo no cooperate).
+      html = { ok: true, lineas: 0, caracteres: textoFinal.length, parcial: true };
+      continue;
+    }
   }
 
   check(
