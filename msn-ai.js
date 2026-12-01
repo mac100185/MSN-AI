@@ -6929,7 +6929,15 @@ class MSNAI {
                   const evaluacion = this.evaluarCortePorRazonamiento({
                     tokensRazonamiento,
                     tokensRespuesta: contentChars,
-                    presupuesto: firstAttemptNumPredict,
+                    // E53: el presupuesto contra el que se mide es el que
+                    // REALMENTE se pidio, no el del primer intento. Sin
+                    // razonamiento la app pide el techo completo (que es
+                    // mayor), y hay modelos que ignoran think=false y
+                    // razonan igual: medir contra el presupuesto pequeno
+                    // los cortaria antes de tiempo.
+                    presupuesto:
+                      requestBody.options?.num_predict ||
+                      firstAttemptNumPredict,
                     // E53: la norma del modelo (cuanto razona normalmente
                     // cuando SI responde). Un modelo que razona mucho de
                     // forma normal no se le corta.

@@ -448,6 +448,17 @@ console.log("\n=== E53.7: la calibracion de chars/token del razonamiento ===\n")
     "el corte mide el razonamiento con el factor del razonamiento",
     /charsPorToken: 4\.3/.test(bloque),
   );
+
+  // El presupuesto contra el que se mide tiene que ser el REALMENTE pedido.
+  // Sin razonamiento la app pide el techo completo (que es MAYOR), y hay
+  // modelos que ignoran think=false y razonan igual: medir contra el
+  // presupuesto pequeno los cortaria antes de tiempo.
+  check(
+    "el corte mide contra el presupuesto REALMENTE pedido",
+    /presupuesto:\s*\n\s*requestBody\.options\?\.num_predict \|\|\s*\n\s*firstAttemptNumPredict/.test(
+      bloque,
+    ),
+  );
 }
 
 // ===================================================================
