@@ -24,10 +24,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - **`tests/tools/medir_razonamiento_modelos.py`**: mide **cómo entrega cada
   modelo local** su razonamiento y su respuesta (que campo usa, cuánto
   razonamiento, cuánto presupuesto se come).
-- **`tests/unit/test_fixes_E53_presupuesto.js`**: 39 comprobaciones sobre
+- **`tests/tools/medir_reintento_sala_cloud.py`**: mide si el **reintento sin
+  razonamiento** de la sala cloud funciona, y con qué opciones (las mismas
+  que usa la QA).
+- **`tests/unit/test_fixes_E53_presupuesto.js`**: 65 comprobaciones sobre
   el corte por presupuesto (que no corte con respuesta en camino, que
-  respete presupuestos pequenos y la norma de cada modelo, que el corte no
-  se confunda con la cancelacion del usuario, ...).
+  respete presupuestos pequeños y la norma de cada modelo, que el corte no
+  se confunda con la cancelación del usuario, que el presupuesto no se
+  infla por el razonamiento, ...).
+- **`tests/e2e/verify_corte_temprano_e53.mjs`**: comprueba contra la app y
+  el Ollama reales que el turno se corta y la respuesta llega igualmente.
 
 ### 🛠 Arreglado
 
