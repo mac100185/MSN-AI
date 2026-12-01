@@ -292,6 +292,84 @@ const aviso = await cdp.evaluate(
 console.log(`   ${aviso}`);
 check("el aviso se puede escribir", JSON.parse(aviso).conAviso === true);
 
+// --- 7) Al pedirle que revise su codigo, el modelo TIENE que verlo -------
+// (QA: "revisa tu codigo, pacman no puede avanzar" -> el modelo contesto
+// "No dispongo del archivo completo actual, solo de los fragmentos
+// mostrados")
+{
+  // Se intercepta la peticion al modelo para ver lo que recibe de verdad.
+  await cdp.evaluate(
+    `(() => {
+      if (!window.__prompts) {
+        window.__prompts = [];
+        const original = window.fetch;
+        window.fetch = function (url, opts) {
+          try {
+            const u = String(url);
+            if (u.includes("/api/chat") || u.includes("/api/generate")) {
+              const cuerpo = opts && opts.body ? String(opts.body) : "";
+              window.__prompts.push(cuerpo);
+            }
+          } catch (e) { /* nada */ }
+          return original.apply(this, arguments);
+        };
+      }
+      return true;
+    })()`,
+  );
+
+  await cdp.evaluate(
+    `(() => {
+      const a = window.msnai;
+      const m = a.chats.find(c => c.id === ${JSON.stringify(chatId)});
+      document.getElementById("message-input").value =
+        "Revisa tu codigo: el personaje no se mueve bien.";
+      a.sendMessage();
+      return true;
+    })()`,
+  );
+  await waitFor(
+    cdp,
+    `(() => {
+      const a = window.msnai;
+      const pensando = a.respondingChats && a.respondingChats.size > 0;
+      return !pensando;
+    })()`,
+    600000,
+    "el turno de revision",
+  );
+
+  const prompt = await cdp.evaluate(
+    `(() => {
+      const ps = window.__prompts || [];
+      const ultimo = ps[ps.length - 1] || "";
+      return JSON.stringify({
+        hayPrompt: ultimo.length > 0,
+        // El modelo tiene que ver SU codigo (no solo una marca).
+        veElCodigo: /<!DOCTYPE html>/i.test(ultimo) ||
+          /canvas/i.test(ultimo) ||
+          /requestAnimationFrame/.test(ultimo),
+        // Y NO debe ser solo el marcador de "codigo html: N lineas".
+        soloElMarcador: /\\[codigo [a-z]+: \\d+ lineas/.test(ultimo) &&
+          !/<!DOCTYPE html>/i.test(ultimo),
+        largo: ultimo.length,
+      });
+    })()`,
+  );
+  const pr = JSON.parse(prompt);
+  console.log(`   ${prompt}`);
+  check("se capturo el prompt que se manda al modelo", pr.hayPrompt === true);
+  check(
+    "el modelo recibe su codigo (no solo un marcador)",
+    pr.veElCodigo === true,
+    `${pr.largo} caracteres de prompt`,
+  );
+  check(
+    "y no se le manda solo el marcador de tamano",
+    pr.soloElMarcador === false,
+  );
+}
+
 console.log(
   fallos === 0 ? "\n=== TODO EN VERDE ===\n" : `\n=== ${fallos} FALLOS ===\n`,
 );

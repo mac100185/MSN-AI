@@ -72,6 +72,10 @@ tests/
     ollama_live.test.js
   e2e/                   pruebas en navegador (Chrome DevTools Protocol)
     helper_cdp.mjs            cliente CDP, descubrimiento del navegador, servidor estático
+                               (además guarda la consola del navegador en
+                               /tmp/msn_console_e2e.log: sin ella, un fallo
+                               transitorio de un proveedor se queda sin
+                               explicación)
     servidor.mjs              servidor estático para las E2E
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
     verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)

@@ -18,7 +18,15 @@
  */
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  createReadStream,
+  existsSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -108,6 +116,19 @@ export class CDP {
     // que la app no pide ficheros que no existen (el navegador los enseaba
     // en la consola como "error de carga").
     this.redes = [];
+    // E53: la consola se GUARDA en un fichero para poder revisarla
+    // despues (es lo que hace QA con sus registros: sin esto, un fallo
+    // transitorio de un proveedor se queda sin explicacion).
+    // Se puede desactivar con E2E_CONSOLA_LOG="".
+    this.ficheroConsola =
+      process.env.E2E_CONSOLA_LOG || "/tmp/msn_console_e2e.log";
+    if (this.ficheroConsola) {
+      try {
+        writeFileSync(this.ficheroConsola, "");
+      } catch {
+        this.ficheroConsola = "";
+      }
+    }
     ws.addEventListener("message", (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.pending.has(msg.id)) {
@@ -116,17 +137,19 @@ export class CDP {
         if (msg.error) reject(new Error(JSON.stringify(msg.error)));
         else resolve(msg.result);
       } else if (msg.method === "Runtime.consoleAPICalled") {
-        this.consola.push(
+        const texto =
           `[${msg.params.type}] ` +
-            msg.params.args
-              .map((a) => a.value ?? a.description ?? a.type)
-              .join(" "),
-        );
+          msg.params.args
+            .map((a) => a.value ?? a.description ?? a.type)
+            .join(" ");
+        this.consola.push(texto);
+        this._anotarConsola(texto);
       } else if (msg.method === "Runtime.exceptionThrown") {
         const d = msg.params.exceptionDetails;
-        this.excepciones.push(
-          d.exception?.description || d.text || JSON.stringify(d),
-        );
+        const texto =
+          d.exception?.description || d.text || JSON.stringify(d);
+        this.excepciones.push(texto);
+        this._anotarConsola(`[EXCEPCION] ${texto}`);
       } else if (msg.method === "Network.responseReceived") {
         const r = msg.params.response;
         if (r && r.status >= 400) {
@@ -196,6 +219,16 @@ export class CDP {
       );
     }
     return r.result.value;
+  }
+
+  /** Escribe una linea de la consola en el fichero de registro. */
+  _anotarConsola(texto) {
+    if (!this.ficheroConsola) return;
+    try {
+      appendFileSync(this.ficheroConsola, `${texto}\n`);
+    } catch {
+      /* si no se puede escribir, sigue */
+    }
   }
 
   /** Cierra la conexion con el navegador. */
