@@ -404,6 +404,38 @@ console.log("\n=== E53.8: el recorte conserva el principio y el final ===\n");
   }
 }
 
+// ===================================================================
+console.log("\n=== E53.9: un participante que falla SIEMPRE deja aviso ===\n");
+// ===================================================================
+{
+  // QA (01/12/2026): en una sala con dos participantes en la nube, uno
+  // respondio y el otro no, SIN mensaje de error en el chat: el usuario se
+  // encontraba la sala a medias sin saber por que.
+  //
+  // La causa: el catch de la sala salia en silencio cuando el chat ya no
+  // estaba en "respondingChats" (cosa que puede pasar sin que sea el
+  // usuario quien cancelo).
+  const sala = src.slice(
+    src.indexOf("const tasks = chat.models.map(async (model, index)"),
+    src.indexOf("const tasks = chat.models.map(async (model, index)") + 30000,
+  );
+  check(
+    "la cancelacion explicita del usuario es el UNICO caso silencioso",
+    /error\.name === "AbortError"/.test(sala) &&
+      !/error\.name === "AbortError" \|\| !this\.respondingChats\.has\(chat\.id\)/.test(
+        sala,
+      ),
+  );
+  check(
+    "y si el estado ya no es 'respondiendo', se avisa igualmente",
+    /la sala ya no está respondiendo/.test(sala),
+  );
+  check(
+    "un participante que se salta sin consultar tampoco se queda mudo",
+    /no se entera de/.test(sala) && /isError: true/.test(sala),
+  );
+}
+
 console.log(
   `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
 );

@@ -16356,7 +16356,26 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     // Verificar si se abortó el procesamiento
     if (!this.respondingChats.has(chat.id)) {
       console.log("🛑 [ExpertRoom] Procesamiento abortado por el usuario");
-      return;
+      // E53: si el estado de la sala ya no es "respondiendo", el
+      // participante se queda SIN RESPONDER y el usuario no se entera de
+      // nada (la sala se queda con la mitad de las respuestas). Se avisa
+      // igual, para que quede constancia de que ese participante no
+      // contesto.
+      const aviso = {
+        type: "ai",
+        content:
+          this.t("expert_room.error_timeout", { model }) ||
+          `⏱️ ${model}: No se pudo consultar a este participante.`,
+        model: model,
+        timestamp: new Date().toISOString(),
+        isError: true,
+      };
+      chat.messages.push(aviso);
+      if (this.currentChatId === chat.id) {
+        this.appendMessageToDOM(chat, aviso, chat.messages.length - 1);
+        this.saveChats();
+      }
+      return { model, success: false };
     }
 
     try {
@@ -16452,10 +16471,28 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     } catch (error) {
       console.error(`❌ [ExpertRoom] Error con ${model}:`, error);
 
-      // Si fue abortado, no agregar mensaje de error
-      if (error.name === "AbortError" || !this.respondingChats.has(chat.id)) {
+      // E53: SOLO la cancelacion explicita del usuario es silenciosa.
+      //
+      // Antes la condicion era "error.name === AbortError O el chat ya no
+      // esta respondiendo". Lo segundo pasa cuando el estado de la sala lo
+      // borra OTRO flujo (no el del usuario): entonces el participante
+      // fallaba SIN dejar aviso y el usuario se encontraba una sala con la
+      // mitad de las respuestas y sin explicacion de por que. Medido el
+      // 01/12/2026: en una sala con dos participantes en la nube, uno
+      // respondio y el otro no, sin mensaje de error en el chat.
+      //
+      // Ahora: si el usuario cancelo (AbortError), no hay aviso; cualquier
+      // otro fallo deja un mensaje en el chat, aunque el estado de la sala
+      // ya no sea "respondiendo".
+      if (error.name === "AbortError") {
         console.log(`🛑 [ExpertRoom] Solicitud a ${model} abortada`);
         return;
+      }
+      if (!this.respondingChats.has(chat.id)) {
+        console.warn(
+          `⚠️ [ExpertRoom] ${model} falló y la sala ya no está respondiendo ` +
+            `(${error.message || error}). Se avisa igualmente.`,
+        );
       }
 
       // Crear mensaje de error amigable para el usuario usando traducciones
