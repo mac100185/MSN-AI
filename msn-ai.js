@@ -7095,12 +7095,20 @@ class MSNAI {
                     // E23: se apunta el presupuesto con el que se cortó. El
                     // siguiente turno empezara pidiendo AL MENOS eso, en vez
                     // de repetir el mismo corte y pagar la peticion dos veces.
+                    //
+                    // E53: PERO solo si la respuesta iba EN CAMINO. Si el
+                    // presupuesto se lo comio el RAZONAMIENTO (no hay ni una
+                    // letra de respuesta), el modelo no necesita MAS tokens:
+                    // necesita MENOS razonamiento. Como suelo del presupuesto
+                    // inflaba el techo del turno siguiente sin motivo (y en
+                    // cloud el techo multiplica el suelo por 3).
                     this.noteModelProfile(
                       chat.model,
                       0,
                       "",
                       "",
                       firstAttemptNumPredict,
+                      contentChars > 0 ? "respuesta" : "razonamiento",
                     );
                   }
                 }
@@ -14718,13 +14726,59 @@ MSNAI.prototype.loadModelMeasurements = function () {
     if (!crudo) return vacio;
     const datos = JSON.parse(crudo);
     if (!datos || typeof datos !== "object") return vacio;
+    const perfil = datos.profile || {};
+    // E53: MIGRACION. Antes, un turno que se comia el presupuesto
+    // RAZONANDO (respuesta vacia) se guardaba como "suelo" del presupuesto:
+    // el techo del turno siguiente se multiplicaba sin motivo (en cloud,
+    // x3). Medido el 01/12/2026 con minimax-m3.1-flash:cloud: se comio
+    // 24 000 tokens razonando -> el suelo quedo en 24 000 -> el techo del
+    // cloud quedo en 72 000 tokens para un modelo que respondia de sobra
+    // con 8 000.
+    //
+    // Ahora el suelo por respuesta cortada y el dato de "se come el
+    // presupuesto razonando" van separados. Como no se puede saber de
+    // donde venia un suelo guardado antes de la correccion, se borra el
+    // suelo de los modelos que ya son "comedores de presupuesto" (esa
+    // marca solo existe si el modelo se comio el presupuesto alguna vez)
+    // y se les pasa el dato a su sitio nuevo. Los demas suelos (respuestas
+    // cortadas de verdad) se conservan.
+    const comedores = datos.reasoningBudgetEater || {};
+    let huboCambio = false;
+    for (const modelo of Object.keys(comedores)) {
+      const p = perfil[modelo];
+      if (!p) continue;
+      const suelo = parseInt(p.floor, 10) || 0;
+      if (suelo > 0) {
+        p.sueloRazonamiento = Math.max(
+          parseInt(p.sueloRazonamiento, 10) || 0,
+          suelo,
+        );
+        delete p.floor;
+        huboCambio = true;
+        console.log(
+          `📐 [Presupuesto] ${modelo}: se retira el suelo inflado (${suelo} ` +
+            `tokens, guardados por un corte debido al razonamiento). El ` +
+            `techo vuelve a ser el del usuario.`,
+        );
+      }
+    }
+    if (huboCambio) {
+      try {
+        localStorage.setItem(
+          "msnai-model-measurements",
+          JSON.stringify({ ...datos, profile: perfil }),
+        );
+      } catch (e) {
+        /* localStorage puede estar bloqueado: no es critico */
+      }
+    }
     return {
       tokensPerSecond: datos.tokensPerSecond || {},
-      profile: datos.profile || {},
+      profile: perfil,
       reasoningTooSlow: datos.reasoningTooSlow || {},
       // E51: los modelos que se comen el presupuesto de generacion
       // pensando (no se les vuelve a pedir razonamiento).
-      reasoningBudgetEater: datos.reasoningBudgetEater || {},
+      reasoningBudgetEater: comedores,
       firstCallMs: datos.firstCallMs || {},
       speedSolo: datos.speedSolo || {},
       parallelRejected: datos.parallelRejected || {},
@@ -20310,9 +20364,45 @@ MSNAI.prototype.noteModelProfile = function (
   thinking,
   content,
   truncatedBudget = 0,
+  motivoCorte = "respuesta",
 ) {
   if (!model) return;
 
+  // Los cortes tienen DOS motivos distintos (E53) y NO pueden mezclarse:
+  //
+  //   - "respuesta": la respuesta iba en camino y se corto. El modelo
+  //     necesita MAS tokens: el suelo sube.
+  //   - "razonamiento": el presupuesto se lo comio el razonamiento y no
+  //     hubo ni una letra de respuesta. El modelo NO necesita mas tokens:
+  //     necesita MENOS razonamiento. Si esto se guardara como suelo, el
+  //     techo del turno siguiente se multiplicaria sin motivo (medido el
+  //     01/12/2026 con minimax-m3.1-flash:cloud: se comio 24 000 tokens
+  //     razonando -> el suelo subio a 24 000 -> el techo del cloud (x3)
+  //     quedo en 72 000 tokens para un modelo que respondia de sobra con
+  //     8 000).
+  if (motivoCorte === "razonamiento") {
+    // El mapa puede no existir todavia (la app acaba de arrancar, o el
+    // metodo se llama en un test con un stub minimo): se inicializa.
+    if (!this.modelProfile) this.modelProfile = {};
+    const perfilR = this.modelProfile[model] || { samples: [] };
+    const corte = parseInt(truncatedBudget, 10) || 0;
+    if (corte > (parseInt(perfilR.sueloRazonamiento, 10) || 0)) {
+      perfilR.sueloRazonamiento = corte;
+      console.log(
+        `📐 [Presupuesto] ${model}: se gastó ${corte} tokens en razonamiento ` +
+          `sin dejar respuesta. NO se sube el suelo del presupuesto (no ` +
+          `hacen falta mas tokens: hay que pedir menos razonamiento).`,
+      );
+    }
+    this.modelProfile[model] = perfilR;
+    if (typeof this.saveModelMeasurements === "function") {
+      this.saveModelMeasurements();
+    }
+    return;
+  }
+
+  // El mapa puede no existir todavia (la app acaba de arrancar, o el
+  // metodo se llama en un test con un stub minimo): se inicializa.
   if (!this.modelProfile) this.modelProfile = {};
   const perfil = this.modelProfile[model] || { samples: [] };
 
@@ -24806,14 +24896,53 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
     // E29: el presupuesto con el que se cortó se aprende como suelo: el
     // modelo ha demostrado que con N tokens no cabe su respuesta.
-    this.noteModelProfile(model, 0, "", "", firstAttemptNumPredict);
+    //
+    // E53: PERO solo si la respuesta iba EN CAMINO. Si el presupuesto se lo
+    // comio el RAZONAMIENTO (no habia ni una letra de respuesta), el modelo
+    // no necesita MAS tokens: necesita MENOS razonamiento. Guardar ese
+    // presupuesto como suelo hacia que el techo del turno siguiente se
+    // multiplicase (medido el 01/12/2026 con minimax-m3.1-flash:cloud: se
+    // comio 24 000 tokens razonando -> el suelo subio a 24 000 -> el techo
+    // del cloud (x3) quedo en 72 000 tokens, que el modelo no necesitaba
+    // para nada: el reintento SIN razonamiento cabia en 8 000).
+    //
+    // El suelo se guarda solo cuando la respuesta estaba EMPEZADA (hay
+    // contenido): ahi si vale la pena pedir mas tokens.
+    const contenidoEnElCorte = String(rawContent || "").trim().length;
+    if (contenidoEnElCorte > 0) {
+      this.noteModelProfile(model, 0, "", "", firstAttemptNumPredict);
+    } else {
+      // E53: se anota aparte (NO como suelo del presupuesto): es el dato de
+      // "este modelo se come el presupuesto razonando".
+      this.noteModelProfile(
+        model,
+        0,
+        "",
+        "",
+        firstAttemptNumPredict,
+        "razonamiento",
+      );
+    }
     // E29: sin razonamiento, todo el presupuesto es para la respuesta, asi
     // que se pide el TECHO (acotado por el contexto que queda). Con el
     // presupuesto minimo el modelo se vuelve a cortar: el reintento se
     // convertia en un segundo intento fallido.
+    //
+    // E53: ademas, el reintento recibe un margen sobre el presupuesto que
+    // se acaba de gastar. El motivo: el primer intento se lo consumio TODO
+    // el razonamiento, asi que no sabemos cuanta respuesta queria el
+    // modelo. Con el MISMO presupuesto, la respuesta podria volver a
+    // cortarse.
+    //
+    // Ese margen es SOLO de este reintento: no se guarda como suelo (E53),
+    // porque sino el techo de los turnos SIGUIENTES se multiplicaba sin
+    // motivo (medido: minimax cloud se comio 24 000 tokens razonando -> el
+    // suelo subio a 24 000 -> el techo quedo en 72 000).
+    const margenDelReintento = Math.ceil(firstAttemptNumPredict * 1.5);
     const techoSinRazonamiento = Math.min(
       Math.max(
         this.getBudgetCeiling(model, promptTokens, chat.models),
+        margenDelReintento,
         2048,
       ),
       Math.max(512, effectiveCtx - promptTokens),

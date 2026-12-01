@@ -346,7 +346,9 @@ console.log("\n=== E51.6: el modelo que se come el presupuesto pensando ===\n");
   check(
     "la marca se guarda con el resto de las mediciones del modelo",
     /reasoningBudgetEater: this\.modelReasoningBudgetEater/.test(src) &&
-      /reasoningBudgetEater: datos\.reasoningBudgetEater/.test(src),
+      // E53: la carga usa la variable local "comedores" (que es el mismo
+      // dato, ya saneado por la migracion).
+      /reasoningBudgetEater: comedores/.test(src),
   );
   check(
     "getThinkOption la consulta (deja de pedir razonamiento a ese modelo)",

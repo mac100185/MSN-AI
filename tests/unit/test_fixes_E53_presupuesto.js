@@ -462,6 +462,220 @@ console.log("\n=== E53.7: la calibracion de chars/token del razonamiento ===\n")
 }
 
 // ===================================================================
-console.log(`\n${failed === 0 ? "✅" : "❌"} E53.3-E53.7: ${passed} correctas, ${failed} fallidas\n`);
+console.log("\n=== E53.8: el presupuesto NO se infla cuando se come el razonamiento ===\n");
+// ===================================================================
+{
+  // BUG (encontrado en la consola de la E2E de la sala cloud, 01/12/2026):
+  //
+  //   [ExpertRoom] minimax-m3.1-flash:cloud gastó todo el presupuesto en
+  //   razonamiento (95381 caracteres) y no dejó sitio para la respuesta.
+  //   Se reintenta sin razonamiento (think=false).
+  //   [Presupuesto] minimax-m3.1-flash:cloud: se cortó con 24000 tokens.
+  //   Los siguientes turnos pedirán al menos 33600.
+  //
+  // El "suelo" (el presupuesto minimo que se le pide al modelo) se guardaba
+  // con el presupuesto que se comio el RAZONAMIENTO. Pero el modelo no
+  // necesita MAS tokens: necesita MENOS razonamiento. Y como el techo del
+  // cloud multiplica el suelo por 3, el turno siguiente pedia 72 000 tokens
+  // (24000 x 3) para un modelo querespondia de sobra con 8 000.
+  const iSala = src.indexOf("const gastadaEnRazonamiento =");
+  check("la sala tiene la deteccion del presupuesto comido por razonamiento", iSala > 0);
+
+  const bloque = src.slice(iSala, iSala + 3200);
+  check(
+    "el suelo SOLO se guarda si la respuesta iba en camino",
+    /contenidoEnElCorte > 0/.test(bloque),
+  );
+  check(
+    "y se comprueba el contenido que hadia escrito",
+    /contenidoEnElCorte = String\(rawContent \|\| ""\)\.trim\(\)\.length/.test(
+      bloque,
+    ),
+  );
+  check(
+    "el suelo NO se guarda suelt cuando no habia respuesta",
+    /if \(contenidoEnElCorte > 0\) \{\s*\n\s*this\.noteModelProfile\(model, 0, "", "", firstAttemptNumPredict\);/.test(
+      bloque,
+    ),
+  );
+
+  // Y el techo del cloud multiplica el suelo: por eso el efecto era tan
+  // grande (x3).
+  const iTecho = src.indexOf("getBudgetCeiling = function");
+  const bloqueTecho = src.slice(iTecho, iTecho + 2500);
+  check(
+    "el techo multiplica el suelo (por eso el efecto era x3 en cloud)",
+    /factorSuelo = cloud \? 3 : 1\.5/.test(bloqueTecho),
+  );
+  check(
+    "y el suelo se usa en el calculo del techo",
+    /suelo \* factorSuelo/.test(bloqueTecho),
+  );
+}
+
+// ===================================================================
+console.log("\n=== E53.9: el suelo del presupuesto NO se infla por el razonamiento ===\n");
+// ===================================================================
+{
+  // BUG (encontrado en la consola de la E2E de la sala cloud, 01/12/2026):
+  //
+  //   [ExpertRoom] minimax-m3.1-flash:cloud gastó todo el presupuesto en
+  //   razonamiento (95381 caracteres) y no dejó sitio para la respuesta.
+  //   [Presupuesto] minimax-m3.1-flash:cloud: se cortó con 24000 tokens.
+  //   Los siguientes turnos pedirán al menos 33600.
+  //
+  // El "suelo" (el presupuesto minimo) se guardaba con el presupuesto que se
+  // comio el RAZONAMIENTO. Pero el modelo no necesita MAS tokens: necesita
+  // MENOS razonamiento. Y como el techo del cloud multiplica el suelo por 3,
+  // el turno siguiente pedia 72 000 tokens para un modelo que respondia de
+  // sobra con 8 000.
+
+  // 1) noteModelProfile distingue los DOS motivos de corte.
+  const metodo = extraerCuerpo("noteModelProfile");
+  check("existe el metodo noteModelProfile", !!metodo);
+  // La firma (con el valor por defecto) esta FUERA del cuerpo extraido:
+  // se comprueba sobre el codigo fuente.
+  check(
+    "acepta el motivo del corte (por defecto: respuesta)",
+    /motivoCorte = "respuesta"/.test(src),
+  );
+  if (metodo) {
+    check(
+      "el motivo 'razonamiento' va a un sitio APARTE",
+      /perfilR\.sueloRazonamiento = corte/.test(metodo),
+    );
+    check(
+      "y no toca el suelo del presupuesto",
+      /if \(motivoCorte === "razonamiento"\)/.test(metodo) &&
+        /return;/.test(metodo.slice(0, metodo.indexOf("const perfil ="))),
+    );
+  }
+
+  // 2) El chat individual pasa el motivo correcto.
+  const iStream = src.indexOf("const reader = response.body.getReader();");
+  const iFin = src.indexOf("const textoEnElTurno =", iStream);
+  const bloque = src.slice(iStream, iFin);
+  check(
+    "el chat individual dice si el corte fue por respuesta o por razonamiento",
+    /contentChars > 0 \? "respuesta" : "razonamiento"/.test(bloque),
+  );
+
+  // 3) La sala hace lo mismo.
+  const iSala = src.indexOf("const gastadaEnRazonamiento =");
+  const bloqueSala = src.slice(iSala, iSala + 3400);
+  check(
+    "la sala separa el suelo del presupuesto del dato de razonamiento",
+    /noteModelProfile\(\s*model,\s*0,\s*"",\s*"",\s*firstAttemptNumPredict,\s*"razonamiento",\s*\)/.test(
+      bloqueSala,
+    ),
+  );
+
+  // 4) La MIGRACION: los usuarios que ya tienen el suelo inflado guardado
+  //    en el navegador (localStorage) lo tienen que perder.
+  check(
+    "hay una migracion que retira el suelo inflado",
+    /MIGRACION/.test(src) && /delete p\.floor/.test(src),
+  );
+  check(
+    "y pasa el dato a su sitio nuevo",
+    /p\.sueloRazonamiento = Math\.max/.test(src),
+  );
+  check(
+    "solo para los modelos que ya son comedores de presupuesto",
+    /const comedores = datos\.reasoningBudgetEater \|\| \{\}/.test(src),
+  );
+  check(
+    "los suelos de verdad (respuesta cortada) se conservan",
+    /if \(suelo > 0\)/.test(src),
+  );
+
+  // 5) El reintento SIN razonamiento recibe un margen (SOLO ese reintento:
+  //    el modelo se gasto todo el presupuesto razonando y no sabemos cuanta
+  //    respuesta queria; con el mismo presupuesto podria volver a cortarse).
+  const iSala2 = src.indexOf("const gastadaEnRazonamiento =");
+  const bloqueSala2 = src.slice(iSala2, iSala2 + 4600);
+  check(
+    "el reintento sin razonamiento pide mas presupuesto (con margen)",
+    /margenDelReintento = Math\.ceil\(firstAttemptNumPredict \* 1\.5\)/.test(
+      bloqueSala2,
+    ),
+  );
+  check(
+    "y ese margen se usa al pedir el presupuesto del reintento",
+    /getBudgetCeiling\(model, promptTokens, chat\.models\)[\s\S]{0,80}margenDelReintento/.test(
+      bloqueSala2,
+    ),
+  );
+  check(
+    "pero el margen NO se guarda como suelo (no se propaga a otros turnos)",
+    !/noteModelProfile\(\s*model,\s*0,\s*"",\s*"",\s*margenDelReintento/.test(
+      bloqueSala2,
+    ),
+  );
+
+  // 6) La migracion FUNCIONA: se simula el localStorage de un usuario que
+  //    ya tiene el suelo inflado guardado.
+  const metodoCarga = extraerCuerpo("loadModelMeasurements");
+  check("existe el metodo loadModelMeasurements", !!metodoCarga);
+  if (metodoCarga) {
+    // Un almacen falso con lo que dejaria la version anterior.
+    const guardado = {
+      tokensPerSecond: {},
+      profile: {
+        // Este modelo se comio el presupuesto razonando: su suelo esta
+        // inflado (y el techo del cloud lo multiplica por 3).
+        "minimax-m3.1-flash:cloud": {
+          samples: [],
+          floor: 24000,
+        },
+        // Este modelo se corto CON respuesta: su suelo es legitimo.
+        "otro-modelo:cloud": { samples: [], floor: 6000 },
+      },
+      reasoningTooSlow: {},
+      reasoningBudgetEater: { "minimax-m3.1-flash:cloud": true },
+      firstCallMs: {},
+      speedSolo: {},
+      parallelRejected: {},
+    };
+    const almacen = {
+      _d: { "msnai-model-measurements": JSON.stringify(guardado) },
+      getItem(k) {
+        return this._d[k] ?? null;
+      },
+      setItem(k, v) {
+        this._d[k] = v;
+      },
+    };
+    // eslint-disable-next-line no-new-func
+    const cargar = new Function(
+      "localStorage",
+      "console",
+      metodoCarga,
+    );
+    const silencio = { log() {}, warn() {}, error() {} };
+    const salida = cargar(almacen, silencio);
+
+    const perfil = salida.profile || {};
+    check(
+      "la migracion retira el suelo inflado del comedor de presupuesto",
+      perfil["minimax-m3.1-flash:cloud"] &&
+        perfil["minimax-m3.1-flash:cloud"].floor === undefined,
+      `floor = ${perfil["minimax-m3.1-flash:cloud"]?.floor}`,
+    );
+    check(
+      "y guarda el dato en su sitio nuevo",
+      perfil["minimax-m3.1-flash:cloud"]?.sueloRazonamiento === 24000,
+      `sueloRazonamiento = ${perfil["minimax-m3.1-flash:cloud"]?.sueloRazonamiento}`,
+    );
+    check(
+      "el suelo de verdad (respuesta cortada) NO se toca",
+      perfil["otro-modelo:cloud"]?.floor === 6000,
+      `floor = ${perfil["otro-modelo:cloud"]?.floor}`,
+    );
+  }
+}
+
+// ===================================================================
+console.log(`\n${failed === 0 ? "✅" : "❌"} E53.3-E53.9: ${passed} correctas, ${failed} fallidas\n`);
 // ===================================================================
 process.exit(failed === 0 ? 0 : 1);
