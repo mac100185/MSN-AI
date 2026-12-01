@@ -5899,6 +5899,23 @@ class MSNAI {
     // datos de la app, no texto del modelo. Ademas inflaban el prompt (en la
     // prueba del 26/11/2026 el prompt de una continuacion llego a 217 976
     // tokens para un contexto de 32 768).
+    // E53: el ULTIMO mensaje del modelo (su entrega anterior) se envia con
+    // el CODIGO COMPLETO. Los demas siguen resumidos (son decenas de KB por
+    // turno), pero el ultimo es el que el usuario esta pidiendo corregir:
+    // si el modelo solo ve un marcador ("codigo html: 400 lineas"), no
+    // puede revisar nada y contesta "no dispongo del archivo completo
+    // actual, solo de los fragmentos mostrados" (medido el 01/12/2026 con
+    // gemma4:31b-cloud: "revisa tu codigo, pacman no puede avanzar" ->
+    // "No dispongo del archivo completo actual").
+    const ultimoDelModelo = (() => {
+      for (let i = historyWindow.length - 1; i >= 0; i--) {
+        const m = historyWindow[i];
+        if (m && m.type === "ai") return m;
+        if (m && m.type === "user") return null; // el turno del usuario manda
+      }
+      return null;
+    })();
+
     const entradasHistorial = historyWindow
       .slice(-10)
       .map((msg) => {
@@ -5920,10 +5937,13 @@ class MSNAI {
         // KB por turno y el modelo se queda sin sitio para generar: medido el
         // 29/11/2026 con un prompt de 44.617 caracteres y respuestas de 106
         // tokens). Se deja una marca con el tamano del bloque.
+        //
+        // E53: salvo el ULTIMO, que se envia entero (ver arriba).
         const contenido =
-          msg.type === "ai" &&
-          typeof this.marcarCodigoParaContexto === "function"
-            ? this.marcarCodigoParaContexto(msg.content)
+          msg.type === "ai" && msg !== ultimoDelModelo
+            ? typeof this.marcarCodigoParaContexto === "function"
+              ? this.marcarCodigoParaContexto(msg.content)
+              : msg.content
             : msg.content;
         return (
           `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(contenido)}` +
@@ -6278,15 +6298,18 @@ class MSNAI {
       context &&
       ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
     ) {
-      const lineas = String(context)
-        .split("\n")
-        .filter((l) => l.trim());
-      while (
-        lineas.length > 1 &&
-        ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
-      ) {
-        lineas.shift();
-        historialParaPrompt = lineas.join("\n");
+      // E53: se sueltan INTERVENCIONES COMPLETAS del historial, no lineas
+      // sueltas.
+      //
+      // Antes se quitaba linea a linea, lo que partia el mensaje mas antiguo
+      // por la mitad: el modelo recibia un FRAGMENTO de su entrega anterior
+      // (y el final de ese fragmento, que es lo interesante) en lugar de una
+      // intervencion. Medido el 01/12/2026: el modelo contestaba "no
+      // dispongo del archivo completo actual, solo de los fragmentos
+      // mostrados".
+      const entradas = entradasHistorial.slice();
+      const reconstruir = () => {
+        historialParaPrompt = entradas.join("\n");
         prompt =
           attachmentsContext || pdfContext
             ? `${attachmentsContext}${
@@ -6295,6 +6318,29 @@ class MSNAI {
             : historialParaPrompt
               ? `${historialParaPrompt}\nUsuario: ${message}`
               : message;
+      };
+      while (
+        entradas.length > 1 &&
+        ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar
+      ) {
+        entradas.shift();
+        reconstruir();
+      }
+      // E53: si solo queda UNA intervencion y aun asi no cabe (es el caso
+      // del ultimo mensaje del modelo con su codigo entero), se recorta su
+      // codigo. Sin esto, el prompt se pasaria del contexto y Ollama
+      // responderia HTTP 400 ("the prompt is longer than the context
+      // length") y el modelo no contestaria nada.
+      if (
+        entradas.length === 1 &&
+        ctxEfectivo - this.estimateTokens(prompt) < espacioParaGenerar &&
+        typeof this.marcarCodigoParaContexto === "function"
+      ) {
+        const recortada = this.marcarCodigoParaContexto(entradas[0], 4000);
+        if (recortada !== entradas[0]) {
+          entradas[0] = recortada;
+          reconstruir();
+        }
       }
       console.warn(
         `📐 [SendMessage] el prompt no dejaba sitio para generar ` +

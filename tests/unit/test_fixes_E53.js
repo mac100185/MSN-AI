@@ -321,6 +321,46 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
   );
 }
 
+// ===================================================================
+console.log("\n=== E53.7: el modelo ve su propia entrega para poder corregirla ===\n");
+// ===================================================================
+{
+  // QA (01/12/2026): el usuario pidio "revisa tu codigo, pacman no puede
+  // avanzar" y el modelo contesto "No dispongo del archivo completo actual,
+  // solo de los fragmentos mostrados".
+  //
+  // La causa: el codigo del modelo se sustituia SIEMPRE por una marca ("[codigo
+  // html: 400 lineas...]"), asi que el modelo no veia lo que habia
+  // entregado y no podia corregirlo.
+  const historial = src.slice(
+    src.indexOf("const entradasHistorial = historyWindow"),
+    src.indexOf("const entradasHistorial = historyWindow") + 3000,
+  );
+  check(
+    "el ultimo mensaje del modelo se localiza",
+    /ultimoDelModelo/.test(historial),
+  );
+  check(
+    "y su codigo NO se sustituye por una marca",
+    /msg !== ultimoDelModelo/.test(historial),
+  );
+
+  // Y el recorte del historial suelta INTERVENCIONES completas, no lineas
+  // sueltas (partian el mensaje y el modelo recibia fragmentos).
+  const recorte = src.slice(
+    src.indexOf("let historialParaPrompt = context"),
+    src.indexOf("let historialParaPrompt = context") + 2500,
+  );
+  check(
+    "el recorte suelta entradas completas del historial",
+    /entradas\.shift\(\)/.test(recorte),
+  );
+  check(
+    "y NO quita lineas sueltas (que partian los mensajes)",
+    !/lineas\.shift\(\)/.test(recorte),
+  );
+}
+
 console.log(
   `\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas\n`,
 );

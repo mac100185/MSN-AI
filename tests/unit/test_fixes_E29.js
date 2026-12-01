@@ -367,7 +367,10 @@ console.log("\n=== E29.5: el techo no puede colapsar a un valor inservible ===")
   );
   check(
     "el chat individual suelta el historial si el prompt no deja sitio",
-    /espacioParaGenerar/.test(chat) && /lineas\.shift\(\)/.test(chat),
+    // E53: se sueltan INTERVENCIONES completas del historial, no lineas
+    // sueltas (que partian el mensaje mas antiguo y el modelo recibia
+    // fragmentos de su entrega anterior).
+    /espacioParaGenerar/.test(chat) && /entradas\.shift\(\)/.test(chat),
   );
   check(
     "el chat individual avisa de que soltó historial",
