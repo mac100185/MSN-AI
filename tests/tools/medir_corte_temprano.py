@@ -33,7 +33,7 @@ PREGUNTA = (
 )
 
 
-def medir(modelo, num_predict, think=True, timeout=1800):
+def medir(modelo, num_predict, think=True, timeout=1800) -> dict:
     """Una peticion en streaming. NO se corta: se mide el turno COMPLETO.
 
     OJO: el bucle NO se interrumpe en el punto de corte. Si se cortara, no
@@ -41,6 +41,9 @@ def medir(modelo, num_predict, think=True, timeout=1800):
     ejecucion (el tiempo total seria el del corte). Aqui se registra el
     INSTANTE en el que la app habria cortado y se sigue hasta el final: de
     ahi sale el ahorro real.
+
+    Devuelve SIEMPRE las mismas claves (mas "error" si algo falla), para que
+    el que llama no tenga que comprobar tipos distintos.
     """
     cuerpo = {
         "model": modelo,
@@ -91,8 +94,17 @@ def medir(modelo, num_predict, think=True, timeout=1800):
                     done_reason = d.get("done_reason")
                     eval_count = d.get("eval_count") or 0
                     break
-    except Exception as e:  # noqa: BLE001
-        return {"error": f"{type(e).__name__}: {e}"}
+    except Exception as e:
+        return {
+            "error": f"{type(e).__name__}: {e}",
+            "s_total": 0.0,
+            "s_corte": None,
+            "razon": 0,
+            "resp": 0,
+            "done": None,
+            "eval_count": 0,
+            "umbral": umbral,
+        }
 
     fin = time.monotonic() - t0
     return {

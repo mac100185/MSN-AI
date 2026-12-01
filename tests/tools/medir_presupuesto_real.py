@@ -70,7 +70,7 @@ def medir(modelo, num_predict, think=True, timeout=900):
                     done_reason = d.get("done_reason")
                     eval_count = d.get("eval_count") or 0
                     break
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
 
     return {

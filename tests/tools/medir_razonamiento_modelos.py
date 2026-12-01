@@ -93,8 +93,18 @@ def medir(modelo, num_predict, think, timeout=900):
                     done_reason = d.get("done_reason")
                     eval_count = d.get("eval_count") or 0
                     break
-    except Exception as e:  # noqa: BLE001
-        return {"error": f"{type(e).__name__}: {e}"}
+    except Exception as e:
+        # Se devuelven SIEMPRE las mismas claves (mas "error" si algo falla),
+        # para que el que llama no tenga que comprobar tipos distintos.
+        return {
+            "error": f"{type(e).__name__}: {e}",
+            "s": 0.0,
+            "razon": 0,
+            "resp": 0,
+            "campos": {},
+            "done": None,
+            "tokens": 0,
+        }
 
     return {
         "s": round(time.monotonic() - t0, 1),
@@ -109,7 +119,7 @@ def medir(modelo, num_predict, think, timeout=900):
 def contrato(modelo):
     try:
         d = get(f"{OLLAMA}/api/show", {"model": modelo})
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {"error": str(e)}
     t = d.get("thinking")
     niveles = []
