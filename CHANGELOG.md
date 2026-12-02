@@ -11,6 +11,45 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 📚 Documentación
+
+- **Auditoría completa del `README.md`**: el README había quedado desfasado
+  respecto al código (los datos se habían escrito cuando el proyecto era
+  mucho más pequeño) y tenía partes rotas. Ahora:
+  - **Ruta de despliegue corregida**: la sección «Local Edition - Un comando»
+    para Linux/macOS mandaba a `cd linux` y ejecutar `./start.sh`, un fichero
+    que **no existe**. Ahora se usa el lanzador universal de la **raíz**
+    (`./start.sh --auto`), que detecta el sistema y delega en
+    `linux/start-msnai.sh` o `macos/start-msnai-mac.sh`.
+  - **Artefactos de edición eliminados**: un `</text>` y un `<old_text
+    line=883>` literales que rompían el renderizado de la sección
+    «Configuración».
+  - **Estadísticas reales**: el frontend pasó de 16.373 a **33.075 líneas**
+    (HTML 1.284, JavaScript 29.296, CSS 2.495); las claves de traducción son
+    **546** (30 grupos), no 431.
+  - **Prism.js → Highlight.js**: el README se contradecía a sí mismo (decía
+    Prism.js en un sitio y Highlight.js en otro). El código usa `hljs`.
+  - **«Tecnologías Utilizadas» al día**: el servidor preferido es **Node.js**
+    (`tools/server.mjs`), Python es el alternativo y `python -m http.server`
+    el último recurso. Los chats se guardan **también en disco**
+    (`~/.msn-ai/chats.json`), no solo en `localStorage`.
+  - **Árbol de directorios completo**: `tools/server.py`, `tools/chats-api.mjs`,
+    `types/`, `tests/`, `jsconfig.json`, `pyrightconfig.json` y
+    `windows/host_info.ps1` faltaban en el listado.
+  - **Funciones recientes documentadas**: botón «Continuar» (y su aviso
+    visual), debate por turnos en las salas, streaming en vivo de la sala con
+    turno reservado, razonamiento por chat y por participante, contexto sin
+    tope en las salas solo cloud, persistencia de los chats en disco y el
+    buscador del chat actual con contador y navegación de coincidencias.
+  - **«Configuración» desglosada** por las tres pestañas reales (General,
+    Conexión y Avanzado), con los parámetros que existen de verdad (el timeout
+    es de 180 s, no de 30 s).
+  - **Números de la suite corregidos**: 58 grupos (57 por defecto) y 36 E2E de
+    navegador, no «más de 200 comprobaciones». La auditoría OWASP está en el
+    grupo 56 de 58, no en el 45 de 47.
+  - Nota de que **las E2E no arrancan el servidor de pruebas por su cuenta**:
+    hay que lanzar `tests/e2e/servidor.mjs` antes de lanzarlas sueltas.
+
 ### ✨ Añadido
 
 - **`tests/tools/verificar_streaming_sala.py`**: comprueba, contra el Ollama

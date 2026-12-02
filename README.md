@@ -62,12 +62,16 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Detección automática de modelos** - Carga dinámica de modelos disponibles.
 - **Multi-chat simultáneo** - La IA responde en varios chats a la vez.
 - **Salas de Expertos (Expert Rooms)** 🏢 - Chats grupales con múltiples modelos de IA respondiendo secuencialmente.
+- **Debate por turnos** 🗣️ - En una sala **solo cloud** los participantes se consultan **por turnos**: cada uno ve lo que dijeron los anteriores, como una reunión de expertos. En salas con modelos locales el debate viene **desactivado por defecto** (el límite de contexto ahí es físico) pero se activa con el botón 🗣️ de la sala, que avisa de lo que cuesta en contexto.
+- **Streaming en la sala** ⏱️ - El texto de cada participante aparece **mientras se escribe**, en su sitio dentro de la sala (no al final cuando llega). Cada participante ocupa su turno aunque todavía no haya hablado: se ve un hueco reservado.
 - **System Prompt para Salas Grupales** 🤖 - Instrucciones contextuales automáticas para cada modelo participante con variables dinámicas `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`.
 - **System prompt por sala** 📝 - Cada sala de expertos puede tener el suyo: se define al crearla (en el mismo modal donde se eligen los participantes) y se puede cambiar después. Así conviven salas de temas distintos, y el prompt **viaja con la sala** al exportarla, importarla o imprimirla.
 - **Detener respuesta** ⏹️ - Aborta generación en curso (funciona en chats individuales y salas de expertos).
+- **Botón «Continuar»** ⏯️ - Cuando una respuesta se corta por el límite de generación, el botón la retoma **sin perder el hilo**: el modelo recibe lo que ya había dicho, el bloque de código abierto no se rompe y la numeración sigue donde estaba. En la sala, el botón aparece en el turno del participante que se cortó.
+- **Aviso de continuation** 🔔 - Mientras se pide la continuación se ve que el modelo está trabajando (el título parpadea y hay un botón rojo para detener), como en una respuesta normal.
 - **Notificación de estado a IA** - La IA sabe cuando cambias tu estado.
 - **Parámetros Avanzados de Ollama** 🎛️ - Configuración avanzada para controlar las respuestas:
-  - **num_ctx** - Tamaño de contexto (512-32768 tokens, por defecto 4096)
+  - **num_ctx** - Tamaño del contexto (por defecto automático: el que declara el modelo, acotado entre 8192 y 32768 tokens)
   - **seed** - Semilla para reproducibilidad (0-2147483647)
   - **min_p** - Umbral de probabilidad mínima (0-1)
   - **stop sequences** - Secuencias de parada personalizadas
@@ -84,8 +88,9 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **API Key para Modelos Cloud** 🔐 - Autenticación segura para modelos Ollama Cloud
 
 ### 💬 Gestión de Chats
-- **Persistencia automática** - localStorage del navegador.
+- **Persistencia automática** - localStorage del navegador **y copia en disco** (`~/.msn-ai/chats.json`): si el navegador limpia su caché, los chats se recuperan del servidor local.
 - **Búsqueda avanzada** - En todos los chats o dentro de uno específico.
+- **Buscador del chat actual** 🔎 - Como el `Ctrl+F` del navegador: resalta **solo en el texto** (nunca dentro de un atributo), cuenta las coincidencias («3 de 12») y navega entre ellas con `Enter`, `Shift+Enter` y `F3`. El resaltado se queda al cerrar el modal y se puede limpiar.
 - **Ordenar historial** - Por fecha ascendente/descendente.
 - **Indicadores de no leídos** - Resalta chats nuevos en verde.
 - **Limpiar chat** - Borra mensajes sin eliminar el chat.
@@ -94,7 +99,7 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Imprimir chat** - Versión imprimible con estilos.
 - **Resumir conversación** - Sustituye los mensajes antiguos por un resumen para dejar sitio al resto de la conversación (como el `/compact` de Zed). Solo aparece si el servidor de Ollama lo admite.
 
-### 🤖 Inteligencia Artificial
+### 🧠 Control del razonamiento
 - **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se le pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
 - **Niveles de razonamiento que no mienten** - El interruptor de encendido y apagado del razonamiento funciona con cualquier modelo. Los **niveles** (`Bajo`, `Medio`, `Alto`, `Máximo`) solo se ofrecen donde sirven: la app lee en `/api/show` qué controles admite cada modelo y **solo ofrece y solo manda lo que ese modelo admite**. Con solo modelos locales (que solo aceptan encender y apagar) el ajuste general muestra los niveles **deshabilitados** y explica por que; con un chat concreto el selector ofrece `Razona` / `Sin razonamiento` / `Sin nivel (decide el modelo)`. Si un modelo acepta el nivel pero no lo hace caso, se marca en la propia lista (no se bloquea el selector) y la app deja de pedir ese nivel en concreto.
 
@@ -290,10 +295,14 @@ cd macos
 ```bash
 git clone https://github.com/mac100185/MSN-AI.git
 cd MSN-AI
-cd linux
-chmod +x *.sh
-./start.sh --auto        # Iniciar MSN-AI
+chmod +x start.sh
+./start.sh --auto          # Iniciar MSN-AI (detecta el SO y delega)
 ```
+
+> 💡 `start.sh` de la **raíz** es el lanzador universal: detecta si el sistema
+> es Linux o macOS y delega en `linux/start-msnai.sh` o en
+> `macos/start-msnai-mac.sh`. No hace falta entrar en ninguna subcarpeta.
+
 #### 🪟 Windows
 ```powershell
 git clone https://github.com/mac100185/MSN-AI.git
@@ -683,7 +692,7 @@ chmod +x *.sh
 > ⚠️ **Comprueba tu arquitectura antes**: `uname -m`. Si devuelve `arm64`
 > tienes Apple Silicon y Ollama usará la GPU. Si devuelve `x86_64`, tienes un
 > Mac con chip Intel y **Ollama solo podrá usar la CPU** (5–20 veces más
-> lento). Ver [Aceleración por GPU](#️-aceleración-por-gpuapple-silicon-en-macos).
+> lento). Ver [Aceleración por GPU](#-aceleración-por-gpuapple-silicon-en-macos).
 >
 > 💡 No hace falta instalar Python: el proyecto incluye `tools/server.mjs`, un
 > servidor web en Node.js sin dependencias. Si tienes Node.js (viene de serie
@@ -747,7 +756,7 @@ ollama signout                         # Cerrar sesión
 | Sistema       | Instalación típica                              | Acceso al CLI                     | Notas                                                                 |
 |---------------|--------------------------------------------------|-----------------------------------|-----------------------------------------------------------------------|
 | **Linux**     | `curl -fsSL https://ollama.com/install.sh \| sh` | Disponible en `$PATH`             | Requiere `systemd` o inicio manual del daemon (`ollama serve`).      |
-| **macOS**     | Descargar desde [ollama.com](https://ollama.com) | Disponible en terminal            | Se ejecuta como app en segundo plano; CLI integrado automáticamente. **La GPU solo se usa en Apple Silicon** (ver [Aceleración por GPU](#️-aceleración-por-gpuapple-silicon-en-macos)). |
+| **macOS**     | Descargar desde [ollama.com](https://ollama.com) | Disponible en terminal            | Se ejecuta como app en segundo plano; CLI integrado automáticamente. **La GPU solo se usa en Apple Silicon** (ver [Aceleración por GPU](#-aceleración-por-gpuapple-silicon-en-macos)). |
 | **Windows**   | Descargar desde [ollama.com](https://ollama.com) | Disponible en PowerShell o CMD    | Requiere Windows 10/11 (64-bit); servicio en segundo plano.         |
 
 > 💡 **Importante**: En **Windows y macOS**, el comando `ollama` está disponible en la terminal una vez instalado y en ejecución.
@@ -782,27 +791,45 @@ ollama signout                         # Cerrar sesión
    contexto le toca a cada participante, si un documento largo les llegara entero, y
    cuánta RAM mínima necesita la máquina. Si la sala no cabe, el botón **"Crear Sala"**
    queda desactivado y te explica por qué.
-5. Ajusta el **system prompt** de la sala si el tema lo pide (arranca con el general)
+5. Ajusta el **system prompt** de la sala si el tema lo pide (arranca con el general).
+   Se define **en este mismo modal**, junto a la lista de participantes, y se puede
+   cambiar después: así conviven salas de temas distintos. El prompt **viaja con la
+   sala** al exportarla, importarla o imprimirla.
 6. Clic en "Crear Sala"
 7. Escribe tu consulta - cada modelo responderá secuencialmente
-8. Las respuestas aparecen etiquetadas: "IA (nombre-del-modelo)"
+8. Las respuestas aparecen etiquetadas: "IA (nombre-del-modelo)", en su sitio dentro
+   de la sala, y **se escriben en vivo** (el texto aparece mientras llega)
 9. Perfecto para comparar respuestas o consultar opiniones múltiples
 
 **Características de salas de expertos:**
 - Icono 🏢 diferenciador en la lista
 - Sección agrupada "Salas de Expertos"
-- Cada modelo procesa con delay para evitar saturación
+- **Debate por turnos**: en las salas solo cloud (por defecto) cada participante ve
+  las respuestas de los anteriores, como una reunión. Con modelos locales el botón
+  🗣️ de la sala lo activa o desactiva, y avisa de lo que cuesta en contexto
+- **Streaming en vivo**: el texto de cada participante se ve mientras se escribe
+- **Turno reservado**: cada participante ocupa su sitio en la sala aunque todavía
+  no haya hablado, para que se vea quién está trabajando
 - Retry automático en errores HTTP 429
 - Manejo individual de errores por modelo
 - Botón ⏹️ detiene todas las respuestas pendientes
-- Exportación incluye info de participantes
+- Botón ⏯️ **Continuar** para retomar la respuesta de un participante que se cortó
+- Botón 🎚️ **Razonamiento por participante**: abre la lista y fija el nivel de
+  razonamiento de cada modelo (solo las opciones que ese modelo admite)
+- Exportación e importación incluyen el **system prompt** de la sala
 - **Contexto repartido de forma justa**: con modelos locales la RAM es el límite, y el
   contexto no se reparte a partes iguales sino según lo que cada modelo necesita. Por eso
   la app te avisa de cuánto le toca a cada uno y no te deja crear una sala inviable
+- **En las salas solo cloud no hay tope de contexto**: el límite lo pone el proveedor,
+  no tu máquina
 
 **Buscar:**
 - Barra superior: busca por nombre en todos los chats
-- Botón lupa 🔍: busca contenido en chat actual (resalta)
+- Botón lupa 🔍: abre el buscador del chat actual (como el `Ctrl+F` del
+  navegador). Resalta **solo en el texto** (sin romper los atributos del
+  HTML), cuenta las coincidencias («3 de 12») y permite navegar entre ellas
+  con `Enter`, `Shift+Enter` y `F3`. El resaltado se mantiene al cerrar el
+  modal y se quita con el botón de limpiar.
 
 **Ordenar:**
 - Clic en botón de ordenar (lista de chats)
@@ -812,10 +839,13 @@ ollama signout                         # Cerrar sesión
 - Botón "Exportar": todos los chats a JSON
 - Botón "Seleccionar": checkboxes para exportar algunos
 - Menú chat (⋮) → "Exportar": chat individual
+- Las **salas de expertos** se exportan **con su system prompt**, y también
+  al imprimir o al exportar a texto plano
 
 **Importar:**
 - Botón "Importar" → Selecciona archivo JSON
 - Resolución automática de conflictos
+- Las salas importadas recuperan **su system prompt**
 
 **Otras acciones:**
 - **Limpiar**: borra mensajes, mantiene chat
@@ -825,17 +855,28 @@ ollama signout                         # Cerrar sesión
 
 ### 🤖 System Prompt para Salas de Expertos
 
-**Configurar instrucciones para modelos en salas grupales:**
+Hay **dos** niveles de system prompt:
+
+**1. El prompt general (configuración)** - La plantilla que se aplica a todas
+las salas por defecto:
 
 1. Clic en configuración ⚙️
-2. Desplázate hasta "System Prompt para Salas de Chat Grupales"
+2. Pestaña «Avanzado» → "System Prompt para Salas de Chat Grupales"
 3. Verás un editor de texto con la plantilla predeterminada
 4. **Variables dinámicas disponibles:**
    - `{{MODEL_NAME}}`: Se reemplaza automáticamente con el nombre de cada modelo
    - `{{PARTICIPANT_LIST}}`: Se reemplaza con la lista de todos los participantes
 
+**2. El prompt de cada sala (propio)** - Cada sala puede tener el suyo:
+
+1. Al crear la sala, el modal de participantes incluye un editor con el prompt
+   inicial (arranca con el general)
+2. Se puede cambiar después, desde el propio panel de la sala
+3. El prompt **viaja con la sala**: se exporta, se importa y se imprime
+4. Así conviven salas de tema 1, tema 2, tema 3… cada una con sus instrucciones
+
 **Características del System Prompt:**
-- ✅ **Traducción automática**: Al cambiar idioma, el prompt se actualiza automáticamente
+- ✅ **Traducción automática**: Al cambiar idioma, el prompt general se actualiza automáticamente
 - ✅ **Personalizable**: Edita el contenido según tus necesidades
 - ✅ **Botón Restaurar (🔄)**: Vuelve a la plantilla predeterminada del idioma actual
 - ✅ **Instrucciones incluidas**:
@@ -845,7 +886,7 @@ ollama signout                         # Cerrar sesión
   - Reglas de formato y límites
   - Ejemplos de uso
 
-**Personalizar:**
+**Personalizar el prompt general:**
 1. Edita el texto en el editor
 2. Mantén las variables `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`
 3. Guarda cambios con el botón "💾 Guardar"
@@ -966,7 +1007,7 @@ ollama signout                         # Cerrar sesión
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 458+ claves de traducción por idioma
+- ✅ 546 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -974,42 +1015,72 @@ ollama signout                         # Cerrar sesión
 
 ## ⚙️ Configuración
 
-Accede desde el botón **⚙️** en la interfaz:
+Accede desde el botón **⚙️** de la interfaz. Los ajustes se reparten en tres
+pestañas:
 
+### Pestaña «General»
 - 🔊 **Sonidos** - Activar/desactivar efectos MSN
-- 📢 **Notificar cambios de estado** - IA recibe notificación
+- 📢 **Notificar cambios de estado** - La IA recibe la notificación
 - 🌍 **Idioma** - 22 idiomas disponibles
-- 🌐 **Servidor Ollama** - URL (autodetección o manual)
-- 🤖 **Modelo de IA** - Selector dinámico de modelos
-- ⏱️ **Timeout API** - Tiempo máximo de espera (30s)
-- 🤖 **System Prompt para Salas Grupales** - Editor de instrucciones contextuales con variables dinámicas `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`, botón de restauración, y traducción automática
-- 🔌 **Probar conexión** - Verifica Ollama y modelos
+- 🤖 **Modelo de IA** - Selector dinámico de los modelos que expone Ollama
 
-**Persistencia:** Todas las configuraciones se guardan automáticamente en localStorage.
-</text>
+### Pestaña «Conexión»
+- 🌐 **Servidor Ollama** - URL (autodetección o manual). Apunta a la máquina
+  donde corre Ollama si el servidor está en otro equipo.
+- 🔑 **API Key** - Para los modelos `:cloud` de Ollama
+- ⏱️ **Intervalo mínimo entre peticiones** - El limitador de la app
+  (por defecto 3000 ms). Evita los `429 Too Many Requests`.
+- 🔌 **Probar conexión** - Verifica Ollama y sus modelos
 
-<old_text line=883>
-### Funcionalidades
-- **30 emoticones** integrados
-- **2 categorías** de emoticones (con cierre automático)
-- **Salas de expertos** con múltiples modelos de IA
-- **System Prompt configurable** con variables dinámicas y traducción automática
-- **Dictado por voz** con reconocimiento continuo
-- **Sistema de detención** para respuestas individuales y grupales
-- **Generador de prompts** con 11 campos especializados
-- **Gestor de prompts** con biblioteca completa
-- **Sistema de búsqueda** avanzado (global y por chat)
-- **Exportación múltiple** (todos, seleccionados, individual)
-- **Importación inteligente** con resolución de conflictos
+### Pestaña «Avanzado»
+- 🔢 **Tokens máximos** - Tope de tokens por respuesta (por defecto 4000)
+- 📐 **Tamaño del contexto (`num_ctx`)** - `0` = automático: se usa el
+  contexto real que declara el modelo, acotado entre 8192 y 32768. Fijar un
+  valor bajo truncaba las respuestas de las salas (el prompt del sistema más
+  los tokens de respuesta ya superaban el límite).
+- 🧠 **Razonamiento del modelo** - Interruptor de encendido y apagado, que
+  funciona con **cualquier** modelo.
+- 🎚️ **Nivel de razonamiento** - `Bajo` / `Medio` / `Alto` / `Máximo`. Solo se
+  ofrecen y solo se mandan donde el modelo los admite: la app lo lee de
+  `/api/show`. Con un modelo que solo acepta encender y apagar, el selector
+  aparece **deshabilitado** y explica por qué.
+- 🧵 **Modelos locales en paralelo** - `Automático` (la app decide con la
+  medición), `Siempre` o `Nunca`. En CPU, servirlos en paralelo los hace 10
+  veces más lentos.
+- ⏱️ **Timeout de la API** - Tiempo máximo de espera (por defecto 180 s)
+- 🔁 **Enviar el razonamiento en el historial** - Desactivado por defecto:
+  Ollama no tiene canal de entrada de reasoning, así que reenviarlo solo
+  gasta contexto.
+- 📊 **Mostrar estadísticas** - Tokens, tiempo y velocidad al final de cada
+  respuesta
+- 🧮 **RAM del servidor de Ollama** - `0` = detección automática (la publica
+  el lanzador en `host-info.json`). Fíjalo a mano si Ollama está en otro equipo
+- 🎲 **Semilla (`seed`)** - Reproducibilidad de la respuesta
+- 📉 **`min_p`** - Umbral de probabilidad mínima
+- ⏹️ **Secuencias de parada** - Separadas por comas
+- 🧾 **Formato de respuesta** - Texto o JSON
+- 🤖 **System Prompt para Salas Grupales** - Editor de instrucciones
+  contextuales con variables dinámicas `{{MODEL_NAME}}` y `{{PARTICIPANT_LIST}}`,
+  botón de restauración, y traducción automática
+
+> 💡 **El razonamiento se puede afinar por chat y por sala.** El ajuste de
+> arriba es el valor general; en un **chat individual** hay un selector junto
+> a los botones de emoji y en una **sala de expertos** hay un botón que abre
+> la lista de participantes para fijar el nivel de cada uno. En ambos casos
+> solo aparecen las opciones que ese modelo admite.
+
+**Persistencia:** Todas las configuraciones se guardan automáticamente en
+`localStorage`.
 
 ---
 
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-más de 200 comprobaciones automaticas que cubren el limitador de peticiones,
-las salas de expertos, el control del razonamiento, la migración de los
-idiomas y la exportación e impresión.
+**58 grupos** de comprobaciones automáticas que cubren el limitador de
+peticiones, las salas de expertos, el control del razonamiento, la migración
+de los idiomas, la exportación y la impresión, el render en vivo, la
+persistencia y la seguridad.
 
 ```bash
 # Suite automática (rápida, sin dependencias externas)
@@ -1022,7 +1093,17 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
+Por defecto se ejecutan **57 grupos**: el último (el `58/58`) es la prueba
+contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
+navegador son **36** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+parte de los grupos.
+
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
+
+> ⚠️ **Las E2E no arrancan el servidor de pruebas por su cuenta.** El runner
+> (`tests/run.sh --e2e`) lo levanta; si lanzas una E2E suelta tienes que
+> arrancar antes `tests/e2e/servidor.mjs` o la prueba falla con un error de
+> tiempo de espera. Está explicado en [tests/README.md](tests/README.md).
 
 > Varios de los bugs corregidos eran **silenciosos** (no daban error, solo un
 > comportamiento incorrecto: el razonamiento que no aparecía, el tiempo de
@@ -1035,9 +1116,9 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 
 ```
 MSN-AI/
-├── 📄 msn-ai.html              # HTML (1.126 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (13.431 líneas) - Lógica
-├── 📄 styles.css               # CSS (1.816 líneas) - Estilos
+├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
+├── 📄 msn-ai.js                # JavaScript (29.296 líneas) - Lógica
+├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1050,11 +1131,28 @@ MSN-AI/
 ├── 📄 .gitignore               # Archivos ignorados por Git
 ├── 📄 .dockerignore            # Archivos ignorados por Docker
 ├── 📄 pyproject.toml            # Configuración de ruff (Python)
+├── 📄 jsconfig.json             # Configuración del editor (JavaScript)
+├── 📄 pyrightconfig.json        # Configuración de Pyright (Python)
 │
 ├── 📁 tools/                   # Utilidades sin dependencias
-│   └── server.mjs              # Servidor web estático en Node.js (sin npm)
+│   ├── server.mjs              # Servidor web en Node.js (sin npm) + API de chats
+│   ├── server.py               # Servidor web en Python (el que usa Docker) + API
+│   ├── chats-api.mjs           # API de chats en disco (usada por los dos)
+│   └── update_*.py             # Utilidades de traducción (i18n)
+│
+├── 📁 types/                   # Tipos globales para el editor
+│   └── globals.d.ts
+│
+├── 📁 tests/                   # Batería de pruebas propia (sin npm)
+│   ├── run.sh                  # Runner: 58 grupos + E2E
+│   ├── unit/                   # 55 pruebas unitarias
+│   ├── e2e/                    # 53 pruebas en navegador real
+│   ├── tools/                  # Auditores y medidores
+│   ├── live/                   # Pruebas contra el Ollama real
+│   └── README.md               # Qué cubre cada grupo y cómo añadir pruebas
 │
 ├── 📁 lang/                    # Sistema multiidioma (22 idiomas)
+│   ├── index.json              # Índice de idiomas disponibles
 │   ├── es.json, en.json, de.json, fr.json
 │   ├── ar.json, zh.json, hi.json, bn.json
 │   ├── pt.json, ru.json, ja.json, ko.json
@@ -1081,7 +1179,7 @@ MSN-AI/
 │       ├── ai-setup-docker.sh  # Setup automático de IA
 │       └── setup-ollama-env.sh # Configuración de Ollama
 │
-├── 📁 linux/                   # Scripts para Linux (17 archivos)
+├── 📁 linux/                   # Scripts para Linux (18 archivos)
 │   ├── start-msnai.sh          # Iniciar local
 │   ├── start-msnai-docker.sh   # Iniciar Docker
 │   ├── docker-start.sh         # Iniciar contenedores
@@ -1092,6 +1190,7 @@ MSN-AI/
 │   ├── docker-check-config.sh  # Verificar configuración
 │   ├── docker-check-signin.sh  # Verificar signin cloud
 │   ├── docker-diagnostics.sh   # Diagnóstico completo
+│   ├── docker-start-debug.sh   # Arranque con depuración
 │   ├── docker-test-ai.sh       # Probar IA
 │   ├── docker-install-cloud-models.sh # Instalar modelos cloud
 │   ├── ai_check_all.sh         # Detectar hardware
@@ -1110,7 +1209,7 @@ MSN-AI/
 │   ├── create-desktop-shortcut-mac.sh # Crear app
 │   └── docker-start-debug-mac.sh # Debug Docker
 │
-└── 📁 windows/                 # Scripts para Windows (8 archivos)
+└── 📁 windows/                 # Scripts para Windows (9 archivos)
     ├── start-msnai.ps1         # Iniciar local
     ├── start-msnai-docker.ps1  # Iniciar Docker
     ├── docker-start-debug.ps1  # Debug Docker
@@ -1118,7 +1217,8 @@ MSN-AI/
     ├── docker-install-cloud-models.ps1 # Modelos cloud
     ├── ai_check_all.ps1        # Detectar hardware
     ├── configure-api-key.ps1   # Configurar API Key
-    └── create-desktop-shortcut.ps1 # Crear acceso directo
+    ├── create-desktop-shortcut.ps1 # Crear acceso directo
+    └── host_info.ps1           # Detección de RAM/CPU del host
 ```
 
 ### 📊 Tecnologías Utilizadas
@@ -1136,24 +1236,32 @@ MSN-AI/
 - Modelos compatibles: Mistral, Llama, Phi3, Qwen, Gemma, etc.
 - API REST para comunicación con IA
 
+**Servidor web local:**
+- Node.js 18+ (`tools/server.mjs`) - Servidor preferido: sin dependencias,
+  sirve la app y expone la API de chats en disco
+- Python 3 (`tools/server.py`) - Servidor alternativo: es el que usa la imagen
+  de Docker
+- `python -m http.server` - Último recurso, si no hay ni Node ni Python
+
 **Almacenamiento:**
-- localStorage - Configuración y chats
-- IndexedDB - Archivos adjuntos (TXT, PDF)
+- localStorage - Configuración, chats y prompts (con copia en disco)
+- IndexedDB - Archivos adjuntos (TXT, PDF, imágenes)
+- Disco (`~/.msn-ai/chats.json`) - Copia de los chats, escrita por el
+  servidor local, para que no se pierdan al limpiar la caché del navegador
 
 **Despliegue:**
 - Docker - Containerización
 - Docker Compose v2 - Orquestación
-- Python 3.6+ - Servidor HTTP local
 
 ---
 
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **16.373 líneas totales** de código frontend
-  - HTML: 1.126 líneas
-  - JavaScript: 13.431 líneas
-  - CSS: 1.816 líneas
+- **33.075 líneas totales** de código frontend
+  - HTML: 1.284 líneas
+  - JavaScript: 29.296 líneas
+  - CSS: 2.495 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
@@ -1163,11 +1271,10 @@ MSN-AI/
 
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
-- **22 archivos JSON** de traducción
-- **431 claves** de traducción por idioma (455 contando los grupos)
+- **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
+- **546 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
-- **11 claves** agregadas en v3.0.4 para traducciones completas
 
 ### Recursos Multimedia
 - **107 archivos** en carpeta assets/
@@ -1175,12 +1282,14 @@ MSN-AI/
   - 102 imágenes (iconos, fondos, capturas)
 
 ### Funcionalidades
-- **590+ funciones y métodos** en total (90+ métodos principales en clase MSNAI)
-- **15+ nuevos parámetros** de configuración avanzados (num_ctx, seed, min_p, stop sequences, responseFormat, etc.)
+- **200+ métodos** en la clase `MSNAI` (`msn-ai.js`), más los módulos sueltos
+- **26 parámetros** de configuración, 9 de ellos avanzados de Ollama (num_ctx,
+  seed, min_p, stop sequences, responseFormat, temperature, top_k, top_p y el
+  máximo de tokens)
 - **11 campos** en generador de prompts profesional
 - **4 estados** de presencia (Online, Away, Busy, Invisible)
 - **30 emoticones** integrados en 2 categorías (Naturales y Amor)
-- **Salas de expertos** con múltiples modelos de IA simultáneos
+- **Salas de expertos** con múltiples modelos de IA, que responden por turnos
 - **Dictado por voz** continuo con Web Speech API de Chrome/Edge
 - **Sistema de detención** para respuestas individuales y grupales
 - **Rate Limiter inteligente** (clase OllamaRateLimiter) con:
@@ -1194,10 +1303,17 @@ MSN-AI/
 - **OCR para PDFs** escaneados con Tesseract.js
 - **Procesamiento de imágenes** multimodal con análisis visual por IA
 - **IndexedDB** para almacenamiento persistente de archivos binarios
-- **Markdown renderer** con syntax highlighting (Prism.js)
+- **Markdown renderer** con syntax highlighting (Highlight.js)
 - **Sistema de chunks** para archivos grandes (>100KB)
 - **Sanitización HTML** con DOMPurify para seguridad
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
+
+### Pruebas
+- **58 grupos** de comprobaciones automáticas (57 por defecto; el último es
+  contra el Ollama real) y **36 E2E** de navegador (más 13 lentas con
+  `--e2e-all`)
+- Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
+  suite, exports y numeración del runner
 
 ### Compatibilidad
 - **3 sistemas operativos**: Linux, Windows, macOS
@@ -1324,8 +1440,8 @@ node tests/tools/auditar_seguridad.mjs
 
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
-Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 45
-de 47).
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 56
+de 58).
 
 ---
 
@@ -1382,11 +1498,11 @@ Ver [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ---
 
-**MSN-AI v2.1.1** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
+**MSN-AI v3.0.4** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
 **Desarrollado con ❤️ por Alan Mac-Arthur García Díaz**
 
-**Licenciado bajo GPL-3.0 | 2024-2025**
+**Licenciado bajo GPL-3.0 | 2024-2026**
 
 ---
 
