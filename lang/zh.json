@@ -409,7 +409,14 @@
     "previous_versions": "之前的版本（{count} 个）",
     "incomplete_responses": "有 {count} 条回复未完成，点击继续",
     "reasoning_effort_inherit_auto_off_budget": "常规（自动关闭）",
-    "reasoning_effort_auto_off_budget": "{model}：由于该模型在思考时会耗尽生成预算、导致回答被截断，推理已自动关闭。你可以选择「始终」或某个具体级别来重新开启；下一轮将包含推理。"
+    "reasoning_effort_auto_off_budget": "{model}：由于该模型在思考时会耗尽生成预算、导致回答被截断，推理已自动关闭。你可以选择「始终」或某个具体级别来重新开启；下一轮将包含推理。",
+    "participant_thinking": "{model} 正在思考…",
+    "debate_mode_label": "辩论轮次",
+    "debate_mode_short": "辩论",
+    "debate_mode_hint": "每位参与者都能看到前面的回答，可以纠正或改进它们。在纯云端的会议室中默认开启：上下文长度由服务商决定。在使用本地模型的会议室中也可以开启，但其他参与者的回答会占用上下文。",
+    "debate_mode_on": "每位参与者都能看到前面的回答",
+    "debate_mode_off": "每位参与者各自作答",
+    "debate_context_warning": "有 {count} 位参与者时，最后一位会收到约 {tokens} 个 token 的他人回答。使用本地模型时，上下文受内存限制：如果回答被截断，请减少参与者数量。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

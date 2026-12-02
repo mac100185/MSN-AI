@@ -326,7 +326,14 @@
     "previous_versions": "以前のバージョン（{count}件）",
     "incomplete_responses": "未完了の応答が{count}件あります。押すと続きを書きます",
     "reasoning_effort_inherit_auto_off_budget": "標準 (自動オフ)",
-    "reasoning_effort_auto_off_budget": "{model}: このモデルは推論に生成予算を使い切り、回答が途中で切れていたため、推論が自動的にオフになりました。「常に」または特定のレベルを選ぶと再びオンにできます。次のターンでは推論が含まれます。"
+    "reasoning_effort_auto_off_budget": "{model}: このモデルは推論に生成予算を使い切り、回答が途中で切れていたため、推論が自動的にオフになりました。「常に」または特定のレベルを選ぶと再びオンにできます。次のターンでは推論が含まれます。",
+    "participant_thinking": "{model} が考えています…",
+    "debate_mode_label": "討論ラウンド",
+    "debate_mode_short": "討論",
+    "debate_mode_hint": "各参加者は前の回答を見て、修正したり改良したりできます。クラウドのみのルームでは既定で有効です（コンテキストサイズは提供者が決めます）。ローカルモデルを使うルームでも有効にできますが、他の参加者の回答がコンテキストを消費します。",
+    "debate_mode_on": "各参加者が前の回答を見る",
+    "debate_mode_off": "各参加者が自分で回答する",
+    "debate_context_warning": "{count} 人の参加では、最後の参加者が他の回答を約 {tokens} トークン受け取ります。ローカルモデルではコンテキストは RAM に制限されます。回答が切れたら、参加者を減らしてみてください。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

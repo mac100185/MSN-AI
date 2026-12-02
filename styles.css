@@ -1761,6 +1761,61 @@ a {
    SALAS DE EXPERTOS
    =================== */
 
+/* E53 (Fase 1): el HUECO RESERVADO de un participante que aun esta
+   pensando. Se pinta como un texto suave y con los puntos animated, para
+   que el usuario sepa que el participante sigue trabajando (y no que se ha
+   colgado). */
+/* E53 (Fase 2): el boton del modo DEBATE. Cuando esta ACTIVO se marca
+   (fondo destacado), para que el usuario sepa en que modo esta la sala
+   sin tener que abrir ningun panel. */
+#debate-mode-room-btn.active {
+    background-color: #d6e9ff !important;
+    border-radius: 4px;
+    opacity: 1;
+    filter: saturate(1.4);
+}
+
+.message-pending-slot {
+    opacity: 0.72;
+}
+
+.message-pending-content {
+    color: #6b6b6b;
+    font-style: italic;
+    font-size: 9pt;
+    min-height: 1.2em;
+}
+
+/* E53 (Fase 3): el texto que el modelo esta escribiendo en vivo.
+ *
+ * El cursor al final del texto indica que sigue escribiendo: sin el, el
+ * usuario no sabe si lo que ve es el final de la respuesta o si el modelo
+ * todavia esta trabajando. */
+.message-streaming > .message-content::after {
+    content: "▍";
+    color: #0066cc;
+    font-weight: bold;
+    margin-left: 2px;
+    animation: messageStreamingCursor 1s steps(2, start) infinite;
+}
+
+@keyframes messageStreamingCursor {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Respeta la preferencia del sistema: sin parpadeo, el cursor se queda fijo. */
+@media (prefers-reduced-motion: reduce) {
+    .message-streaming > .message-content::after {
+        animation: none;
+    }
+}
+
 /* Estilo para checkboxes en el modal de sala de expertos */
 .expert-room-model-checkbox {
     cursor: pointer;

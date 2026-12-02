@@ -285,6 +285,18 @@ class MSNAI {
     // continuacion termine (puede haber un reintento). Con dos sets, el
     // "la IA esta trabajando" no desaparece a media continuacion.
     this.continuationChats = new Set();
+    // E53 (Fase 3): estado del streaming POR PARTICIPANTE de la sala.
+    //
+    // Clave: `${chatId}:${indiceHueco}`. Cada participante tiene su propio
+    // hueco (ver reserveRoundSlot) y su propio texto parcial, asi que no se
+    // puede compartir un unico buffer como en los chats individuales.
+    //
+    // - `contenido` / `razonamiento`: lo acumulado hasta ahora.
+    // - `pendiente`: hay un rAF en vuelo (no se repinta dos veces en el mismo
+    //   frame, que es lo que hace que la sala "temble" con 3 participantes).
+    // - `elemento`: el nodo DOM del hueco, para actualizarlo SIN rehacer el
+    //   chat entero (un render completo por token congela la interfaz).
+    this.roomStreamStates = new Map();
     this.wasAborted = false; // Flag para saber si se abortó la última respuesta
     this.accumulatedResponses = {}; // Mapa de respuestas acumuladas por chatId
     this.unreadChats = new Set(); // Set de chatIds con mensajes no leídos
@@ -4234,6 +4246,9 @@ class MSNAI {
 
     const content = chat.messages
       .map((m) => {
+        // E53 (Fase 1): el hueco reservado de un participante que aun
+        // piensa no se exporta: no es contenido.
+        if (m.isPendingSlot) return "";
         // E22: un mensaje de compactacion se exporta como un punto
         // divisorio, igual que en el chat. Asi se ve QUE se resumio y
         // CUANTOS mensajes se sustituyeron, y el texto del resumen queda
@@ -7988,8 +8003,30 @@ class MSNAI {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     const select = document.getElementById("reasoning-effort-chat-select");
     const botonSala = document.getElementById("reasoning-effort-room-btn");
+    // E53 (Fase 2): el boton del modo debate (solo en salas).
+    const botonDebate = document.getElementById("debate-mode-room-btn");
 
     const esSala = !!(chat && chat.isExpertRoom);
+
+    // --- Boton del modo DEBATE (E53, fase 2) -------------------------------
+    if (botonDebate) {
+      botonDebate.style.display = esSala ? "inline-block" : "none";
+      if (esSala && chat) {
+        const activo = this.isDebateMode(chat);
+        const soloNube = this.isCloudOnlyRoom(chat);
+        botonDebate.title = this.t("chat.debate_mode_hint");
+        // Se marca visualmente el estado (activo / inactivo).
+        botonDebate.classList.toggle("active", activo);
+        botonDebate.setAttribute(
+          "aria-pressed",
+          activo ? "true" : "false",
+        );
+        botonDebate.dataset.debateState = activo
+          ? "on"
+          : "off";
+        botonDebate.dataset.debateCloud = soloNube ? "cloud" : "local";
+      }
+    }
 
     // --- Boton de la sala -------------------------------------------------
     if (botonSala) {
@@ -9284,6 +9321,590 @@ class MSNAI {
    * @param {Object} message - Mensaje a agregar
    * @param {number} messageIndex - Índice del mensaje en el array
    */
+  /**
+   * E53 (Fase 3): lee la respuesta EN STREAMING de la sala y la devuelve
+   * con la MISMA forma que la respuesta completa (la de `response.json()`).
+   *
+   * Por que: la sala pedia la respuesta entera de golpe (`stream: false`),
+   * asi que el usuario se comia 60 s de silencio. Con streaming, el texto
+   * aparece mientras se escribe.
+   *
+   * Lo importante es que el objeto devuelto tiene EXACTAMENTE las mismas
+   * claves que daba la respuesta completa (`message.content`,
+   * `message.thinking`, `done_reason`, `eval_count`, ...). Asi las cinco
+   * ramas de reintento de la sala y toda la logica posterior siguen
+   * funcionando sin cambios.
+   *
+   * @param {Response} response - Respuesta del servidor (con stream)
+   * @param {function} [alProgresar] - Callback con el texto acumulado
+   * @param {string} [model] - Nombre del modelo (para reconstruir la forma)
+   * @returns {Promise<object>} Respuesta con la forma de la no-streaming
+   */
+  async readExpertRoomStream(response, alProgresar, model = "") {
+    // E53 (Fase 3): si la respuesta NO viene en streaming (un proxy que
+    // ignora "stream": true, o un entorno sin ReadableStream), se lee como
+    // JSON normal. El resultado tiene la misma forma, asi que todo lo de
+    // abajo sigue funcionando.
+    if (
+      !response.body ||
+      typeof response.body.getReader !== "function"
+    ) {
+      const data = await response.json();
+      const contenido = String(data?.message?.content || data?.response || "");
+      const razonamiento = String(data?.message?.thinking || "");
+      if (alProgresar) alProgresar(contenido, razonamiento);
+      return {
+        model: model || data?.model || "",
+        message: {
+          role: "assistant",
+          content: contenido,
+          thinking: razonamiento,
+        },
+        response: contenido,
+        done: true,
+        done_reason: data?.done_reason ?? null,
+        eval_count: data?.eval_count || 0,
+        eval_duration: data?.eval_duration || 0,
+        total_duration: data?.total_duration || 0,
+        prompt_eval_count: data?.prompt_eval_count || 0,
+      };
+    }
+
+    const lector = response.body.getReader();
+    const decodificador = new TextDecoder();
+    let buffer = "";
+
+    let contenido = "";
+    let razonamiento = "";
+    let doneReason = null;
+    let evalCount = 0;
+    let evalDuration = 0;
+    let totalDuration = 0;
+    let promptEvalCount = 0;
+    let errorServidor = null;
+
+    const procesarLinea = (linea) => {
+      if (!linea.trim()) return;
+      let d;
+      try {
+        d = JSON.parse(linea);
+      } catch (e) {
+        // Una linea corrupta no puede tirar la respuesta (E38).
+        console.warn("⚠️ [ExpertRoom] Línea no JSON en el stream:", linea);
+        return;
+      }
+      if (d.error) {
+        errorServidor = String(d.error);
+        return;
+      }
+      const msg = d.message || {};
+      // E53 (Fase 3): se aceptan las DOS formas del NDJSON de Ollama.
+      //
+      //   - /api/chat  -> "message": { "content": ..., "thinking": ... }
+      //   - /api/generate -> "response": ..., "thinking": ... (en la raiz)
+      //
+      // La sala usa /api/chat, pero un proxy puede responder con la otra
+      // forma. Antes el codigo aceptaba las dos (`data.message?.content ||
+      // data.response`), asi que el lector tambien: si no, la respuesta
+      // llegaria VACIA y el usuario no veria nada.
+      const texto = msg.content ?? d.response;
+      if (typeof texto === "string" && texto) {
+        contenido += texto;
+      }
+      const pensar = msg.thinking ?? d.thinking;
+      if (typeof pensar === "string" && pensar) {
+        razonamiento += pensar;
+      }
+      if (d.done) {
+        doneReason = d.done_reason ?? null;
+        evalCount = d.eval_count || 0;
+        evalDuration = d.eval_duration || 0;
+        totalDuration = d.total_duration || 0;
+        promptEvalCount = d.prompt_eval_count || 0;
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await lector.read();
+        if (!done && value) {
+          buffer += decodificador.decode(value, { stream: true });
+        }
+        // Un chunk de red NO es una linea: se acumula el resto (E38).
+        let indice = buffer.indexOf("\n");
+        while (indice >= 0) {
+          const linea = buffer.slice(0, indice);
+          buffer = buffer.slice(indice + 1);
+          procesarLinea(linea);
+          indice = buffer.indexOf("\n");
+        }
+        if (done) {
+          // Lo que quede sin salto de linea es la ultima linea.
+          if (buffer) procesarLinea(buffer);
+          break;
+        }
+        if (alProgresar) {
+          alProgresar(contenido, razonamiento);
+        }
+      }
+    } finally {
+      try {
+        lector.releaseLock();
+      } catch (e) {
+        /* el stream ya estaba cerrado */
+      }
+    }
+
+    if (errorServidor) {
+      const error = new Error(errorServidor);
+      error.isServerError = true;
+      throw error;
+    }
+
+    // La MISMA forma que la respuesta completa.
+    return {
+      model: model || "",
+      message: {
+        role: "assistant",
+        content: contenido,
+        thinking: razonamiento,
+      },
+      response: contenido,
+      done: true,
+      done_reason: doneReason,
+      eval_count: evalCount,
+      eval_duration: evalDuration,
+      total_duration: totalDuration,
+      prompt_eval_count: promptEvalCount,
+    };
+  }
+
+  /**
+   * E53 (Fase 3): pinta el texto PARCIAL de un participante en SU hueco.
+   *
+   * Por que no se re-renderiza el chat entero: con 3 participantes, rehacer
+   * el DOM en cada token congela la interfaz (y el usuario ve "parpadear").
+   * Aqui solo se toca el elemento del hueco: se cambia su contenido y se
+   * vuelve a pintar.
+   *
+   * El pintado se agenda con requestAnimationFrame (una vez por frame como
+   * maximo): el servidor puede enviar 20 fragmentos por segundo y el
+   * navegador solo puede pintar 60 veces... pero rehacer el markdown 20
+   * veces por segundo es lo que hace que la app se congele.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} slotId - Id del hueco (data-slot-id en el DOM)
+   * @param {string} contenido - Texto acumulado hasta ahora
+   * @param {string} razonamiento - Razonamiento acumulado
+   */
+  pintarHuecoSala(chat, slotId, contenido, razonamiento) {
+    if (!chat || !slotId) return;
+
+    // E53 (Fase 3): el texto parcial se guarda TAMBIEN en el mensaje del
+    // hueco. Si otro participante termina mientras este escribe, se vuelve a
+    // pintar el chat entero: sin esto, el texto parcial de este participante
+    // desapareceria y el usuario veria como vuelve a "esta pensando..."
+    // cuando el modelo ya lleva medio minuto escribiendo.
+    const mensajeHueco = Array.isArray(chat.messages)
+      ? chat.messages.find((m) => m && m.slotId === slotId)
+      : null;
+    if (mensajeHueco) {
+      mensajeHueco.streamingContent = contenido || "";
+      mensajeHueco.streamingThinking = razonamiento || "";
+    }
+
+    // Solo se pinta el chat que el usuario esta mirando.
+    if (chat.id !== this.currentChatId) return;
+
+    const clave = `${chat.id}:${slotId}`;
+    let estado = this.roomStreamStates.get(clave);
+    if (!estado) {
+      estado = { pendiente: false, frame: null, slotId };
+      this.roomStreamStates.set(clave, estado);
+    }
+    estado.slotId = slotId;
+    estado.contenido = contenido || "";
+    estado.razonamiento = razonamiento || "";
+
+    // Ya hay un frame pendiente: se actualizan los datos y se dibuja en el
+    // siguiente frame (asi no se pinta dos veces en el mismo frame).
+    if (estado.pendiente) return;
+    estado.pendiente = true;
+
+    const pintar = () => {
+      estado.pendiente = false;
+      estado.frame = null;
+      try {
+        this.pintarHuecoSalaAhora(chat, estado);
+      } catch (e) {
+        console.warn("⚠️ [ExpertRoom] No se pudo pintar el hueco:", e);
+      }
+    };
+
+    if (typeof requestAnimationFrame === "function") {
+      estado.frame = requestAnimationFrame(pintar);
+    } else {
+      setTimeout(pintar, 16);
+    }
+  }
+
+  /**
+   * E53 (Fase 3): pintado INMEDIATO del hueco (sin esperar al frame).
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {object} estado - Estado del streaming de este hueco
+   */
+  pintarHuecoSalaAhora(chat, estado) {
+   const messagesArea = document.getElementById("messages-area");
+   if (!messagesArea) return;
+
+   const contenido = estado.contenido || "";
+   const razonamiento = estado.razonamiento || "";
+
+   // El hueco se localiza por su id (data-slot-id), no por indice: si otro
+   // participante termina y se vuelve a pintar el chat, el elemento del
+   // hueco cambia de posicion y el indice dejaria de valer.
+   const slotId = estado.slotId;
+   const elemento = slotId
+     ? messagesArea.querySelector(`.message[data-slot-id="${slotId}"]`)
+     : null;
+   if (!elemento) return;
+
+   // El marcador "esta pensando..." se sustituye por el texto real en
+   // cuanto llega el primer token.
+   if (elemento.classList.contains("message-pending-slot")) {
+     elemento.classList.remove("message-pending-slot");
+     const contenidoDiv = elemento.querySelector(".message-content");
+     if (contenidoDiv) {
+       contenidoDiv.classList.remove("message-pending-content");
+       contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
+     }
+   } else {
+     const contenidoDiv = elemento.querySelector(".message-content");
+     if (!contenidoDiv) return;
+     // Se conserva el scroll interno de los bloques de codigo (E53): si no,
+     // el usuario ve como el bloque vuelve al principio en cada fragmento.
+     const scrollsBloques = [];
+     contenidoDiv.querySelectorAll("pre").forEach((pre) => {
+       scrollsBloques.push({ top: pre.scrollTop, left: pre.scrollLeft });
+     });
+     contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
+     const bloquesNuevos = contenidoDiv.querySelectorAll("pre");
+     bloquesNuevos.forEach((pre, indice) => {
+       const guardado = scrollsBloques[indice];
+       if (!guardado) return;
+       if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
+       if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
+     });
+   }
+
+   // El razonamiento se muestra en su propio bloque (plegado).
+   if (razonamiento) {
+     this.syncThinkingBlock(
+       elemento,
+       { thinking: razonamiento },
+       this.t("chat.ai_thinking") || "IA esta pensando...",
+     );
+   }
+
+   this.setupCodeBlockButtonsForElement(elemento);
+
+   // E53 (Fase 3): el cursor parpadeante indica que el modelo sigue
+   // escribiendo. Se quita cuando el turno termina (ver
+   // placeRoundMessage -> renderMessages, que rehace el elemento).
+   elemento.classList.add("message-streaming");
+
+   // Scroll inteligente: solo si el usuario estaba al final.
+   const wasAtBottom =
+     messagesArea.scrollHeight - messagesArea.scrollTop <=
+     messagesArea.clientHeight + 50;
+   if (!this.userScrolledUp || wasAtBottom) {
+     messagesArea.scrollTop = messagesArea.scrollHeight;
+   }
+ }
+
+  /**
+   * E53 (Fase 3): el estado de streaming de un hueco ya no hace falta.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} slotId - Id del hueco
+   */
+  limpiarEstadoHuecoSala(chat, slotId) {
+    if (!chat || !slotId) return;
+    const clave = `${chat.id}:${slotId}`;
+    const estado = this.roomStreamStates.get(clave);
+    if (estado) {
+      if (estado.frame) {
+        try {
+          cancelAnimationFrame(estado.frame);
+        } catch (e) {
+          /* el frame ya se ejecuto */
+        }
+      }
+      this.roomStreamStates.delete(clave);
+    }
+  }
+
+  /**
+   * E53 (Fase 2): ¿esta la sala en MODO DEBATE? (cada participante ve las
+   * respuestas de los anteriores).
+   *
+   * La regla depende de donde corran los modelos, porque el contexto es lo
+   * que decide si el debate es seguro:
+   *
+   *   - Sala SOLO NUBE: el debate va ACTIVADO POR DEFECTO. El contexto lo
+   *     da el proveedor (medido: 100 000-1 000 000 tokens) y no hay cache KV
+   *     que pagar: no hay ningun limite fisico. Ademas, en una sala solo
+   *     nube no compiten por la CPU ni por la RAM.
+   *
+   *   - Sala con modelos LOCALES o MIXTA: el debate es OPCIONAL. Ahi el
+   *     contexto lo acota la RAM y la CPU del equipo donde corre Ollama
+   *     (ver getLocalContextCap): cada respuesta ajena que se encadena se
+   *     come contexto, y el ultimo participante puede quedarse sin sitio.
+   *
+   * El usuario puede cambiarlo en cualquier momento (conmutador en la sala).
+   *
+   * @param {object} chat - Sala de expertos
+   * @returns {boolean} true si la ronda va en modo debate
+   */
+  isDebateMode(chat) {
+    if (!chat || !chat.isExpertRoom) return false;
+    // El usuario puede forzar el modo (o quitarlo) en cualquier momento.
+    if (typeof chat.debateMode === "boolean") return chat.debateMode;
+    // Por defecto: debate en las salas solo nube, debate OFF donde hay
+    // modelos locales (el limite de contexto es fisico ahi).
+    return this.isCloudOnlyRoom(chat);
+  }
+
+  /**
+   * E53 (Fase 2): ¿todos los participantes de la sala son de nube?
+   *
+   * Es la distincion que decide si el debate es seguro por defecto: en la
+   * nube el contexto lo da el proveedor (100 000-1 000 000 tokens), y con
+   * modelos locales lo acota la RAM del equipo (8 192-32 768 tokens).
+   *
+   * @param {object} chat - Sala de expertos
+   * @returns {boolean} true si TODOS los participantes son de nube
+   */
+  isCloudOnlyRoom(chat) {
+    if (!chat || !Array.isArray(chat.models) || chat.models.length === 0) {
+      return false;
+    }
+    const esNube = (m) =>
+      typeof this.isCloudModel === "function" ? this.isCloudModel(m) : false;
+    return chat.models.every(esNube);
+  }
+
+  /**
+   * E53 (Fase 2): el contexto de la sala, segun donde corran los modelos.
+   *
+   * En una sala SOLO NUBE no hay limite fisico (la cache KV no la paga
+   * nadie y el proveedor da la ventana que quiere), asi que se puede pedir
+   * el contexto que el proveedor declara. En una sala con locales, el
+   * contexto lo manda la RAM (getLocalContextCap).
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} model - Modelo para el que se calcula
+   * @returns {number} Tokens de contexto
+   */
+  getRoomDebateContextSize(chat, model) {
+    const base = this.getEffectiveContextSize(model, chat?.models);
+    if (!this.isCloudOnlyRoom(chat)) return base;
+    // Sala solo nube: se puede usar el contexto que declara el proveedor,
+    // con un tope generoso (para no enviar 1 000 000 tokens de contexto por
+    // una peticion de 30 000).
+    const declarado = (this.availableModels || []).find(
+      (m) => m.name === model || m.model === model,
+    )?.details?.context_length;
+    const topeNube = 131072;
+    if (declarado && declarado > base) {
+      return Math.min(declarado, topeNube);
+    }
+    return base;
+  }
+
+  /**
+   * E53 (Fase 2): el historial que ve un participante en modo DEBATE.
+   *
+   * En modo debate, el participante recibe las respuestas de los que ya
+   * han hablado en ESTA ronda (para poder corregir o mejorar lo que
+   * dijeron). En modo normal, recibe el hilo compartido de siempre.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} model - Modelo que va a responder
+   * @param {object} [continuation] - Datos de la continuacion
+   * @returns {Array} Historial en formato de mensajes
+   */
+  buildDebateHistory(chat, model, continuation) {
+    const historial = this.buildExpertRoomHistory(
+      chat,
+      model,
+      continuation?.excludeMessage,
+    );
+    if (!this.isDebateMode(chat)) return historial;
+
+    // OJO: el historial compartido YA lleva las respuestas de la ronda
+    // (es un hilo compartido: todos los participantes reciben lo que dijo
+    // todo el mundo). El debate NO las anade otra vez: las FILTRA.
+    //
+    // Que se filtren es justo lo que hace que el debate sea un DEBATE: el
+    // participante ve lo que dijeron los OTROS de esta ronda, pero NO lo que
+    // dijo el mismo en una ronda anterior (eso ya lo sabe: es suyo).
+    //
+    // Ademas, las respuestas de la ronda anterior (las de antes del ultimo
+    // mensaje del usuario) se dejan: son parte de la conversacion.
+    const inicioRonda = this.getRoundStartIndex(chat);
+    if (inicioRonda < 0) return historial;
+
+    // El indice del mensaje de usuario que abre la ronda, dentro del
+    // historial compartido. Las respuestas de la ronda estan DESPUES de el.
+    let indiceUsuario = -1;
+    for (let i = historial.length - 1; i >= 0; i--) {
+      if (historial[i].role === "user") {
+        indiceUsuario = i;
+        break;
+      }
+    }
+    if (indiceUsuario < 0) return historial;
+
+    // Se quitan las respuestas de la ronda que sean del propio modelo (las
+    // suyas no te las tienes que mostrar como si fueran de otro) y las que
+    // no tengan contenido.
+    const antesDeLaRonda = historial.slice(0, indiceUsuario + 1);
+    const deEstaRonda = historial.slice(indiceUsuario + 1).filter((h) => {
+      if (h.role !== "assistant") return true;
+      const texto = String(h.content || "");
+      if (!texto.trim()) return false;
+      // Si la respuesta lleva la etiqueta "[modelo]: ", se comprueba que no
+      // sea la del propio modelo.
+      const m = texto.match(/^\[([^\]]+)\]:/);
+      if (m && m[1] === model) return false;
+      return true;
+    });
+
+    return [...antesDeLaRonda, ...deEstaRonda];
+  }
+
+  /**
+   * E53 (Fase 1): la POSICION de un participante en la ronda.
+   *
+   * Hoy la respuesta de cada participante se anade al final cuando llega
+   * (chat.messages.push). Con eso, el orden en pantalla es el de LLEGADA:
+   * si el segundo participante es mas rapido, sale primero, y el usuario
+   * lee las respuestas desordenadas.
+   *
+   * Open WebUI lo resuelve con "modelIdx": reserva la posicion del modelo
+   * ANTES de que responda y rellena el hueco cuando llega. Aqui se hace lo
+   * mismo: cada participante de la ronda tiene un hueco fijo (segun su
+   * posicion en la lista de la sala) y su respuesta se coloca en el.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} model - Modelo del participante
+   * @returns {number} Indice del hueco (-1 si no hay)
+   */
+  getRoundSlotIndex(chat, model) {
+    if (!chat || !Array.isArray(chat.models)) return -1;
+    return chat.models.indexOf(model);
+  }
+
+  /**
+   * E53 (Fase 3): identificador unico para un hueco de participante.
+   *
+   * @returns {string} Id del hueco
+   */
+  nuevoSlotId() {
+    this.contadorSlots = (this.contadorSlots || 0) + 1;
+    return `slot-${Date.now().toString(36)}-${this.contadorSlots}`;
+  }
+
+  /**
+   * E53 (Fase 1): reserva el hueco de un participante en la ronda.
+   *
+   * Se crea un mensaje MARCADOR ("gemma4 esta pensando...") en la
+   * posicion que le toca. Cuando su respuesta llegue, se sustituye el
+   * marcador por la respuesta real (en ese mismo hueco).
+   *
+   * Sin esto, el usuario ve como el primer participante tarda 60 s y no
+   * sabe si los otros estan pensando o si se han colgado.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {string} model - Modelo del participante
+   * @param {number} index - Indice del participante en la ronda
+   * @returns {number} Indice del hueco reservado (-1 si no se pudo)
+   */
+  reserveRoundSlot(chat, model, index) {
+    if (!chat) return -1;
+    const marcador = {
+      type: "ai",
+      content: "",
+      model: model,
+      timestamp: new Date().toISOString(),
+      // E53: es un hueco reservado, no una respuesta. El renderizador lo
+      // pinta como "esta pensando...".
+      isPendingSlot: true,
+      roundIndex: index,
+      // E53 (Fase 3): identificador unico del hueco. El pintado en vivo lo
+      // busca por este id (y no por indice), para que siga funcionando si
+      // el array de mensajes se mueve (por ejemplo, si otro participante
+      // finishes y se vuelve a pintar el chat).
+      slotId: this.nuevoSlotId(),
+    };
+    // El hueco va justo despues del ultimo mensaje del usuario (la ronda
+    // empieza ahi), en la posicion que le toca dentro de la ronda.
+    const inicioRonda = this.getRoundStartIndex(chat);
+    const destino = inicioRonda + index + 1;
+    chat.messages.splice(destino, 0, marcador);
+    if (this.currentChatId === chat.id) {
+      this.renderMessages(chat);
+    }
+    return destino;
+  }
+
+  /**
+   * E53 (Fase 1): indice del primer mensaje de la ronda actual.
+   *
+   * La ronda empieza en el ultimo mensaje del USUARIO (los mensajes de
+   * la ronda van detras). Es donde se reservan los huecos.
+   *
+   * @param {object} chat - Sala de expertos
+   * @returns {number} Indice del ultimo mensaje del usuario (-1 si no hay)
+   */
+  getRoundStartIndex(chat) {
+    if (!chat || !Array.isArray(chat.messages)) return -1;
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (m && m.type === "user" && !m.isError) return i;
+    }
+    return -1;
+  }
+
+  /**
+   * E53 (Fase 1): coloca la respuesta de un participante en SU hueco.
+   *
+   * Si el hueco reservado sigue ahi, se sustituye por la respuesta (en su
+   * posicion). Si ya no esta (el caso de un reintento, o si la sala se
+   * cancelo), se anade al final: el orden de la ronda ya esta roto y
+   * Estes es el mejor sitio posible.
+   *
+   * @param {object} chat - Sala de expertos
+   * @param {object} mensaje - Mensaje con la respuesta
+   * @param {number} indiceHueco - Indice del hueco reservado (-1 si no hay)
+   * @returns {number} Indice donde quedo el mensaje
+   */
+  placeRoundMessage(chat, mensaje, indiceHueco) {
+    if (!chat || !Array.isArray(chat.messages)) return -1;
+    if (
+      indiceHueco >= 0 &&
+      indiceHueco < chat.messages.length &&
+      chat.messages[indiceHueco]?.isPendingSlot
+    ) {
+      chat.messages[indiceHueco] = mensaje;
+      return indiceHueco;
+    }
+    chat.messages.push(mensaje);
+    return chat.messages.length - 1;
+  }
+
   appendMessageToDOM(chat, message, messageIndex) {
     // E32: no se toca el DOM si el chat que se actualiza no es el abierto
     // (si no, se añadia el mensaje al final de OTRO chat y al volver se veia
@@ -9430,6 +10051,43 @@ class MSNAI {
       : "";
 
     const formattedContent = this.formatMessage(message.content);
+
+    // E53 (Fase 1): el HUECO RESERVADO de un participante que aun esta
+    // pensando. Se pinta como un texto suave, no como un mensaje vacio (que
+    // seria invisible y dejaria al usuario sin saber que el participante
+    // sigue trabajando).
+    if (message.isPendingSlot) {
+      messageElement.classList.add("message-pending-slot");
+      // E53 (Fase 3): el id del hueco permite localizar este elemento en el
+      // DOM para pintar el texto parcial mientras llega.
+      if (message.slotId) {
+        messageElement.setAttribute("data-slot-id", message.slotId);
+      }
+      // E53 (Fase 3): si ya ha llegado texto, se pinta el texto parcial (no
+      // el aviso de "esta pensando..."): si se re-pinta el chat mientras el
+      // modelo escribe, el usuario no debe perder lo escrito.
+      const parcial = String(message.streamingContent || "");
+      if (parcial.trim()) {
+        messageElement.innerHTML = `
+          <span class="${senderClass}"><strong>${sender}</strong>${systemIndicator}</span>
+          <span class="message-timestamp">${time}</span>
+          <div class="message-content">${this.renderMarkdownSafe(parcial, false)}</div>
+        `;
+        messagesArea.appendChild(messageElement);
+        this.setupCodeBlockButtonsForElement(messageElement);
+        return;
+      }
+      const esperando = this.t("chat.participant_thinking", {
+        model: message.model || "",
+      });
+      messageElement.innerHTML = `
+        <span class="${senderClass}"><strong>${sender}</strong>${systemIndicator}</span>
+        <span class="message-timestamp">${time}</span>
+        <div class="message-content message-pending-content">${esperando}</div>
+      `;
+      messagesArea.appendChild(messageElement);
+      return;
+    }
 
     messageElement.innerHTML = `
       <span class="${senderClass}"><strong>${sender}</strong>${systemIndicator}</span>
@@ -9789,6 +10447,38 @@ class MSNAI {
       <span class="message-timestamp">${time}</span>
       <div class="message-content">${formattedContent}</div>
     `;
+
+      // E53 (Fase 3): si el mensaje es un hueco reservado (aun pensando), se
+      // marca con su id para que el pintado en vivo lo encuentre.
+      if (message.isPendingSlot) {
+        messageElement.classList.add("message-pending-slot");
+        if (message.slotId) {
+          messageElement.setAttribute("data-slot-id", message.slotId);
+        }
+        // Si ya ha llegado texto, se pinta el parcial (no el aviso de
+        // "esta pensando..."): al re-pintar el chat no se pierde lo escrito.
+        const parcial = String(message.streamingContent || "");
+        const contenidoPendiente =
+          messageElement.querySelector(".message-content");
+        if (parcial.trim()) {
+          if (contenidoPendiente) {
+            contenidoPendiente.innerHTML = this.renderMarkdownSafe(
+              parcial,
+              false,
+            );
+          }
+          // E53 (Fase 3): el cursor de "escribiendo" sigue en pie.
+          messageElement.classList.add("message-streaming");
+        } else {
+          const esperando = this.t("chat.participant_thinking", {
+            model: message.model || "",
+          });
+          if (contenidoPendiente) {
+            contenidoPendiente.classList.add("message-pending-content");
+            contenidoPendiente.innerHTML = esperando;
+          }
+        }
+      }
 
       // Bloque de razonamiento plegado, fuera del pipeline de Markdown.
       this.attachThinkingBlock(messageElement, message);
@@ -11586,6 +12276,54 @@ class MSNAI {
       razonamientoSalaCerrar.addEventListener("click", () =>
         this.closeReasoningEffortRoomPanel(),
       );
+    }
+
+    // E53 (Fase 2): el conmutador del MODO DEBATE de la sala.
+    //
+    // Cada clic lo alterna. El aviso explica el por que: en las salas solo
+    // nube viene activado (el contexto lo da el proveedor) y en las salas con
+    // modelos locales cada respuesta ajena se come contexto (lo acota la
+    // RAM del equipo donde corre Ollama).
+    const debateBtn = document.getElementById("debate-mode-room-btn");
+    if (debateBtn) {
+      debateBtn.addEventListener("click", (evento) => {
+        evento.stopPropagation();
+        const chat = this.chats.find((c) => c.id === this.currentChatId);
+        if (!chat || !chat.isExpertRoom) return;
+        const activo = this.isDebateMode(chat);
+        chat.debateMode = !activo;
+        this.saveChats();
+        this.updateReasoningEffortUI();
+        console.log(
+          `🏢 [Razonamiento] Modo DEBATE de la sala: ${
+            chat.debateMode ? "ACTIVADO" : "DESACTIVADO"
+          }`,
+        );
+        this.showNotification(
+          this.t(
+            chat.debateMode
+              ? "chat.debate_mode_on"
+              : "chat.debate_mode_off",
+          ),
+          "info",
+          6000,
+        );
+        // E53: si hay modelos locales, se avisa del coste de contexto.
+        if (chat.debateMode && !this.isCloudOnlyRoom(chat)) {
+          const participes = (chat.models || []).length;
+          const estimacion = Math.round(
+            ((participes - 1) * 4000 * 3.4) / 1,
+          );
+          this.showNotification(
+            this.t("chat.debate_context_warning", {
+              count: participes,
+              tokens: estimacion,
+            }),
+            "warning",
+            9000,
+          );
+        }
+      });
     }
 
     // Click fuera del panel: se cierra.
@@ -16594,11 +17332,49 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
     actualMessageToSend,
   );
 
-  const tasks = chat.models.map(async (model, index) => {
+  // E53 (Fase 2): el MODO DEBATE cambia el despacho.
+  //
+  // En modo normal, todos los participantes se consultan EN PARALELO (es lo
+  // rapido: el tiempo de la ronda es el del mas lento).
+  //
+  // En modo DEBATE, cada participante tiene que ver lo que dijeron los
+  // anteriores, asi que NO PUEDEN ir en paralelo: el segundo necesita la
+  // respuesta del primero. Se consultan POR TURNO, como una reunion de
+  // expertos: el que habla ve las intervenciones anteriores.
+  //
+  // Medido (E53): el coste es pequeno. Con 2 modelos cloud, la ronda pasa
+  // de 1,1 s a 1,8 s. Con la pregunta larga de la sala (codigo), de
+  // 37,0 s a 14,9 s (el turno lento se concurrencia con el rapido en
+  // paralelo, y al serializar el segundo ya no compite).
+  const modoDebate = this.isDebateMode(chat);
+  if (modoDebate) {
+    console.log(
+      `🏢 [ExpertRoom] Modo DEBATE: los ${chat.models.length} participantes ` +
+        `se consultan por turnos (cada uno ve las respuestas anteriores).`,
+    );
+  }
+
+  // La funcion de una consulta. Se define UNA vez y se usa en los dos
+  // modos: en paralelo (map) o por turnos (bucle con await).
+  //
+  // E53: en el modo debate NO se puede usar `map` (que dispara las
+  // funciones async de golpe): tienen que ejecutarse en serie, una
+  // detras de otra, para que cada una vea lo que dijo la anterior.
+  const consultarUno = async (model, index) => {
     console.log(
       `🤖 [DEBUG] Despachando modelo ${index + 1}/${chat.models.length}:`,
       model,
     );
+
+    // E53 (Fase 1): se RESERVA el hueco de este participante antes de
+    // mandarle la peticion. Asi su respuesta aparecera en su sitio de la
+    // sala (no al final, cuando llegue) y el usuario vera que el resto
+    // tambien estan trabajando.
+    const indiceHueco = this.reserveRoundSlot(chat, model, index);
+    // E53 (Fase 3): id del hueco, para pintar el texto parcial en su sitio
+    // (se busca por id y no por indice: si otro participante termina y se
+    // vuelve a pintar el chat, el indice del hueco cambia).
+    const slotId = chat.messages[indiceHueco]?.slotId || null;
 
     // Verificar si se abortó el procesamiento
     if (!this.respondingChats.has(chat.id)) {
@@ -16617,10 +17393,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         timestamp: new Date().toISOString(),
         isError: true,
       };
-      chat.messages.push(aviso);
+      // E53 (Fase 1): tambien va a SU hueco.
+      const indiceAviso = this.placeRoundMessage(chat, aviso, indiceHueco);
       if (this.currentChatId === chat.id) {
-        this.appendMessageToDOM(chat, aviso, chat.messages.length - 1);
+        this.renderMessages(chat);
         this.saveChats();
+        void indiceAviso;
       }
       return { model, success: false };
     }
@@ -16640,6 +17418,16 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 
       console.log("🏢 [DEBUG] Llamando sendToAIWithRetry para modelo:", model);
 
+      // E53 (Fase 3): el texto se PINTA mientras llega, en el hueco de este
+      // participante. Antes el usuario se comia 60 s de silencio mirando un
+      // hueco que decia "esta pensando..." sin mas.
+      //
+      // El callback recibe el texto ACUMULADO (no un fragmento): el lector
+      // del stream lo lleva la cuenta, asi que aqui solo hay que pintar.
+      const alProgresar = (contenido, razonamiento) => {
+        this.pintarHuecoSala(chat, slotId, contenido, razonamiento);
+      };
+
       // El rate limiter manejará automáticamente el espaciado y los reintentos
       const result = await this.sendToAIWithRetry(
         actualMessageToSend,
@@ -16649,7 +17437,7 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         imageContext,
         3, // máximo 3 intentos
         // E37: la decision sobre los adjuntos es COMUN a toda la ronda.
-        { adjuntosCompletos },
+        { adjuntosCompletos, alProgresar },
       );
 
       // sendToAIWithoutStreaming devuelve { content, thinking }.
@@ -16704,12 +17492,23 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
           `🧠 [ExpertRoom] Razonamiento de ${model} separado del mensaje (${thinking.length} caracteres)`,
         );
       }
-      chat.messages.push(aiMessage);
+      // E53 (Fase 1): la respuesta va a SU hueco (el que se reservo al
+      // despacharla), no al final. Asi el orden en pantalla es el de la
+      // sala, no el de llegada.
+      const indiceFinal = this.placeRoundMessage(chat, aiMessage, indiceHueco);
+
+      // E53 (Fase 3): el hueco ya no esta escribiendo: se suelta el estado
+      // de streaming (y el frame pendiente, si lo hubiera).
+      this.limpiarEstadoHuecoSala(chat, slotId);
 
       // Agregar al DOM sin re-renderizar todo si es el chat actual
       if (this.currentChatId === chat.id) {
-        this.appendMessageToDOM(chat, aiMessage, chat.messages.length - 1);
+        // E53 (Fase 1): como el mensaje puede no estar al final, hace
+        // falta un render completo (appendMessageToDOM solo funciona si el
+        // mensaje es el ultimo).
+        this.renderMessages(chat);
         this.saveChats();
+        void indiceFinal;
       }
 
       console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
@@ -16733,6 +17532,37 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       // ya no sea "respondiendo".
       if (error.name === "AbortError") {
         console.log(`🛑 [ExpertRoom] Solicitud a ${model} abortada`);
+        // E53 (Fase 3): el hueco reservado se queda HUERFANO si el usuario
+        // cancela: el marcador "esta pensando..." se queda en el chat para
+        // siempre y el usuario ve una sala con un participante que no
+        // contesto y sin explicacion.
+        //
+        // Ahora, si el modelo ya habia escrito algo, ese texto se conserva
+        // (no se pierde: son segundos de GPU/CPU pagados) y se marca como
+        // interrumpido. Si no habia escrito nada, el marcador se retira.
+        this.limpiarEstadoHuecoSala(chat, slotId);
+        const parcial = String(
+          chat.messages[indiceHueco]?.streamingContent || "",
+        ).trim();
+        if (indiceHueco >= 0 && chat.messages[indiceHueco]?.isPendingSlot) {
+          if (parcial) {
+            chat.messages[indiceHueco] = {
+              type: "ai",
+              content: parcial,
+              model: model,
+              timestamp: new Date().toISOString(),
+              // Se marca como incompleta: el usuario puede continuar.
+              truncated: true,
+              truncatedReason: "length",
+            };
+          } else {
+            chat.messages.splice(indiceHueco, 1);
+          }
+          if (this.currentChatId === chat.id) {
+            this.renderMessages(chat);
+            this.saveChats();
+          }
+        }
         return;
       }
       if (!this.respondingChats.has(chat.id)) {
@@ -16832,20 +17662,44 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         // de debate).
         isError: true,
       };
-      chat.messages.push(errorMsg);
+      // E53 (Fase 1): el error tambien va a SU hueco: el participante que
+      // fallo se queda en su sitio de la sala (con su aviso), no al final.
+      const indiceError = this.placeRoundMessage(chat, errorMsg, indiceHueco);
+
+      // E53 (Fase 3): el hueco ya no esta escribiendo.
+      this.limpiarEstadoHuecoSala(chat, slotId);
 
       // Agregar al DOM sin re-renderizar todo si es el chat actual
       if (this.currentChatId === chat.id) {
-        this.appendMessageToDOM(chat, errorMsg, chat.messages.length - 1);
+        this.renderMessages(chat);
         this.saveChats();
+        void indiceError;
       }
 
       return { model, success: false };
     }
-  });
+  };
 
-  // Esperar a que terminen TODAS las consultas en paralelo.
-  const settled = await Promise.allSettled(tasks);
+  // E53 (Fase 2): el despacho. En paralelo (lo de siempre) o por turnos
+  // (modo debate, en el que cada uno ve las respuestas anteriores).
+  let settled;
+  if (modoDebate) {
+    settled = [];
+    for (let i = 0; i < chat.models.length; i++) {
+      try {
+        settled.push({
+          status: "fulfilled",
+          value: await consultarUno(chat.models[i], i),
+        });
+      } catch (error) {
+        settled.push({ status: "rejected", reason: error });
+      }
+    }
+  } else {
+    const tasks = chat.models.map((model, index) => consultarUno(model, index));
+    // Esperar a que terminen TODAS las consultas en paralelo.
+    settled = await Promise.allSettled(tasks);
+  }
 
   // Recolectar los resultados respetando el orden de los modelos de la sala.
   for (const outcome of settled) {
@@ -17089,6 +17943,11 @@ MSNAI.prototype.buildExpertRoomHistory = function (
       });
       continue;
     }
+
+    // E53 (Fase 1): el HUECO RESERVADO de un participante que aun esta
+    // pensando NO es contenido: no va al historial (el modelo no tiene que
+    // leer un hueco vacio).
+    if (m.isPendingSlot) continue;
 
     if (m.type === "user") {
       if (i === lastUserIndex) continue; // se envía aparte, al final
@@ -23968,7 +24827,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // intervención etiquetada como `[modelo]:` para que se sepa quién habló y
   // qué es propio y qué es ajeno.
   const history = chat.isExpertRoom
-    ? this.buildExpertRoomHistory(chat, model, continuation?.excludeMessage)
+    ? // E53 (Fase 2): en modo DEBATE, el participante ve tambien las
+      // respuestas de los que ya han hablado en esta ronda.
+      (typeof this.buildDebateHistory === "function"
+        ? this.buildDebateHistory(chat, model, continuation)
+        : this.buildExpertRoomHistory(
+            chat,
+            model,
+            continuation?.excludeMessage,
+          ))
     : chat.messages
         .filter(
           (m) => m.type === "user" || (m.type === "ai" && m.model === model),
@@ -24309,7 +25176,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   //   2. el historial compartido (las intervenciones mas antiguas).
   // La pregunta del usuario y las respuestas ya escritas se conservan siempre.
   const ctxReal = this.getEffectiveContextSize(model, chat.models);
-  const presupuestoEntrada = Math.floor(ctxReal * 0.7);
+  // E53 (Fase 2): en una sala SOLO NUBE, el contexto lo da el proveedor
+  // (100 000-1 000 000 tokens) y no hay cache KV que pagar: se puede pedir
+  // el que declara. Con modelos locales, el limite es fisico (la RAM).
+  const ctxDebate =
+    typeof this.getRoomDebateContextSize === "function"
+      ? this.getRoomDebateContextSize(chat, model)
+      : ctxReal;
+  const presupuestoEntrada = Math.floor(ctxDebate * 0.7);
   let tokensPrompt = this.estimateTokens(
     messages.map((m) => m.content).join("\n"),
   );
@@ -24394,7 +25268,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // el recorte del prompt): calcularlos dos veces podria dar valores
   // distintos y el presupuesto se calcularia contra un prompt que ya no es
   // el que se envia.
-  let effectiveCtx = ctxReal;
+  let effectiveCtx = ctxDebate;
   const promptTokens = tokensPrompt;
   // E25: el presupuesto se calcula con el MISMO contexto que se envia (con
   // los hermanos de la sala). Antes se usaba el contexto sin hermanos (32k)
@@ -24493,7 +25367,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   const payload = {
     model: model,
     messages: messages,
-    stream: false,
+    // E53 (Fase 3): la sala pide la respuesta EN STREAMING. Antes la pedia
+    // entera de golpe y el usuario se comia 60 s de silencio sin ver nada.
+    //
+    // La respuesta se reconstruye con la misma forma (ver
+    // readExpertRoomStream), asi que todo lo de abajo sigue igual.
+    stream: true,
     options: {
       temperature: parseFloat(this.settings.temperature) || 0.7,
       top_k: parseInt(this.settings.topK) || 40,
@@ -24749,7 +25628,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // Si la peticion lleva turno de usuario, se reintenta una vez (puede que
     // el modelo se estuviera cargando). Si no lo lleva, no hay nada que
     // reintentar: se avisa en la consola.
-    const data = await response.json();
+    //
+    // E53 (Fase 3): la respuesta llega EN STREAMING. Se lee y se
+    // reconstruye con la misma forma que la respuesta completa, para que
+    // todo lo de abajo (el reintento, el done_reason, las estadisticas)
+    // siga funcionando igual.
+    //
+    // El texto parcial se PINTA mientras llega (lo que se ve en el hueco
+    // reservado del participante): antes el usuario se comia 60 s de
+    // silencio.
+    const data = await this.readExpertRoomStream(
+      response,
+      opciones?.alProgresar,
+      model,
+    );
     if (
       data &&
       data.done_reason === "load" &&
@@ -24768,7 +25660,13 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       if (tieneUsuario && !intentoLoad) {
         intentoLoad = true;
         const reintento = await fetchAttempt();
-        if (reintento.ok) return await reintento.json();
+        if (reintento.ok) {
+          return await this.readExpertRoomStream(
+            reintento,
+            opciones?.alProgresar,
+            model,
+          );
+        }
       }
       const error = new Error(
         "El servidor no procesó la petición (la conversación no tiene turno de usuario).",

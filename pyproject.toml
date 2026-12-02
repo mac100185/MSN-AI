@@ -60,6 +60,13 @@ indent-style = "space"
 # verdad, como un import duplicado). Se desactivan esas reglas de estilo y
 # se dejan las que SI detectan fallos: redeclaraciones, imports duplicados,
 # imports sin usar, variables sin usar y errores de tipo en el uso de la API.
+#
+# OJO: esta configuracion esta DUPLICADA en pyrightconfig.json (en la raiz).
+# basedpyright prioriza pyrightconfig.json sobre pyproject.toml, asi que el
+# que manda es el del JSON. Zed no siempre lee la seccion
+# [tool.basedpyright] del pyproject, asi que el duplicado es lo que hace que
+# el editor y la linea de comandos digan LO MISMO. Si se cambia una regla,
+# hay que cambiarla en los dos sitios.
 # ---------------------------------------------------------------------------
 [tool.basedpyright]
 include = ["tests/tools"]
@@ -72,3 +79,6 @@ reportUnknownMemberType = "none"
 reportAny = "none"
 reportImplicitStringConcatenation = "none"
 reportUnusedCallResult = "none"
+# El JSON del servidor es de cualquier tipo: "Any" es el tipo correcto
+# en los scripts de medicion y el aviso solo molesta.
+reportExplicitAny = "none"

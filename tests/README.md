@@ -183,6 +183,8 @@ tests/
 | `test_fixes_E53_primer_turno.js` | Qué decide la app el razonamiento en el **primer turno** (sin mediciones no se apaga; el usuario puede forzarlo; y la causa de "siempre empieza apagado" es la marca por modelo, que sobrevive a la recarga) | 13 |
 | `test_fixes_E53_presupuesto.js` | El turno que se come el presupuesto en razonamiento se **corta antes de tiempo** (no se paga entero para nada): la decisión de cortar es una función aislada, no corta si ya hay respuesta en camino, no corta con presupuestos pequeños, respeta la norma medida de cada modelo, el razonamiento se mide con su factor real de chars/token, el corte no se confunde con la cancelación del usuario, la petición pide UN solo `num_predict`, y el presupuesto **no se infla** cuando el modelo se come el presupuesto razonando (con su migración para los usuarios que ya lo tienen guardado) | 65 |
 | `test_fixes_E51.js` | El modelo ve su entrega entera (o sabe que el recorte lo hizo la app), el código del otro participante no desaparece del historial, el resumen tiene las 10 secciones que hacen que el modelo recuerde (y pide 2000 tokens para que no se corte), el resumen se comunica y desactiva la entrada, el chat sigue con scroll tras resumir, el aviso de la cabecera lleva a las respuestas incompletas, el modelo que se come el presupuesto de generación pensando deja de razonar, **el selector de modelo cambia de verdad el modelo del chat** (antes la app pedía al modelo antiguo) y **no hay XSS almacenado** al importar un chat o unos prompts | 48 |
+| `test_fixes_E53_sala_fases.js` | La sala de expertos como una **reunion de expertos**: cada participante ocupa **su sitio** (el orden en pantalla es el de la sala, no el de llegada: el patron de Open WebUI con `modelIdx`), el **modo debate** (cada uno ve lo que dijeron los anteriores) va **activo por defecto en las salas solo nube** (el contexto lo da el proveedor) y es **opcional con locales** (aqui lo acota la RAM), el contexto se reparte segun la naturaleza de la maquina, y los marcadores de hueco no se exportan ni van al historial | 28 |
+| `test_fixes_E53_sala_streaming.js` | El **streaming de la sala**: el lector del stream reconstruye la **MISMA forma** que la respuesta completa (si no, las cinco ramas de reintento dejan de funcionar), el texto parcial se pinta **en su hueco** (y no en el de otro), un **re-render no lo pierde**, se pinta como maximo **una vez por frame** (si no, con 3 participantes la app se congela) y el razonamiento va en su propio campo | 25 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -191,10 +193,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.400**.
 
-> **Cuántos grupos hay.** La suite tiene **48 grupos** numerados (del `1/48`
-> al `48/48`). Por defecto se ejecutan **47**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **53 grupos** numerados (del `1/53`
+> al `53/53`). Por defecto se ejecutan **52**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (31 con `--e2e`, más las 10 lentas con `--e2e-all`)
+> se cuentan aparte (33 con `--e2e`, más las 12 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
@@ -530,6 +532,12 @@ real. No fallan ni pasan: describen lo que pasa, para decidir con datos.
 | `medir_lineas_por_token.py` | Si cada linea del stream NDJSON equivale a un token (para saber si el conteo de lineas sirve como reloj de presupuesto) |
 | `medir_corte_temprano.py` | **Cuánto ahorra el corte temprano** con el umbral real de la app |
 | `medir_reintento_sala_cloud.py` | Si el **reintento sin razonamiento** de la sala cloud funciona (y con qué presupuesto) |
+| `medir_espera_sala.py` | Cuánto se espera hoy en la sala **sin streaming** (y cuanto ahorraria el corte temprano) |
+| `medir_ronda_sala.py` | Una **ronda** de la sala: en paralelo (lo de hoy) frente a **por turnos** (lo del debate), y cuanto contexto recibe cada participante |
+| `medir_debate_sala.py` | El **coste real** del modo debate (cada uno ve las respuestas de los anteriores) |
+| `medir_debate_aislado.py` | Aislado: nube sola (sin competencia de CPU) frente a local solo (contencion de CPU) |
+| `medir_contexto_debate.py` | Cuanto contexto recibe cada participante en el debate (y si cabe) |
+| `verificar_streaming_sala.py` | Que el **streaming de la sala** llega en varias partes y bien formado (nube y local), y que el contenido coincide con el de la peticion sin streaming |
 | `medir_ctx.py`, `medir_locales.py`, `medir_truncamiento.py` | Contexto real que pide el servidor, modelos locales que hay y respuestas truncadas |
 
 ### El presupuesto: UNO, no dos (E53, 01/12/2026)

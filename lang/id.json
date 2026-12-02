@@ -325,7 +325,14 @@
     "previous_versions": "Versi sebelumnya ({count})",
     "incomplete_responses": "{count} jawaban tidak lengkap: klik untuk melanjutkan",
     "reasoning_effort_inherit_auto_off_budget": "Umum (mati otomatis)",
-    "reasoning_effort_auto_off_budget": "{model}: penal Penalan dimatikan otomatis karena model ini menghabiskan anggaran generasi saat berpikir dan jawabannya terpotong. Kamu bisa menyalakannya kembali dengan \"Selalu\" atau level tertentu; putaran berikutnya akan menyertakan penalan."
+    "reasoning_effort_auto_off_budget": "{model}: penal Penalan dimatikan otomatis karena model ini menghabiskan anggaran generasi saat berpikir dan jawabannya terpotong. Kamu bisa menyalakannya kembali dengan \"Selalu\" atau level tertentu; putaran berikutnya akan menyertakan penalan.",
+    "participant_thinking": "{model} sedang berpikir…",
+    "debate_mode_label": "Ronde debat",
+    "debate_mode_short": "Debat",
+    "debate_mode_hint": "Setiap peserta melihat jawaban sebelumnya dan dapat mengoreksi atau memperbaikinya. Di ruangan yang hanya cloud, ini aktif secara bawaan: penyedia menentukan ukuran konteks. Di ruangan dengan model lokal, bisa diaktifkan, tetapi setiap jawaban orang lain memakan konteks.",
+    "debate_mode_on": "Setiap peserta melihat jawaban sebelumnya",
+    "debate_mode_off": "Setiap peserta menjawab sendiri",
+    "debate_context_warning": "Dengan {count} peserta, yang terakhir menerima sekitar {tokens} token jawaban orang lain. Dengan model lokal, konteks dibatasi RAM: kalau jawabannya terpotong, coba dengan lebih sedikit peserta."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

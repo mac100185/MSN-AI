@@ -1,18 +1,17 @@
 /**
- * Verifica (en la app real) si las respuestas de la sala se muestran en
- * el ORDEN DE LA SALA o en el ORDEN DE LLEGADA.
+ * Verifica (en la app real) la FASE 1: las respuestas de la sala se
+ * muestran en el ORDEN DE LA SALA, no en el de llegada.
  *
- * Por que: se ha propuesto que los participantes se comporten como una
- * reunion de expertos: se procesan en paralelo (rapido) pero la RESPUESTA
- * se muestra por turnos (siempre en el mismo sitio).
+ * Por que (E53): el usuario propuso que los participantes se comporten
+ * como una reunion de expertos: se procesan en paralelo (rapido) pero la
+ * RESPUESTA se muestra por turnos (siempre en el mismo sitio).
  *
- * Hoy la app hace "chat.messages.push(aiMessage)" en cuanto llega la
- * respuesta (msn-ai.js, la sala). Eso significa que el orden en pantalla
- * es el de LLEGADA, no el de la lista de participantes.
+ * Antes, la app hacia "chat.messages.push(aiMessage)" en cuanto llegaba la
+ * respuesta: si el segundo participante era mas rapido, salia primero, y
+ * el usuario leia las respuestas desordenadas.
  *
- * Esta prueba lo comprueba de verdad: simula dos participantes donde el
- * SEGUNDO termina ANTES que el primero (que es el caso normal cuando uno
- * es mas rapido) y mira en que orden quedan los mensajes.
+ * Ahora cada participante tiene un HUECO reservado (segun su posicion en
+ * la lista de la sala) y su respuesta se coloca en el, no al final.
  *
  * Es una prueba rapida (no llama a ningun modelo: se simula la llegada).
  * Ejecutar con: node tests/e2e/verify_orden_sala_e53.mjs
@@ -45,7 +44,7 @@ function check(nombre, cond, detalle = "") {
   }
 }
 
-console.log("=== El orden de las respuestas de la sala (E53) ===\n");
+console.log("=== El orden de las respuestas de la sala (E53, fase 1) ===\n");
 
 await cdp.send("Page.navigate", { url: APP_URL });
 await waitFor(
@@ -55,8 +54,7 @@ await waitFor(
   "carga",
 );
 
-// Se comprueba el ORDEN en el array de mensajes (que es lo que se pinta).
-const orden = await cdp.evaluate(`(() => {
+const r = await cdp.evaluate(`(() => {
   const app = window.msnai;
   const id = 'sala-orden-e53';
   const chat = {
@@ -67,61 +65,81 @@ const orden = await cdp.evaluate(`(() => {
   app.chats.unshift(chat);
   app.selectChat(id);
 
-  // Se reproduce lo que hace la app: cada participante inserta su
-  // mensaje CUANDO LLEGA. El rapido llega antes que el lento.
+  // El mensaje del usuario.
+  const usuario = {
+    type: 'user', content: 'pregunta', timestamp: new Date().toISOString(),
+  };
+  chat.messages.push(usuario);
+
+  // Se reservan los huecos (como hace la app al despachar).
+  const hLento = app.reserveRoundSlot(chat, 'modelo-LENTO', 0);
+  const hRapido = app.reserveRoundSlot(chat, 'modelo-RAPIDO', 1);
+
+  const conHuecos = chat.messages.map(m => m.model || m.type);
+
+  // Llega el RAPIDO primero (es el segundo de la lista).
   const rapido = {
     type: 'ai', content: 'respuesta del RAPIDO', model: 'modelo-RAPIDO',
     timestamp: new Date().toISOString(),
   };
+  const iRapido = app.placeRoundMessage(chat, rapido, hRapido);
+
+  // Llega el LENTO despues (es el primero de la lista).
   const lento = {
     type: 'ai', content: 'respuesta del LENTO', model: 'modelo-LENTO',
     timestamp: new Date().toISOString(),
   };
+  const iLento = app.placeRoundMessage(chat, lento, hLento);
 
-  // 1) Llega el rapido (el segundo de la lista).
-  chat.messages.push(rapido);
-  app.appendMessageToDOM(chat, rapido, chat.messages.length - 1);
-  // 2) Llega el lento (el primero de la lista).
-  chat.messages.push(lento);
-  app.appendMessageToDOM(chat, lento, chat.messages.length - 1);
+  app.renderMessages(chat);
 
-  const enArray = chat.messages.map(m => m.model);
-  const enDom = [...document.querySelectorAll('#messages-display .message-ai .expert-room-model-name')]
-    .map(e => e.textContent.trim());
-
-  // Y el orden que la app RECOGE al final de la ronda (Promise.allSettled
-  // respeta el orden de los modelos): eso ya lo hace bien.
-  const ordenRecogido = ['modelo-LENTO', 'modelo-RAPIDO'];
+  const enArray = chat.messages.map(m => m.model || m.type);
+  const enDom = [...document.querySelectorAll('#messages-display .message')]
+    .map(e => {
+      const nombre = e.querySelector('.message-ai strong');
+      return nombre ? nombre.textContent.trim() : '(sin nombre)';
+    });
 
   app.chats.splice(app.chats.findIndex(c => c.id === id), 1);
-  return { enArray, enDom, ordenRecogido };
+  return { conHuecos, enArray, enDom, iRapido, iLento, hLento, hRapido };
 })()`);
 
 console.log(
-  `  Orden de los participantes en la sala: ${orden.ordenRecogido.join(", ")}\n`,
+  `  Participantes de la sala: modelo-LENTO, modelo-RAPIDO\n`,
 );
 check(
-  "el array de mensajes va en el orden de LLEGADA (no en el de la sala)",
-  JSON.stringify(orden.enArray) ===
-    JSON.stringify(["modelo-RAPIDO", "modelo-LENTO"]),
-  orden.enArray.join(" -> "),
+  "al despachar se reservan los dos huecos (uno por participante)",
+  r.conHuecos.length === 3 && r.conHuecos.includes("modelo-LENTO"),
+  r.conHuecos.join(" | "),
 );
 check(
-  "y el DOM tambien (lo que el usuario ve)",
-  orden.enDom.length === 0 || orden.enDom[0] === "modelo-RAPIDO",
-  orden.enDom.join(" -> ") || "(el DOM no se pudo leer)",
+  "el rapido (que llega primero) va a SU hueco, no al final",
+  r.iRapido === r.hRapido,
+  `indice ${r.iRapido}, hueco ${r.hRapido}`,
 );
 check(
-  "pero el orden QUE LA APP RECOGE al final de la ronda si es el de la sala",
-  JSON.stringify(orden.ordenRecogido) ===
-    JSON.stringify(["modelo-LENTO", "modelo-RAPIDO"]),
-  orden.ordenRecogido.join(" -> "),
+  "el lento (que llega despues) va a SU hueco, no al final",
+  r.iLento === r.hLento,
+  `indice ${r.iLento}, hueco ${r.hLento}`,
+);
+check(
+  "el orden final es el de la SALA, no el de llegada",
+  JSON.stringify(r.enArray) ===
+    JSON.stringify(["user", "modelo-LENTO", "modelo-RAPIDO"]),
+  r.enArray.join(" -> "),
+);
+
+// El DOM tiene que reflejar el MISMO orden.
+const ordenDom = r.enDom.filter((t) => t.includes("modelo") || t.includes("IA"));
+check(
+  "y el DOM (lo que ve el usuario) tambien",
+  ordenDom.length === 2 &&
+    ordenDom[0].includes("modelo-LENTO") &&
+    ordenDom[1].includes("modelo-RAPIDO"),
+  ordenDom.join(" -> "),
 );
 
 console.log(
-  "\n" +
-    (fallos === 0
-      ? "✅ El orden es el de llegada (como se esperaba)\n"
-      : `❌ ${fallos} comprobaciones fallidas\n`),
+  `\n${fallos === 0 ? "✅" : "❌"} Orden de la sala: ${fallos === 0 ? "todo en verde" : `${fallos} fallos`}\n`,
 );
-process.exit(0);
+process.exit(fallos === 0 ? 0 : 1);

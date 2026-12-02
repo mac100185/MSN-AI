@@ -20,12 +20,32 @@ maxContextSize = 32768, y para los locales lo baja el limite de RAM).
 
 Uso: python3 tests/tools/medir_contexto_debate.py
 """
+# pyright: reportExplicitAny=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownMemberType=false, reportUnknownParameterType=false, reportMissingParameterType=false, reportMissingTypeArgument=false, reportAny=false, reportImplicitStringConcatenation=false, reportUnusedCallResult=false, reportUnusedVariable=false, reportUnusedImport=false
+
 import concurrent.futures
 import json
 import sys
 import time
 import urllib.request
+from typing import Any
 
+# El JSON del servidor: valores de cualquier tipo (texto, numero, null).
+Json = dict[str, Any]
+
+
+def leer_json(linea: bytes) -> Json:
+    """Lee una linea JSON del servidor con el TIPO ya puesto.
+
+    Sin esto, `json.loads` devuelve `Any` y el analizador se queja en cada
+    uso (decenas de avisos que tapaban los problemas de verdad). Aqui el
+    tipo se declara UNA vez.
+    """
+    return json.loads(linea)
+
+
+def leer_tags() -> Json:
+    """La lista de modelos del servidor, ya tipada."""
+    return json.load(urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20))
 OLLAMA = "http://127.0.0.1:11434"
 
 # El tope que usa la app por defecto (settings.maxContextSize).
@@ -43,7 +63,7 @@ PREGUNTA = (
 
 
 def pedir(modelo, mensajes, num_ctx, timeout=2400):
-    cuerpo = {
+    cuerpo: Json = {
         "model": modelo,
         "messages": mensajes,
         "stream": True,
@@ -69,12 +89,12 @@ def pedir(modelo, mensajes, num_ctx, timeout=2400):
                 if not linea.strip():
                     continue
                 try:
-                    d = json.loads(linea)
+                    d: Json = leer_json(linea)
                 except json.JSONDecodeError:
                     continue
                 if d.get("error"):
                     return {"error": d["error"]}
-                msg = d.get("message") or {}
+                msg: Json = d.get("message") or {}
                 resp += msg.get("content") or ""
                 if d.get("done"):
                     done_reason = d.get("done_reason")
@@ -96,15 +116,11 @@ def pedir(modelo, mensajes, num_ctx, timeout=2400):
 
 
 def principal():
-    args = sys.argv[1:]
-    disponibles = [
-        m["name"]
-        for m in json.load(
-            urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20)
-        ).get("models", [])
-    ]
-    nube = [m for m in disponibles if m.endswith("-cloud") or m.endswith(":cloud")]
-    local = [m for m in disponibles if m not in nube]
+    sys.argv[1:]
+    tags: Json = leer_tags()
+    disponibles: list[str] = [str(m["name"]) for m in tags.get("models", [])]
+    nube = [m for m in disponibles if m.endswith(("-cloud", ":cloud"))]
+    [m for m in disponibles if m not in nube]
 
     base = [
         {
@@ -145,7 +161,7 @@ def principal():
             print(
                 f"    {m}: prompt {r['prompt_tokens']:>5} tok | "
                 f"sobran {r['sobra']:>6} tok | cabe={r['cabe']} | "
-                f"done={r['done']} | resp {len(r['resp'])} chars"
+                f"done={r['done']} | resp {len(str(r['resp']))} chars"
             )
 
         # Por turnos (debate): cada uno ve los anteriores.
@@ -173,7 +189,7 @@ def principal():
             print(
                 f"    {m}: prompt {r['prompt_tokens']:>5} tok | "
                 f"sobran {r['sobra']:>6} tok | cabe={r['cabe']} | "
-                f"done={r['done']} | resp {len(r['resp'])} chars"
+                f"done={r['done']} | resp {len(str(r['resp']))} chars"
             )
         print()
 

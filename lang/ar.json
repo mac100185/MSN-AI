@@ -326,7 +326,14 @@
     "previous_versions": "نسخ سابقة ({count})",
     "incomplete_responses": "{count} رد غير مكتمل: اضغط لمتابعة الرد",
     "reasoning_effort_inherit_auto_off_budget": "عام (مُطفأ تلقائيًا)",
-    "reasoning_effort_auto_off_budget": "{model}: تم إيقاف التفكير تلقائيًا لأن هذا النموذج يستهلك ميزانية التوليد أثناء التفكير وكان الرد يُقتطع. يمكنك تفعيله مجددًا بخيار «دائمًا» أو بمستوى محدد؛届时 سيتضمن الدور التالي التفكير."
+    "reasoning_effort_auto_off_budget": "{model}: تم إيقاف التفكير تلقائيًا لأن هذا النموذج يستهلك ميزانية التوليد أثناء التفكير وكان الرد يُقتطع. يمكنك تفعيله مجددًا بخيار «دائمًا» أو بمستوى محدد؛届时 سيتضمن الدور التالي التفكير.",
+    "participant_thinking": "{model} يفكر…",
+    "debate_mode_label": "جولة نقاش",
+    "debate_mode_short": "نقاش",
+    "debate_mode_hint": "يرى كل مشارك إجابات من سبقوه ويمكنه تصحيحها أو تحسينها. في الغرف السحابية فقط يكون مفعّلًا افتراضيًا: المزوّد يحدّد حجم السياق. En las salas con modelos locales se puede activar, pero cada respuesta ajena ocupa contexto.",
+    "debate_mode_on": "كل مشارك يرى الإجابات السابقة",
+    "debate_mode_off": "كل مشارك يجيب بمفرده",
+    "debate_context_warning": "مع {count} مشاركين، سيتلقى الأخير نحو {tokens} رمزًا من إجابات الآخرين. مع النماذج المحلية يحدّده حجم الذاكرة: إذا قُطعت الإجابة، جرّب بأقل مشاركين."
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

@@ -1,0 +1,15 @@
+{
+  "include": [
+    "tests/tools"
+  ],
+  "typeCheckingMode": "standard",
+  "reportMissingParameterType": "none",
+  "reportMissingTypeArgument": "none",
+  "reportUnknownParameterType": "none",
+  "reportUnknownVariableType": "none",
+  "reportUnknownMemberType": "none",
+  "reportAny": "none",
+  "reportImplicitStringConcatenation": "none",
+  "reportUnusedCallResult": "none",
+  "reportExplicitAny": "none"
+}

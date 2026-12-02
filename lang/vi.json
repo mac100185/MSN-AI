@@ -326,7 +326,14 @@
     "previous_versions": "Các phiên bản trước ({count})",
     "incomplete_responses": "Có {count} câu trả lời chưa hoàn tất: bấm để tiếp tục",
     "reasoning_effort_inherit_auto_off_budget": "Chung (tự động tắt)",
-    "reasoning_effort_auto_off_budget": "{model}: suy luận đã bị tắt tự động vì mô hình này dùng hết ngân sách sinh khi suy luận và câu trả lời bị cắt. Bạn có thể bật lại bằng «Luôn» hoặc một mức cụ thể; lượt tiếp theo sẽ có suy luận."
+    "reasoning_effort_auto_off_budget": "{model}: suy luận đã bị tắt tự động vì mô hình này dùng hết ngân sách sinh khi suy luận và câu trả lời bị cắt. Bạn có thể bật lại bằng «Luôn» hoặc một mức cụ thể; lượt tiếp theo sẽ có suy luận.",
+    "participant_thinking": "{model} đang suy nghĩ…",
+    "debate_mode_label": "Vòng tranh luận",
+    "debate_mode_short": "Tranh luận",
+    "debate_mode_hint": "Mỗi người tham gia nhìn thấy các câu trả lời trước đó và có thể sửa hoặc cải thiện chúng. Trong phòng chỉ dùng cloud, tính năng này bật sẵn: nhà cung cấp quyết định kích thước ngữ cảnh. Trong phòng có mô hình cục bộ, bạn vẫn có thể bật, nhưng mỗi câu trả lời của người khác đều chiếm ngữ cảnh.",
+    "debate_mode_on": "Mỗi người tham gia nhìn thấy các câu trả lời trước đó",
+    "debate_mode_off": "Mỗi người tham gia tự trả lời riêng",
+    "debate_context_warning": "Với {count} người tham gia, người cuối sẽ nhận khoảng {tokens} token từ các câu trả lời của người khác. Với mô hình cục bộ, ngữ cảnh bị giới hạn bởi RAM: nếu câu trả lời bị cắt, hãy thử với ít người hơn."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

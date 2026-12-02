@@ -355,7 +355,9 @@ console.log("\n=== E37.5: en la sala todos los participantes reciben lo mismo ==
   );
   check(
     "y lo pasa a los participantes",
-    sala.includes("{ adjuntosCompletos }"),
+    // E53 (Fase 3): el objeto de opciones lleva tambien el callback de
+    // progreso del streaming (no solo el conjunto de adjuntos).
+    sala.includes("{ adjuntosCompletos, alProgresar }"),
   );
   check(
     "los adjuntos se marcan al FINAL de la ronda",

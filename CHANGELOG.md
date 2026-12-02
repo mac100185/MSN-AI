@@ -13,6 +13,19 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **`tests/tools/verificar_streaming_sala.py`**: comprueba, contra el Ollama
+  real, que el **streaming** de la sala llega en varias partes y bien formado
+  (en un modelo de nube y en uno local), y que el contenido sin streaming
+  coincide con el que llega por streaming.
+- **`tests/unit/test_fixes_E53_sala_streaming.js`**: 25 comprobaciones sobre
+  el streaming de la sala (que el lector del stream reconstruya la MISMA
+  forma que la respuesta completa, que el texto parcial se pinte en SU
+  hueco y no en el de otro, que un re-render no lo pierda, y que se pinte
+  como maximo una vez por frame).
+- **`tests/e2e/verify_streaming_sala_e53.mjs`**: comprueba contra la app
+  real que el texto de la sala **aparece mientras se escribe** (no al
+  final), que la respuesta llega completa y que el cursor de "escribiendo"
+  desaparece al terminar.
 - **`tests/tools/medir_presupuesto_real.py`**: mide si el razonamiento
   **cuenta** contra `num_predict` y cuanto presupuesto real consume cada
   modelo local.
@@ -36,6 +49,75 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   el Ollama reales que el turno se corta y la respuesta llega igualmente.
 
 ### 🛠 Arreglado
+
+#### 🎯 La sala de expertos: orden fijo, debate y texto en vivo (E53)
+
+El usuario propuso que los participantes de una sala se comporten como una
+**reunion de expertos**: se procesan en paralelo (lo rapido) pero la
+**respuesta se muestra por turnos**, y el texto **aparece mientras se
+escribe** (no 60 s despues, de golpe).
+
+Son tres cambios, medidos con el Ollama real:
+
+**Fase 1 — el orden fijo (cada participante ocupa SU sitio).**
+
+- **La causa**: la respuesta se anadia al final cuando *llegaba*
+  (`chat.messages.push`), asi que el orden en pantalla era el de LLEGADA: si
+  el segundo participante era mas rapido, salia primero y el usuario leia
+  las respuestas desordenadas.
+- **Ahora**: cada participante **reserva su hueco** antes de que se le
+  mande la peticion (`reserveRoundSlot`) y su respuesta se coloca en el
+  (`placeRoundMessage`), no al final. Los huecos de los que aun estan
+  pensando se pintan como "«modelo» esta pensando…", para que el usuario
+  vea que el resto tambien trabaja.
+- Es el mismo patron que usa **Open WebUI** con su `modelIdx`.
+- Verificado en la app real: el orden final es `usuario -> modelo LENTO ->
+  modelo RAPIDO` (el lento llega el ultimo y aun asi sale en su sitio).
+
+**Fase 2 — el modo debate (cada uno ve lo que dijeron los anteriores).**
+
+- **La causa**: cada modelo recibia solo los mensajes del usuario y los
+  suyos propios, asi que **nadie veia a nadie**: el debate era imposible y
+  el mismo hilo se mantenia N veces divergente, uno por modelo.
+- **Ahora** hay un conmutador **#debate-mode-room-btn** en la sala:
+  - En las salas **solo nube** va **ACTIVADO POR DEFECTO**: el contexto lo
+    da el proveedor (medido: 100 000-1 000 000 tokens) y no hay cache KV
+    que pagar: no hay limite fisico.
+  - En las salas **con modelos locales** es **OPCIONAL**: ahi el contexto
+    lo acota la RAM y la CPU del equipo donde corre Ollama, y cada
+    respuesta ajena se come contexto.
+- Que dependa de la **naturaleza de la maquina** es lo que hace que la app
+  se adapte a cualquier equipo.
+- **Medido**: con 2 modelos cloud, la ronda por turnos tarda **14,9 s**
+  frente a **37,0 s** en paralelo (el turno lento compite con el rapido y
+  al serializar el segundo ya no compite). Con un modelo local: 144,1 s
+  por turnos frente a 153,2 s en paralelo (menos contencion de CPU).
+- El historial compartido se **FILTRA** (no se duplica): se quitan las
+  respuestas propias etiquetadas `[modelo]:` de la ronda actual.
+
+**Fase 3 — el texto en vivo (streaming en la sala).**
+
+- **La causa**: la sala pedia la respuesta **entera de golpe**
+  (`stream: false`): el usuario se comia 60 s de silencio mirando un hueco
+  que decia "esta pensando…" sin mas.
+- **Ahora** la sala pide la respuesta en **streaming** y la pinta en el
+  hueco del participante **mientras llega**, con un cursor que indica que
+  el modelo sigue escribiendo.
+- El pintado se agenda con `requestAnimationFrame` (una vez por frame como
+  maximo): con 3 participantes, rehacer el DOM en cada token congela la
+  interfaz.
+- El texto parcial **sobrevive a un re-render**: si otro participante
+  termina mientras este escribe, lo escrito no desaparece.
+- **Ademas**: al cancelar, el hueco ya no se queda huerfano con el
+  "esta pensando…": si el modelo habia escrito algo, ese texto se
+  conserva y se marca como interrumpido (son segundos de GPU/CPU
+  pagados); si no, el marcador se retira.
+
+**Criterio de la app**: las salas **solo nube**, las **mixtas** y las de
+**locales** se comportan igual en lo que se ve (orden fijo, streaming,
+aviso de quien esta pensando). Lo que cambia es **el debate** (activo por
+defecto solo en la nube) y **el contexto** (el proveedor manda en la nube;
+la RAM manda en los locales).
 
 #### 🎯 El razonamiento "apagado automaticamente" ahora se ve y se puede deshacer (E53)
 

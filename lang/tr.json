@@ -326,7 +326,14 @@
     "previous_versions": "Önceki sürümler ({count})",
     "incomplete_responses": "{count} tamamlanmamış yanıt: devam etmek için tıklayın",
     "reasoning_effort_inherit_auto_off_budget": "Genel (otomatik kapalı)",
-    "reasoning_effort_auto_off_budget": "{model}: bu model düşünürken üretim bütçesini tükettiği ve yanıt kesildiği için akıl yürütme otomatik olarak kapatıldı. «Her zaman» veya belirli bir düzey seçerek yeniden açabilirsiniz; sonraki turda akıl yürütme yer alır."
+    "reasoning_effort_auto_off_budget": "{model}: bu model düşünürken üretim bütçesini tükettiği ve yanıt kesildiği için akıl yürütme otomatik olarak kapatıldı. «Her zaman» veya belirli bir düzey seçerek yeniden açabilirsiniz; sonraki turda akıl yürütme yer alır.",
+    "participant_thinking": "{model} düşünüyor…",
+    "debate_mode_label": "Tartışma turu",
+    "debate_mode_short": "Tartışma",
+    "debate_mode_hint": "Her katılımcı önceki yanıtları görür ve onları düzeltip iyileştirebilir. Yalnızca bulut içeren odalarda varsayılan olarak açıktır: bağlam boyutunu sağlayıcı belirler. Yerel model içeren odalarda da açılabilir, ancak her başka yanıt bağlam yer kaplar.",
+    "debate_mode_on": "Her katılımcı önceki yanıtları görür",
+    "debate_mode_off": "Her katılımcı kendi başına yanıtlar",
+    "debate_context_warning": "{count} katılımcıyla, sonuncusu diğer yanıtlardan yaklaşık {tokens} jeton alır. Yerel modellerde bağlam RAM ile sınırlıdır: yanıt kesilirse daha az katılımcıyla deneyin."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

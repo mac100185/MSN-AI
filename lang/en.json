@@ -409,7 +409,14 @@
     "previous_versions": "Previous versions ({count})",
     "incomplete_responses": "{count} incomplete response(s): click to continue them",
     "reasoning_effort_inherit_auto_off_budget": "General (auto-off)",
-    "reasoning_effort_auto_off_budget": "{model}: reasoning was turned off automatically because this model uses up the generation budget thinking and the answer was getting cut off. You can turn it back on with \"Always\" or with a specific level; the next turn will include reasoning."
+    "reasoning_effort_auto_off_budget": "{model}: reasoning was turned off automatically because this model uses up the generation budget thinking and the answer was getting cut off. You can turn it back on with \"Always\" or with a specific level; the next turn will include reasoning.",
+    "participant_thinking": "{model} is thinking…",
+    "debate_mode_label": "Debate round",
+    "debate_mode_short": "Debate",
+    "debate_mode_hint": "Each participant sees the previous answers and can correct or improve them. In cloud-only rooms it is on by default: the provider sets the context size. In rooms with local models you can turn it on, but every other answer takes up context.",
+    "debate_mode_on": "Each participant sees the previous answers",
+    "debate_mode_off": "Each participant answers on its own",
+    "debate_context_warning": "With {count} participants, the last one receives about {tokens} tokens of other answers. With local models the context is limited by RAM: if the answer gets cut, try with fewer participants."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

@@ -326,7 +326,14 @@
     "previous_versions": "Versiones anteriores ({count})",
     "incomplete_responses": "{count} mana hunt'ata apu: chaskichayta rurarinpaq click",
     "reasoning_effort_inherit_auto_off_budget": "General (apagau automáticamenti)",
-    "reasoning_effort_auto_off_budget": "{model}: yachayta apaqapchi, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. Kitiyta mikhuytañkama «Siempre» utaq llapanawan utaq imayna sutin musuypaq qillqa. Kaypa chimpillaman rinasqa puriyta kikinchiyta kan."
+    "reasoning_effort_auto_off_budget": "{model}: yachayta apaqapchi, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. Kitiyta mikhuytañkama «Siempre» utaq llapanawan utaq imayna sutin musuypaq qillqa. Kaypa chimpillaman rinasqa puriyta kikinchiyta kan.",
+    "participant_thinking": "{model} yachayta yuyaytañkama…",
+    "debate_mode_label": "Ronda de debate",
+    "debate_mode_short": "Debate",
+    "debate_mode_hint": "Sapaq qillqaq sapa参与者 vee las respuestas de los anteriores y puede corregirlas o mejorarlas. En las salas solo en la nube viene activado por defecto: el proveedor pone el tamaño del contexto. En las salas con modelos locales se puede activar, pero cada respuesta ajena ocupa contexto.",
+    "debate_mode_on": "Sapaq participante vee las respuestas anteriores",
+    "debate_mode_off": "Sapaq participante responde por su cuenta",
+    "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto está limitado por la RAM: si la respuesta se corta, prueba con menos participantes."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

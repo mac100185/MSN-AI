@@ -326,7 +326,14 @@
     "previous_versions": "Ñawpaqkuna willakuykunapa ({count})",
     "incomplete_responses": "{count} respuesta mana hunt'aq: chaskichayta rurarinpaq click",
     "reasoning_effort_inherit_auto_off_budget": "Hatun (llamk'aykullay)",
-    "reasoning_effort_auto_off_budget": "{model}: yuyaychapas willaymanta lluqsichisqa, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. Kayta «Siempre» utaq llapanawan utaq imayna sutin musuypaq qillqa. Kaypa chimpillaman rinasqa puriyta kikinchiyta kan."
+    "reasoning_effort_auto_off_budget": "{model}: yuyaychapas willaymanta lluqsichisqa, imayna paypa kikinchiyta puriyta mikhuytañkama, chaymanta mayk'aqa may llapanaman qillqa. Kayta «Siempre» utaq llapanawan utaq imayna sutin musuypaq qillqa. Kaypa chimpillaman rinasqa puriyta kikinchiyta kan.",
+    "participant_thinking": "{model} yuyaychak…",
+    "debate_mode_label": "Muyuray qillqa",
+    "debate_mode_short": "Muyuray",
+    "debate_mode_hint": "Sapaq参与者 rechaka las respuestas anteriores yachakta may ruwashka. Llapanan nunaq kllawta rumanak mikhuytañkama kikinchiyta, chaymanta mana imapas kaqllaytañkama kachkan. Llapanawan nunaq wasiypi llamk'achisqa qillqa, chaymanta mana imayapas mana kikinchiyta.",
+    "debate_mode_on": "Sapaq participante rechaka las respuestas anteriores",
+    "debate_mode_off": "Sapaq participante kikinchan",
+    "debate_context_warning": "{count} participanteswan, ukhuypi ~{tokens} tokens llamk'achisqa willakuyta chaskin. Llapanan makiy modelowan, kikinchiykuyki RAMpi llapan; willakuy t'akchasqa chaymanta pisi participantemanta ruraychay."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

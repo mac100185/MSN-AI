@@ -16,12 +16,31 @@ participante recibe las respuestas ajenas y puede no caber).
 
 Uso: python3 tests/tools/medir_debate_aislado.py
 """
+# pyright: reportExplicitAny=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownMemberType=false, reportUnknownParameterType=false, reportMissingParameterType=false, reportMissingTypeArgument=false, reportAny=false, reportImplicitStringConcatenation=false, reportUnusedCallResult=false, reportUnusedVariable=false, reportUnusedImport=false
+
 import concurrent.futures
 import json
-import sys
 import time
 import urllib.request
+from typing import Any
 
+# El JSON del servidor: valores de cualquier tipo (texto, numero, null).
+Json = dict[str, Any]
+
+
+def leer_json(linea: bytes) -> Json:
+    """Lee una linea JSON del servidor con el TIPO ya puesto.
+
+    Sin esto, `json.loads` devuelve `Any` y el analizador se queja en cada
+    uso (decenas de avisos que tapaban los problemas de verdad). Aqui el
+    tipo se declara UNA vez.
+    """
+    return json.loads(linea)
+
+
+def leer_tags() -> Json:
+    """La lista de modelos del servidor, ya tipada."""
+    return json.load(urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20))
 OLLAMA = "http://127.0.0.1:11434"
 
 PREGUNTA_CORTA = "En dos frases: que es un prompt efectivo?"
@@ -31,8 +50,14 @@ PREGUNTA_CODIGO = (
 )
 
 
-def pedir(modelo, mensajes, num_predict=4000, num_ctx=8192, timeout=2400):
-    cuerpo = {
+def pedir(
+    modelo: str,
+    mensajes: list[Json],
+    num_predict: int = 4000,
+    num_ctx: int = 8192,
+    timeout: int = 2400,
+) -> Json:
+    cuerpo: Json = {
         "model": modelo,
         "messages": mensajes,
         "stream": True,
@@ -58,12 +83,12 @@ def pedir(modelo, mensajes, num_predict=4000, num_ctx=8192, timeout=2400):
                 if not linea.strip():
                     continue
                 try:
-                    d = json.loads(linea)
+                    d: Json = leer_json(linea)
                 except json.JSONDecodeError:
                     continue
                 if d.get("error"):
                     return {"error": d["error"]}
-                msg = d.get("message") or {}
+                msg: Json = d.get("message") or {}
                 resp += msg.get("content") or ""
                 if d.get("done"):
                     done_reason = d.get("done_reason")
@@ -111,13 +136,9 @@ def medir(modelos, debate, num_predict=4000, num_ctx=8192, pregunta=PREGUNTA_COR
 
 
 def main():
-    disponibles = [
-        m["name"]
-        for m in json.load(
-            urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20)
-        ).get("models", [])
-    ]
-    nube = [m for m in disponibles if m.endswith("-cloud") or m.endswith(":cloud")]
+    tags: Json = leer_tags()
+    disponibles: list[str] = [str(m["name"]) for m in tags.get("models", [])]
+    nube = [m for m in disponibles if m.endswith(("-cloud", ":cloud"))]
     local = [m for m in disponibles if ":cloud" not in m]
 
     print("=" * 96)
@@ -174,7 +195,7 @@ def main():
                 print(
                     f"    {m}: prompt {r['prompt_tokens']:>5} tok | "
                     f"eval {r['eval_count']:>5} tok | done {r['done']} | "
-                    f"resp {len(r['resp']):>6} chars"
+                    f"resp {len(str(r['resp'])):>6} chars"
                 )
 
     print("\n" + "=" * 96)

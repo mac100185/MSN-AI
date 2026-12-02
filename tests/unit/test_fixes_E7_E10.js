@@ -196,6 +196,9 @@ const methods = [
   "getExpertRoomSystemPrompt",
   "getLocalModelWeightBytes",
   "getLocalParallelTarget",
+  // E53 (Fase 3): el lector del stream de la sala. Sin el, la sala no puede
+  // reconstruir la respuesta (la peticion va en streaming).
+  "readExpertRoomStream",
 ];
 
 // Constantes de la planificacion de RAM (vienen en el prototipo).
@@ -215,13 +218,31 @@ function extractRateLimiterClass() {
   return src.slice(start, end);
 }
 
+// E53 (Fase 3): el lector del stream de la sala es un metodo de clase ASYNC.
+// Los extractores de arriba solo saben con metodos de clase synchronous.
+function extractAsyncClassMethod(name) {
+  const marker = `\n  async ${name}(`;
+  const i = src.indexOf(marker);
+  if (i === -1) throw new Error(`No se encontro el metodo async ${name}`);
+  const openParen = src.indexOf("(", i);
+  const closeParen = src.indexOf(")", openParen);
+  const sig = src.slice(openParen, closeParen + 1);
+  const braceIdx = src.indexOf("{", closeParen);
+  const end = matchBrace(braceIdx);
+  const inner = src.slice(closeParen + 1, end + 1);
+  return `MSNAI.prototype.${name} = async function${sig}${inner};`;
+}
+
 const code = [
   extractConst("DEFAULT_GROUP_PROMPT_HASHES"),
   extractFunction("hashString"),
   extractClassMethod("isDefaultSystemPrompt"),
   extractClassMethod("updateGroupChatSystemPrompt"),
   ...CONSTANTES.map(extractPrototypeConst),
-  methods.map(extractMethod).join("\n\n"),
+  ...methods
+    .filter((n) => n !== "readExpertRoomStream")
+    .map(extractMethod),
+  extractAsyncClassMethod("readExpertRoomStream"),
 ].join("\n\n");
 
 function MSNAI() {}

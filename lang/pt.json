@@ -409,7 +409,14 @@
     "previous_versions": "Versões anteriores ({count})",
     "incomplete_responses": "{count} resposta(s) incompleta(s): clica para as continuar",
     "reasoning_effort_inherit_auto_off_budget": "Geral (desligado automaticamente)",
-    "reasoning_effort_auto_off_budget": "{model}: o raciocínio foi desligado automaticamente porque este modelo gasta o orçamento de geração pensando e a resposta saía cortada. Pode voltar a ligá-lo com «Sempre» ou com um nível concreto; o próximo turno já terá raciocínio."
+    "reasoning_effort_auto_off_budget": "{model}: o raciocínio foi desligado automaticamente porque este modelo gasta o orçamento de geração pensando e a resposta saía cortada. Pode voltar a ligá-lo com «Sempre» ou com um nível concreto; o próximo turno já terá raciocínio.",
+    "participant_thinking": "{model} está a pensar…",
+    "debate_mode_label": "Ronda de debate",
+    "debate_mode_short": "Debate",
+    "debate_mode_hint": "Cada participante vê as respostas anteriores e pode corrigi-las ou melhorá-las. Nas salas só na nuvem vem ativado por omissão: o fornecedor define o tamanho do contexto. Nas salas com modelos locais pode ativá-lo, mas cada resposta alheia ocupa contexto.",
+    "debate_mode_on": "Cada participante vê as respostas anteriores",
+    "debate_mode_off": "Cada participante responde por si",
+    "debate_context_warning": "Com {count} participantes, o último recebe cerca de {tokens} tokens de respostas alheias. Com modelos locais o contexto é limitado pela RAM: se a resposta for cortada, experimente com menos participantes."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

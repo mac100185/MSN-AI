@@ -415,9 +415,18 @@ console.log("\n=== E53.9: un participante que falla SIEMPRE deja aviso ===\n");
   // La causa: el catch de la sala salia en silencio cuando el chat ya no
   // estaba en "respondingChats" (cosa que puede pasar sin que sea el
   // usuario quien cancelo).
+  // E53 (Fase 2): el bloque de la consulta se extrajo a una funcion
+  // ("consultarUno") para poder ejecutarla en paralelo o por turnos (modo
+  // debate). El anclaje apunta a ESA funcion.
+  const anclaSala = "const consultarUno = async (model, index) => {";
   const sala = src.slice(
-    src.indexOf("const tasks = chat.models.map(async (model, index)"),
-    src.indexOf("const tasks = chat.models.map(async (model, index)") + 30000,
+    src.indexOf(anclaSala),
+    src.indexOf(anclaSala) + 30000,
+  );
+  check(
+    "el bloque de la consulta de la sala se localiza",
+    sala.length > 1000,
+    `${sala.length} caracteres`,
   );
   check(
     "la cancelacion explicita del usuario es el UNICO caso silencioso",

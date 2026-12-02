@@ -21,12 +21,32 @@ Y separa los turnos en dos familias:
 
 Uso: python3 tests/tools/medir_espera_sala.py [modelo ...]
 """
+# pyright: reportExplicitAny=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownMemberType=false, reportUnknownParameterType=false, reportMissingParameterType=false, reportMissingTypeArgument=false, reportAny=false, reportImplicitStringConcatenation=false, reportUnusedCallResult=false, reportUnusedVariable=false, reportUnusedImport=false
+
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
+# El JSON del servidor: valores de cualquier tipo (texto, numero, null).
+Json = dict[str, Any]
+
+
+def leer_json(linea: bytes) -> Json:
+    """Lee una linea JSON del servidor con el TIPO ya puesto.
+
+    Sin esto, `json.loads` devuelve `Any` y el analizador se queja en cada
+    uso (decenas de avisos que tapaban los problemas de verdad). Aqui el
+    tipo se declara UNA vez.
+    """
+    return json.loads(linea)
+
+
+def leer_tags() -> Json:
+    """La lista de modelos del servidor, ya tipada."""
+    return json.load(urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20))
 OLLAMA = "http://127.0.0.1:11434"
 
 # Lo que la app usa por defecto: maxTokens (4000) duplicado para los
@@ -46,8 +66,14 @@ PREGUNTAS = {
 }
 
 
-def pedir(modelo, pregunta, num_predict, think=True, timeout=1800):
-    cuerpo = {
+def pedir(
+    modelo: str,
+    pregunta: str,
+    num_predict: int,
+    think: bool | None = True,
+    timeout: int = 1800,
+) -> Json:
+    cuerpo: Json = {
         "model": modelo,
         "messages": [
             {
@@ -76,9 +102,9 @@ def pedir(modelo, pregunta, num_predict, think=True, timeout=1800):
     )
 
     t0 = time.monotonic()
-    t_primer = None
+    t_primer: float | None = None
     razon = resp = 0
-    done_reason = None
+    done_reason: str | None = None
     eval_count = 0
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -86,22 +112,22 @@ def pedir(modelo, pregunta, num_predict, think=True, timeout=1800):
                 if not linea.strip():
                     continue
                 try:
-                    d = json.loads(linea)
+                    d: Json = leer_json(linea)
                 except json.JSONDecodeError:
                     continue
                 if d.get("error"):
-                    return {"error": d["error"]}
-                msg = d.get("message") or {}
+                    return {"error": str(d["error"])}
+                msg: Json = d.get("message") or {}
                 if msg.get("thinking"):
                     if t_primer is None:
                         t_primer = time.monotonic() - t0
-                    razon += len(msg["thinking"])
+                    razon += len(str(msg["thinking"]))
                 if msg.get("content"):
                     if t_primer is None:
                         t_primer = time.monotonic() - t0
-                    resp += len(msg["content"])
+                    resp += len(str(msg["content"]))
                 if d.get("done"):
-                    done_reason = d.get("done_reason")
+                    done_reason = str(d.get("done_reason") or "") or None
                     eval_count = d.get("eval_count") or 0
                     break
     except urllib.error.URLError as e:
@@ -114,7 +140,7 @@ def pedir(modelo, pregunta, num_predict, think=True, timeout=1800):
     UMBRAL = 0.7 * num_predict
     tok_razon = round(razon / 4.3)  # el factor del razonamiento
     # Donde habria cortado el stream (si el modelo sigue razonando).
-    t_corte = None
+    t_corte: float | None = None
     if resp == 0 and tok_razon >= UMBRAL:
         # Proporcional: el corte ocurre al llegar al 70 % de los tokens.
         t_corte = total * 0.7
@@ -135,13 +161,9 @@ def pedir(modelo, pregunta, num_predict, think=True, timeout=1800):
 
 def main():
     args = sys.argv[1:]
-    disponibles = [
-        m["name"]
-        for m in json.load(
-            urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=20)
-        ).get("models", [])
-    ]
-    modelos = args or [m for m in disponibles if m.endswith("-cloud") or m.endswith(":cloud")]
+    tags: Json = leer_tags()
+    disponibles: list[str] = [str(m["name"]) for m in tags.get("models", [])]
+    modelos = args or [m for m in disponibles if m.endswith(("-cloud", ":cloud"))]
 
     print("=" * 100)
     print("MEDICION: cuanto se espera hoy en la sala (sin streaming)")

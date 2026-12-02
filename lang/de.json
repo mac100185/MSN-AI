@@ -409,7 +409,14 @@
     "previous_versions": "Frühere Versionen ({count})",
     "incomplete_responses": "{count} unvollständige Antwort(en): zum Fortsetzen klicken",
     "reasoning_effort_inherit_auto_off_budget": "Allgemein (automatisch aus)",
-    "reasoning_effort_auto_off_budget": "{model}: Das Reasoning wurde automatisch deaktiviert, weil dieses Modell das Generierungsbudget mit dem Denken verbraucht und die Antwort abgeschnitten wurde. Du kannst es mit „Immer“ oder einem konkreten Level wieder einschalten; die nächste Runde enthält dann wieder Reasoning."
+    "reasoning_effort_auto_off_budget": "{model}: Das Reasoning wurde automatisch deaktiviert, weil dieses Modell das Generierungsbudget mit dem Denken verbraucht und die Antwort abgeschnitten wurde. Du kannst es mit „Immer“ oder einem konkreten Level wieder einschalten; die nächste Runde enthält dann wieder Reasoning.",
+    "participant_thinking": "{model} denkt nach…",
+    "debate_mode_label": "Debattenrunde",
+    "debate_mode_short": "Debatte",
+    "debate_mode_hint": "Jeder Teilnehmer sieht die vorherigen Antworten und kann sie korrigieren oder verbessern. In reinen Cloud-Räumen ist das standardmäßig aktiv: der Anbieter legt die Kontextgröße fest. In Räumen mit lokalen Modellen kannst du es einschalten, aber jede fremde Antwort kostet Kontext.",
+    "debate_mode_on": "Jeder Teilnehmer sieht die vorherigen Antworten",
+    "debate_mode_off": "Jeder Teilnehmer antwortet für sich",
+    "debate_context_warning": "Bei {count} Teilnehmern bekommt der letzte etwa {tokens} Tokens fremder Antworten. Bei lokalen Modellen begrenzt der RAM den Kontext: Wenn die Antwort abgeschnitten wird, versuche es mit weniger Teilnehmern."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
