@@ -68,6 +68,21 @@ tests/
     test_fixes_E25.js          contexto, adjuntos y presupuesto de las salas
     test_fixes_E26.js          RAM minima, reparto justo del contexto y bloqueo de salas
     verify_prompt_migration.js migración del prompt de fábrica por hash
+    qa_helpers.js           utilidades de la batería QA (extracción de métodos
+                             reales, doble de DOM, traductor)
+    test_readme_cifras.js   las cifras del README contra el código real
+    test_qa_inventario.js   el inventario de controles (cableado, i18n, cobertura)
+    test_qa_mapa.js         el mapa de cobertura (cada control tiene su prueba)
+    test_qa_ajustes.js      la pestaña de Configuración y sus campos
+    test_qa_razonamiento.js el control del razonamiento (interruptor y niveles)
+    test_qa_prompts.js      el generador de prompts y su biblioteca
+    test_qa_chat.js         el chat individual (barra, lista y ciclo del chat)
+    test_qa_sala.js         la sala de expertos (crear, prompt propio, debate)
+    test_qa_modales.js      los modales (editar, borrar, conflictos, resumen)
+  qa/                    el mapa de cobertura de la app
+    cobertura.json          qué prueba cubre cada control (lo comprueba
+                             test_qa_mapa.js: si un control no está aquí, el
+                             grupo falla)
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
   e2e/                   pruebas en navegador (Chrome DevTools Protocol)
@@ -77,6 +92,8 @@ tests/
                                transitorio de un proveedor se queda sin
                                explicación)
     servidor.mjs              servidor estático para las E2E
+    verify_qa_interfaz.mjs        el recorrido de la app: pulsa todos los
+                                  botones, la consola tiene que quedar limpia
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
     verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)
     verify_continuar_ux_e40.mjs     la continuación avisa y la racha se corta en vivo (E40)
@@ -192,17 +209,27 @@ tests/
 | `test_fixes_E56_coste_render.js` | El **coste del render en vivo**: el troceado no parte los bloques de codigo (ni las vallas "pegadas" ni las listas "sueltas") y al juntar los trozos se recupera el texto EXACTO; la clave de la cache no colisiona (se comprueba con el texto entero, no solo con el hash) y la cache tiene **tope de memoria** (no de entradas) | 18 |
 | `verify_coste_render_e56.mjs` (E2E) | **Evaluacion del coste de render**: falla si el render en vivo de un mensaje largo pasa de 40 ms, si el troceado deja de dar el mismo resultado que el render entero, si tras el repintado el DOM pierde texto o el bloque de codigo, o si el boton de descarga pierde el nombre del fichero | 8 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
+| `test_readme_cifras.js` | **Las cifras del README contra el codigo real**: las lineas del frontend, las claves de traduccion (y que los 22 idiomas tengan las mismas), los scripts, los assets, el numero de grupos y de E2E, que el README no afirme cosas falsas (Prism.js, el timeout de 30 s) y que **todas las rutas de despliegue que documenta existan de verdad**. Si el codigo crece, este grupo falla y obliga a actualizar el README en la misma vez | 41 |
+| `test_qa_inventario.js` | **El inventario de la app**: cada control del HTML esta cableado (ningun boton muerto), cada boton tiene forma de identificarse, cada clave de traduccion que usa la app existe en los **22** idiomas con los mismos marcadores de interpolacion, y **cada control aparece en al menos una prueba**. Tambien comprueba que no haya metodos de la clase que no usen ni la app ni las pruebas | 18 |
+| `test_qa_mapa.js` | **El mapa de cobertura** (`tests/qa/cobertura.json`): cada control tiene que estar apuntado a la prueba que lo cubre, esa prueba tiene que existir y **nombrar de verdad** ese control (el mapa no puede mentir), y todas las pruebas del mapa tienen que ejecutarse en el runner | 8 |
+| `test_qa_ajustes.js` | **La configuracion**: cada campo de las tres pestanas guarda lo que el usuario escribe, los valores fuera de rango se acotan o se ignoran (num_ctx, min_p, seed, RAM, timeout) y los ajustes **sobreviven a un guardado y una recarga**. Tambien que el boton del modelo de la cabecera (que estaba muerto) abra la configuracion | 30 |
+| `test_qa_razonamiento.js` | **El control del razonamiento**: el interruptor funciona con cualquier modelo, los **niveles solo se ofrecen donde el modelo los admite**, un nivel que el modelo ignora no se le vuelve a pedir (en modo automatico) y el nivel propio de cada chat o de cada participante manda sobre el general | 22 |
+| `test_qa_prompts.js` | **El generador de prompts y su biblioteca**: los 11 campos se leen, el prompt se genera, se guarda con sus metadatos, editar no duplica, borrar funciona, la busqueda filtra por nombre/descripcion/categoria y la biblioteca se exporta e importa | 28 |
+| `test_qa_chat.js` | **El chat individual**: crear un chat, el tamano de la fuente (con sus topes), el contador del buscador, exportar e **importar** (chats y salas), y que los 36 controles del chat esten cableados | 24 |
+| `test_qa_sala.js` | **La sala de expertos**: no se crea con menos de 2 modelos, guarda su **system prompt propio**, el debate viene activo en las salas solo cloud y se puede forzar, el contexto sale del proveedor en la nube y de la RAM cuando hay locales, y el turno de cada participante queda reservado | 22 |
+| `test_qa_modales.js` | **Los modales**: todos existen, tienen boton de cerrar, el global cierra la "x" y el fondo, los que dejan estado pendiente tienen su propio cierre, y confirmar/cancelar hacen lo que dicen | 22 |
+| `verify_qa_interfaz.mjs` (E2E) | **El recorrido de la app en un navegador real**: pulsa **todos** los botones seguros y comprueba que la consola queda limpia (sin errores ni 404), que la app sigue viva, que todos los modales se cierran, que todos los campos admiten escritura y que cada boton que vacia un campo vacia **su** campo | 14 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
 | E2E | Bloque plegable, en vivo, exportación, impresión, CPU, matemáticas, prompt por sala, recorte, RAM y contexto, migración, nivel de razonamiento (global y por modelo), estilos y RAM (E32), botón de la sala, turnos y contrato de razonamiento (E33), respuesta cortada y adjuntos que no se acumulan (E35-E37), stream partido y repetición degenerada (E38), botón Continuar en sala y chat (E39), señal visual de la continuación y corte en vivo de la racha (E40), limpieza de la respuesta corrupta en sala y chat (E41), continuación en la sala: se ve, se avisa, el botón reaparece si se vuelve a cortar y el turno se cierra (E43), presentación del código: resaltado, ancho, altura y nombre del fichero (E44), al continuar una respuesta cortada dentro de un bloque el modelo recibe el aviso de que el bloque sigue abierto (E44) y el buscador del chat con navegación, los ejemplos de muchos lenguajes y el streaming que no bloquea (E45), la consola sin 404, el buscador que encuentra la palabra al escribirla, la costura que no rompe el código y los nombres de descarga únicos (E47) y los chats que no se pierden al reiniciar, el resaltado que se queda al cerrar el modal y el marcador de compactación (E48), la continuación que no borra el código (E50) y la experiencia del resumen con el aviso de la cabecera de respuestas incompletas (E51) | ~360 |
 
-Total de comprobaciones automáticas: **más de 1.400**.
+Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **58 grupos** numerados (del `1/58`
-> al `58/58`). Por defecto se ejecutan **57**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **67 grupos** numerados (del `1/67`
+> al `67/67`). Por defecto se ejecutan **66**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (36 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (37 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
@@ -222,6 +249,52 @@ Total de comprobaciones automáticas: **más de 1.400**.
 > comportamientos con ejemplos reales.
 
 ---
+
+## El mapa de cobertura de la app (QA)
+
+La app tiene **114 controles** (botones, campos, selectores y áreas de
+texto). Cada uno está apuntado en `tests/qa/cobertura.json` a la prueba que
+lo cubre:
+
+```json
+{
+  "controles": {
+    "send-button": { "testeado_por": "tests/unit/test_qa_chat.js" },
+    "ai-status-btn": { "testeado_por": "tests/e2e/verify_qa_interfaz.mjs",
+                       "dinamico": true }
+  }
+}
+```
+
+El grupo `test_qa_mapa.js` comprueba tres cosas:
+
+1. **Que el mapa está completo**: todo control del HTML está en el mapa. Si
+   añades un botón a la app y no lo apuntas, el grupo falla.
+2. **Que el mapa no miente**: la prueba nombrada tiene que existir y
+   **mencionar de verdad** ese control. Un mapa que apunta a una prueba que
+   no lo toca se considera mentira y falla.
+3. **Que las pruebas se ejecutan**: todas las pruebas del mapa tienen que
+   estar en `tests/run.sh`. Si no se ejecutan, el mapa promete cobertura que
+   no existe.
+
+`"dinamico": true` significa que la prueba recorre **todos** los controles
+en tiempo de ejecución en vez de nombrarlos uno a uno (es el caso de la
+E2E del recorrido). Ese fichero tiene que llevar el testigo
+`QA-DINAMICO-TODOS` en su cabecera.
+
+Además, `test_qa_inventario.js` comprueba que **cada control aparezca en
+alguna prueba**: si un control no se nombra en ningún fichero de `tests/`,
+el grupo falla y dice cuál es.
+
+### Cómo añadir un control nuevo
+
+1. Añade el control al HTML.
+2. Añádelo a `tests/qa/cobertura.json` apuntando a la prueba que lo va a
+   probar (o a la E2E, si el recorrido dinámico lo cubre).
+3. Escribe esa prueba: nombra el control y comprueba que hace algo.
+4. Si es un botón nuevo, añádelo también a la lista de la E2E
+   `verify_qa_interfaz.mjs` si hay que pulsarlo (o márcalo como "no pulsar"
+   si borra o descarga algo).
 
 ## Requisitos
 

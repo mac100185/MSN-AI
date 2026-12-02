@@ -9893,75 +9893,6 @@ class MSNAI {
   }
 
   /**
-   * Actualiza solo el contenido del último mensaje sin reconstruir todo el DOM
-   */
-  updateLastMessageOnly(chat) {
-    console.log(`🔵 [Final] Actualizando mensaje final con formato completo`);
-    const updateStart = performance.now();
-
-    const messagesArea = document.getElementById("messages-area");
-    if (!messagesArea) return;
-
-    // Buscar el último elemento de mensaje en el DOM
-    const messageElements = messagesArea.querySelectorAll(".message");
-    if (messageElements.length === 0) {
-      // Si no hay mensajes, hacer render completo
-      console.log(`🔵 [Final] No hay mensajes, render completo`);
-      this.renderMessages(chat);
-      return;
-    }
-
-    const lastMessageElement = messageElements[messageElements.length - 1];
-    const lastMessage = chat.messages[chat.messages.length - 1];
-
-    if (!lastMessage) return;
-
-    // Actualizar solo el contenido del mensaje
-    const contentDiv = lastMessageElement.querySelector(".message-content");
-    if (contentDiv) {
-      // Guardar posición del scroll
-      const wasAtBottom =
-        messagesArea.scrollHeight - messagesArea.scrollTop <=
-        messagesArea.clientHeight + 50;
-
-      const formatStart = performance.now();
-      contentDiv.innerHTML = this.formatMessage(lastMessage.content);
-      const formatTime = performance.now() - formatStart;
-
-      console.log(
-        `🔵 [Final] Formato Markdown tomó ${formatTime.toFixed(2)}ms para ${lastMessage.content.length} caracteres`,
-      );
-
-      if (formatTime > 100) {
-        console.warn(
-          `⚠️ [Final] Formateo Markdown LENTO: ${formatTime.toFixed(2)}ms`,
-        );
-      }
-
-      // Scroll inteligente
-      if (!this.userScrolledUp || wasAtBottom) {
-        messagesArea.scrollTop = messagesArea.scrollHeight;
-      }
-
-      // Re-configurar botones de código solo para este mensaje
-      const buttonsStart = performance.now();
-      this.setupCodeBlockButtonsForElement(lastMessageElement);
-      const buttonsTime = performance.now() - buttonsStart;
-
-      if (buttonsTime > 50) {
-        console.warn(
-          `⚠️ [Final] Setup de botones lento: ${buttonsTime.toFixed(2)}ms`,
-        );
-      }
-
-      const totalTime = performance.now() - updateStart;
-      console.log(
-        `✅ [Final] Actualización final completada en ${totalTime.toFixed(2)}ms`,
-      );
-    }
-  }
-
-  /**
    * Configura botones de código para un elemento específico
    */
   setupCodeBlockButtonsForElement(element) {
@@ -10548,27 +10479,6 @@ class MSNAI {
     return [...antesDeLaRonda, ...deEstaRonda];
   }
 
-  /**
-   * E53 (Fase 1): la POSICION de un participante en la ronda.
-   *
-   * Hoy la respuesta de cada participante se anade al final cuando llega
-   * (chat.messages.push). Con eso, el orden en pantalla es el de LLEGADA:
-   * si el segundo participante es mas rapido, sale primero, y el usuario
-   * lee las respuestas desordenadas.
-   *
-   * Open WebUI lo resuelve con "modelIdx": reserva la posicion del modelo
-   * ANTES de que responda y rellena el hueco cuando llega. Aqui se hace lo
-   * mismo: cada participante de la ronda tiene un hueco fijo (segun su
-   * posicion en la lista de la sala) y su respuesta se coloca en el.
-   *
-   * @param {object} chat - Sala de expertos
-   * @param {string} model - Modelo del participante
-   * @returns {number} Indice del hueco (-1 si no hay)
-   */
-  getRoundSlotIndex(chat, model) {
-    if (!chat || !Array.isArray(chat.models)) return -1;
-    return chat.models.indexOf(model);
-  }
 
   /**
    * E53 (Fase 3): identificador unico para un hueco de participante.
@@ -13332,6 +13242,26 @@ class MSNAI {
       // Mostrar la primera pestaña por defecto
       this.switchSettingsTab("general");
     });
+
+    // El botón del modelo (la cabecera, junto al nombre del modelo) abria
+    // un desplegable que no existia: se le da clic y no pasa nada.
+    //
+    // Ahora abre la pestaña "General" de la configuración y deja el cursor
+    // en el selector de modelo, que es donde de verdad se elige. El
+    // desplegable que insinúa la flecha se sustituye por un dialogo que
+    // SI tiene el desplegable.
+    const modelSelectorBtn = document.getElementById("model-selector");
+    if (modelSelectorBtn) {
+      modelSelectorBtn.addEventListener("click", () => {
+        this.updateGroupChatSystemPrompt();
+        this.updateSettingsUI();
+        const modal = document.getElementById("settings-modal");
+        if (modal) modal.style.display = "block";
+        this.switchSettingsTab("general");
+        const select = document.getElementById("model-select");
+        if (select && typeof select.focus === "function") select.focus();
+      });
+    }
 
     // Event listeners para las pestañas del modal de configuración
     const settingsTabs = document.querySelectorAll(".settings-tab");
@@ -16741,6 +16671,25 @@ MSNAI.prototype.generatePrompt = function () {
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
   };
+
+  // QA.5: el generador necesita AL MENOS Rol, Contexto y Tareas (es lo que
+  // dice el README). Antes no se comprobaba: con el formulario en blanco se
+  // generaba un prompt vacio que se podia guardar en la biblioteca sin que
+  // el usuario se enterara de que no tenia contenido.
+  const faltan = [];
+  if (!role.length) faltan.push("role");
+  if (!context.length) faltan.push("context");
+  if (!tasks.length) faltan.push("tasks");
+  if (faltan.length) {
+    this.showNotification(
+      this.t("prompt_generator.required_fields"),
+      "warning",
+    );
+    console.warn(
+      `📝 [Prompt] Faltan campos obligatorios: ${faltan.join(", ")}`,
+    );
+    return;
+  }
 
   let markdownOutput = `[PROMPT]`;
   if (role.length)
@@ -28580,7 +28529,6 @@ class OllamaRateLimiter {
 
     // Estado interno
     this.requestQueue = [];
-    this.requestTimestamps = [];
     this.activeRequests = 0;
     this.rateLimitEvents = [];
     this.lastRequestTime = 0;
@@ -29187,21 +29135,6 @@ class OllamaRateLimiter {
     return false;
   }
 
-  /**
-   * Limpia timestamps antiguos (más de 1 minuto)
-   */
-  _cleanOldTimestamps(now) {
-    const oneMinuteAgo = now - 60000;
-    this.requestTimestamps = this.requestTimestamps.filter(
-      (timestamp) => timestamp > oneMinuteAgo,
-    );
-    // Limpiar también los timestamps de cada carril.
-    for (const lane of this.lanes.values()) {
-      lane.timestamps = lane.timestamps.filter(
-        (timestamp) => timestamp > oneMinuteAgo,
-      );
-    }
-  }
 
   /**
    * Limpia los timestamps antiguos (más de 1 minuto) de un carril concreto.
@@ -29287,7 +29220,14 @@ class OllamaRateLimiter {
     return {
       queueSize: this.requestQueue.length,
       activeRequests: this.activeRequests,
-      requestsLastMinute: this.requestTimestamps.length,
+      // Antes salia de "this.requestTimestamps", una lista global que ya
+      // no lleva nada (nadie la rellena: cada carril lleva las suyas). El
+      // contador salia SIEMPRE en 0, aunque el limitador estuviera
+      // arrastrando peticiones.
+      requestsLastMinute: [...this.lanes.values()].reduce(
+        (n, lane) => n + lane.timestamps.length,
+        0,
+      ),
       rateLimitEventsLastHour: recentEvents.length,
       lastRequestTime: this.lastRequestTime,
       lanes,
