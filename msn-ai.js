@@ -6580,10 +6580,18 @@ class MSNAI {
       // ha demostrado necesitar (ver getBudgetCeiling). Con el techo del
       // usuario, un modelo que razona se cortaba SIEMPRE en el primer
       // intento y habia que repetir la peticion (pagandola dos veces).
+      //
+      // E54: se le pasa el contexto QUE SE ENVIA (`ctxEfectivo`). Sin eso,
+      // el techo se calculaba contra el contexto restringido (32 768) y en
+      // un chat largo se hundia: con 30 000 tokens de historial solo
+      // quedaban ~2 700 tokens para generar, la respuesta salia cortada y
+      // el usuario tenia que pulsar "Continuar" varias veces seguidas (lo
+      // que reporto la QA el 02/12/2026). La sala ya lo hacia asi.
       const budgetCeiling = this.getBudgetCeiling(
         chat.model,
         promptTokens,
         chat.models,
+        ctxEfectivo,
       );
 
       // E20: el PRIMER intento pide lo que el modelo necesita de verdad
@@ -9160,7 +9168,12 @@ class MSNAI {
    * @returns {number} Tokens de contexto
    */
   getContextoNube(model) {
-    const base = this.getEffectiveContextSize(model, null);
+    const manual = parseInt(this.settings.numCtx) || 0;
+    if (manual > 0) return manual;
+    // E54: la base es el contexto RESTRINGIDO (`soloRestringido`: si no,
+    // `getEffectiveContextSize` devolveria el de la nube y llamaria aqui
+    // otra vez).
+    const base = this.getEffectiveContextSize(model, null, true);
     const declarado = (this.availableModels || []).find(
       (m) => m.name === model || m.model === model,
     )?.details?.context_length;
@@ -10084,25 +10097,29 @@ class MSNAI {
    * @returns {number} Tokens de contexto
    */
   getRoomDebateContextSize(chat, model) {
-    const base = this.getEffectiveContextSize(model, chat?.models);
-    if (!this.isCloudOnlyRoom(chat)) return base;
+    // E54: en una sala con ALGUN modelo local (mixta o solo local) el
+    // contexto lo manda la RAM, y eso vale para TODOS los participantes: el
+    // historial que se comparte tiene que caber en el mas pequeno, o los
+    // participantes no verian lo mismo (el debate se romperia).
+    //
+    // En una sala SOLO nube no hay limite fisico: cada proveedor da la
+    // ventana que quiere.
+    if (!this.isCloudOnlyRoom(chat)) {
+      return this.getEffectiveContextSize(model, chat?.models, true);
+    }
     // Sala solo nube: se puede usar el contexto que declara el proveedor,
     // con un tope generoso (para no enviar 1 000 000 tokens de contexto por
     // una peticion de 30 000).
     //
     // E53 (Fase 3): el mismo criterio que el chat individual (ver
     // getContextoNube), para que los dos se comporten igual.
+    //
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
     if (typeof this.getContextoNube === "function") {
       return this.getContextoNube(model);
     }
-    const declarado = (this.availableModels || []).find(
-      (m) => m.name === model || m.model === model,
-    )?.details?.context_length;
-    const topeNube = 131072;
-    if (declarado && declarado > base) {
-      return Math.min(declarado, topeNube);
-    }
-    return base;
+    return this.getEffectiveContextSize(model, chat?.models);
   }
 
   /**
@@ -22150,7 +22167,12 @@ promptTokens = 0,
 siblings = null,
 contextoEfectivo = 0,
 ) {
-const base = this.getSafeNumPredict(model, promptTokens, siblings);
+  const base = this.getSafeNumPredict(
+    model,
+    promptTokens,
+    siblings,
+    contextoEfectivo,
+  );
 // E53 (Fase 2): el techo se calcula con el MISMO contexto que se envia.
 // En una sala solo nube, el contexto enviado es el que declara el
 // proveedor (hasta 131 072 tokens), pero el techo se calculaba con el
@@ -25930,6 +25952,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     model,
     promptTokens,
     chat.models,
+    ctxDebate,
   );
 
   // E23: el techo del intento es el que el modelo ha demostrado necesitar
@@ -26930,7 +26953,11 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
  * en silencio. El modelo respondia "the previous message arrived
  * incomplete" y emitia texto corrupto al reconstruir lo que ya no tenia.
  */
-MSNAI.prototype.getEffectiveContextSize = function (model, siblings) {
+MSNAI.prototype.getEffectiveContextSize = function (
+  model,
+  siblings,
+  soloRestringido = false,
+) {
   const manual = parseInt(this.settings.numCtx) || 0;
   if (manual > 0) {
     return manual;
@@ -26938,6 +26965,7 @@ MSNAI.prototype.getEffectiveContextSize = function (model, siblings) {
 
   const minCtx = parseInt(this.settings.minContextSize) || 8192;
   const maxCtx = parseInt(this.settings.maxContextSize) || 32768;
+  const topeNube = 131072;
 
   // Contexto real declarado por el modelo, si lo conocemos.
   const modelInfo = (this.availableModels || []).find(
@@ -26949,6 +26977,28 @@ MSNAI.prototype.getEffectiveContextSize = function (model, siblings) {
   if (!declared || declared <= 0) {
     // Modelo desconocido: usar un valor prudente.
     ctx = minCtx;
+  } else if (
+    !soloRestringido &&
+    this.isCloudModel &&
+    this.isCloudModel(model)
+  ) {
+    // E54: en la NUBE el limite es el del PROVEEDOR (no hay cache KV que
+    // pagar: la pagina no la paga nadie). El tope de 32 768 tokens es un
+    // tope de RAM y NO aplica a la nube.
+    //
+    // Antes el tope se aplicaba a TODO, tambien a la nube: el chat
+    // individual con un modelo cloud calculaba su techo de generacion
+    // contra 32 768 tokens de contexto, y en un chat largo (el historial ya
+    // lleva 30 000 tokens) el techo se hundia a ~2 700 tokens: la respuesta
+    // salia cortada y el usuario tenia que pulsar "Continuar" una y otra
+    // vez (lo que reporto la QA el 02/12/2026: "se tubo que solicitar a un
+    // llm que continue entregando su respuesta en varias oportunidades
+    // seguidas").
+    //
+    // Lo que se acordo es justo este: la restriccion de contexto existe en
+    // funcion de los modelos LOCALES (y de las salas con locales, sean
+    // mixtas o no). En la nube, manda el proveedor.
+    ctx = Math.max(minCtx, Math.min(declared, topeNube));
   } else {
     ctx = Math.max(minCtx, Math.min(declared, maxCtx));
   }
@@ -27468,9 +27518,21 @@ MSNAI.prototype.getRoomMinimumRam = function (models) {
  * generacion se cortaria. Se reserva una fraccion del contexto para la
  * entrada y se limita la salida a lo que realmente cabe.
  */
-MSNAI.prototype.getSafeNumPredict = function (model, promptTokens = 0, siblings = null) {
+MSNAI.prototype.getSafeNumPredict = function (
+  model,
+  promptTokens = 0,
+  siblings = null,
+  contextoEfectivo = 0,
+) {
   const requested = parseInt(this.settings.maxTokens) || 4000;
-  const ctx = this.getEffectiveContextSize(model, siblings);
+  // E54: el contexto que se USA es el que se ENVIA. En la nube es el del
+  // proveedor (hasta 131 072 tokens); con el restringido (32 768) el
+  // presupuesto se hundia en los chats largos y la respuesta salia cortada
+  // (lo que reporto la QA el 02/12/2026).
+  const ctx =
+    contextoEfectivo > 0
+      ? contextoEfectivo
+      : this.getEffectiveContextSize(model, siblings);
 
   // E48 (nota de referencia): la CLI de Ollama (`ollama run`) NO limita la
   // generacion: manda `num_predict: -1`, que en el servidor significa

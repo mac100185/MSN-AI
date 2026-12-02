@@ -54,8 +54,55 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   valla a media linea se limpie).
 - **`tests/tools/update_e53_continue_i18n.py`**: genera la traduccion de
   `chat.continue_no_text` en los 22 idiomas.
+- **`tests/unit/test_fixes_E55_contexto_nube.js`**: 21 comprobaciones sobre
+  el **contexto segun donde corran los modelos** (la nube usa el del
+  proveedor; los locales, el tope de RAM; las salas mixtas, el tope para
+  todos).
+- **`tests/e2e/verify_contexto_nube_e55.mjs`**: comprueba contra la app
+  real el `num_ctx` y el `num_predict` que se envian en los cinco
+  escenarios (chat individual cloud y local, sala solo cloud, sala mixta).
 
 ### 🛠 Arreglado
+
+#### 🌐 La nube no hereda el tope de contexto de la RAM (E55)
+
+Es lo que se acordo: **la restriccion de contexto existe en funcion de los
+modelos LOCALES**. En la nube no hay cache KV que pagar y el limite es del
+proveedor.
+
+| Escenario | Contexto que se pide |
+|---|---|
+| Chat individual con llm **local** | el tope de RAM (32 768 o menos) |
+| Chat individual con llm **cloud** | el que declara el proveedor (hasta 131 072) |
+| Sala de expertos **solo cloud** | el que declara el proveedor |
+| Sala de expertos **mixta** o **solo local** | el tope de RAM, **para todos** (el historial compartido tiene que caber en el mas pequeno) |
+
+El bug: el tope de 32 768 tokens es un tope de RAM, pero se aplicaba a
+**todo**. En el chat individual con un modelo cloud eso hacia que el techo
+de generacion se calculara contra 32 768 tokens de contexto, mientras se
+enviaban 131 072: en un chat largo (el historial ya lleva 30 000 tokens) el
+techo se hundia a **2 768 tokens**, la respuesta salia cortada y el usuario
+tenia que pulsar "Continuar" una y otra vez (lo que reporto la QA el
+02/12/2026: "se tubo que solicitar a un llm que continue entregando su
+respuesta en varias oportunidades seguidas").
+
+Con el contexto del proveedor, el mismo caso da **72 000 tokens** de
+presupuesto: 26 veces mas, y el codigo largo entra en una sola respuesta.
+
+Cambios:
+- `getEffectiveContextSize` ya no aplica el tope de RAM a los modelos
+  cloud (el `maxContextSize` es un tope de RAM). El camino restringido se
+  puede pedir explicitamente con `soloRestringido` (lo usan las salas con
+  locales).
+- `getSafeNumPredict` y `getBudgetCeiling` calculan con el contexto **que
+  se envia** (en el chat individual faltaba: la sala ya lo hacia).
+- `getRoomDebateContextSize` mantiene la restriccion para **todos** los
+  participantes de una sala mixta (si no, el historial compartido no cabria
+  en el local mas pequeno y el debate se romperia).
+
+Verificado contra la app real (`verify_contexto_nube_e55.mjs`): el chat
+individual con cloud pide `num_ctx=131072`, con local `num_ctx=4096`, la
+sala solo cloud 131 072 y la mixta 32 768 (cloud) / 4 096 (local).
 
 #### 🆘 La ronda E54: el boton "Continuar" del chat individual y el codigo que no compilaba (E54)
 

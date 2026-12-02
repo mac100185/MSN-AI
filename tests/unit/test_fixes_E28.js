@@ -279,13 +279,17 @@ console.log("\n=== E28.5: las bases de reloj no se mezclan ===\n");
     // (sendToAIWithoutStreaming: el modelo es el participante y la lista de
     // hermanos es chat.models). En el chat individual el presupuesto se
     // pedia con getBudgetCeiling (abajo).
-    /getSafeNumPredict\(\s*model,\s*promptTokens,\s*chat\.models,?\s*\)/.test(
+    //
+    // E54: ademas se le pasa el contexto que se ENVIA (el 4º argumento): en
+    // la nube es el del proveedor, no el tope de RAM.
+    /getSafeNumPredict\(\s*model,\s*promptTokens,\s*chat\.models,\s*ctxDebate,?\s*\)/.test(
       src,
     ),
   );
   check(
     "sendToAI calcula el techo con los hermanos de la sala",
-    /getBudgetCeiling\(\s*chat\.model,\s*promptTokens,\s*chat\.models,?\s*\)/.test(
+    // E54: con el contexto que se envia (ver arriba).
+    /getBudgetCeiling\(\s*chat\.model,\s*promptTokens,\s*chat\.models,\s*ctxEfectivo,?\s*\)/.test(
       src,
     ),
   );

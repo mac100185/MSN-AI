@@ -110,6 +110,9 @@ function construirApp() {
     "isCloudOnlyRoom",
     "getRoomDebateContextSize",
     "getEffectiveContextSize",
+    // E54: la sala solo nube pide el contexto del PROVEEDOR (no el tope de
+    // RAM), asi que este metodo forma parte del camino real.
+    "getContextoNube",
     "getRoundSlotIndex",
     "getRoundStartIndex",
     "nuevoSlotId",
