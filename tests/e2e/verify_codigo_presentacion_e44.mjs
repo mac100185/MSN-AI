@@ -113,6 +113,11 @@ const render = await cdp.evaluate(`(() => {
       ext: b.getAttribute('data-ext'),
       lang: (b.closest('.code-block-wrapper')?.querySelector('code')?.className || ''),
     })),
+    // E54: el boton flotante que se anadia encima del codigo.
+    flotantes: Array.from(div.querySelectorAll('.code-actions .code-btn')).map(b => ({
+      texto: b.textContent,
+      fondo: b.style.background || '',
+    })),
   };
 })()`);
 
@@ -152,6 +157,17 @@ check(
   "el resaltado de sintaxis funciona (hljs)",
   render.hayResaltado,
   render.hayResaltado ? "" : "no hay clases hljs-*",
+);
+check(
+  "E54: NO hay un boton flotante encima del codigo (era el azul 'Copiar al Chat')",
+  render.flotantes.length === 0,
+  render.flotantes.map((b) => `"${b.texto}" (${b.fondo})`).join(", ") ||
+    "ninguno",
+);
+check(
+  "y el boton de copiar de la barra dice 'Copiar', no 'Copiar al Chat'",
+  !render.botones.some((b) => b.texto.includes("Copiar al Chat")),
+  render.botones.map((b) => b.texto).join(" | "),
 );
 
 const botonDescargar = render.botones.find(

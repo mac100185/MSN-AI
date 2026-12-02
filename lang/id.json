@@ -46,6 +46,8 @@
     "stop_response": "Hentikan Respons AI",
     "update": "Update",
     "copy": "📋 Salin ke Chat",
+    "copied": "Disalin",
+    "copy_code": "📋 Salin",
     "create": "Buat Ruangan"
   },
   "tooltips": {
@@ -332,7 +334,8 @@
     "debate_mode_hint": "Setiap peserta melihat jawaban sebelumnya dan dapat mengoreksi atau memperbaikinya. Di ruangan yang hanya cloud, ini aktif secara bawaan: penyedia menentukan ukuran konteks. Di ruangan dengan model lokal, bisa diaktifkan, tetapi setiap jawaban orang lain memakan konteks.",
     "debate_mode_on": "Setiap peserta melihat jawaban sebelumnya",
     "debate_mode_off": "Setiap peserta menjawab sendiri",
-    "debate_context_warning": "Dengan {count} peserta, yang terakhir menerima sekitar {tokens} token jawaban orang lain. Dengan model lokal, konteks dibatasi RAM: kalau jawabannya terpotong, coba dengan lebih sedikit peserta."
+    "debate_context_warning": "Dengan {count} peserta, yang terakhir menerima sekitar {tokens} token jawaban orang lain. Dengan model lokal, konteks dibatasi RAM: kalau jawabannya terpotong, coba dengan lebih sedikit peserta.",
+    "continue_no_text": "Model tidak melanjutkan menulis. Anda dapat mencoba lagi atau menggunakan model lain."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

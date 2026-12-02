@@ -46,6 +46,8 @@
     "stop_response": "AI jaysawi sayt'ayaña",
     "update": "Musuqchaña",
     "copy": "📋 Aruskipawiru apayaña",
+    "copied": "Wiphak-Itaway",
+    "copy_code": "📋 Wiphak-Itaway",
     "create": "Uta lurañ"
   },
   "tooltips": {
@@ -333,7 +335,8 @@
     "debate_mode_hint": "Sapaq qillqaq sapa参与者 vee las respuestas de los anteriores y puede corregirlas o mejorarlas. En las salas solo en la nube viene activado por defecto: el proveedor pone el tamaño del contexto. En las salas con modelos locales se puede activar, pero cada respuesta ajena ocupa contexto.",
     "debate_mode_on": "Sapaq participante vee las respuestas anteriores",
     "debate_mode_off": "Sapaq participante responde por su cuenta",
-    "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto está limitado por la RAM: si la respuesta se corta, prueba con menos participantes."
+    "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto está limitado por la RAM: si la respuesta se corta, prueba con menos participantes.",
+    "continue_no_text": "El modelo no siga writing. Puedes volver a intentarlo o usar otro modelo."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

@@ -186,6 +186,8 @@ tests/
 | `test_fixes_E53_sala_fases.js` | La sala de expertos como una **reunion de expertos**: cada participante ocupa **su sitio** (el orden en pantalla es el de la sala, no el de llegada: el patron de Open WebUI con `modelIdx`), el **modo debate** (cada uno ve lo que dijeron los anteriores) va **activo por defecto en las salas solo nube** (el contexto lo da el proveedor) y es **opcional con locales** (aqui lo acota la RAM), el contexto se reparte segun la naturaleza de la maquina, y los marcadores de hueco no se exportan ni van al historial | 28 |
 | `test_fixes_E53_sala_streaming.js` | El **streaming de la sala**: el lector del stream reconstruye la **MISMA forma** que la respuesta completa (si no, las cinco ramas de reintento dejan de funcionar), el texto parcial se pinta **en su hueco** (y no en el de otro), un **re-render no lo pierde**, se pinta como maximo **una vez por frame** (si no, con 3 participantes la app se congela) y el razonamiento va en su propio campo | 27 |
 | `test_fixes_E53_sala_revision.js` | La **revision** de las tres fases: el slot del rate limiter se aguanta hasta que el modelo **termina de generar** (si no, el carril local deja entrar a otro modelo mientras este sigue en RAM y la RAM se desborda), el pintado tiene throttle adaptativo, el techo de presupuesto usa el contexto **que se envia**, al cancelar se conservan el texto y el razonamiento ya escritos, el razonamiento no se pierde cuando el turno acaba en error, y el hueco reservado **no se guarda** con los chats | 20 |
+| `test_fixes_E53_qa_continuar.js` | Los fallos que reporto la QA el 02/12/2026: el aviso de "esto puede tardar 13 minutos" **no se queda pegado**, la continuacion **no se cuelga en bucle** (31 peticiones identicas) y avisa de por que se para, el modal del prompt generado **no tapa el chat** durante la generacion, la continuacion **se pinta en su mensaje** (no en el ultimo) y el scroll de los bloques se conserva **por contenido**, y en la nube el contexto es el **que declara el proveedor** (no el tope de por defecto) | 21 |
+| `test_fixes_E54_continuar_dom.js` | El boton **"Continuar" del chat individual**: el reintento sin razonamiento **repinta en SU mensaje** (no en el ultimo), el boton de "Continuar" **desaparece** al completar la respuesta, el mensaje en escritura se suelta al terminar, el **render completo conserva el scroll interno** de los bloques de codigo (la sala usa la misma clave por contenido) y el **reinicio de un bloque a media linea** se limpia (el codigo que entrega el modelo tiene que compilar) | 29 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -194,10 +196,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.400**.
 
-> **Cuántos grupos hay.** La suite tiene **54 grupos** numerados (del `1/54`
-> al `54/54`). Por defecto se ejecutan **53**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **56 grupos** numerados (del `1/56`
+> al `56/56`). Por defecto se ejecutan **55**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (33 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (34 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

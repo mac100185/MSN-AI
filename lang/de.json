@@ -32,6 +32,8 @@
     "search": "Suchen",
     "clear": "Löschen",
     "copy": "📋 Zum Chat kopieren",
+    "copied": "Kopiert",
+    "copy_code": "📋 Kopieren",
     "order_history": "Verlauf sortieren",
     "export_selected": "Ausgewählte exportieren",
     "nudge": "Anstoßen senden",
@@ -416,7 +418,8 @@
     "debate_mode_hint": "Jeder Teilnehmer sieht die vorherigen Antworten und kann sie korrigieren oder verbessern. In reinen Cloud-Räumen ist das standardmäßig aktiv: der Anbieter legt die Kontextgröße fest. In Räumen mit lokalen Modellen kannst du es einschalten, aber jede fremde Antwort kostet Kontext.",
     "debate_mode_on": "Jeder Teilnehmer sieht die vorherigen Antworten",
     "debate_mode_off": "Jeder Teilnehmer antwortet für sich",
-    "debate_context_warning": "Bei {count} Teilnehmern bekommt der letzte etwa {tokens} Tokens fremder Antworten. Bei lokalen Modellen begrenzt der RAM den Kontext: Wenn die Antwort abgeschnitten wird, versuche es mit weniger Teilnehmern."
+    "debate_context_warning": "Bei {count} Teilnehmern bekommt der letzte etwa {tokens} Tokens fremder Antworten. Bei lokalen Modellen begrenzt der RAM den Kontext: Wenn die Antwort abgeschnitten wird, versuche es mit weniger Teilnehmern.",
+    "continue_no_text": "Das Modell hat nicht weitergeschrieben. Du kannst es erneut versuchen oder ein anderes Modell verwenden."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

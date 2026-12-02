@@ -32,6 +32,8 @@
     "search": "Search",
     "clear": "Clear",
     "copy": "📋 Copy to Chat",
+    "copied": "Copied",
+    "copy_code": "📋 Copy",
     "update": "Update",
     "order_history": "Order History",
     "export_selected": "Export Selected",
@@ -416,7 +418,8 @@
     "debate_mode_hint": "Each participant sees the previous answers and can correct or improve them. In cloud-only rooms it is on by default: the provider sets the context size. In rooms with local models you can turn it on, but every other answer takes up context.",
     "debate_mode_on": "Each participant sees the previous answers",
     "debate_mode_off": "Each participant answers on its own",
-    "debate_context_warning": "With {count} participants, the last one receives about {tokens} tokens of other answers. With local models the context is limited by RAM: if the answer gets cut, try with fewer participants."
+    "debate_context_warning": "With {count} participants, the last one receives about {tokens} tokens of other answers. With local models the context is limited by RAM: if the answer gets cut, try with fewer participants.",
+    "continue_no_text": "The model did not continue writing. You can try again or use a different model."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

@@ -32,6 +32,8 @@
     "search": "Buscar",
     "clear": "Limpiar",
     "copy": "📋 Copiar al Chat",
+    "copied": "Copiado",
+    "copy_code": "📋 Copiar",
     "update": "Actualizar",
     "order_history": "Ordenar Historial",
     "export_selected": "Exportar Seleccionados",
@@ -416,7 +418,8 @@
     "debate_mode_hint": "Cada participante ve las respuestas de los anteriores y puede corregir o mejorar lo que dijeron. En las salas solo en la nube viene activado por defecto: el contexto lo da el proveedor. En las salas con modelos locales se puede activar, pero cada respuesta ajena ocupa contexto.",
     "debate_mode_on": "Cada participante ve las respuestas anteriores",
     "debate_mode_off": "Cada participante responde por su cuenta",
-    "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto es limited por la RAM: si la respuesta se corta, prueba con menos participantes."
+    "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto es limited por la RAM: si la respuesta se corta, prueba con menos participantes.",
+    "continue_no_text": "El modelo no ha seguido escribiendo. Puedes volver a intentarlo o usar otro modelo."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

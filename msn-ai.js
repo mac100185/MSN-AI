@@ -299,6 +299,10 @@ class MSNAI {
     this.roomStreamStates = new Map();
     this.wasAborted = false; // Flag para saber si se abortó la última respuesta
     this.accumulatedResponses = {}; // Mapa de respuestas acumuladas por chatId
+    // E53 (Fase 3): el mensaje que cada chat esta ESCRIBIENDO ahora. En una
+    // continuacion no es el ultimo del chat (hay mensajes despues), asi que
+    // sin esto el texto nuevo se repintaba en el mensaje equivocado.
+    this.mensajeEnEscritura = {}; // Mapa de chatId -> mensaje de IA
     this.unreadChats = new Set(); // Set de chatIds con mensajes no leídos
     this.renderThrottleTimers = {}; // Timers para throttling de renderizado por chat
     this.lastRenderTimes = {}; // Últimos tiempos de renderizado por chat
@@ -4972,6 +4976,21 @@ class MSNAI {
     this.pendingPdfContext = null;
     this.pendingImageContext = null;
 
+    // E53 (Fase 3): si el modal del prompt generado sigue abierto, su boton
+    // "Copiar al Chat" se queda ENCIMA del chat mientras el modelo genera
+    // (lo que reporto la QA: "durante la generacion de la respuesta del llm
+    // aparece un boton azul llamado 'Copiar al chat'").
+    //
+    // El modal solo se cerraba con la X o con el overlay: si el usuario lo
+    // dejo abierto y envio el mensaje, se quedaba ahi durante toda la
+    // generacion.
+    const modalPromptResultado = document.getElementById(
+      "prompt-result-modal",
+    );
+    if (modalPromptResultado && modalPromptResultado.style.display === "block") {
+      modalPromptResultado.style.display = "none";
+    }
+
     const userMessage = {
       type: "user",
       content: message,
@@ -5051,6 +5070,13 @@ class MSNAI {
       // IA. Con dos turnos a la vez en el mismo chat, el segundo ya no pisa
       // el texto del primero.
       const turno = { buffer: "", aiMessage };
+
+      // E53 (Fase 3): se apunta que mensaje se esta escribiendo en este
+      // chat. En una CONTINUACION ese mensaje NO es el ultimo del chat (hay
+      // mensajes despues), asi que sin esto el texto nuevo se repintaba en
+      // el mensaje equivocado (el usuario veia que "Continuar" no hacia
+      // nada) y el scroll de los bloques de codigo se rompia.
+      this.mensajeEnEscritura[chat.id] = aiMessage;
 
       const onToken = (token) => {
         // Acumular en el sistema de respuestas
@@ -6038,7 +6064,23 @@ class MSNAI {
     if (marcaArchivo) yaEnElMensaje.add(marcaArchivo[1].trim());
     // E37: el contexto efectivo se calcula ANTES de los adjuntos: hace falta
     // para saber cuanto contenido de documento cabe (ver el tope de abajo).
-    const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models);
+    //
+    // E53 (Fase 3): en la NUBE, el contexto es el que declara el
+    // proveedor (medido: 100 000-1 000 000 tokens), no el tope de por
+    // defecto (32 768).
+    //
+    // Por que importa: con 32 768, el PREFILL de una continuacion (el final
+    // de la respuesta del modelo, que es lo que tiene que seguir) se
+    // recortaba a 29 316 caracteres y el modelo recibia un fragmento sin
+    // principio: contestaba "como no has proporcionado el texto donde se
+    // corto la respuesta anterior" (medido el 02/12/2026 en los chats de
+    // QA: 18 continuaciones, 31 peticiones identicas y ninguna texto util).
+    //
+    // En los locales NO se amplia: ahi el limite es fisico (la RAM).
+    const ctxEfectivo =
+      this.isCloudModel && this.isCloudModel(chat.model)
+        ? this.getContextoNube(chat.model)
+        : this.getEffectiveContextSize(chat.model, chat.models);
     const presupuestoEntrada = Math.floor(ctxEfectivo * 0.7);
     // E37: tope de caracteres que se pueden mandar como CONTENIDO de
     // adjuntos. Es el 60 % del presupuesto de entrada (el resto es para el
@@ -6465,34 +6507,56 @@ class MSNAI {
     // incompleta para que el usuario pueda continuar.
     let respuestaCorrupta = false;
     const sanearYRepintar = (texto) => {
-      const saneado = this.sanearTextoCorrupto(texto);
-      if (!saneado.corrupto) return texto;
-      respuestaCorrupta = true;
+      // E54: en una CONTINUACION, `texto` son SOLO los tokens NUEVOS: lo
+      // ya escrito esta en `turno.buffer`. Para limpiar y guardar hay que
+      // usar el texto COMPLETO (si no, al guardar `texto` se perderia lo
+      // anterior: el mensaje se quedaria con el ultimo fragmento).
+      const esContinuacion = !!(turno && turno.conservarBuffer);
+      const completo = esContinuacion
+        ? String(turno.buffer || "")
+        : String(texto || "");
+
+      // E54: el modelo puede reiniciar un bloque de codigo a media linea
+      // ("...x + height, x```javascript" y luego repite la frase). La valla
+      // se queda DENTRO del bloque y el fichero descargado no compila
+      // (medido el 02/12/2026: "billar-8.html" tenia la valla partiendo un
+      // "ctx.arcTo" por la mitad).
+      const sinReinicios = this.limpiarReiniciosDeValla(completo);
+
+      const saneado = this.sanearTextoCorrupto(sinReinicios);
+      const hayCambios = saneado.corrupto || sinReinicios !== completo;
+
+      if (!hayCambios) return texto;
+
+      if (saneado.corrupto) {
+        respuestaCorrupta = true;
+        // E47: solo se marca como incompleta si la corrupcion esta en la cola
+        // del texto (la respuesta se corto ahi). Si esta en medio, la
+        // respuesta estaba TERMINADA: se limpia y se entrega tal cual, sin
+        // obligar al usuario a pulsar "Continuar" sobre algo ya acabado.
+        const destino = turno && turno.aiMessage;
+        if (destino && saneado.corruptoEnCola) {
+          destino.truncated = true;
+          destino.truncatedReason = "corrupted";
+          destino.truncatedNotice =
+            this.t("chat.response_corrupted") ||
+            "La respuesta llegó con texto corrupto del modelo: se ha limpiado " +
+              "lo que se ha podido. Puedes continuar para que siga escribiendo.";
+          // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
+          if (typeof this.actualizarAvisoIncompletas === "function") {
+            this.actualizarAvisoIncompletas();
+          }
+        }
+        console.warn(
+          `⚠️ [Stream] ${chat.model} devolvió texto corrupto ` +
+            `(${saneado.detalles.join(", ")}): se limpia antes de mostrarla.`,
+        );
+      }
+
       if (turno) {
         turno.buffer = saneado.texto;
         if (turno.aiMessage) turno.aiMessage.content = saneado.texto;
       }
-      // E47: solo se marca como incompleta si la corrupcion esta en la cola
-      // del texto (la respuesta se corto ahi). Si esta en medio, la
-      // respuesta estaba TERMINADA: se limpia y se entrega tal cual, sin
-      // obligar al usuario a pulsar "Continuar" sobre algo ya acabado.
-      const destino = turno && turno.aiMessage;
-      if (destino && saneado.corruptoEnCola) {
-        destino.truncated = true;
-        destino.truncatedReason = "corrupted";
-        destino.truncatedNotice =
-          this.t("chat.response_corrupted") ||
-          "La respuesta llegó con texto corrupto del modelo: se ha limpiado " +
-            "lo que se ha podido. Puedes continuar para que siga escribiendo.";
-        // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
-        if (typeof this.actualizarAvisoIncompletas === "function") {
-          this.actualizarAvisoIncompletas();
-        }
-      }
-      console.warn(
-        `⚠️ [Stream] ${chat.model} devolvió texto corrupto ` +
-          `(${saneado.detalles.join(", ")}): se limpia antes de mostrarla.`,
-      );
       return saneado.texto;
     };
 
@@ -7701,6 +7765,40 @@ class MSNAI {
       this.respondingChats.delete(chatId);
       delete this.abortControllers[chatId];
       delete this.accumulatedResponses[chatId];
+      // E53 (Fase 3): el mensaje que se estaba escribiendo ya no lo está.
+      //
+      // PERO en una CONTINUACIÓN no se borra aquí: el turno puede seguir
+      // (el reintento sin razonamiento de `continuarEnChat` vuelve a llamar
+      // a `sendToAI` con el MISMO turno) y ese reintento necesita repintar
+      // en el MISMO mensaje, que no es el último del chat.
+      //
+      // Si se borrara, el reintento pintaría el texto en el mensaje
+      // equivocado (el último de la lista) y el mensaje continuado se
+      // quedaría en pantalla con el texto viejo: el usuario veía que "el
+      // botón Continuar no hace nada" (medido el 02/12/2026 en los chats de
+      // QA: 18 pulsaciones de "Continuar" sin efecto visible).
+      //
+      // La limpieza la hace `continuarRespuesta`, que es quien posee el
+      // ciclo de vida completo de la continuación.
+      if (!turno || !turno.conservarBuffer) {
+        delete this.mensajeEnEscritura[chatId];
+      }
+
+      // E53 (Fase 3): el aviso de espera ("Con este modelo esto puede tardar
+      // unos N minutos...") lo PONE esta funcion (ver fetchAttempt) y se
+      // quita aqui, en su `finally`.
+      //
+      // Antes solo lo quitaba `sendMessage`, y solo si el turno terminaba
+      // bien: cuando el turno reintentaba sin razonamiento (o se cortaba),
+      // el aviso se quedaba PEGADO en el mensaje y el usuario lo veia en
+      // turnos viejos ("la app sigue trabajando...").
+      //
+      // Medido el 02/12/2026 en los chats de QA: 3 de 7 mensajes con el
+      // aviso pegado, y todos eran turnos que habian terminado bien (con
+      // sus estadisticas) pero habian pasado por un reintento.
+      if (turno && turno.aiMessage && turno.aiMessage.statusNotice) {
+        this.setStatusNotice(chat, turno.aiMessage, "");
+      }
 
       // Actualizar UI para remover indicador visual del título del chat
       // E40: si hay una CONTINUACION en curso, el turno que acaba de
@@ -8966,6 +9064,155 @@ class MSNAI {
   // =================== SISTEMA DE STREAMING ASÍNCRONO ===================
 
   /**
+   * E53 (Fase 3): la clave de un bloque de codigo, para conservar SU scroll.
+   *
+   * Antes el scroll se guardaba por indice: al añadir el modelo un bloque
+   * nuevo, los indices se desplazaban y el scroll del bloque que el usuario
+   * estaba leyendo se aplicaba a otro. Con la clave por CONTENIDO (y el
+   * indice como desempate), cada bloque recupera su scroll aunque haya
+   * mas.
+   *
+   * @param {HTMLElement} pre - Elemento <pre>
+   * @param {number} indice - Posicion del bloque en el mensaje
+   * @returns {string} Clave del bloque
+   */
+  claveBloqueCodigo(pre, indice) {
+    const codigo = (pre && pre.textContent) || "";
+    // Con el contenido entero bastaria, pero un hash corto evita guardar
+    // cadenas de 40 KB por bloque en cada frame.
+    let hash = 0;
+    const muestra = codigo.length > 512 ? codigo.slice(0, 512) : codigo;
+    for (let i = 0; i < muestra.length; i++) {
+      hash = (hash * 31 + muestra.charCodeAt(i)) | 0;
+    }
+    return `${indice}:${codigo.length}:${hash}`;
+  }
+
+  /**
+   * E53 (Fase 3): guarda el scroll INTERNO de los bloques de codigo de un
+   * area de mensajes.
+   *
+   * El render COMPLETO (`renderMessages`) reconstruye el DOM: los <pre> se
+   * recrean y su barra de desplazamiento vuelve a 0. Con un bloque de codigo
+   * de 400+ lineas, el usuario perdia de golpe la posicion que estaba
+   * leyendo (medido el 02/12/2026: "durante el tiempo en que se pide
+   * continuar con la generacion, las barras de desplazamiento de los objetos
+   * internos dejan de funcionar").
+   *
+   * La clave es POR CONTENIDO (ver `claveBloqueCodigo`), con el indice del
+   * mensaje delante: asi el bloque recupera SU scroll aunque el mensaje
+   * tenga mas bloques de codigo o el chat tenga mas mensajes.
+   *
+   * @param {HTMLElement} messagesArea - Area de mensajes
+   * @returns {Map<string, {top: number, left: number}>} Scrolls guardados
+   */
+  capturarScrollBloques(messagesArea) {
+    const scrolls = new Map();
+    if (!messagesArea) return scrolls;
+    const elementos = messagesArea.querySelectorAll(".message");
+    elementos.forEach((el, i) => {
+      el.querySelectorAll("pre").forEach((pre, j) => {
+        scrolls.set(`${i}|${this.claveBloqueCodigo(pre, j)}`, {
+          top: pre.scrollTop,
+          left: pre.scrollLeft,
+        });
+      });
+    });
+    return scrolls;
+  }
+
+  /**
+   * E53 (Fase 3): devuelve a su sitio el scroll interno de los bloques de
+   * codigo tras un render completo.
+   *
+   * @param {HTMLElement} messagesArea - Area de mensajes
+   * @param {Map<string, {top: number, left: number}>} scrolls - Scrolls guardados
+   */
+  restaurarScrollBloques(messagesArea, scrolls) {
+    if (!messagesArea || !scrolls || scrolls.size === 0) return;
+    const elementos = messagesArea.querySelectorAll(".message");
+    elementos.forEach((el, i) => {
+      el.querySelectorAll("pre").forEach((pre, j) => {
+        const guardado = scrolls.get(`${i}|${this.claveBloqueCodigo(pre, j)}`);
+        if (!guardado) return;
+        if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
+        if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
+      });
+    });
+  }
+
+  /**
+   * E53 (Fase 3): el contexto que declara el PROVEEDOR (la nube).
+   *
+   * En la nube no hay cache KV que pagar: el limite es del proveedor
+   * (medido: minimax-m3.1-flash:cloud 1 000 000, gemma4:31b-cloud 262 144)
+   * y la app lo acotaba a 32 768 (el tope de por defecto, pensado para los
+   * modelos locales en CPU).
+   *
+   * Con ese tope, el PREFILL de una continuacion se recortaba y el modelo
+   * recibia un fragmento sin principio: no podia seguir escribiendo (medido
+   * el 02/12/2026 en los chats de QA).
+   *
+   * Se acota a 131 072 para no pedir un prompt de un millón de tokens por
+   * una peticion de 30 000.
+   *
+   * @param {string} model - Modelo del proveedor
+   * @returns {number} Tokens de contexto
+   */
+  getContextoNube(model) {
+    const base = this.getEffectiveContextSize(model, null);
+    const declarado = (this.availableModels || []).find(
+      (m) => m.name === model || m.model === model,
+    )?.details?.context_length;
+    const topeNube = 131072;
+    if (declarado && declarado > base) {
+      return Math.min(declarado, topeNube);
+    }
+    return base;
+  }
+
+  /**
+   * E53 (Fase 3): el indice del mensaje que se esta ESCRIBIENDO ahora.
+   *
+   * No siempre es el ultimo: en una CONTINUACION, el modelo sigue un
+   * mensaje que ya estaba en medio del chat (detras hay otros mensajes).
+   * Repintar el ultimo hacia que el texto nuevo no apareciera en su sitio
+   * (lo que el usuario vio como "el boton Continuar no funciona") y que
+   * el scroll de los bloques de codigo saltara.
+   *
+   * @param {object} chat - Chat que se esta escribiendo
+   * @returns {number} Indice del mensaje (-1 si no hay ninguno)
+   */
+  getMensajeEnEscritura(chat) {
+    if (!chat || !Array.isArray(chat.messages)) return -1;
+    const total = chat.messages.length;
+
+    // 1) El mensaje que el turno actual esta escribiendo. Es la fuente que
+    //    MANDA: en una CONTINUACION no es el ultimo del chat (hay mensajes
+    //    despues), asi que sin esto el texto nuevo se repintaba en el
+    //    mensaje equivocado (el ultimo) y el usuario veia que el boton
+    //    "Continuar" no hacia nada.
+    if (this.mensajeEnEscritura && this.mensajeEnEscritura[chat.id]) {
+      const idx = chat.messages.indexOf(this.mensajeEnEscritura[chat.id]);
+      if (idx >= 0) return idx;
+    }
+
+    // 2) Por defecto, el ULTIMO mensaje de la IA: un turno normal escribe
+    //    siempre en el ultimo. Se saltan los que son un error o un hueco
+    //    reservado (esos no tienen texto del modelo).
+    //
+    // E53 (Fase 3): antes habia aqui una regla que buscaba "el ultimo
+    // mensaje incompleto", pero solo miraba el ultimo mensaje de la lista:
+    // era exactamente lo mismo que esta regla, asi que no aportaba nada
+    // (y su comentario prometia mas de lo que hacia).
+    for (let i = total - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (m && m.type === "ai" && !m.isError && !m.isPendingSlot) return i;
+    }
+    return -1;
+  }
+
+  /**
    * Programa una actualización del último mensaje durante streaming
    * Usa requestAnimationFrame para actualizaciones fluidas sin bloquear
    */
@@ -9058,8 +9305,28 @@ class MSNAI {
         return;
       }
 
-      const lastMessageElement = messageElements[messageElements.length - 1];
-      const lastMessage = chat.messages[chat.messages.length - 1];
+      // E53 (Fase 3): el mensaje que se esta escribiendo NO es siempre el
+      // ULTIMO.
+      //
+      // En una CONTINUACION, el modelo sigue escribiendo un mensaje que ya
+      // estaba en medio del chat (hay mensajes despues). Antes se repintaba
+      // siempre el ultimo: el texto nuevo no aparecia en el mensaje del
+      // modelo (parecia que el boton "Continuar" no hacia nada) y el scroll
+      // de los bloques de codigo se rompia (se repintaba el mensaje
+      // equivocado).
+      //
+      // Se usa el MISMO mensaje que esta escribiendo el turno (el que
+      // indica `accumulatedResponses` / `isProcessingStream`), y se localiza
+      // por su indice real en el array.
+      const indiceObjetivo = this.getMensajeEnEscritura(chat);
+      const lastMessageElement =
+        indiceObjetivo >= 0
+          ? messageElements[indiceObjetivo]
+          : messageElements[messageElements.length - 1];
+      const lastMessage =
+        indiceObjetivo >= 0
+          ? chat.messages[indiceObjetivo]
+          : chat.messages[chat.messages.length - 1];
 
       if (!lastMessage) {
         return;
@@ -9086,9 +9353,17 @@ class MSNAI {
       // usuario veia que "las barras de desplazamiento de los objetos
       // internos dejan de funcionar" mientras el modelo escribia (y el
       // bloque de codigo era largo: 400+ lineas).
-      const scrollsBloques = [];
-      contentDiv.querySelectorAll("pre").forEach((pre) => {
-        scrollsBloques.push({
+      //
+      // E53 (Fase 3): el scroll se guarda POR CONTENIDO, no por posicion.
+      // Antes se guardaba en un array por indice: al añadir el modelo un
+      // bloque de codigo nuevo, todos los indices se desplazaban y el scroll
+      // del bloque que el usuario estaba leyendo se aplicaba a otro (o a
+      // ninguno). Con la clave por contenido, cada bloque recupera SU
+      // scroll aunque haya mas.
+      const scrollsBloques = new Map();
+      contentDiv.querySelectorAll("pre").forEach((pre, indice) => {
+        const clave = this.claveBloqueCodigo(pre, indice);
+        scrollsBloques.set(clave, {
           top: pre.scrollTop,
           left: pre.scrollLeft,
         });
@@ -9104,7 +9379,8 @@ class MSNAI {
       // Y se devuelven los bloques de codigo a donde estaban.
       const bloquesNuevos = contentDiv.querySelectorAll("pre");
       bloquesNuevos.forEach((pre, indice) => {
-        const guardado = scrollsBloques[indice];
+        const clave = this.claveBloqueCodigo(pre, indice);
+        const guardado = scrollsBloques.get(clave);
         if (!guardado) return;
         if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
         if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
@@ -9321,13 +9597,30 @@ class MSNAI {
         return;
       }
 
+      // E54: si el bloque ya esta dentro de un WRAPPER con barra de
+      // herramientas (el sistema del E44, que se anade al pintar el
+      // markdown), NO se anade aqui el boton flotante.
+      //
+      // Antes se anadian LOS DOS: la barra ("Copiar", "Descargar") y, encima
+      // del codigo, un boton AZUL con la etiqueta "Copiar al Chat".
+      //
+      // Ese boton flotante era justo el "boton azul llamado 'Copiar al
+      // Chat'" que reporto la QA durante la generacion de la respuesta
+      // (registros del 02/12/2026): ademas de estar en medio del chat, la
+      // etiqueta era incorrecta (este boton copia al PORTAPAPELES, no al
+      // chat: "Copiar al Chat" es la del boton del modal del generador de
+      // prompts).
+      if (pre.closest(".code-block-wrapper")) {
+        return;
+      }
+
       const actions = document.createElement("div");
       actions.className = "code-actions";
       actions.style.cssText =
         "position: absolute; top: 5px; right: 5px; display: flex; gap: 5px;";
 
       const copyBtn = document.createElement("button");
-      copyBtn.textContent = this.t("buttons.copy");
+      copyBtn.textContent = this.t("buttons.copy_code") || "📋 Copiar";
       copyBtn.className = "code-btn";
       copyBtn.style.cssText =
         "background: #0066cc; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 7pt;";
@@ -9655,14 +9948,22 @@ class MSNAI {
      if (!contenidoDiv) return;
      // Se conserva el scroll interno de los bloques de codigo (E53): si no,
      // el usuario ve como el bloque vuelve al principio en cada fragmento.
-     const scrollsBloques = [];
-     contenidoDiv.querySelectorAll("pre").forEach((pre) => {
-       scrollsBloques.push({ top: pre.scrollTop, left: pre.scrollLeft });
+     //
+     // E53 (Fase 3): el scroll se guarda POR CONTENIDO (no por posicion),
+     // igual que en el chat individual (ver `claveBloqueCodigo`): si el
+     // modelo añade un bloque nuevo, los indices se desplazan y el scroll
+     // del bloque que el usuario estaba leyendo se aplicaba a otro.
+     const scrollsBloques = new Map();
+     contenidoDiv.querySelectorAll("pre").forEach((pre, indice) => {
+       scrollsBloques.set(this.claveBloqueCodigo(pre, indice), {
+         top: pre.scrollTop,
+         left: pre.scrollLeft,
+       });
      });
      contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
      const bloquesNuevos = contenidoDiv.querySelectorAll("pre");
      bloquesNuevos.forEach((pre, indice) => {
-       const guardado = scrollsBloques[indice];
+       const guardado = scrollsBloques.get(this.claveBloqueCodigo(pre, indice));
        if (!guardado) return;
        if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
        if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
@@ -9788,6 +10089,12 @@ class MSNAI {
     // Sala solo nube: se puede usar el contexto que declara el proveedor,
     // con un tope generoso (para no enviar 1 000 000 tokens de contexto por
     // una peticion de 30 000).
+    //
+    // E53 (Fase 3): el mismo criterio que el chat individual (ver
+    // getContextoNube), para que los dos se comporten igual.
+    if (typeof this.getContextoNube === "function") {
+      return this.getContextoNube(model);
+    }
     const declarado = (this.availableModels || []).find(
       (m) => m.name === model || m.model === model,
     )?.details?.context_length;
@@ -10264,6 +10571,11 @@ class MSNAI {
     this.thinkingOpenStates = Array.from(
       messagesArea.querySelectorAll("details.thinking-block"),
     ).map((b) => b.hasAttribute("open"));
+    // E53 (Fase 3): el scroll interno de los bloques de codigo se guarda
+    // antes de tirar el DOM. Sin esto, un render completo (por ejemplo al
+    // terminar una continuacion) devolvia al usuario al principio de un
+    // bloque de 400 lineas.
+    const scrollsBloques = this.capturarScrollBloques(messagesArea);
     messagesArea.innerHTML = "";
     const clearTime = performance.now() - clearStart;
 
@@ -10569,6 +10881,9 @@ class MSNAI {
 
       messagesArea.appendChild(messageElement);
     });
+
+    // E53 (Fase 3): los bloques de codigo vuelven a donde estaban.
+    this.restaurarScrollBloques(messagesArea, scrollsBloques);
 
     // Restaurar el estado (desplegado/plegado) de los bloques de
     // razonamiento que el usuario habia abierto: al re-renderizar se
@@ -17530,7 +17845,10 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       // Agregar respuesta inmediatamente cuando llega
       const aiMessage = {
         type: "ai",
-        content: response,
+        // E54: el modelo puede reiniciar un bloque de codigo a media linea
+        // (la valla se queda dentro del bloque y el fichero descargado no
+        // compila). Ver `limpiarReiniciosDeValla`.
+        content: this.limpiarReiniciosDeValla(response),
         model: model,
         timestamp: new Date().toISOString(),
       };
@@ -19082,6 +19400,15 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     // El mensaje vuelve a quedar marcado: el usuario puede reintentarlo.
     mensaje.truncated = true;
     mensaje.truncatedReason = mensaje.truncatedReason || "length";
+    // E53 (Fase 3): el aviso explica POR QUE se para. Sin el, el mensaje
+    // queda marcado como incompleto pero sin explicacion y el usuario no
+    // sabe si reintentar (el modelo no va a escribir) o cambiar de modelo.
+    if (!mensaje.truncatedNotice) {
+      mensaje.truncatedNotice =
+        this.t("chat.continue_no_text") ||
+        "El modelo no ha seguido escribiendo. Puedes volver a intentarlo " +
+          "o usar otro modelo.";
+    }
     // E51: el aviso de la cabecera (el mensaje ya estaba pintado).
     if (typeof this.actualizarAvisoIncompletas === "function") {
       this.actualizarAvisoIncompletas();
@@ -19090,6 +19417,11 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
     // E40: la continuacion ha terminado (bien o mal): el chat deja de estar
     // "ocupado" y la interfaz vuelve a su estado normal.
     this.continuationChats.delete(chatId);
+    // E53 (Fase 3): ya no hay ningun mensaje escribiendose. `sendToAI` NO
+    // lo borra en una continuacion (el reintento sin razonamiento lo
+    // necesita), asi que la limpieza se hace aqui, que es quien posee el
+    // ciclo de vida completo.
+    delete this.mensajeEnEscritura[chatId];
     this.actualizarIndicadorContinuacion(chat, mensaje, false);
     this.updateChatTitleRespondingState(
       chatId,
@@ -19298,6 +19630,102 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
     openFence: vallaAbierta,
     fenceLength: largoValla,
   };
+};
+
+/**
+ * E54: limpia el REINICIO de un bloque de codigo a media linea.
+ *
+ * El modelo a veces abre un bloque nuevo en mitad de una linea de codigo:
+ *
+ *     ctx.arcTo(x, y + height, x```javascript
+ *     ctx.arcTo(x, y + height, x, y, r);
+ *
+ * En markdown esa valla NO cierra nada (para cerrar tiene que ir sola en su
+ * linea), asi que se queda como TEXTO dentro del bloque: el fichero
+ * descargado lleva un "```javascript" en medio de una sentencia y no
+ * compila.
+ *
+ * Medido el 02/12/2026 en las pruebas de QA: "billar-8.html" (el fichero
+ * que la QA descargó y paso a los modelos para que lo revisaran) tenia
+ * exactamente ese "```javascript" partiendo un "ctx.arcTo" por la mitad.
+ *
+ * Aqui se deshace el reinicio: si la linea siguiente REPETE el principio de
+ * la linea (que es lo que hace el modelo al reiniciar), se quita la valla
+ * y se unen las dos lineas. El codigo del modelo queda como lo queria
+ * escribir.
+ *
+ * Solo se toca lo que se puede comprobar: la valla tiene que ir pegada al
+ * final de una linea CON codigo delante, dentro de un bloque abierto, y la
+ * linea siguiente tiene que repetir el mismo prefijo. Si no se cumple, no se
+ * toca nada (un "```" de verdad en el codigo del modelo se respeta).
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {string} El texto limpio (el mismo si no habia nada que limpiar)
+ */
+MSNAI.prototype.limpiarReiniciosDeValla = function (texto) {
+  const original = String(texto || "");
+  if (!original.includes("```")) return original;
+
+  const lineas = original.split("\n");
+  const salida = [];
+  let dentroDeBloque = false;
+
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+
+    // Valla al principio de la linea: abre o cierra un bloque.
+    const m = linea.match(/^\s*(`{3,})(.*)$/);
+    if (m) {
+      const info = (m[2] || "").trim();
+      if (!dentroDeBloque) {
+        dentroDeBloque = true;
+      } else {
+        // Cierra si no lleva info string, o si no hay mas vallas despues
+        // (mismo criterio que `analizarVallas`).
+        const masVallasDespues = lineas
+          .slice(i + 1)
+          .some((otra) => /^\s*`{3,}/.test(otra));
+        if (!info || !masVallasDespues) dentroDeBloque = false;
+      }
+      salida.push(linea);
+      continue;
+    }
+
+    // E54: valla pegada al FINAL de una linea con codigo delante, DENTRO de
+    // un bloque abierto: el modelo ha reiniciado el bloque a media linea.
+    const mFin = linea.match(/^(.*?)(`{3,})\s*([A-Za-z0-9_+#.-]*)\s*$/);
+    if (dentroDeBloque && mFin && mFin[1].trim()) {
+      const antes = mFin[1].replace(/\s+$/, "");
+      const siguiente = lineas[i + 1];
+      if (siguiente !== undefined) {
+        const prefijo = antes.trim();
+        const siguienteLimpia = siguiente.trimStart();
+        // La linea siguiente tiene que REPETIR el principio de esta: es lo
+        // que hace el modelo al reiniciar el bloque.
+        if (
+          prefijo.length >= 12 &&
+          siguienteLimpia.startsWith(prefijo) &&
+          siguienteLimpia.length > prefijo.length
+        ) {
+          const resto = siguienteLimpia.slice(prefijo.length);
+          salida.push(antes + resto);
+          i++; // la linea siguiente ya se ha incorporado
+          continue;
+        }
+      }
+    }
+
+    salida.push(linea);
+  }
+
+  const limpio = salida.join("\n");
+  if (limpio !== original) {
+    console.warn(
+      `⚠️ [Vallas] el modelo reinició un bloque de código a media línea: ` +
+        `se ha juntado (${original.length} -> ${limpio.length} caracteres).`,
+    );
+  }
+  return limpio;
 };
 
 /**
@@ -19777,7 +20205,21 @@ MSNAI.prototype.detectarReinicioRespuesta = function (previo, added) {
  * @returns {number} Número de caracteres
  */
 MSNAI.prototype.getContinuationTailChars = function (model, siblings = null) {
-  const ctx = this.getEffectiveContextSize(model, siblings);
+  // E53 (Fase 3): en la nube, el contexto es el del proveedor (hasta
+  // 131 072 tokens con el tope de la app): con el de por defecto (32 768)
+  // el prefill se recortaba a 29 316 caracteres y el modelo recibia un
+  // fragmento sin principio, con lo que no podia seguir escribiendo (medido
+  // el 02/12/2026 en los chats de QA: 18 continuaciones y ninguna texto
+  // util).
+  //
+  // En los locales NO se amplia: ahi el limite es fisico (la RAM).
+  const esNube =
+    typeof this.isCloudModel === "function" && this.isCloudModel(model);
+  const ctx = esNube
+    ? typeof this.getContextoNube === "function"
+      ? this.getContextoNube(model)
+      : this.getEffectiveContextSize(model, siblings)
+    : this.getEffectiveContextSize(model, siblings);
 
   // E50: el prefill es lo que el modelo tiene que CONTINUAR, asi que se manda
   // la respuesta ENTERA y no solo la COLA.
@@ -19903,6 +20345,12 @@ MSNAI.prototype.continuarEnChat = async function (
     conservarBuffer: true,
   };
 
+  // E53 (Fase 3): el mensaje que se continua NO es el ultimo del chat (hay
+  // mensajes despues). Se apunta aqui para que el repintado en vivo vaya al
+  // mensaje correcto: si no, el texto nuevo aparecia en otro mensaje y el
+  // scroll de los bloques de codigo se rompia.
+  this.mensajeEnEscritura[chat.id] = mensaje;
+
   const onToken = (token) => {
     turno.buffer += token;
     mensaje.content = turno.buffer;
@@ -19963,20 +20411,44 @@ MSNAI.prototype.continuarEnChat = async function (
       `⚠️ [Continuar] ${modelo}: la continuación no trajo texto (solo ` +
         `razonamiento). Se reintenta sin razonamiento (think=false).`,
     );
+    // E53 (Fase 3): se anota que este modelo se come el presupuesto
+    // razonando, IGUAL que en un turno normal (ver sendMessage).
+    //
+    // Antes la continuacion NO lo hacia: el modelo seguia razonando en
+    // cada pulsacion de "Continuar" (18 continuaciones y 44 fallos en la
+    // prueba de QA del 02/12/2026) y la app no aprendia de ello. Con la
+    // marca, el modelo queda marcado y el aviso sale en la cabecera.
+    if (typeof this.noteReasoningBudgetEater === "function") {
+      this.noteReasoningBudgetEater(modelo, true);
+    }
     // Las estadisticas del intento fallido se quitan: si no, quedarian EN
     // MEDIO del texto al pegarse la segunda respuesta.
     turno.buffer = this.stripMetrics(turno.buffer || "");
     mensaje.content = turno.buffer;
-    await this.sendToAI(
-      instruccion,
-      chat.id,
-      onToken,
-      null,
-      null,
-      false,
-      turno,
-      datosContinuacion,
-    );
+    // E53 (Fase 3): el reintento SIN razonamiento puede fallar: si falla, se
+    // le captura y se le avisa al usuario (antes el error se propagaba y el
+    // turno quedaba a medias, sin explicacion).
+    //
+    // E53 (Fase 3, bucle): si el reintento TAMPOCO trae texto, NO se
+    // reintenta mas: el modelo no puede seguir con este prompt. Antes el
+    // bucle de reintentos de `sendMessage` se disparaba una y otra vez (31
+    // peticiones identicas en la prueba de QA del 02/12/2026, cada una de
+    // 1-3 s) y el boton "Continuar" parecia congelado.
+    let errorReintento = null;
+    try {
+      await this.sendToAI(
+        instruccion,
+        chat.id,
+        onToken,
+        null,
+        null,
+        false,
+        turno,
+        datosContinuacion,
+      );
+    } catch (error) {
+      errorReintento = error;
+    }
 
     // E39: si el reintento trae texto, la respuesta ya esta completa: se
     // quita la marca de incompleta que puso el intento anterior (que solo
@@ -20002,10 +20474,63 @@ MSNAI.prototype.continuarEnChat = async function (
             `código abierto: se puede seguir continuando para cerrarlo.`,
         );
       }
+    } else {
+      // E53 (Fase 3, bucle): el reintento SIN razonamiento TAMPOCO trajo
+      // texto. El modelo no puede continuar con este prompt (razonamiento
+      // agotado o prompt que no le da pie a seguir).
+      //
+      // Antes se propagaba el error y el `sendMessage` de la app lo
+      // reintentaba una y otra vez: 31 peticiones IDENTICAS en la prueba
+      // de QA del 02/12/2026 (cada una de 1-3 s), y el boton "Continuar"
+      // parecia congelado.
+      //
+      // Ahora: se para, se explica y se deja el mensaje como estaba (con su
+      // aviso de "puedes continuar"), para que el usuario decida (cambiar de
+      // modelo, acortar la respuesta, etc.).
+      console.warn(
+        `⚠️ [Continuar] ${modelo}: ni con razonamiento ni sin el, la ` +
+          `continuación trajo texto. Se para aquí (no se reintenta más).`,
+      );
+      // El mensaje vuelve a quedar marcado como incompleto: el usuario
+      // puede reintentarlo (con otro modelo, otra pregunta, ...).
+      mensaje.truncated = true;
+      mensaje.truncatedReason = mensaje.truncatedReason || "length";
+      mensaje.truncatedNotice =
+        this.t("chat.continue_no_text") ||
+        "El modelo no ha seguido escribiendo. Puedes volver a intentarlo " +
+          "o usar otro modelo.";
+      if (errorReintento) {
+        console.warn(
+          `⚠️ [Continuar] ${modelo}: el reintento sin razonamiento falló: ` +
+            `${errorReintento.message || errorReintento}`,
+        );
+      }
+      if (this.currentChatId === chat.id) {
+        this.renderMessages(chat);
+        this.saveChats();
+      }
+      if (typeof this.actualizarAvisoIncompletas === "function") {
+        this.actualizarAvisoIncompletas();
+      }
     }
   }
 
   this.cleanupStreamResources(chat.id);
+
+  // E53 (Fase 3): el mensaje se PINTA al final, igual que en la sala
+  // (ver `continuarEnSala` -> `actualizarMensajeEnDOM`).
+  //
+  // Sin esto, el boton de "Continuar" se quedaba en la pantalla aunque la
+  // respuesta ya estuviera COMPLETA: el aviso va FUERA del contenido (es un
+  // hermano del .message-content), asi que el repintado en vivo del
+  // streaming no lo quita. Al pulsarlo, `continuarRespuesta` encontraba que
+  // el mensaje ya no estaba truncado y no hacia NADA.
+  //
+  // De ahi el sintoma que reporto la QA el 02/12/2026: "el boton continuar
+  // no funciona, brinda el mensaje recursivo 'Respuesta incompleta: el
+  // modelo agoto el limite de generacion'": el aviso se quedaba ahi, ya
+  // sin nada que continuar.
+  this.actualizarMensajeEnDOM(chat, mensaje);
 };
 
 /**
@@ -20122,6 +20647,10 @@ MSNAI.prototype.continuarEnSala = async function (
   // "completo" (truncated: false) siendo que no lo era.
   const fusionado = this.sanearTextoCorrupto(mensaje.content);
   mensaje.content = fusionado.texto;
+  // E54: el modelo puede reiniciar un bloque de codigo a media linea (la
+  // valla se queda dentro del bloque y el fichero descargado no compila).
+  // Ver `limpiarReiniciosDeValla`.
+  mensaje.content = this.limpiarReiniciosDeValla(mensaje.content);
   const recorteFusion = this.recortarRepeticionDegenerada(mensaje.content);
   mensaje.content = recorteFusion.texto;
   if (recorteFusion.degenerada) {

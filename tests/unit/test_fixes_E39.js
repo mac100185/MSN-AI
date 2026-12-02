@@ -246,8 +246,16 @@ function fakeApp(nombres) {
     };
     app.cleanupStreamResources = () => {};
     app.accumulatedResponses = {};
+    // E53 (Fase 3): el mensaje que se esta escribiendo. En una
+    // continuacion NO es el ultimo del chat (hay mensajes despues), asi que
+    // la app lo apunta para repintar en su sitio.
+    app.mensajeEnEscritura = {};
     app.scheduleStreamUpdate = () => {};
     app.currentChatId = "c1";
+    // E53 (Fase 3): al terminar, el mensaje se repinta (asi se quita el
+    // boton de "Continuar" que se habia quedado obsoleto).
+    app.actualizarMensajeEnDOM = () => {};
+    app.actualizarAvisoIncompletas = () => {};
 
     const chat = { id: "c1", model: "m", messages: [] };
     const mensaje = { type: "ai", model: "m", content: "TEXTO ANTERIOR" };

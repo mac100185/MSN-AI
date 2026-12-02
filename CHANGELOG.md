@@ -47,8 +47,98 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   infla por el razonamiento, ...).
 - **`tests/e2e/verify_corte_temprano_e53.mjs`**: comprueba contra la app y
   el Ollama reales que el turno se corta y la respuesta llega igualmente.
+- **`tests/unit/test_fixes_E54_continuar_dom.js`**: 29 comprobaciones sobre
+  el boton "Continuar" del chat individual (que el reintento repinte en SU
+  mensaje, que el boton desaparezca al completar, que el render completo
+  conserve el scroll de los bloques de codigo y que el reinicio de una
+  valla a media linea se limpie).
+- **`tests/tools/update_e53_continue_i18n.py`**: genera la traduccion de
+  `chat.continue_no_text` en los 22 idiomas.
 
 ### 🛠 Arreglado
+
+#### 🆘 La ronda E54: el boton "Continuar" del chat individual y el codigo que no compilaba (E54)
+
+La ronda de QA (02/12/2026) se centro en los **modelos en la nube**, en el
+chat individual y en la sala de expertos. Al revisar **todos** los ficheros
+de `tmp_msn/logs_pruebas/` (la consola del navegador, el HAR de 282
+peticiones, los tres chats exportados y los 16 ficheros de codigo que
+descargó la QA) aparecieron cinco fallos, cuatro de ellos con una causa
+concreta en el codigo:
+
+##### 1. El boton "Continuar" no repintaba el mensaje que continuaba
+
+En una **continuación**, el mensaje que el modelo sigue **no es el ultimo**
+del chat (detras hay mas mensajes). La app lo repintaba siempre en el
+ultimo: el texto nuevo aparecia en otro mensaje y el usuario veia que "el
+boton Continuar no hace nada".
+
+- El mensaje que se esta escribiendo se apunta ahora (`mensajeEnEscritura`)
+  y el repintado lo usa (`getMensajeEnEscritura`).
+- `sendToAI` **no borra** ese puntero cuando el turno es una continuacion:
+  el reintento sin razonamiento lo necesita (al borrarlo, el reintento
+  pintaba el texto en el mensaje equivocado y el mensaje continuado se
+  quedaba con el texto viejo en pantalla).
+- Al terminar la continuacion, el mensaje **se repinta** (igual que hacia
+  la sala): sin esto, el boton de "Continuar" se quedaba en la pantalla con
+  una respuesta ya completa, y al pulsarlo no pasaba nada.
+
+##### 2. El scroll interno de los bloques de codigo se perdia
+
+El scroll de cada `<pre>` se guardaba **por indice**: al anadirse un bloque
+nuevo, los indices se desplazaban y el scroll del bloque que el usuario
+estaba leyendo se aplicaba a otro. Ahora se guarda **por contenido** del
+bloque (`claveBloqueCodigo`), y el **render completo** (que tira el DOM)
+tambien lo conserva (`capturarScrollBloques` / `restaurarScrollBloques`).
+La sala, que usaba el criterio por indice, se unifica con el chat.
+
+##### 3. El boton azul "Copiar al Chat" que tapaba el chat
+
+Cada bloque de codigo recibia **dos** botones de copiar: el de la barra de
+herramientas ("Copiar") y, **encima del codigo**, un boton azul con la
+etiqueta "Copiar al Chat" (que es la del boton del modal del generador de
+prompts: este copia al portapapeles, no al chat). Era el "boton azul
+llamado 'Copiar al Chat'" que reporto la QA durante la generacion.
+
+- El boton flotante **ya no se anade** cuando el bloque tiene barra de
+  herramientas.
+- El que queda (bloques sin barra) usa su propia etiqueta (`buttons.copy_code`).
+- Faltaban dos claves en los 22 idiomas: `buttons.copied` y
+  `buttons.copy_code` (la consola avisaba: *"Traduccion no encontrada:
+  'buttons.copied' en idioma 'es'"*).
+
+##### 4. El codigo que entregaba el modelo no compilaba
+
+En `billar-8.html` (el fichero que la QA descargo y paso a los modelos
+para que lo revisaran) el modelo habia **reiniciado un bloque de codigo a
+media linea**:
+
+```js
+ctx.arcTo(x, y + height, x```javascript
+ctx.arcTo(x, y + height, x, y, r);
+```
+
+En markdown esa valla no cierra nada (para cerrar tiene que ir sola en su
+linea), asi que se quedaba **dentro** del bloque: el HTML descargado
+llevaba un "```javascript" partiendo un `ctx.arcTo` por la mitad y **no
+compilaba** (`SyntaxError: missing ) after argument list`).
+
+Ahora `limpiarReiniciosDeValla` deshace el reinicio: si la linea
+siguiente **repite** el principio de la linea (que es lo que hace el modelo
+al reiniciar), se quita la valla y se unen las dos lineas. Solo se toca lo
+que se puede comprobar (valla al final de una linea con codigo delante,
+dentro de un bloque abierto, y la linea siguiente repitiendo el prefijo):
+un "```" de verdad en el codigo del modelo se respeta.
+
+Verificado con el fichero real: antes `node --check` daba error de
+sintaxis; despues, el mismo fichero es JavaScript valido.
+
+##### 5. El aviso "puede tardar N minutos" se quedaba pegado
+
+El aviso lo ponia `sendToAI` y solo lo quitaba `sendMessage`, y solo si el
+turno terminaba bien. Con un reintento (o un corte) se quedaba **pegado**
+en el mensaje: 3 de los 7 mensajes del chat de la QA lo tenian. Ahora
+`sendToAI` lo limpia en su **propio** `finally`.
 
 #### 🎯 La sala de expertos: orden fijo, debate y texto en vivo (E53)
 

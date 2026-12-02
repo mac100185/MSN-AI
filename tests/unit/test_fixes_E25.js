@@ -517,7 +517,12 @@ console.log("\n=== E25.8: el chat individual recorta el prompt ===\n");
 {
   check(
     "el chat individual calcula el contexto con los hermanos",
-    src.includes("const ctxEfectivo = this.getEffectiveContextSize(chat.model, chat.models)"),
+    // E53 (Fase 3): en la nube el contexto es el del proveedor (no hay
+    // cache KV que pagar); en los locales, el de por defecto (con los
+    // hermanos de la sala, que comparten el contexto).
+    /const ctxEfectivo =\s*[\s\S]{0,300}?this\.getEffectiveContextSize\(chat\.model, chat\.models\)/.test(
+      src,
+    ),
   );
   check(
     "el chat individual recorta el prompt antes de medirlo",

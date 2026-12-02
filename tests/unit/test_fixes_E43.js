@@ -264,6 +264,8 @@ async function bloqueE43_3() {
       // E48: al continuar, el texto pegado se vuelve a limpiar (y a
       // comprobar que no este degenerado).
       sanearTextoCorrupto: (t) => ({ texto: String(t || ""), corrupto: false, detalles: [] }),
+      // E54: el reinicio de un bloque de codigo a media linea se limpia.
+      limpiarReiniciosDeValla: (t) => String(t || ""),
       recortarRepeticionDegenerada: (t) => ({ texto: String(t || ""), degenerada: null }),
       buildContinuationPrefill: () => ({ content: "PRE", openFence: null }),
       getContinuationTailChars: () => 8000,

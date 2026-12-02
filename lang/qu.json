@@ -46,6 +46,8 @@
     "stop_response": "AI kutichiyninata sayachiy",
     "update": "Musuqchay",
     "copy": "📋 Rimayman kichariy",
+    "copied": "Nisqapasqa",
+    "copy_code": "📋 Nisqapasqa",
     "create": "Wasita ruway"
   },
   "tooltips": {
@@ -333,7 +335,8 @@
     "debate_mode_hint": "Sapaq参与者 rechaka las respuestas anteriores yachakta may ruwashka. Llapanan nunaq kllawta rumanak mikhuytañkama kikinchiyta, chaymanta mana imapas kaqllaytañkama kachkan. Llapanawan nunaq wasiypi llamk'achisqa qillqa, chaymanta mana imayapas mana kikinchiyta.",
     "debate_mode_on": "Sapaq participante rechaka las respuestas anteriores",
     "debate_mode_off": "Sapaq participante kikinchan",
-    "debate_context_warning": "{count} participanteswan, ukhuypi ~{tokens} tokens llamk'achisqa willakuyta chaskin. Llapanan makiy modelowan, kikinchiykuyki RAMpi llapan; willakuy t'akchasqa chaymanta pisi participantemanta ruraychay."
+    "debate_context_warning": "{count} participanteswan, ukhuypi ~{tokens} tokens llamk'achisqa willakuyta chaskin. Llapanan makiy modelowan, kikinchiykuyki RAMpi llapan; willakuy t'akchasqa chaymanta pisi participantemanta ruraychay.",
+    "continue_no_text": "El modelo no siguió escribiendo. Puedes volver a intentarlo o usar otro modelo."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

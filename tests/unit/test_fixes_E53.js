@@ -279,7 +279,12 @@ console.log("\n=== E53.5: el scroll interno de los bloques de codigo ===\n");
   );
   check(
     "y se restauran despues de repintar el contenido",
-    /scrollsBloques\[indice\]/.test(stream),
+    // E53 (Fase 3): el scroll se guarda POR CONTENIDO del bloque (no por
+    // indice): al añadir el modelo un bloque nuevo, los indices se
+    // desplazaban y el scroll del bloque que el usuario estaba leyendo se
+    // aplicaba a otro.
+    /scrollsBloques\.get\(clave\)/.test(stream) &&
+      /claveBloqueCodigo/.test(stream),
   );
 }
 

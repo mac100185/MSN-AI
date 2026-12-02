@@ -363,7 +363,7 @@ console.log("\n=== E29.5: el techo no puede colapsar a un valor inservible ===")
 
   const chat = src.slice(
     src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 40000,
+    src.indexOf("  async sendToAI(") + 60000,
   );
   check(
     "el chat individual suelta el historial si el prompt no deja sitio",
@@ -402,7 +402,7 @@ console.log("\n=== E29.7: el reintento sin razonamiento pide el techo ===");
   // lo que ya demostro que no daba. Con el techo, el turno entra.
   const chat = src.slice(
     src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 40000,
+    src.indexOf("  async sendToAI(") + 60000,
   );
   check(
     "el chat individual pide el techo cuando la peticion va sin razonamiento",
@@ -414,6 +414,9 @@ console.log("\n=== E29.7: el reintento sin razonamiento pide el techo ===");
   );
   check(
     "el contexto se vuelve a ajustar al uso real",
+    // E53 (Fase 3): el ajuste usa `ctxEfectivo` (el contexto ya calculado
+    // para ESTA peticion), no `effectiveCtx` (que ya estaria ajustado al
+    // intento anterior).
     /ajustarContextoAlUso\(\s*ctxEfectivo,\s*promptTokens,\s*budgetCeiling/.test(
       chat,
     ),

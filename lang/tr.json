@@ -46,6 +46,8 @@
     "stop_response": "Yapay Zeka Yanıtını Durdur",
     "update": "Update",
     "copy": "📋 Sohbete Kopyala",
+    "copied": "Kopyalandı",
+    "copy_code": "📋 Kopyala",
     "create": "Oda Oluştur"
   },
   "tooltips": {
@@ -333,7 +335,8 @@
     "debate_mode_hint": "Her katılımcı önceki yanıtları görür ve onları düzeltip iyileştirebilir. Yalnızca bulut içeren odalarda varsayılan olarak açıktır: bağlam boyutunu sağlayıcı belirler. Yerel model içeren odalarda da açılabilir, ancak her başka yanıt bağlam yer kaplar.",
     "debate_mode_on": "Her katılımcı önceki yanıtları görür",
     "debate_mode_off": "Her katılımcı kendi başına yanıtlar",
-    "debate_context_warning": "{count} katılımcıyla, sonuncusu diğer yanıtlardan yaklaşık {tokens} jeton alır. Yerel modellerde bağlam RAM ile sınırlıdır: yanıt kesilirse daha az katılımcıyla deneyin."
+    "debate_context_warning": "{count} katılımcıyla, sonuncusu diğer yanıtlardan yaklaşık {tokens} jeton alır. Yerel modellerde bağlam RAM ile sınırlıdır: yanıt kesilirse daha az katılımcıyla deneyin.",
+    "continue_no_text": "Model yazmaya devam etmedi. Tekrar deneyebilir veya farklı bir model kullanabilirsiniz."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

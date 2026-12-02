@@ -312,9 +312,12 @@ console.log("\n=== E30.5: los 22 idiomas ===");
 console.log("\n=== E30.6: los dos caminos usan el nivel ===");
 {
   // El chat individual: el think sale de getThinkOption.
+  //
+  // La ventana es amplia (E54: al limpiar el texto del modelo al final del
+  // turno, el "requestBody.think" quedo fuera de los 40 000 caracteres).
   const chat = src.slice(
     src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 40000,
+    src.indexOf("  async sendToAI(") + 60000,
   );
   check(
     "el chat individual pide el nivel a getThinkOption",

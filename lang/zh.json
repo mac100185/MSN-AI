@@ -46,6 +46,8 @@
     "stop_response": "停止AI响应",
     "update": "更新",
     "copy": "📋 复制到聊天",
+    "copied": "已复制",
+    "copy_code": "📋 复制",
     "create": "创建房间"
   },
   "tooltips": {
@@ -416,7 +418,8 @@
     "debate_mode_hint": "每位参与者都能看到前面的回答，可以纠正或改进它们。在纯云端的会议室中默认开启：上下文长度由服务商决定。在使用本地模型的会议室中也可以开启，但其他参与者的回答会占用上下文。",
     "debate_mode_on": "每位参与者都能看到前面的回答",
     "debate_mode_off": "每位参与者各自作答",
-    "debate_context_warning": "有 {count} 位参与者时，最后一位会收到约 {tokens} 个 token 的他人回答。使用本地模型时，上下文受内存限制：如果回答被截断，请减少参与者数量。"
+    "debate_context_warning": "有 {count} 位参与者时，最后一位会收到约 {tokens} 个 token 的他人回答。使用本地模型时，上下文受内存限制：如果回答被截断，请减少参与者数量。",
+    "continue_no_text": "模型没有继续写作。您可以重试或使用其他模型。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",
