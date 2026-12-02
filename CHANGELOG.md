@@ -11,6 +11,51 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### ✨ Añadido
+
+- **Batería QA que recorre TODOS los botones y opciones de la app.** La
+  app tiene 114 controles y solo 32 estaban tocados por alguna prueba: el
+  72 % de la superficie no se probaba nunca. Ahora hay diez grupos nuevos
+  (el runner pasa de 58 a 67) y una E2E más:
+  - `tests/unit/test_readme_cifras.js`: las cifras del README contra el
+    código real y **las rutas de despliegue que documenta existen**.
+  - `tests/unit/test_qa_inventario.js`: ningún botón muerto, todos se
+    identifican y toda clave de traducción existe en los 22 idiomas.
+  - `tests/unit/test_qa_mapa.js`: el mapa de cobertura
+    (`tests/qa/cobertura.json`) — cada control tiene que tener una prueba
+    que lo cubra y que lo nombre de verdad.
+  - `tests/unit/test_qa_ajustes.js`, `test_qa_razonamiento.js`,
+    `test_qa_prompts.js`, `test_qa_chat.js`, `test_qa_sala.js` y
+    `test_qa_modales.js`: la configuración, el control del razonamiento, el
+    generador de prompts, el chat individual, la sala de expertos y los
+    modales.
+  - `tests/e2e/verify_qa_interfaz.mjs`: pulsa **todos** los botones en un
+    navegador real y comprueba que la consola queda limpia, que la app
+    sigue viva y que los modales se cierran.
+  - `tests/unit/qa_helpers.js`: el harness compartido (extrae los métodos
+    **reales** de `msn-ai.js` y los monta sobre un doble de DOM: si la
+    app cambia, las pruebas fallan).
+
+### 🛠 Arreglado
+
+- **El botón del modelo de la cabecera estaba muerto.** `#model-selector`
+  es un botón visible, con flecha de desplegable, que no tenía ningún
+  manejador: se le daba clic y no pasaba nada. Ahora abre la pestaña
+  «General» de la configuración y deja el cursor en el selector de modelo.
+- **El limitador de peticiones mentía en sus cuentas.** `getStats()`
+  devolvía `requestsLastMinute` de una lista global que ya no llevaba
+  nada: el contador salía **siempre en 0**. Ahora se cuenta desde los
+  carriles.
+- **El generador de prompts no comprobaba los campos obligatorios.** El
+  README dice que hacen falta Rol, Contexto y Tareas, pero con el
+  formulario en blanco se generaba un prompt **vacío** que se podía
+  guardar en la biblioteca sin que el usuario se enterara. Ahora avisa de
+  los campos que faltan y no genera nada.
+- **85 claves de traducción faltaban en 20 idiomas.** El usuario veía
+  `errors.image_paste_failed` en pantalla en vez de un mensaje. Además,
+  `qu.json` se había quedado sin el marcador `{count}` en el aviso de la
+  sala de expertos.
+
 ### 📚 Documentación
 
 - **Auditoría completa del `README.md`**: el README había quedado desfasado
