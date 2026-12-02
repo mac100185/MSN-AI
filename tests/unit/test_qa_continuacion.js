@@ -333,7 +333,98 @@ seccion("E57.6: la continuation no mezcla la pregunta nueva con la instruccion")
 }
 
 // ===================================================================
-seccion("E57.7: la instruccion de continuacion es coherente con el historial");
+seccion("E57.7: el caso REAL de la QA (el del HAR del 02/12/2026)");
+
+{
+  // El HAR de la QA (tmp_msn/logs_pruebas/har.har) tiene la peticion que
+  // lo demuestra: el system prompt terminaba con la instruccion de
+  // continuacion ("...Escribe SOLO la parte que falta") Y el historial
+  // tenia la pregunta NUEVA del usuario ("ambas propuestas son
+  // aceptadas, gracias por su apoyo"). Las dos cosas a la vez: el modelo
+  // no sabia si contestar o continuar, y se lo gastaba en el
+  // razonamiento.
+  //
+  // Aqui se reproduce ESA sala y se comprueba que la peticion que
+  // construiria la app ya no lleva las dos cosas.
+  const { montar: m3 } = require("./qa_helpers.js");
+  const app = crearApp({
+    dom: crearDom(),
+    stubs: {
+      settings: { groupChatSystemPrompt: "" },
+      chats: [],
+      t: crearTraductor(),
+      escapeHtml: (s) => String(s ?? ""),
+      isCloudOnlyRoom: () => true,
+      isDebateMode: () => true,
+    },
+  });
+  for (const m of [
+    "buildExpertRoomHistory",
+    "buildDebateHistory",
+    "getRoundStartIndex",
+    "getCompactionContextNotice",
+    "getExpertRoomSystemPrompt",
+    "getReasoningForContext",
+    "escapeHtml",
+    "truncateForContext",
+    "marcarCodigoParaContexto",
+    "recorteConPrincipioYFinal",
+    "stripThinkingBlock",
+    "normalizarVallasCodigo",
+    "textoDelModelo",
+    "getContinuationInstruction",
+  ]) {
+    m3(app, m);
+  }
+
+  // La sala tal y como quedo en la QA:
+  const salaReal = {
+    id: "sala-qa",
+    isExpertRoom: true,
+    models: ["gemma4:31b-cloud", "minimax-m3.1-flash:cloud"],
+    messages: [
+      { type: "user", content: "elaboren la propuesta para un juego de carreras" },
+      { type: "ai", model: "gemma4:31b-cloud", content: "Propuesta de gemma" },
+      {
+        type: "ai",
+        model: "minimax-m3.1-flash:cloud",
+        content: "Propuesta de minimax (CORTADA, sin cerrar)",
+      },
+      {
+        type: "user",
+        content: "ambas propuestas son aceptadas, gracias por su apoyo",
+      },
+      { type: "ai", model: "gemma4:31b-cloud", content: "De nada, fue un placer" },
+    ],
+  };
+  const aContinuar = salaReal.messages[2];
+
+  const historial = app.buildDebateHistory(salaReal, "minimax-m3.1-flash:cloud", {
+    excludeMessage: aContinuar,
+  });
+  const textos = historial.map((h) => String(h.content || ""));
+
+  check(
+    "la peticion NO lleva la pregunta nueva del usuario",
+    !textos.some((t) => t.includes("ambas propuestas son aceptadas")),
+    "el modelo ya no recibe las dos cosas a la vez",
+  );
+  check(
+    "ni la respuesta que vino despues",
+    !textos.some((t) => t.includes("De nada, fue un placer")),
+  );
+  check(
+    "pero SI el contexto de la pregunta original",
+    textos.some((t) => t.includes("elaboren la propuesta")),
+  );
+  check(
+    "y la respuesta del OTRO participante (que es de la misma ronda)",
+    textos.some((t) => t.includes("Propuesta de gemma")),
+  );
+}
+
+// ===================================================================
+seccion("E57.8: la instruccion de continuacion es coherente con el historial");
 
 {
   const { montar: m2 } = require("./qa_helpers.js");

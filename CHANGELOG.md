@@ -96,6 +96,27 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   `qu.json` se había quedado sin el marcador `{count}` en el aviso de la
   sala de expertos.
 
+### 🧪 Verificado
+
+- **Los 14 ficheros que descargó la QA son IDÉNTICOS byte a byte a lo que
+  entregó el modelo** (comparados uno a uno contra el export de los chats).
+  **La app NO corrompe el código al descargar**: el que no funcionaba era el
+  código del modelo.
+- **El HAR de la QA (16,9 MB, 184 peticiones) no tiene ni un 4xx ni un 5xx**
+  (los 204 son cancelaciones del usuario) y **las 78 respuestas NDJSON se
+  parsean sin una sola línea rota**. La red no era el problema: el problema
+  estaba en la capa de interfaz (el repintado y el historial).
+- **El detector de código incompleto acierta 16 de 16** con los ficheros
+  reales de la QA: marca los 2 que tienen llaves descuadradas y ninguno de
+  los 14 que compilan.
+- **La contradicción del historial, confirmada con el HAR**: la última
+  petición de la sala llevaba en el system prompt "…Escribe SOLO la parte
+  que falta" (la instrucción de continuación) Y en el historial la
+  pregunta nueva del usuario ("ambas propuestas son aceptadas, gracias por
+  su apoyo"). El modelo no sabía si contestar o continuar, y se lo gastaba
+  en el razonamiento (2.198 caracteres de razonamiento en una respuesta de
+  230). Corregido.
+
 ### 📚 Documentación
 
 - **Auditoría completa del `README.md`**: el README había quedado desfasado

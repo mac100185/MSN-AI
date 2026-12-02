@@ -92,9 +92,10 @@ const escenario = await cdp.evaluate(`(() => {
     titleManuallySet: true, date: new Date().toISOString(),
     model: modelo, attachments: [], messages: [],
   };
-  // Un chat REALISTA: la QA trabajaba con 14-36 mensajes. El coste del
-  // repintado completo depende de cuantos hay.
-  for (let i = 0; i < 7; i++) {
+  // Un chat REALISTA: la QA trabajaba con 14-36 mensajes (el que mas
+  // bloqueaba el hilo principal tenia 36). El coste del repintado completo
+  // depende de cuantos mensajes hay.
+  for (let i = 0; i < 17; i++) {
     chat.messages.push({
       type: "user", content: "pregunta " + i, timestamp: new Date().toISOString(),
     });
@@ -174,15 +175,28 @@ const despues = await cdp.evaluate(`(async () => {
     "\\nconst masCosas = 42;\\nconst yEstas = 43;" +
     mensaje.content.slice(pos);
 
+  // Se mide el tiempo que el hilo principal queda bloqueado de verdad:
+  // un temporizador que deberia dispararse cada 16 ms. Si el repintado
+  // bloquea, el retraso es el tiempo de bloqueo.
+  let maxRetraso = 0;
+  let ultimo = performance.now();
+  const tick = () => {
+    const ahora = performance.now();
+    maxRetraso = Math.max(maxRetraso, ahora - ultimo - 16);
+    ultimo = ahora;
+  };
+  const intervalo = setInterval(tick, 16);
+
   const t0 = performance.now();
   app.actualizarMensajeEnDOM(chat, mensaje);
   const ms = performance.now() - t0;
+  clearInterval(intervalo);
 
   // El scroll del bloque, despues del repintado.
   const area = document.getElementById("messages-area");
   const pres = area.querySelectorAll("pre");
   const pre = pres[pres.length - 1];
-  return { ms, scrollTop: pre.scrollTop, bloques: pres.length };
+  return { ms, maxRetraso, scrollTop: pre.scrollTop, bloques: pres.length };
 })()`);
 
 check(
@@ -200,6 +214,11 @@ check(
   "la continuacion no tarda mas de 150 ms (no congela la app)",
   despues.ms < 150,
   `${despues.ms.toFixed(1)} ms`,
+);
+check(
+  "el hilo principal no se bloquea mas de 100 ms (la app responde)",
+  despues.maxRetraso < 100,
+  `retraso maximo=${despues.maxRetraso.toFixed(1)} ms`,
 );
 
 // ===================================================================
