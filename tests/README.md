@@ -189,6 +189,7 @@ tests/
 | `test_fixes_E53_qa_continuar.js` | Los fallos que reporto la QA el 02/12/2026: el aviso de "esto puede tardar 13 minutos" **no se queda pegado**, la continuacion **no se cuelga en bucle** (31 peticiones identicas) y avisa de por que se para, el modal del prompt generado **no tapa el chat** durante la generacion, la continuacion **se pinta en su mensaje** (no en el ultimo) y el scroll de los bloques se conserva **por contenido**, y en la nube el contexto es el **que declara el proveedor** (no el tope de por defecto) | 21 |
 | `test_fixes_E54_continuar_dom.js` | El boton **"Continuar" del chat individual**: el reintento sin razonamiento **repinta en SU mensaje** (no en el ultimo), el boton de "Continuar" **desaparece** al completar la respuesta, el mensaje en escritura se suelta al terminar, el **render completo conserva el scroll interno** de los bloques de codigo (la sala usa la misma clave por contenido) y el **reinicio de un bloque a media linea** se limpia (el codigo que entrega el modelo tiene que compilar) | 29 |
 | `test_fixes_E55_contexto_nube.js` | El **contexto segun donde corran los modelos**: la nube usa el del **proveedor** (131 072) y los locales el **tope de RAM**; las salas **mixtas** mantienen el tope para **todos** (el historial compartido tiene que caber en el mas pequeno) y las **solo cloud** no; el techo de generacion **no se hunde** en la nube (con 30 000 tokens de historial: 72 000 en vez de 2 768) | 21 |
+| `test_fixes_E56_coste_render.js` | El **coste del render en vivo**: el troceado no parte los bloques de codigo (ni las vallas "pegadas" ni las listas "sueltas") y al juntar los trozos se recupera el texto EXACTO; la clave de la cache no colisiona (se comprueba con el texto entero, no solo con el hash) y la cache tiene **tope de memoria** (no de entradas) | 18 |
 | `auditar_seguridad.mjs` (en `tests/tools/`) | Auditoría de seguridad (OWASP Testing Guide) sobre los DOS servidores (Node y Python) y sobre la app: CSRF en la API de chats (con `Origin`, con `Sec-Fetch-Site` y desde la red), path traversal, ficheros ocultos del proyecto (`.git`, `.env`) también con `HEAD`, listado de directorios, el servidor NO expone el proyecto entero (ni los chats exportados ni el código fuente), cabeceras de seguridad (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), denegales de servicio, XSS almacenado (título de sala, nombre del modelo, atributos de adjunto, id de prompt), ausencia de claves en el código y ausencia de peticiones salientes del servidor | 60 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -197,10 +198,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.400**.
 
-> **Cuántos grupos hay.** La suite tiene **57 grupos** numerados (del `1/57`
-> al `57/57`). Por defecto se ejecutan **56**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **58 grupos** numerados (del `1/58`
+> al `58/58`). Por defecto se ejecutan **57**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (35 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (36 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

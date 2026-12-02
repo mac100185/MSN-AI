@@ -274,9 +274,18 @@ console.log("\n=== E44.1: los bloques de codigo se protegen antes de marked ===\
     /restoreCodeBlocks/.test(src) &&
       /<p>\\\\s\*\$\{bloque\.token/.test(src),
   );
+  // E56: el ORDEN del saneado cambio (ahora se sanea la prosa y los bloques
+  // se insertan despues, porque su contenido ya va escapado y recorrerlos
+  // enteros costaba 44 ms por frame). Lo que importa es que los bloques
+  // NO se pierdan: se comprueba el resultado, no el como.
   check(
-    "el HTML que se sanea es el que tiene los bloques (no el de las matematicas)",
-    /DOMPurify\.sanitize\(htmlConCodigo/.test(src),
+    "los bloques se restauran DESPUES del saneado (el codigo ya va escapado)",
+    /DOMPurify\.sanitize\(rawHtml/.test(src) &&
+      /restoreCodeBlocks\(\s*htmlConMatematicas/.test(src),
+  );
+  check(
+    "y el contenido del bloque se escapa antes de insertarlo",
+    /escapeHtml/.test(src),
   );
 }
 

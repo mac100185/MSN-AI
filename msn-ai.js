@@ -313,6 +313,23 @@ class MSNAI {
     this.userInteracting = false; // Flag para detectar interacción del usuario
     this.lastUserInteraction = 0; // Timestamp de última interacción
     this.markdownCache = new Map(); // Caché de renderizado de markdown (content -> html)
+    // E56: el render en vivo era lentisimo porque se repetia TODO el trabajo
+    // sobre el mensaje entero en cada frame (el resaltado de los bloques de
+    // codigo, el parseo del markdown y el saneado) cuando lo unico que
+    // cambia es el ultimo trozo.
+    //
+    // Estas dos caches lo evitan:
+    //   - cacheResaltado: el HTML de un bloque de codigo, por su contenido
+    //     (un bloque CERRADO no cambia mientras el modelo escribe el resto).
+    //   - cacheTrozos: el HTML de un trozo del mensaje, por su contenido.
+    //
+    // Las dos tienen tope de MEMORIA (no de entradas): un bloque de codigo
+    // de 60 000 chars son 400 KB de HTML.
+    this.cacheResaltado = new Map();
+    this.cacheResaltadoBytes = 0;
+    this.cacheTrozos = new Map();
+    this.cacheTrozosBytes = 0;
+    this.TOPE_CACHE_RENDER_BYTES = 4 * 1024 * 1024;
     this.lastStreamRender = {}; // Timestamp del último render durante streaming por chatId
     // E45: coste del último render durante streaming (para adaptar el
     // throttle: un mensaje largo tarda mucho mas en pintarse).
@@ -835,6 +852,258 @@ class MSNAI {
       return this.markdownCache.get(markdown);
     }
 
+    // E56: los nombres de fichero se detectan sobre el TEXTO COMPLETO: el
+    // modelo los menciona ANTES del bloque ("Archivo: simulador.html") y
+    // si se detectaran por trozo, el bloque perderia el nombre (medido el
+    // 02/12/2026 con los chats de la QA: 24 de 60 mensajes cambiaban de
+    // nombre al descargarse).
+    const { bloques: bloquesGlobales } = this.protectCodeBlocks(markdown);
+    const mapaNombres = new Map();
+    for (const b of bloquesGlobales) {
+      if (!mapaNombres.has(b.code)) mapaNombres.set(b.code, b.nombre);
+    }
+
+    // E56: el texto se divide en TROZOS y cada uno se renderiza (y se
+    // cachea) por separado.
+    //
+    // Por que: durante el streaming solo cambia el ULTIMO trozo (el que
+    // esta escribiendo el modelo). Antes se rehacia TODO el mensaje en cada
+    // frame: con un mensaje de 60 000 chars eran 153 ms por frame (88 de
+    // resaltado, 44 de saneado y 13 de botones), y el hilo principal
+    // acababa bloqueado 111 s en una sesion (medido el 02/12/2026 en los
+    // logs de la QA).
+    //
+    // Con los trozos, el coste de cada frame es el del ultimo trozo (unos
+    // cientos de caracteres): el resto sale de la cache. Los bloques de
+    // codigo grandes son un trozo entero, asi que su HTML (400 KB) tampoco
+    // se vuelve a sanear en cada frame.
+    const trozos = this.dividirTextoEnTrozos(markdown);
+    let html;
+    if (trozos.length > 1) {
+      const partes = [];
+      for (const trozo of trozos) {
+        partes.push(
+          this.renderizarTrozoSeguro(trozo, mapaNombres, bloquesGlobales),
+        );
+      }
+      html = partes.join("");
+    } else {
+      html = this.renderizarTrozoSeguro(
+        markdown,
+        mapaNombres,
+        bloquesGlobales,
+      );
+    }
+
+    // Cache del texto COMPLETO (el que se pide ya terminado).
+    if (useCache && markdown.length > 100) {
+      this.markdownCache.set(markdown, html);
+      // Limitar el tamaño del caché a 100 entradas
+      if (this.markdownCache.size > 100) {
+        const firstKey = this.markdownCache.keys().next().value;
+        this.markdownCache.delete(firstKey);
+      }
+    }
+
+    return html;
+  }
+
+  /**
+   * E56: renderiza un trozo de texto y lo cachea por su CONTENIDO.
+   *
+   * Un trozo que no ha cambiado (todo el texto ya escrito) sale de la
+   * cache: solo el ultimo se vuelve a renderizar en cada frame.
+   *
+   * @param {string} texto - El trozo
+   * @param {Array} bloquesCodigo - Bloques de codigo del texto COMPLETO
+   * @param {Array} bloquesMatematicas - Formulas del texto COMPLETO
+   * @returns {string} HTML
+   */
+  renderizarTrozoSeguro(texto, mapaNombres = null, bloquesGlobales = []) {
+    // La clave incluye los NOMBRES de los bloques del MENSAJE: el boton de
+    // "Descargar todo" se arma con ellos y el mismo texto puede aparecer
+    // en dos mensajes con nombres distintos.
+    const sufijo = (bloquesGlobales || [])
+      .map((b) => `${b.nombre || ""}#${this.claveRenderCache(b.code, "c")}`)
+      .join(",");
+    const clave = this.claveRenderCache(`${texto}|${sufijo}`, "trozo");
+    if (clave) {
+      const guardado = this.cacheTrozos.get(clave);
+      // E56: la clave es solo una pista: se COMPRUEBA que el texto guardado
+      // sea EXACTAMENTE este (si no, es otra entrada que ha colisionado).
+      if (guardado && guardado.src === `${texto}|${sufijo}`) {
+        // Se refresca la posicion (el mas reciente se queda).
+        this.cacheTrozos.delete(clave);
+        this.cacheTrozos.set(clave, guardado);
+        return guardado.html;
+      }
+    }
+
+    const html = this.renderMarkdownNucleo(
+      texto,
+      mapaNombres,
+      bloquesGlobales,
+    );
+
+    if (clave) {
+      this.guardarEnCacheRender(
+        this.cacheTrozos,
+        "cacheTrozosBytes",
+        clave,
+        { src: `${texto}|${sufijo}`, html },
+      );
+    }
+    return html;
+  }
+
+  /**
+   * E56: divide el texto en trozos que se pueden renderizar por separado.
+   *
+   * El corte se hace en una linea en blanco FUERA de un bloque de codigo
+   * (dentro, el texto es literal) y fuera de unaformula de bloque (un
+   * "$$...$$" partido se mostraria crudo).
+   *
+   * Ademas, no se corta si el bloque SIGUIENTE empieza con un marcador de
+   * lista o de cita: esos bloques continues despues de una linea en blanco
+   * (las listas "sueltas" y las citas), y partirlos dejaria dos listas o dos
+   * citas en vez de una.
+   *
+   * @param {string} texto - Texto completo
+   * @returns {string[]} Los trozos (siempre al menos uno)
+   */
+  dividirTextoEnTrozos(texto) {
+    const t = String(texto || "");
+    // Solo merece la pena si el texto es grande: con texto corto el troceo
+    // no ahorra nada y anade trabajo.
+    if (t.length < 1200) return [t];
+
+    const lineas = t.split("\n");
+    const trozos = [];
+    let inicioTrozo = 0;
+    let posicion = 0;
+    let dentroDeValla = false;
+    let largoValla = 0;
+    let matematicasImpares = 0;
+
+    for (let indice = 0; indice < lineas.length; indice++) {
+      const linea = lineas[indice];
+
+      // Vallas de codigo: dentro, el texto es literal.
+      //
+      // Hay DOS clases (igual que en `protectCodeBlocks`):
+      //  - al PRINCIPIO de la linea ("```sql"): abre o cierra un bloque.
+      //  - al FINAL de una linea que ya tiene codigo ("const a = 1;```"): en
+      //    markdown cierra el bloque.
+      //
+      // E56: si solo se mirase la primera clase, un bloque abierto con una
+      // valla pegada ("Aqui va el codigo:```html") se PARTIA por la mitad al
+      // trocear, y el codigo salia roto (medido el 02/12/2026 con los chats
+      // de la QA: 27 de 60 mensajes con el codigo mal).
+      const m = linea.match(/^(\s*)(`{3,})(.*)$/);
+      if (m) {
+        const largo = m[2].length;
+        if (!dentroDeValla) {
+          dentroDeValla = true;
+          largoValla = largo;
+        } else if (largo >= largoValla && !m[3].trim()) {
+          // Una valla CON info string ("```js") abre otro bloque: no cierra
+          // este (mismo criterio que `protectCodeBlocks`).
+          dentroDeValla = false;
+          largoValla = 0;
+          // E56: aqui acaba un bloque de codigo: el texto que viene
+          // despues puede ir en otro trozo (si no, el trozo con el bloque
+          // grande se vuelve a sanear entero en cada frame: 43 ms con el
+          // bloque de 400 KB del chat de la QA).
+          if (linea.trim() === m[2]) {
+            const fin = posicion + linea.length + 1;
+            const trozo = t.slice(inicioTrozo, fin);
+            // E56: el trozo se guarda aunque sea solo espacios: si se
+            // tirara, el texto original se perderia al juntarlos (E56.1).
+            if (trozo.length > 0) trozos.push(trozo);
+            inicioTrozo = fin;
+          }
+        }
+        posicion += linea.length + 1;
+        continue;
+      }
+      const mFin = linea.match(/^(.*?)(`{3,})\s*$/);
+      if (mFin && mFin[1].trim()) {
+        // Valla pegada al final de una linea con codigo delante: en markdown
+        // CIERRA el bloque (mismo criterio que `protectCodeBlocks`).
+        //
+        // E56: si estaba ABRIENDO un bloque, aqui se cierra y el texto
+        // siguiente puede ir en otro trozo (si no, el bloque grande se
+        // vuelve a sanear entero en cada frame).
+        if (dentroDeValla) {
+          dentroDeValla = false;
+          largoValla = 0;
+          const fin = posicion + linea.length + 1;
+          const trozo = t.slice(inicioTrozo, fin);
+          if (trozo.length > 0) trozos.push(trozo);
+          inicioTrozo = fin;
+        } else {
+          // Si no habia bloque abierto, esta valla lo ABRE (y llega hasta
+          // el final del texto).
+          dentroDeValla = true;
+          largoValla = mFin[2].length;
+        }
+        posicion += linea.length + 1;
+        continue;
+      }
+
+      // Formulas de bloque: "$$...$$". Si hay una abierta, no se corta.
+      if (!dentroDeValla) {
+        const marcas = (linea.match(/(?<!\\)\$\$/g) || []).length;
+        if (marcas % 2 === 1) matematicasImpares++;
+      }
+
+      if (
+        !dentroDeValla &&
+        matematicasImpares === 0 &&
+        linea.trim() === ""
+      ) {
+        // Linea en blank: punto de corte posible. Pero solo si el bloque
+        // siguiente NO continua el anterior.
+        let siguiente = "";
+        for (let j = indice + 1; j < lineas.length; j++) {
+          if (lineas[j].trim() !== "") {
+            siguiente = lineas[j].trim();
+            break;
+          }
+        }
+        if (
+          siguiente &&
+          !/^([-*+]|\d+[.)])\s/.test(siguiente) &&
+          !siguiente.startsWith(">")
+        ) {
+          const fin = posicion + linea.length + 1;
+          const trozo = t.slice(inicioTrozo, fin);
+          // E56: el trozo se guarda aunque sea solo espacios (si se tirara,
+          // el texto original se perderia al juntarlos).
+          if (trozo.length > 0) trozos.push(trozo);
+          inicioTrozo = fin;
+        }
+      }
+
+      posicion += linea.length + 1;
+    }
+
+    const resto = t.slice(inicioTrozo);
+    if (resto.length > 0) trozos.push(resto);
+    return trozos.length ? trozos : [t];
+  }
+
+  /**
+   * E56: el pipeline de renderizado de un trozo (marked + saneado +
+   * botones). Es el cuerpo que antes estaba dentro de `renderMarkdownSafe`.
+   *
+   * @param {string} markdown - Texto del trozo
+   * @param {Array|null} bloquesCodigo - Bloques ya detectados (null: se
+   *   detectan aqui)
+   * @param {Array|null} bloquesMatematicas - Formulas ya detectadas
+   * @returns {string} HTML
+   */
+  renderMarkdownNucleo(markdown, mapaNombres = null, bloquesGlobales = null) {
     const renderStart = performance.now();
 
     try {
@@ -853,22 +1122,25 @@ class MSNAI {
       // DENTRO del bloque de codigo).
       const {
         markdown: markdownSinCodigo,
-        bloques: bloquesCodigo,
+        bloques: bloquesLocales,
       } = this.protectCodeBlocks(markdown);
+
+      // E56: los nombres de fichero sedetectaron sobre el TEXTO COMPLETO
+      // (el modelo los menciona antes del bloque). Aqui se aplican al
+      // bloque de este trozo.
+      if (mapaNombres) {
+        for (const b of bloquesLocales) {
+          const nombre = mapaNombres.get(b.code);
+          if (nombre) b.nombre = nombre;
+        }
+      }
+
       const {
         markdown: markdownConMarcadores,
         bloques: bloquesMatematicas,
       } = this.protectMathBlocks(markdownSinCodigo);
       const rawHtml = marked.parse(
         this.normalizarVallasCodigo(markdownConMarcadores),
-      );
-      const htmlConMatematicas = this.restoreMathBlocks(
-        rawHtml,
-        bloquesMatematicas,
-      );
-      const htmlConCodigo = this.restoreCodeBlocks(
-        htmlConMatematicas,
-        bloquesCodigo,
       );
       const parseTime = performance.now() - parseStart;
 
@@ -880,10 +1152,20 @@ class MSNAI {
 
       // 2. Sanitizar con DOMPurify
       const sanitizeStart = performance.now();
-      // E44: se sanea el HTML CON LOS BLOQUES DE CODIGO restaurados (si se
-      // sanea el que viene solo de las matematicas, los bloques se
-      // pierden y el token se queda en pantalla).
-      const cleanHtml = DOMPurify.sanitize(htmlConCodigo, {
+      //
+      // E56: se sanea SOLO la PROSA (la que sale de marked), y los bloques
+      // de codigo y las formulas se insertan DESPUES.
+      //
+      // Por que: el bloque de codigo de un mensaje largo son 400 KB de
+      // HTML (con el resaltado dentro), y DOMPurify los recorria enteros en
+      // cada frame del streaming (44 ms). Con la prosa sola, ese coste
+      // desaparece.
+      //
+      // Es seguro: el contenido de un bloque de codigo va ESCAPADO
+      // (`escapeHtml`) y, si el lenguaje se conoce, hljs devuelve el texto
+      // escapado tambien; las formulas las genera la app (`latexToHtml`
+      // escapa el texto). No hay HTML del modelo que se cuele.
+      const cleanHtml = DOMPurify.sanitize(rawHtml, {
         ALLOWED_TAGS: [
           "p",
           "h1",
@@ -956,9 +1238,37 @@ class MSNAI {
         );
       }
 
+      // E56: ahora se insertan las formulas y los bloques de codigo (ya
+      // escapados: ver el comentario del saneado).
+      const htmlConMatematicas = this.restoreMathBlocks(
+        cleanHtml,
+        bloquesMatematicas,
+      );
+      const htmlConCodigo = this.restoreCodeBlocks(
+        htmlConMatematicas,
+        bloquesLocales,
+      );
+
       // 3. Agregar botones de copiar y descargar a bloques de código
       const buttonsStart = performance.now();
-      const safeHtml = this.addCodeBlockButtons(cleanHtml, bloquesCodigo);
+      // E56: el boton de "Descargar todo" (que baja el codigo del MENSAJE
+      // entero) se crea solo en el trozo del PRIMER bloque del mensaje: en
+      // los demas seria un boton duplicado.
+      //
+      // Sin los bloques globales (el render de un texto suelto, que es el
+      // camino normal), el boton se crea en el primer bloque de ese texto,
+      // como siempre.
+      const esElPrimeroDelMensaje = !bloquesGlobales
+        ? true
+        : !!bloquesLocales.length &&
+          !!bloquesGlobales.length &&
+          bloquesLocales[0].code === bloquesGlobales[0].code;
+      const safeHtml = this.addCodeBlockButtons(
+        htmlConCodigo,
+        bloquesLocales,
+        bloquesGlobales,
+        esElPrimeroDelMensaje,
+      );
       const buttonsTime = performance.now() - buttonsStart;
 
       if (buttonsTime > 50) {
@@ -968,17 +1278,6 @@ class MSNAI {
       }
 
       const totalTime = performance.now() - renderStart;
-
-      // Guardar en caché si el contenido es final (más de 100 caracteres)
-      if (useCache && mdLength > 100) {
-        this.markdownCache.set(markdown, safeHtml);
-
-        // Limitar el tamaño del caché a 100 entradas
-        if (this.markdownCache.size > 100) {
-          const firstKey = this.markdownCache.keys().next().value;
-          this.markdownCache.delete(firstKey);
-        }
-      }
 
       if (totalTime > 100) {
         console.warn(
@@ -1112,7 +1411,7 @@ class MSNAI {
    *   el modelo, si lo dice)
    * @returns {string} HTML con botones agregados
    */
-  addCodeBlockButtons(html, bloques = []) {
+  addCodeBlockButtons(html, bloques = [], bloquesGlobales = null, crearGlobal = true) {
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = html;
 
@@ -1200,18 +1499,31 @@ class MSNAI {
       // copiarlo a mano (perdio 590 lineas por el medio), asi que el archivo
       // que adjunto a la sala venia roto y los modelos de la sala
       // respondieron "el codigo esta truncado". Descargarlo aqui es exacto.
-      if (index === 0 && codeBlocks.length >= 1) {
-        const listaBloques = Array.from(codeBlocks).map((c, i) => {
-          const lang = Array.from(c.classList)
-            .find((cls) => cls.startsWith("language-"))
-            ?.replace("language-", "")
-            .toLowerCase();
-          return {
-            lang: lang || "",
-            code: c.textContent,
-            nombre: bloques[i] ? bloques[i].nombre : null,
-          };
-        });
+      //
+      // E56: el fichero se arma con los bloques del MENSAJE ENTERO
+      // (`bloquesGlobales`), no con los del trozo: en el camino troceado, el
+      // boton se crea solo en el trozo del PRIMER bloque, pero el fichero
+      // tiene que llevar todos los bloques (si no, se descargaba a medias).
+      if (index === 0 && codeBlocks.length >= 1 && crearGlobal !== false) {
+        const listaBloques = (
+          bloquesGlobales && bloquesGlobales.length
+            ? bloquesGlobales
+            : Array.from(codeBlocks).map((c, i) => {
+                const lang = Array.from(c.classList)
+                  .find((cls) => cls.startsWith("language-"))
+                  ?.replace("language-", "")
+                  .toLowerCase();
+                return {
+                  lang: lang || "",
+                  code: c.textContent,
+                  nombre: bloques[i] ? bloques[i].nombre : null,
+                };
+              })
+        ).map((b) => ({
+          lang: b.lang || "",
+          code: b.code != null ? b.code : "",
+          nombre: b.nombre || null,
+        }));
         const archivo = this.construirArchivoCodigo(listaBloques);
 
         const allBtn = document.createElement("button");
@@ -8666,7 +8978,7 @@ class MSNAI {
     this.chats = this.chats.filter((c) => c.id !== chatId);
 
     // Limpiar caché de markdown para liberar memoria
-    this.markdownCache.clear();
+    this.limpiarCachesRender();
 
     this.saveChats();
     this.renderChatList();
@@ -15724,7 +16036,11 @@ MSNAI.prototype.cargarLenguajeExtra = function (lang) {
   etiquetaScript.onload = () => {
     // El lenguaje ya esta: se limpia la cache (el HTML guardado estaba
     // sin resaltar) y se vuelve a pintar el chat abierto.
-    if (this.markdownCache) this.markdownCache.clear();
+    //
+    // E56: tambien se vacian las caches nuevas (el resaltado por bloque y
+    // el HTML por trozo): si no, el codigo seguiria sin resaltar hasta que
+    // la cache se evictara sola.
+    this.limpiarCachesRender();
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     if (chat && typeof this.renderMessages === "function") {
       this.renderMessages(chat);
@@ -15746,6 +16062,32 @@ MSNAI.prototype.cargarLenguajeExtra = function (lang) {
  * @returns {string} HTML del bloque
  */
 MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
+  // E56: el resaltado de un bloque de codigo es CARO (hljs sobre un bloque
+  // de 59 000 chars del chat de la QA: 50 ms) y el bloque NO cambia
+  // mientras el modelo escribe el resto de la respuesta.
+  //
+  // Antes se re-resaltaba en CADA frame del streaming: con un mensaje
+  // largo eran 50 ms por frame solo en el resaltado (medido el 02/12/2026
+  // en los logs de la QA: 33 s de renders "lentos" y 111 s de hilo
+  // principal bloqueado).
+  //
+  // Ahora el HTML de cada bloque se cachea por su CONTENIDO: un bloque que
+  // no ha cambiado cuesta ~0 ms.
+  const clave = this.claveRenderCache(codigo, lang);
+  if (clave) {
+    const guardado = this.cacheResaltado.get(clave);
+    // E56: la clave es solo una pista (hash del principio y del final): se
+    // COMPRUEBA que el texto guardado sea EXACTAMENTE este. Si no, es otra
+    // entrada que ha colisionado y se vuelve a renderizar (correcto, aunque
+    // algo mas lento).
+    if (guardado && guardado.src === String(codigo == null ? "" : codigo)) {
+      // Se refresca la posicion (el mas reciente se queda).
+      this.cacheResaltado.delete(clave);
+      this.cacheResaltado.set(clave, guardado);
+      return guardado.html;
+    }
+  }
+
   const clase = lang ? ` class="language-${lang}"` : "";
   let contenido = this.escapeHtml(String(codigo == null ? "" : codigo));
   // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
@@ -15781,7 +16123,119 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
       /* si falla el resaltado, se deja el codigo plano */
     }
   }
-  return `<pre><code${clase}>${contenido}</code></pre>`;
+  const html = `<pre><code${clase}>${contenido}</code></pre>`;
+  if (clave) {
+    this.guardarEnCacheRender(
+      this.cacheResaltado,
+      "cacheResaltadoBytes",
+      clave,
+      { src: String(codigo == null ? "" : codigo), html },
+    );
+  }
+  return html;
+};
+
+/**
+ * E56: vacia TODAS las caches de render.
+ *
+ * Se vacian cuando llega un lenguaje nuevo de highlight.js (el HTML
+ * guardado estaba sin resaltar) y cuando se borra un chat (para liberar
+ * memoria).
+ *
+ * @returns {void}
+ */
+MSNAI.prototype.limpiarCachesRender = function () {
+  if (this.markdownCache) this.markdownCache.clear();
+  if (this.cacheTrozos) this.cacheTrozos.clear();
+  this.cacheTrozosBytes = 0;
+  if (this.cacheResaltado) this.cacheResaltado.clear();
+  this.cacheResaltadoBytes = 0;
+};
+
+/**
+ * E56: la clave de un elemento del cache de render.
+ *
+ * Se usa un hash del CONTENIDO (no el contenido entero) para no guardar
+ * cadenas de 60 KB en cada entrada. El hash es el mismo criterio que usa
+ * `claveBloqueCodigo`.
+ *
+ * @param {string} contenido - Contenido
+ * @param {string} extra - Prefijo (por ejemplo, el lenguaje)
+ * @returns {string|null} Clave (null si no se puede cachear)
+ */
+MSNAI.prototype.claveRenderCache = function (contenido, extra) {
+  const texto = String(contenido == null ? "" : contenido);
+  if (!texto.length) return null;
+  let hash = 0;
+  // Se hashan el principio Y el final: dos trozos parecidos (el mismo
+  // prefijo) se distinguian por la cola.
+  //
+  // OJO: el hash es SOLO una pista para localizar la entrada. La
+  // COMPROBACION final (el texto guardado tiene que ser IDENTICO) es la
+  // que garantiza que no se devuelva el HTML de otro trozo (medido el
+  // 02/12/2026: con el hash del principio solo, dos trozos con el mismo
+  // prefijo devolvian el render del otro).
+  const cabeza = texto.length > 1024 ? texto.slice(0, 1024) : texto;
+  const cola =
+    texto.length > 2048 ? texto.slice(texto.length - 1024) : "";
+  for (let i = 0; i < cabeza.length; i++) {
+    hash = (hash * 31 + cabeza.charCodeAt(i)) | 0;
+  }
+  for (let i = 0; i < cola.length; i++) {
+    hash = (hash * 31 + cola.charCodeAt(i)) | 0;
+  }
+  return `${extra || ""}|${texto.length}|${hash}`;
+};
+
+/**
+ * E56: guarda en una cache con tope de MEMORIA.
+ *
+ * El tope es de bytes (no de entradas): un bloque de codigo de 60 000
+ * chars son 400 KB de HTML, asi que un tope de entradas dejaria la
+ * memoria sin control.
+ *
+ * @param {Map} cache - La cache
+ * @param {string} contador - Nombre del contador de bytes
+ * @param {string} clave - Clave
+ * @param {string} valor - Valor
+ */
+MSNAI.prototype.guardarEnCacheRender = function (cache, contador, clave, valor) {
+  const anterior = cache.get(clave);
+  if (anterior !== undefined) {
+    this[contador] -= this.tamanoValorCache(anterior);
+  }
+  cache.set(clave, valor);
+  this[contador] += this.tamanoValorCache(valor);
+
+  const tope =
+    this.TOPE_CACHE_RENDER_BYTES ||
+    4 * 1024 * 1024;
+  // Se tira lo mas viejo hasta caber.
+  while (this[contador] > tope && cache.size > 1) {
+    const primera = cache.keys().next().value;
+    if (primera === undefined) break;
+    const quitado = cache.get(primera);
+    cache.delete(primera);
+    this[contador] -= this.tamanoValorCache(quitado);
+  }
+  if (this[contador] < 0) this[contador] = 0;
+};
+
+/**
+ * E56: el tamaño que ocupa una entrada de cache.
+ *
+ * Se cuenta el HTML y el texto original (que se guarda para comprobar que
+ * la entrada es la correcta).
+ *
+ * @param {object} valor - La entrada
+ * @returns {number} Caracteres
+ */
+MSNAI.prototype.tamanoValorCache = function (valor) {
+  if (valor === undefined || valor === null) return 0;
+  if (typeof valor === "string") return valor.length;
+  const html = String(valor.html || "");
+  const src = String(valor.src || "");
+  return html.length + src.length;
 };
 
 /**

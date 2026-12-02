@@ -61,8 +61,66 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - **`tests/e2e/verify_contexto_nube_e55.mjs`**: comprueba contra la app
   real el `num_ctx` y el `num_predict` que se envian en los cinco
   escenarios (chat individual cloud y local, sala solo cloud, sala mixta).
+- **`tests/unit/test_fixes_E56_coste_render.js`**: 18 comprobaciones sobre
+  el troceado del mensaje (que no parte los bloques de codigo ni las
+  listas, y que al juntarlo se recupera el texto EXACTO) y sobre las
+  caches (que no colisionan y que tienen tope de memoria).
+- **`tests/e2e/verify_coste_render_e56.mjs`**: **evaluacion del coste de
+  render**: falla si el render en vivo de un mensaje largo pasa de 40 ms,
+  si el troceado deja de dar el mismo resultado que el render entero, o si
+  el boton de descarga pierde el nombre del fichero.
 
 ### 🛠 Arreglado
+
+#### 🎨 El render en vivo no repite el trabajo del texto ya escrito (E56)
+
+El render en vivo era lo que **congelaba la app**. Medido con los chats
+reales de la QA (un mensaje de 59 881 chars), cada frame del streaming
+costaba **153 ms**:
+
+| Etapa | ms | % |
+|---|---|---|
+| `restoreCodeBlocks` (re-resalta el codigo con hljs) | **88** | 58 % |
+| `DOMPurify.sanitize` (411 KB de HTML) | **44** | 29 % |
+| `addCodeBlockButtons` | 13 | 9 % |
+| `marked.parse` | 3 | 2 % |
+
+Con 414 avisos de "hilo principal con retraso" (111,7 s acumulados en una
+sesion) y 351 renders "lentos" (33 s), la app se quedaba sin responder
+justo cuando mas texto habia.
+
+**Tres cambios:**
+
+1. **El resaltado se cachea por contenido** (`renderCodeBlock`). Un bloque
+   de codigo CERRADO no cambia mientras el modelo escribe el resto: antes
+   se re-resaltaba en cada frame (50 ms solo el bloque de 59 000 chars).
+2. **El mensaje se divide en trozos** (`dividirTextoEnTrozos`) y cada uno se
+   renderiza (y se cachea) por separado: en cada frame solo cambia el
+   ultimo. El corte se hace en lineas en blanco fuera de las vallas de
+   codigo (las "pegadas" tambien cuentan) y nunca antes de una lista o
+   una cita (que seguirian siendo dos listas).
+3. **El saneado se hace por partes**: se sanea la PROSA (la que sale de
+   marked) y los bloques de codigo y las formulas se insertan despues.
+   Su contenido ya va escapado (`escapeHtml` / `latexToHtml`), asi que
+   DOMPurify no tenia nada que hacer ahi y solo recorria 400 KB por frame.
+
+**Resultado medido** (el mismo mensaje de 49 340 chars):
+
+| | antes | ahora |
+|---|---|---|
+| Render en vivo (con cache) | 153 ms | **2,4 ms** |
+| Render mientras el modelo escribe | 153 ms | **12,8 ms** |
+| Primer render (sin cache) | 153 ms | 99 ms |
+
+**Y el resultado es IDENTICO**: el render troceado da exactamente el mismo
+HTML que el render del texto entero, comprobado con los 60 mensajes
+reales de la QA (100 % iguales). Sin esa comprobacion, el troceado
+habria mostrado el codigo de OTRO mensaje (la clave de la cache no
+distinguia dos mensajes con el mismo texto de trozo).
+
+La cache tiene tope de MEMORIA (4 MB, no de entradas: un bloque de 60 000
+chars son 400 KB de HTML) y se comprueba con el texto EXACTO, no solo con
+la clave: una colision de hash no puede devolver el render de otro texto.
 
 #### 🌐 La nube no hereda el tope de contexto de la RAM (E55)
 
