@@ -81,6 +81,7 @@ tests/
     test_qa_modales.js      los modales (editar, borrar, conflictos, resumen)
     test_qa_continuacion.js  la continuación (scroll, aviso e historial)
     test_qa_codigo_incompleto.js  el código con llaves descuadradas
+    test_qa_coherencia.js      la coherencia de las conversaciones reales
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
                              test_qa_mapa.js: si un control no está aquí, el
@@ -225,6 +226,7 @@ tests/
 | `verify_qa_interfaz.mjs` (E2E) | **El recorrido de la app en un navegador real**: pulsa **todos** los botones seguros y comprueba que la consola queda limpia (sin errores ni 404), que la app sigue viva, que todos los modales se cierran, que todos los campos admiten escritura y que cada boton que vacia un campo vacia **su** campo | 14 |
 | `test_qa_continuacion.js` | **La continuation**: el scroll del bloque de codigo sobrevive a un bloque que CRECE (la clave por contenido no encaja y el scroll se perdia), la continuation **no repinta el chat entero** (con 36 mensajes eran 285 ms de DOM y hasta 738 ms de hilo principal bloqueado), el aviso de espera se quita al terminar, el historial **no mezcla** la pregunta nueva con la instruccion de "continua tu respuesta anterior" (el modelo se confundia y gastaba el presupuesto de razonamiento en decidir que hacer) y la costura del texto no parte el codigo | 24 |
 | `test_qa_codigo_incompleto.js` | **El codigo incompleto**: el detector encuentra los ficheros reales que la QA descarga (2 de 16 con llaves descuadradas) SIN marcar los que estan bien, y el app avisa y ofrece Continuar | 15 |
+| `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
@@ -232,8 +234,8 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **69 grupos** numerados (del `1/69`
-> al `69/69`). Por defecto se ejecutan **68**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **70 grupos** numerados (del `1/70`
+> al `70/70`). Por defecto se ejecutan **69**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
 > se cuentan aparte (38 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
