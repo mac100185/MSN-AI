@@ -410,8 +410,11 @@ console.log("\n=== E23: la respuesta cortada se aprende ===\n");
     "el reintento usa el techo aprendido (no un multiplo a ciegas)",
     // E25: la llamada lleva los hermanos de la sala, porque el techo tiene
     // que calcularse con el MISMO contexto que se envia.
-    src.includes("this.getBudgetCeiling(model, promptTokens") &&
-      /getBudgetCeiling\(\s*model,\s*promptTokens\s*,\s*chat\.models\s*,?\s*\)/.test(
+    //
+    // E53 (Fase 2): ademas lleva el contexto EFECTIVO (el que se manda de
+    // verdad: en la nube puede ser 131 072, no 32 768).
+    src.includes("this.getBudgetCeiling(") &&
+      /getBudgetCeiling\(\s*model,\s*promptTokens\s*,\s*chat\.models\s*,\s*effectiveCtx\s*,?\s*\)/s.test(
         src,
       ),
   );

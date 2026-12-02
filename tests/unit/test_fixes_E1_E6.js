@@ -362,7 +362,9 @@ console.log("\n=== J: el tiempo de espera se adapta al modelo ===");
   );
   check(
     "El timeout se crea dentro de cada intento",
-    /const requestOnce = async \(numPredict[^)]*\) => \{[\s\S]{0,1200}?timeoutSignal = AbortSignal\.timeout\(/.test(
+    // E53 (Fase 3): la lectura del stream va dentro del slot del limiter,
+    // asi que el bloque entre `requestOnce` y el timeout es mas largo.
+    /const requestOnce = async \(numPredict[^)]*\) => \{[\s\S]{0,4000}?timeoutSignal = AbortSignal\.timeout\(/.test(
       src,
     ),
   );

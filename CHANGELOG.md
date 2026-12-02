@@ -119,6 +119,66 @@ aviso de quien esta pensando). Lo que cambia es **el debate** (activo por
 defecto solo en la nube) y **el contexto** (el proveedor manda en la nube;
 la RAM manda en los locales).
 
+#### 🔧 Lo que se coló en las tres fases (E53, revisión del 01/12/2026)
+
+Las tres fases se dieron por buenas y **no lo eran**: la revision del
+codigo encontro seis fallos reales, cuatro de ellos **introducidos** por
+las fases.
+
+**1. El slot del rate limiter se liberaba antes de tiempo (el mas grave).**
+
+- Con `stream: true`, `fetch()` resuelve en cuanto llegan las **cabeceras**
+  (medido: 5,1 s), pero el modelo sigue generando (24 s). Como la plaza del
+  limiter se liberaba al resolver el fetch, el **carril local dejaba entrar
+  a otro modelo mientras el primero seguia en RAM**: en una sala de 3
+  locales, los 3 se cargaban a la vez y la RAM se desbordaba (justo lo que
+  el carril local existe para evitar).
+- Antes (con `stream: false`) no pasaba: el fetch no resolvia hasta que el
+  servidor mandaba el body entero (19,5 s en la misma prueba).
+- **Arreglo**: el body se lee **dentro** de la funcion que el limiter
+  ejecuta, asi que la plaza se queda ocupada hasta que se ha leido todo.
+- **Verificado** contra la app real: con 2 locales, el maximo de locales en
+  vuelo es **1** y el segundo espera en la cola (2 342 muestras con cola).
+
+**2. El pintado en vivo no tenia throttle (la app se congelaba).**
+
+- El chat individual ya lo tenia (E45: con 39 276 caracteres el markdown
+  tardaba 192 ms). La sala no: se repintaba en cada fragmento.
+- **Arreglo**: throttle adaptativo por hueco (si el ultimo render costo X
+  ms, se espera a que se shore el doble).
+
+**3. El techo de presupuesto se calculaba con el contexto equivocado.**
+
+- Se enviaba el contexto de debate (131 072 en la nube) pero el techo se
+  calculaba con el de por defecto (32 768): el modelo se cortaba antes de
+  tiempo y el usuario tenia que pulsar "Continuar" (lo que se quejaba la QA).
+- **Arreglo**: `getBudgetCeiling` acepta el contexto efectivo.
+
+**4. Al cancelar, el trabajo pagado se perdia.**
+
+- El hueco reservado se quedaba **huerfano** ("esta pensando..." para
+  siempre) y el texto y el razonamiento ya escritos se perdian.
+- **Arreglo**: se conservan (marcados como interrumpidos) y, si no habia
+  nada escrito, el marcador se retira.
+
+**5. El razonamiento se perdia cuando el turno acababa en error.**
+
+- Un modelo que se pasa el turno entero pensando (medido: 936 caracteres
+  de razonamiento y CERO de respuesta) lo vio crecer el usuario en
+  pantalla y, al terminar, el mensaje de error lo hacia desaparecer.
+- **Arreglo**: el stream interrumpido adjunta lo leido al error y la sala
+  lo conserva en el mensaje.
+
+**6. El hueco reservado se guardaba con los chats.**
+
+- Al recargar, un participante se quedaba **pensando para siempre** (sin
+  poder hacer nada).
+- **Arreglo**: los huecos son estado temporal y no se guardan.
+
+Pruebas: se anaden `test_fixes_E53_sala_revision.js` (20 comprobaciones
+sobre estos seis fallos) y `verify_carril_local_e53.mjs` (que comprueba
+contra la app real que el carril local serializa y la RAM no se desborda).
+
 #### 🎯 El razonamiento "apagado automaticamente" ahora se ve y se puede deshacer (E53)
 
 El usuario observo que **"tanto salas individuales como grupales, el primer

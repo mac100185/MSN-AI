@@ -148,10 +148,13 @@ console.log("\n=== E35.2: la sala tampoco lo tira ===\n");
   // E36: la funcion ha crecido (la continuacion por prefill anade el bloque
   // de instruccion y el prefill), asi que la ventana de analisis tiene que
   // llegar hasta el final de la respuesta.
+  //
+  // E53 (Fase 3): la funcion ha vuelto a crecer (la lectura del stream va
+  // DENTRO del slot del limiter), asi que la ventana se amplia otra vez.
   const sala = src.slice(
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
     src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      60000,
+      75000,
   );
 
   check(

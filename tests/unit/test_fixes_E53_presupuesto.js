@@ -602,7 +602,9 @@ console.log("\n=== E53.9: el suelo del presupuesto NO se infla por el razonamien
   );
   check(
     "y ese margen se usa al pedir el presupuesto del reintento",
-    /getBudgetCeiling\(model, promptTokens, chat\.models\)[\s\S]{0,80}margenDelReintento/.test(
+    // E53 (Fase 2): la llamada lleva ahora el contexto efectivo como
+    // cuarto argumento (en la nube puede ser 131 072, no 32 768).
+    /getBudgetCeiling\(\s*model,\s*promptTokens,\s*chat\.models,?\s*effectiveCtx,?\s*\)[\s\S]{0,120}margenDelReintento/s.test(
       bloqueSala2,
     ),
   );

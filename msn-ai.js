@@ -5609,7 +5609,7 @@ class MSNAI {
   saveChats() {
     const ahora = new Date().toISOString();
     try {
-      localStorage.setItem("msnai-chats", JSON.stringify(this.chats));
+      localStorage.setItem("msnai-chats", JSON.stringify(this.chatsParaGuardar()));
       try {
         localStorage.setItem("msnai-chats-meta", JSON.stringify({ savedAt: ahora }));
       } catch (e) {
@@ -5630,6 +5630,32 @@ class MSNAI {
     // pisaria la copia buena del disco.
     if (this.restaurandoChats) return;
     this.guardarChatsEnDisco(ahora);
+  }
+
+  /**
+   * E53 (Fase 3): los chats QUE SE GUARDAN, sin los marcadores de hueco.
+   *
+   * Un hueco reservado ("«modelo» esta pensando...") es ESTADO TEMPORAL:
+   * solo existe mientras el participante escribe. Si se guardara, al
+   * recargar la app el usuario veria un participante congelado pensando
+   * para siempre, sin poder hacer nada (medido el 01/12/2026: el hueco
+   * seguia en el chat guardado a los 10 s de empezar la ronda).
+   *
+   * Se eliminan del guardado, pero NO del chat en memoria: la ronda sigue
+   * viva y, cuando el participante responda, su mensaje ocupara su sitio.
+   *
+   * @returns {Array} Los chats, listos para guardar
+   */
+  chatsParaGuardar() {
+    if (!Array.isArray(this.chats)) return [];
+    return this.chats.map((chat) => {
+      if (!chat || !Array.isArray(chat.messages)) return chat;
+      if (!chat.messages.some((m) => m && m.isPendingSlot)) return chat;
+      return {
+        ...chat,
+        messages: chat.messages.filter((m) => !(m && m.isPendingSlot)),
+      };
+    });
   }
 
   /**
@@ -5661,7 +5687,10 @@ class MSNAI {
         body: JSON.stringify({
           version: 1,
           savedAt: ahora,
-          chats: this.chats,
+          // E53 (Fase 3): sin los marcadores de hueco (ver
+          // chatsParaGuardar): son estado temporal y al recargar dejarian
+          // a un participante pensando para siempre.
+          chats: this.chatsParaGuardar(),
         }),
       });
       if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
@@ -7396,6 +7425,10 @@ class MSNAI {
         );
         emptyError.isEmptyResponse = true;
         emptyError.model = chat.model;
+        // E53 (Fase 3): el razonamiento NO se pierde. El usuario lo vio
+        // crecer en pantalla y, al terminar el turno, el mensaje de error
+        // lo dejaba claro: el trabajo pagado habia desaparecido.
+        emptyError.thinking = accumulatedThinking;
         throw emptyError;
       }
 
@@ -7532,6 +7565,9 @@ class MSNAI {
           emptyError.isEmptyResponse = true;
           emptyError.model = chat.model;
           emptyError.cortePorRazonamiento = true;
+          // E53 (Fase 3): el razonamiento escrito antes del corte se
+          // conserva (el usuario lo vio crecer en pantalla).
+          emptyError.thinking = accumulatedThinking;
           throw emptyError;
         }
         console.log("⏹️ Respuesta de IA detenida por el usuario");
@@ -9447,6 +9483,18 @@ class MSNAI {
           alProgresar(contenido, razonamiento);
         }
       }
+    } catch (errorLector) {
+      // E53 (Fase 3): el stream se puede INTERRUMPIR a mitad (el tiempo de
+      // espera se agota, o el usuario cancela). Lo que el modelo ya escribio
+      // no se pierde: se adjunta al error para que la sala pueda
+      // conservarlo (son segundos de GPU/CPU pagados).
+      //
+      // Medido el 01/12/2026: un timeout durante la lectura dejaba el
+      // mensaje de error con 0 caracteres de razonamiento, y el usuario
+      // veia desaparecer el trabajo que habia visto crecer en pantalla.
+      errorLector.thinking = razonamiento;
+      errorLector.partialContent = contenido;
+      throw errorLector;
     } finally {
       try {
         lector.releaseLock();
@@ -9526,6 +9574,28 @@ class MSNAI {
     estado.contenido = contenido || "";
     estado.razonamiento = razonamiento || "";
 
+    // E53 (Fase 3): THROTTLE ADAPTATIVO (el mismo que el chat individual,
+    // E45).
+    //
+    // Sin esto, una respuesta larga congela la app: el markdown tardaba
+    // 192 ms en pintarse con 39 276 caracteres, y a un fragmento por frame
+    // el hilo principal se bloqueaba casi entero tiempo (medido el
+    // 28/11/2026 en los registros de QA: "la APP se congela").
+    //
+    // Si el ultimo render costo X ms, se espera a que se shore el doble: el
+    // texto sigue creciendo en pantalla (a 2-5 veces por segundo, que es lo
+    // que se ve) y la app responde.
+    const ahora = performance.now();
+    const costePrevio = estado.costeRender || 0;
+    const throttle = Math.max(
+      50,
+      Math.min(400, Math.round(costePrevio * 2.5)),
+    );
+    if (estado.ultimoPintado && ahora - estado.ultimoPintado < throttle) {
+      return;
+    }
+    estado.ultimoPintado = ahora;
+
     // Ya hay un frame pendiente: se actualizan los datos y se dibuja en el
     // siguiente frame (asi no se pinta dos veces en el mismo frame).
     if (estado.pendiente) return;
@@ -9555,6 +9625,7 @@ class MSNAI {
    * @param {object} estado - Estado del streaming de este hueco
    */
   pintarHuecoSalaAhora(chat, estado) {
+   const inicio = performance.now();
    const messagesArea = document.getElementById("messages-area");
    if (!messagesArea) return;
 
@@ -9621,6 +9692,10 @@ class MSNAI {
    if (!this.userScrolledUp || wasAtBottom) {
      messagesArea.scrollTop = messagesArea.scrollHeight;
    }
+
+   // E53 (Fase 3): se guarda el coste del pintado para que el throttle se
+   // adapte (si el markdown tarda mas, se pinta menos veces).
+   estado.costeRender = performance.now() - inicio;
  }
 
   /**
@@ -17540,17 +17615,25 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         // Ahora, si el modelo ya habia escrito algo, ese texto se conserva
         // (no se pierde: son segundos de GPU/CPU pagados) y se marca como
         // interrumpido. Si no habia escrito nada, el marcador se retira.
+        //
+        // E53 (Fase 3): tambien se conserva el RAZONAMIENTO parcial. Hay
+        // modelos que se pasan el turno entero pensando (medido el
+        // 01/12/2026 con qwen3.5:0.8b: 936 caracteres de razonamiento y
+        // CERO de respuesta en 15 s). Al cancelar, ese trabajo se perdia.
         this.limpiarEstadoHuecoSala(chat, slotId);
-        const parcial = String(
-          chat.messages[indiceHueco]?.streamingContent || "",
-        ).trim();
-        if (indiceHueco >= 0 && chat.messages[indiceHueco]?.isPendingSlot) {
-          if (parcial) {
+        const hueco = chat.messages[indiceHueco];
+        const parcial = String(hueco?.streamingContent || "").trim();
+        const razonParcial = String(hueco?.streamingThinking || "").trim();
+        if (indiceHueco >= 0 && hueco?.isPendingSlot) {
+          if (parcial || razonParcial) {
             chat.messages[indiceHueco] = {
               type: "ai",
               content: parcial,
               model: model,
               timestamp: new Date().toISOString(),
+              // El razonamiento va en su campo PROPIO (E5): no se mezcla con
+              // el contenido (que se reenvia al modelo como prefill).
+              ...(razonParcial ? { thinking: razonParcial } : {}),
               // Se marca como incompleta: el usuario puede continuar.
               truncated: true,
               truncatedReason: "length",
@@ -17575,6 +17658,24 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       // Crear mensaje de error amigable para el usuario usando traducciones
       let errorContent = "";
       const errorMessage = error.message || "";
+
+      // E53 (Fase 3): el RAZONAMIENTO del modelo se conserva aunque el turno
+      // acabe en error.
+      //
+      // Hay modelos que se pasan el turno entero pensando (medido el
+      // 01/12/2026 con qwen3.5:0.8b: 936 caracteres de razonamiento y CERO
+      // de respuesta). Ese razonamiento se PINTO en vivo (el usuario lo vio
+      // crecer) y despues se perdia: el mensaje de error no lo llevaba y el
+      // usuario veia como su trabajo desaparecia.
+      //
+      // Se toma de tres sitios, por orden de fiabilidad:
+      //   1. El hueco (streamingThinking): lo que se pinto en vivo.
+      //   2. El error (error.thinking): si el stream se interrumpio.
+      const razonamientoDelError = String(
+        error.thinking ||
+          chat.messages[indiceHueco]?.streamingThinking ||
+          "",
+      ).trim();
 
       if (error.isEmptyResponse) {
         // E8: el modelo consumió todo el presupuesto razonando y no llegó a
@@ -17662,6 +17763,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         // de debate).
         isError: true,
       };
+      // E53 (Fase 3): el razonamiento que el modelo escribio ANTES de
+      // quedarse sin respuesta se conserva (en su campo propio, E5). Se
+      // pinto en vivo y no debe desaparecer al terminar el turno.
+      if (razonamientoDelError) {
+        errorMsg.thinking = razonamientoDelError;
+      }
       // E53 (Fase 1): el error tambien va a SU hueco: el participante que
       // fallo se queda en su sitio de la sala (con su aviso), no al final.
       const indiceError = this.placeRoundMessage(chat, errorMsg, indiceHueco);
@@ -21504,11 +21611,26 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
  * @param {string} model - Modelo
  * @param {number} [promptTokens] - Tokens estimados del prompt
  * @param {string[]} [siblings] - Otros modelos que comparten el contexto
+ * @param {number} [contextoEfectivo] - El contexto REAL que se envia (si
+ *   se sabe). Por defecto se calcula con los hermanos.
  * @returns {number} Tokens
  */
-MSNAI.prototype.getBudgetCeiling = function (model, promptTokens = 0, siblings = null) {
-  const base = this.getSafeNumPredict(model, promptTokens, siblings);
-  const ctx = this.getEffectiveContextSize(model, siblings);
+MSNAI.prototype.getBudgetCeiling = function (
+model,
+promptTokens = 0,
+siblings = null,
+contextoEfectivo = 0,
+) {
+const base = this.getSafeNumPredict(model, promptTokens, siblings);
+// E53 (Fase 2): el techo se calcula con el MISMO contexto que se envia.
+// En una sala solo nube, el contexto enviado es el que declara el
+// proveedor (hasta 131 072 tokens), pero el techo se calculaba con el
+// de por defecto (32 768): el modelo se cortaba antes de tiempo y el
+// usuario tenia que pulsar "Continuar" (lo que se quejaba de la QA).
+const ctx =
+  contextoEfectivo > 0
+    ? contextoEfectivo
+    : this.getEffectiveContextSize(model, siblings);
   const reservado = promptTokens > 0 ? promptTokens : 2048;
   const disponible = Math.max(256, ctx - reservado);
 
@@ -25285,7 +25407,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // (ver getBudgetCeiling), no el del usuario. Con el techo del usuario, un
   // modelo que razona se cortaba SIEMPRE en el primer intento y la sala
   // pagaba la peticion DOS veces en cada ronda.
-  const budgetCeiling = this.getBudgetCeiling(model, promptTokens, chat.models);
+  //
+  // E53 (Fase 2): se calcula con el contexto REAL que se envia
+  // (ctxDebate): en la nube puede ser 131 072 tokens y con el de por
+  // defecto (32 768) el techo se quedaba corto sin necesidad.
+  const budgetCeiling = this.getBudgetCeiling(
+    model,
+    promptTokens,
+    chat.models,
+    effectiveCtx,
+  );
 
   // E20: el PRIMER intento pide lo que el modelo necesita de verdad (medido
   // en sus ultimas respuestas), no el techo fijo. Si la respuesta llega
@@ -25331,6 +25462,7 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
           model,
           promptRecortado,
           chat.models,
+          effectiveCtx,
         );
         firstAttemptNumPredict = Math.min(
           this.getDimensionedNumPredict(model, techoRecortado),
@@ -25472,9 +25604,29 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinkOverride === undefined ? thinkOption : thinkOverride;
     if (think !== undefined) attemptPayload.think = think;
 
+    // E53 (Fase 3): el slot del rate limiter NO se puede liberar hasta que
+    // el modelo termine de GENERAR.
+    //
+    // Con `stream: true`, `fetch()` resuelve en cuanto llegan las cabeceras
+    // (medido el 01/12/2026: 5,1 s), pero el modelo sigue escribiendo
+    // (24 s). Si la plaza se liberara al resolver el fetch, el carril local
+    // dejaria entrar a OTRO modelo mientras este sigue en RAM: en una sala
+    // de 3 locales, los 3 se cargarian a la vez y la RAM se desbordaria
+    // (justo lo que el carril local existe para evitar).
+    //
+    // Antes (con `stream: false`) no pasaba: el fetch no resolvia hasta
+    // que el servidor mandaba el body entero (19,5 s en la misma prueba).
+    //
+    // Por eso el body se lee DENTRO de la funcion que el limiter ejecuta:
+    // asi la plaza se queda ocupada hasta que se ha leido todo.
+    let cuerpoRespuesta = null;
     const fetchAttempt = async () =>
       this.rateLimiter.makeRequest(
         async () => {
+          // E53 (Fase 3): cada intento EMPIEZA sin cuerpo. Si el limiter
+          // reintenta por dentro (un 429, un 503), el valor del intento
+          // anterior no debe colarse en el nuevo.
+          cuerpoRespuesta = null;
           // E23: se apunta cuantas peticiones locales hay en vuelo al
           // despachar: despues se compara la velocidad medida con la que
           // ese modelo da en solitario (ver noteModelSpeed).
@@ -25500,12 +25652,31 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
             abortController.signal,
             timeoutSignal,
           ]);
-          return await fetch(`${this.settings.ollamaServer}/api/chat`, {
-            method: "POST",
-            headers: this.getOllamaHeaders(),
-            body: JSON.stringify(attemptPayload),
-            signal: combinedSignal,
-          });
+          const respuesta = await fetch(
+            `${this.settings.ollamaServer}/api/chat`,
+            {
+              method: "POST",
+              headers: this.getOllamaHeaders(),
+              body: JSON.stringify(attemptPayload),
+              signal: combinedSignal,
+            },
+          );
+
+          // E53 (Fase 3): si la respuesta es un ERROR, se lee aqui el cuerpo
+          // (para el mensaje de error) y se devuelve tal cual: el codigo de
+          // abajo lo vuelve a leer y por eso tiene que ser posible.
+          if (!respuesta.ok) {
+            cuerpoRespuesta = await respuesta.text().catch(() => "");
+            return respuesta;
+          }
+
+          // La respuesta buena se lee AQUI, dentro del slot del limiter.
+          cuerpoRespuesta = await this.readExpertRoomStream(
+            respuesta,
+            opciones?.alProgresar,
+            model,
+          );
+          return respuesta;
         },
         {
           priority: "high",
@@ -25530,13 +25701,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       typeof think === "string" &&
       attemptPayload.think
     ) {
-      const cuerpoError = await response.text().catch(() => "");
+      // E53 (Fase 3): el cuerpo ya se leyo DENTRO del slot del limiter
+      // (para no liberar la plaza antes de que el modelo termine).
+      const cuerpoError = String(cuerpoRespuesta || "");
       if (/invalid think value/i.test(cuerpoError)) {
         console.warn(
           `⚠️ [ExpertRoom] ${model}: el servidor no entiende el nivel de ` +
             `razonamiento "${think}". Se reintenta con think=true.`,
         );
         attemptPayload.think = true;
+        cuerpoRespuesta = null;
         response = await fetchAttempt();
       }
     }
@@ -25563,11 +25737,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       // El mensaje del servidor explica MUCHO mas que el codigo: por
       // ejemplo, Ollama contesta 400 con '"llama3.2:latest" does not support
       // thinking'. Sin el cuerpo, el usuario solo ve "HTTP 400: Bad Request" y
-      // no sabe que hacer. Se lee una sola vez y se reutiliza para todos los
-      // estados.
+      // no sabe que hacer.
+      //
+      // E53 (Fase 3): el cuerpo ya se leyo dentro del slot del limiter.
       let serverMessage = "";
       try {
-        const body = await response.json();
+        const body = JSON.parse(String(cuerpoRespuesta || ""));
         serverMessage = body?.error || "";
       } catch (parseError) {
         serverMessage = "";
@@ -25629,19 +25804,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // el modelo se estuviera cargando). Si no lo lleva, no hay nada que
     // reintentar: se avisa en la consola.
     //
-    // E53 (Fase 3): la respuesta llega EN STREAMING. Se lee y se
-    // reconstruye con la misma forma que la respuesta completa, para que
-    // todo lo de abajo (el reintento, el done_reason, las estadisticas)
-    // siga funcionando igual.
+    // E53 (Fase 3): la respuesta llega EN STREAMING y se reconstruye con la
+    // misma forma que la respuesta completa, para que todo lo de abajo (el
+    // reintento, el done_reason, las estadisticas) siga funcionando igual.
     //
     // El texto parcial se PINTA mientras llega (lo que se ve en el hueco
     // reservado del participante): antes el usuario se comia 60 s de
     // silencio.
-    const data = await this.readExpertRoomStream(
-      response,
-      opciones?.alProgresar,
-      model,
-    );
+    const data = cuerpoRespuesta;
     if (
       data &&
       data.done_reason === "load" &&
@@ -25659,13 +25829,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       );
       if (tieneUsuario && !intentoLoad) {
         intentoLoad = true;
+        // E53 (Fase 3): el reintento tambien lee el cuerpo dentro del slot
+        // del limiter, asi que `cuerpoRespuesta` ya viene relleno.
+        cuerpoRespuesta = null;
         const reintento = await fetchAttempt();
         if (reintento.ok) {
-          return await this.readExpertRoomStream(
-            reintento,
-            opciones?.alProgresar,
-            model,
-          );
+          return cuerpoRespuesta;
         }
       }
       const error = new Error(
@@ -25949,7 +26118,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     const margenDelReintento = Math.ceil(firstAttemptNumPredict * 1.5);
     const techoSinRazonamiento = Math.min(
       Math.max(
-        this.getBudgetCeiling(model, promptTokens, chat.models),
+        this.getBudgetCeiling(
+          model,
+          promptTokens,
+          chat.models,
+          effectiveCtx,
+        ),
         margenDelReintento,
         2048,
       ),
@@ -26006,7 +26180,12 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // aprenderse hace crecer ese techo de forma justificada.
     const biggerPredict = Math.min(
       Math.max(
-        this.getBudgetCeiling(model, promptTokens, chat.models),
+        this.getBudgetCeiling(
+          model,
+          promptTokens,
+          chat.models,
+          effectiveCtx,
+        ),
         2048,
       ),
       maxPredict,

@@ -310,9 +310,12 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
 
   // Y el suelo (con que se corto) crece mas en la nube, para que una
   // sola continuacion baste.
+  //
+  // E53 (Fase 2): la funcion ha crecido (el contexto efectivo es un
+  // parametro mas), asi que la ventana se amplia.
   const techo = src.slice(
     src.indexOf("getBudgetCeiling = function"),
-    src.indexOf("getBudgetCeiling = function") + 3000,
+    src.indexOf("getBudgetCeiling = function") + 4000,
   );
   check(
     "el margen del suelo es mayor en la nube",

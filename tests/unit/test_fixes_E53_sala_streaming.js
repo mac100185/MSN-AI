@@ -457,7 +457,9 @@ console.log("\n=== E53.14.4: la sala pide la respuesta EN STREAMING ===\n");
   );
   check(
     "la sala LEE el stream (y no hace json())",
-    /readExpertRoomStream\(\s*response,\s*opciones\?\.alProgresar/.test(src),
+    // E53: la lectura ocurre DENTRO del slot del limiter (para que la plaza
+    // no se libere antes de que el modelo termine de generar).
+    /cuerpoRespuesta = await this\.readExpertRoomStream\(/.test(src),
   );
   check(
     "el progreso se pinta en el hueco del participante",
@@ -474,6 +476,27 @@ console.log("\n=== E53.14.4: la sala pide la respuesta EN STREAMING ===\n");
   check(
     "el hueco se localiza por id (no por indice)",
     /data-slot-id/.test(src) && /querySelector\(`\.message\[data-slot-id=/.test(src),
+  );
+  check(
+    "el body se lee DENTRO del slot del limiter (la RAM no se desborda)",
+    // Con stream:true, fetch() resuelve al PRIMER token (medido: 5,1 s) pero
+    // el modelo sigue generando (24 s). Si la plaza se liberara al resolver
+    // el fetch, el carril local dejaria entrar a otro modelo mientras este
+    // sigue en RAM: en una sala de 3 locales, los 3 se cargarian a la vez.
+    //
+    // Se comprueba que la lectura del stream esta ANTES del cierre de la
+    // funcion que el limiter ejecuta (es decir, dentro del slot).
+    (() => {
+      const i = src.indexOf("cuerpoRespuesta = await this.readExpertRoomStream(");
+      if (i < 0) return false;
+      // Se busca el "return respuesta" que cierra la funcion del limiter.
+      const fin = src.indexOf("return respuesta;", i);
+      return fin > i;
+    })(),
+  );
+  check(
+    "el pintado tiene throttle adaptativo (una respuesta larga no congela la app)",
+    /costeRender/.test(src) && /throttle = Math\.max\(\s*50,/.test(src),
   );
 }
 
