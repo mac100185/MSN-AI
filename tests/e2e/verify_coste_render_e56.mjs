@@ -158,9 +158,13 @@ const equivalencia = await cdp.evaluate(`(() => {
     return prosa + '\\n\\n' + '\`\`\`html\\n' + codigo + '\\n\`\`\`\\n\\n' + prosa;
   })();
   const entero = app.renderMarkdownNucleo(texto);
-  const troceado = app.renderMarkdownSafe(texto, false);
+  // El troceado devuelve las partes; se comparan sin los envoltorios
+  // (los <div class="msg-trozo"> son solo para poder repintar por trozos).
+  const partes = app.renderizarTrozos(texto);
+  const troceado = partes.join('');
   return {
     iguales: entero === troceado,
+    nPartes: partes.length,
     lenEntero: entero.length,
     lenTroceado: troceado.length,
     pos: (function () {
@@ -175,8 +179,63 @@ check(
   "el render troceado da EXACTAMENTE lo mismo que el entero",
   equivalencia.iguales,
   equivalencia.iguales
-    ? `${equivalencia.lenTroceado} caracteres`
+    ? `${equivalencia.lenTroceado} caracteres en ${equivalencia.nPartes} trozos`
     : `difieren en la posicion ${equivalencia.pos} (${equivalencia.lenEntero} vs ${equivalencia.lenTroceado})`,
+);
+
+// --- 2b) El repintado en vivo deja el DOM correcto ------------------------
+const dom = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  const prosa = 'Parrafo de prueba con texto suficiente para que el mensaje sea largo. '.repeat(60);
+  const md = prosa + '\\n\\n' + '\`\`\`html\\n<p>hola</p>\\n\`\`\`\\n\\n' + prosa;
+  const chat = {
+    id: 'diag-dom-' + Date.now(), type: 'chat', isExpertRoom: false, title: 'D',
+    date: new Date().toISOString(), model: (app.availableModels[0] || {}).name,
+    messages: [
+      { type: 'user', content: 'hola', timestamp: new Date().toISOString() },
+      { type: 'ai', content: md, model: (app.availableModels[0] || {}).name, timestamp: new Date().toISOString() },
+    ],
+    attachments: [],
+  };
+  app.chats.unshift(chat);
+  app.selectChat(chat.id);
+  await new Promise(r => setTimeout(r, 300));
+
+  // El modelo escribe mas texto (el ultimo trozo cambia).
+  chat.messages[1].content = md + 'Y UNA LINEA MAS AL FINAL.';
+  app.updateLastMessageStream(chat);
+  await new Promise(r => setTimeout(r, 200));
+
+  const div = document.querySelectorAll('#messages-display .message')[1];
+  const contentDiv = div ? div.querySelector('.message-content') : null;
+  const texto = contentDiv ? contentDiv.textContent : '';
+  const nTrozos = contentDiv ? contentDiv.querySelectorAll(':scope > .msg-trozo').length : 0;
+  const nPre = contentDiv ? contentDiv.querySelectorAll('pre').length : 0;
+
+  const i = app.chats.findIndex(c => c.id === chat.id);
+  if (i >= 0) app.chats.splice(i, 1);
+  return {
+    texto,
+    nTrozos,
+    nPre,
+    tieneLaLinea: texto.indexOf('Y UNA LINEA MAS AL FINAL.') >= 0,
+    tieneElCodigo: texto.indexOf('<p>hola</p>') >= 0,
+  };
+})()`);
+
+check(
+  "tras el repintado, el DOM tiene el texto nuevo",
+  dom.tieneLaLinea,
+  `${dom.nTrozos} trozos, ${dom.nPre} bloques de codigo`,
+);
+check(
+  "y no se ha perdido el bloque de codigo",
+  dom.tieneElCodigo,
+);
+check(
+  "el mensaje queda troceado en el DOM (para el repintado parcial)",
+  dom.nTrozos > 1,
+  `${dom.nTrozos} trozos`,
 );
 
 // --- 3) El nombre del fichero que dice el modelo se conserva --------------

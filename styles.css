@@ -621,6 +621,17 @@ a {
     line-height: 1.5;
 }
 
+/* E56: cada trozo del mensaje va en su propio div, para poder repintar
+   SOLO el que cambia (el ultimo, que es el que escribe el modelo) en vez
+   de rehacer el DOM entero en cada frame.
+
+   `display: contents` hace que el div NO genere caja: el layout es
+   EXACTAMENTE el de antes (los margenes de los parrafos siguen
+   colapsando igual y no hay ningun hueco nuevo). */
+.msg-trozo {
+    display: contents;
+}
+
 /* Estilos para Markdown renderizado */
 .message-content p {
     margin: 8px 0;

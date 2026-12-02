@@ -271,7 +271,9 @@ console.log("\n=== E53.5: el scroll interno de los bloques de codigo ===\n");
 {
   const stream = src.slice(
     src.indexOf("updateLastMessageStream(chat) {"),
-    src.indexOf("updateLastMessageStream(chat) {") + 6000,
+    // E56: la ventana crece (el repintado por trozos anadio codigo antes
+    // de la restauracion del scroll).
+    src.indexOf("updateLastMessageStream(chat) {") + 9000,
   );
   check(
     "se guardan las posiciones de scroll de los bloques",

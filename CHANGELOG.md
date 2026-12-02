@@ -110,6 +110,7 @@ justo cuando mas texto habia.
 |---|---|---|
 | Render en vivo (con cache) | 153 ms | **2,4 ms** |
 | Render mientras el modelo escribe | 153 ms | **12,8 ms** |
+| Repintado en el DOM (el frame) | 153 ms | **6,1 ms** |
 | Primer render (sin cache) | 153 ms | 99 ms |
 
 **Y el resultado es IDENTICO**: el render troceado da exactamente el mismo
@@ -121,6 +122,26 @@ distinguia dos mensajes con el mismo texto de trozo).
 La cache tiene tope de MEMORIA (4 MB, no de entradas: un bloque de 60 000
 chars son 400 KB de HTML) y se comprueba con el texto EXACTO, no solo con
 la clave: una colision de hash no puede devolver el render de otro texto.
+
+#### 🎨 Y el DOM ya no se rehace entero (E56, parte 2)
+
+Con el render troceado, el markdown ya era barato, pero el frame seguia
+costando **44 ms** por otra razon: `contentDiv.innerHTML = ...` rehacia
+las 411 KB de DOM y su layout en cada frame (37 ms).
+
+Ahora cada trozo va en su propio `<div class="msg-trozo">` (con
+`display: contents`, que NO genera caja: el layout es EXACTAMENTE el de
+antes, medido: 585 px con y sin los envoltorios) y el repintado en vivo
+sustituye **solo el trozo que ha cambiado** (el ultimo, que es el que
+esta escribiendo el modelo).
+
+| | antes | ahora |
+|---|---|---|
+| Repintado en vivo del frame | 44 ms | **6,1 ms** |
+
+**Total: de 153 ms a 6 ms por frame (25 veces menos)** en el peor caso
+(un mensaje de 50 000 chars con un bloque de codigo enorme), y de 153 ms
+a 2,4 ms en el caso habitual.
 
 #### 🌐 La nube no hereda el tope de contexto de la RAM (E55)
 

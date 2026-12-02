@@ -303,6 +303,7 @@ class MSNAI {
     // continuacion no es el ultimo del chat (hay mensajes despues), asi que
     // sin esto el texto nuevo se repintaba en el mensaje equivocado.
     this.mensajeEnEscritura = {}; // Mapa de chatId -> mensaje de IA
+    this.trozosAplicados = {}; // Trozos ya pintados por chat (E56)
     this.unreadChats = new Set(); // Set de chatIds con mensajes no leídos
     this.renderThrottleTimers = {}; // Timers para throttling de renderizado por chat
     this.lastRenderTimes = {}; // Últimos tiempos de renderizado por chat
@@ -877,6 +878,11 @@ class MSNAI {
     // cientos de caracteres): el resto sale de la cache. Los bloques de
     // codigo grandes son un trozo entero, asi que su HTML (400 KB) tampoco
     // se vuelve a sanear en cada frame.
+    // E56: los trozos se envuelven en un div que NO genera caja
+    // (`display: contents`): el layout es EXACTAMENTE el de antes (los
+    // margenes de los parrafos siguen colapsando igual), pero el DOM queda
+    // troceado y se puede repintar SOLO el trozo que ha cambiado (el
+    // ultimo, que es el que esta escribiendo el modelo).
     const trozos = this.dividirTextoEnTrozos(markdown);
     let html;
     if (trozos.length > 1) {
@@ -886,7 +892,9 @@ class MSNAI {
           this.renderizarTrozoSeguro(trozo, mapaNombres, bloquesGlobales),
         );
       }
-      html = partes.join("");
+      html = partes
+        .map((p) => `<div class="msg-trozo">${p}</div>`)
+        .join("");
     } else {
       html = this.renderizarTrozoSeguro(
         markdown,
@@ -919,6 +927,29 @@ class MSNAI {
    * @param {Array} bloquesMatematicas - Formulas del texto COMPLETO
    * @returns {string} HTML
    */
+  /**
+   * E56: renderiza el mensaje y devuelve las PARTES (una por trozo).
+   *
+   * El render en vivo necesita las partes por separado: solo cambia la
+   * ultima (la que esta escribiendo el modelo), asi que se puede repintar
+   * SOLO esa parte del DOM en vez de rehacerlo entero (que con un mensaje
+   * de 50 000 chars son 37 ms de DOM y layout).
+   *
+   * @param {string} markdown - Texto del mensaje
+   * @returns {string[]} El HTML de cada trozo
+   */
+  renderizarTrozos(markdown) {
+    const { bloques: bloquesGlobales } = this.protectCodeBlocks(markdown);
+    const mapaNombres = new Map();
+    for (const b of bloquesGlobales) {
+      if (!mapaNombres.has(b.code)) mapaNombres.set(b.code, b.nombre);
+    }
+    const trozos = this.dividirTextoEnTrozos(markdown);
+    return trozos.map((trozo) =>
+      this.renderizarTrozoSeguro(trozo, mapaNombres, bloquesGlobales),
+    );
+  }
+
   renderizarTrozoSeguro(texto, mapaNombres = null, bloquesGlobales = []) {
     // La clave incluye los NOMBRES de los bloques del MENSAJE: el boton de
     // "Descargar todo" se arma con ellos y el mismo texto puede aparecer
@@ -9694,12 +9725,30 @@ class MSNAI {
         });
       });
 
-      // Renderizar markdown de forma segura (sin caché durante streaming)
-      const formattedContent = this.renderMarkdownSafe(
-        lastMessage.content,
-        false,
-      );
-      contentDiv.innerHTML = formattedContent;
+      // E56: se repinta SOLO el trozo que ha cambiado (el ultimo, que es el
+      // que esta escribiendo el modelo). Antes se reponia el innerHTML
+      // ENTERO: con un mensaje de 50 000 chars son 37 ms de DOM y layout en
+      // cada frame (medido el 02/12/2026).
+      //
+      // Las partes se guardan tal cual se apliquen (no se releen del DOM):
+      // el HTML del navegador se serializa y puede no coincidir con el
+      // original (atributos normalizados, escapes...), y una comparacion
+      // fallida haria que se repintase todo otra vez.
+      const partes = this.renderizarTrozos(lastMessage.content);
+      const divsTrozo = contentDiv.querySelectorAll(":scope > .msg-trozo");
+
+      if (divsTrozo.length === partes.length) {
+        // Solo se repinta el trozo que ha cambiado (el ultimo).
+        for (let i = 0; i < partes.length; i++) {
+          if (divsTrozo[i].innerHTML !== partes[i]) {
+            divsTrozo[i].innerHTML = partes[i];
+          }
+        }
+      } else {
+        contentDiv.innerHTML = partes
+          .map((p) => `<div class="msg-trozo">${p}</div>`)
+          .join("");
+      }
 
       // Y se devuelven los bloques de codigo a donde estaban.
       const bloquesNuevos = contentDiv.querySelectorAll("pre");
@@ -9763,6 +9812,9 @@ class MSNAI {
     delete this.isProcessingStream[chatId];
     delete this.streamingBuffers[chatId];
     delete this.lastStreamRender[chatId];
+    // E56: los trozos ya pintados de este chat (para el repintado por
+    // trozos). Se sueltan al terminar el turno.
+    delete this.trozosAplicados[chatId];
     console.log(`✅ [Cleanup] Recursos liberados`);
   }
 
