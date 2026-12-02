@@ -336,7 +336,8 @@
     "debate_mode_on": "各参加者が前の回答を見る",
     "debate_mode_off": "各参加者が自分で回答する",
     "debate_context_warning": "{count} 人の参加では、最後の参加者が他の回答を約 {tokens} トークン受け取ります。ローカルモデルではコンテキストは RAM に制限されます。回答が切れたら、参加者を減らしてみてください。",
-    "continue_no_text": "モデルは書き込みを続けませんでした。もう一度試すか、別のモデルを使用できます。"
+    "continue_no_text": "モデルは書き込みを続けませんでした。もう一度試すか、別のモデルを使用できます。",
+    "code_incomplete": "渡されたコードが不完全です（{detail}）：このままでは動作しません。続けるを押すと残りを求められます。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",
@@ -587,7 +588,8 @@
     "model": "モデル",
     "participants": "参加者",
     "date": "日付",
-    "system_prompt": "ルームのシステムプロンプト"
+    "system_prompt": "ルームのシステムプロンプト",
+    "prompt_model_name": "回答する参加者の名前"
   },
   "edit_room_prompt": {
     "title": "ルームのシステムプロンプトを編集",

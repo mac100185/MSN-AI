@@ -420,7 +420,8 @@
     "debate_mode_on": "Jeder Teilnehmer sieht die vorherigen Antworten",
     "debate_mode_off": "Jeder Teilnehmer antwortet für sich",
     "debate_context_warning": "Bei {count} Teilnehmern bekommt der letzte etwa {tokens} Tokens fremder Antworten. Bei lokalen Modellen begrenzt der RAM den Kontext: Wenn die Antwort abgeschnitten wird, versuche es mit weniger Teilnehmern.",
-    "continue_no_text": "Das Modell hat nicht weitergeschrieben. Du kannst es erneut versuchen oder ein anderes Modell verwenden."
+    "continue_no_text": "Das Modell hat nicht weitergeschrieben. Du kannst es erneut versuchen oder ein anderes Modell verwenden.",
+    "code_incomplete": "Der gelieferte Code ist unvollständig ({detail}): so kann er nicht funktionieren. Drücke Weiter, um den Rest zu holen."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
@@ -587,7 +588,8 @@
     "model": "Modell",
     "participants": "Teilnehmer",
     "date": "Datum",
-    "system_prompt": "System-Prompt des Raums"
+    "system_prompt": "System-Prompt des Raums",
+    "prompt_model_name": "der Name des antwortenden Teilnehmers"
   },
   "edit_room_prompt": {
     "title": "System-Prompt des Raums bearbeiten",

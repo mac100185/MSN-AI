@@ -336,7 +336,8 @@
     "debate_mode_on": "Her katılımcı önceki yanıtları görür",
     "debate_mode_off": "Her katılımcı kendi başına yanıtlar",
     "debate_context_warning": "{count} katılımcıyla, sonuncusu diğer yanıtlardan yaklaşık {tokens} jeton alır. Yerel modellerde bağlam RAM ile sınırlıdır: yanıt kesilirse daha az katılımcıyla deneyin.",
-    "continue_no_text": "Model yazmaya devam etmedi. Tekrar deneyebilir veya farklı bir model kullanabilirsiniz."
+    "continue_no_text": "Model yazmaya devam etmedi. Tekrar deneyebilir veya farklı bir model kullanabilirsiniz.",
+    "code_incomplete": "Teslim edilen kod eksik ({detail}): bu şekilde çalışamaz. Kalanını istemek için «Devam et»e basın."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
@@ -587,7 +588,8 @@
     "model": "Model",
     "participants": "Katılımcılar",
     "date": "Tarih",
-    "system_prompt": "Odanın sistem istemi"
+    "system_prompt": "Odanın sistem istemi",
+    "prompt_model_name": "yanıt veren katılımcının adı"
   },
   "edit_room_prompt": {
     "title": "Odanın sistem istemini düzenle",

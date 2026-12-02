@@ -336,7 +336,8 @@
     "debate_mode_on": "Setiap peserta melihat jawaban sebelumnya",
     "debate_mode_off": "Setiap peserta menjawab sendiri",
     "debate_context_warning": "Dengan {count} peserta, yang terakhir menerima sekitar {tokens} token jawaban orang lain. Dengan model lokal, konteks dibatasi RAM: kalau jawabannya terpotong, coba dengan lebih sedikit peserta.",
-    "continue_no_text": "Model tidak melanjutkan menulis. Anda dapat mencoba lagi atau menggunakan model lain."
+    "continue_no_text": "Model tidak melanjutkan menulis. Anda dapat mencoba lagi atau menggunakan model lain.",
+    "code_incomplete": "Kode yang diberikan tidak lengkap ({detail}): tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",
@@ -587,7 +588,8 @@
     "model": "Model",
     "participants": "Peserta",
     "date": "Tanggal",
-    "system_prompt": "Prompt sistem ruangan"
+    "system_prompt": "Prompt sistem ruangan",
+    "prompt_model_name": "nama peserta yang menjawab"
   },
   "edit_room_prompt": {
     "title": "Ubah prompt sistem ruangan",

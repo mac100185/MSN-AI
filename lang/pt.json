@@ -420,7 +420,8 @@
     "debate_mode_on": "Cada participante vê as respostas anteriores",
     "debate_mode_off": "Cada participante responde por si",
     "debate_context_warning": "Com {count} participantes, o último recebe cerca de {tokens} tokens de respostas alheias. Com modelos locais o contexto é limitado pela RAM: se a resposta for cortada, experimente com menos participantes.",
-    "continue_no_text": "O modelo não continuou escrevendo. Você pode tentar novamente ou usar outro modelo."
+    "continue_no_text": "O modelo não continuou escrevendo. Você pode tentar novamente ou usar outro modelo.",
+    "code_incomplete": "O código entregue está incompleto ({detail}): não pode funcionar assim. Clique em Continuar para pedir o resto."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",
@@ -587,7 +588,8 @@
     "model": "Modelo",
     "participants": "Participantes",
     "date": "Data",
-    "system_prompt": "Prompt de sistema da sala"
+    "system_prompt": "Prompt de sistema da sala",
+    "prompt_model_name": "o nome do participante que está respondendo"
   },
   "edit_room_prompt": {
     "title": "Editar o prompt de sistema da sala",

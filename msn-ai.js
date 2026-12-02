@@ -4583,7 +4583,7 @@ class MSNAI {
     // E24: el system prompt de la sala forma parte de la sala: sin el, el
     // archivo exportado no permite saber como estaba configurada.
     if (chat.isExpertRoom) {
-      const prompt = this.getExpertRoomSystemPrompt(chat);
+      const prompt = this.resolverMarcadoresPromptSala(chat);
       if (prompt) {
         header += `[${this.t("chat_header.system_prompt")}]\n`;
         header += `${prompt}\n`;
@@ -4812,7 +4812,7 @@ class MSNAI {
     // se configuro la conversacion.
     let promptHTML = "";
     if (chat.isExpertRoom) {
-      const prompt = this.getExpertRoomSystemPrompt(chat);
+      const prompt = this.resolverMarcadoresPromptSala(chat);
       if (prompt) {
         promptHTML = `
       <div id="print-system-prompt">
@@ -7877,6 +7877,43 @@ class MSNAI {
       // Medido el 26/11/2026 con minimax-m3.1-flash:cloud: 8000 tokens de
       // razonamiento + 1631 de respuesta (51 s), luego 9828 (57 s) y por
       // fin think=false (18 s): tres peticiones para un turno.
+      // E57: el codigo incompleto se detecta TAMBIO cuando el modelo dice
+      // que ha terminado ("stop"). Un bloque con una llave sin cerrar NO
+      // PUEDE funcionar: el usuario lo descarga y no pasa nada, sin
+      // ninguna pista de por que (medido el 02/12/2026: 2 de los 16
+      // ficheros descargados por la QA tenian llaves descuadradas).
+      //
+      // Si el codigo esta incompleto, la respuesta se marca como
+      // INCOMPLETA: aparece el boton de "Continuar" para pedirle el
+      // resto, y se avisa de por que.
+      if (!respuestaTruncada && contentChars > 0) {
+        const analisisCodigo =
+          typeof this.detectarCodigoIncompleto === "function"
+            ? this.detectarCodigoIncompleto(fullResponse)
+            : { incompleto: false };
+        if (analisisCodigo.incompleto) {
+          console.warn(
+            `⚠️ [Stream] ${chat.model} entrego codigo incompleto ` +
+              `(${analisisCodigo.detalle}). Se ofrece continuar.`,
+          );
+          respuestaTruncada = true;
+          const destinoIncompleto = turno && turno.aiMessage;
+          if (destinoIncompleto) {
+            destinoIncompleto.truncated = true;
+            destinoIncompleto.truncatedReason = "codigo-incompleto";
+            destinoIncompleto.truncatedNotice =
+              this.t("chat.code_incomplete", {
+                detail: analisisCodigo.detalle,
+              }) ||
+              `El codigo entregado esta incompleto (${analisisCodigo.detalle}): ` +
+                "no puede funcionar asi. Pulsa Continuar para pedir el resto.";
+            if (typeof this.actualizarAvisoIncompletas === "function") {
+              this.actualizarAvisoIncompletas();
+            }
+          }
+        }
+      }
+
       if (respuestaTruncada && contentChars > 0) {
         console.warn(
           `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación). Se conserva lo escrito y se ofrece continuar.`,
@@ -9440,6 +9477,70 @@ class MSNAI {
   }
 
   /**
+   * E57: clave POR POSICION de un bloque de codigo.
+   *
+   * La clave por contenido (claveBloqueCodigo) identifica un bloque que no
+   * ha cambiado. Pero al CONTINUAR una respuesta, el ultimo bloque CRECE:
+   * su contenido, su longitud y su hash cambian, asi que la clave por
+   * contenido no encaja y el scroll se pierde (medido el 02/12/2026: el
+   * bloque de 400 lineas volvia al principio al continuar, y con el bloque
+   * de 285 ms de repintado el hilo principal se quedaba bloqueado y las
+   * barras de desplazamiento "dejaban de funcionar").
+   *
+   * La posicion (mensaje N, bloque M) NO cambia al continuar: el bloque
+   * que crece es el ULTIMO, y los de antes siguen en su sitio. Asi que la
+   * posicion sirve de respaldo cuando la clave por contenido no encaja.
+   */
+  claveBloquePosicion(indiceMensaje, indiceBloque) {
+    return `pos:${indiceMensaje}:${indiceBloque}`;
+  }
+
+  /**
+   * E57: guarda el scroll de los bloques de codigo de UN mensaje.
+   *
+   * Se guarda con DOS claves: la de contenido (exacta) y la de posicion
+   * (respaldo). La de posicion se usa cuando el bloque ha cambiado (una
+   * continuacion) pero sigue siendo el mismo bloque.
+   *
+   * @param {Element} elementoMensaje - El elemento .message
+   * @param {number} indiceMensaje - Indice del mensaje en el chat
+   * @returns {Map<string, {top: number, left: number}>} Scrolls guardados
+   */
+  capturarScrollBloquesDe(elementoMensaje, indiceMensaje) {
+    const scrolls = new Map();
+    if (!elementoMensaje) return scrolls;
+    elementoMensaje.querySelectorAll("pre").forEach((pre, j) => {
+      const valor = { top: pre.scrollTop, left: pre.scrollLeft };
+      scrolls.set(`${indiceMensaje}|${this.claveBloqueCodigo(pre, j)}`, valor);
+      scrolls.set(this.claveBloquePosicion(indiceMensaje, j), valor);
+    });
+    return scrolls;
+  }
+
+  /**
+   * E57: devuelve a su sitio el scroll de los bloques de codigo de UN
+   * mensaje (el que se acaba de repintar).
+   *
+   * @param {Element} elementoMensaje - El elemento .message
+   * @param {number} indiceMensaje - Indice del mensaje en el chat
+   * @param {Map<string, {top: number, left: number}>} scrolls - Scrolls guardados
+   */
+  restaurarScrollBloquesDe(elementoMensaje, indiceMensaje, scrolls) {
+    if (!elementoMensaje || !scrolls || scrolls.size === 0) return;
+    elementoMensaje.querySelectorAll("pre").forEach((pre, j) => {
+      const porContenido = scrolls.get(
+        `${indiceMensaje}|${this.claveBloqueCodigo(pre, j)}`,
+      );
+      // Si el bloque no ha cambiado, la clave por contenido es exacta. Si
+      // ha crecido (continuacion), se usa la de posicion.
+      const guardado = porContenido || scrolls.get(this.claveBloquePosicion(indiceMensaje, j));
+      if (!guardado) return;
+      if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
+      if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
+    });
+  }
+
+  /**
    * E53 (Fase 3): guarda el scroll INTERNO de los bloques de codigo de un
    * area de mensajes.
    *
@@ -9462,12 +9563,12 @@ class MSNAI {
     if (!messagesArea) return scrolls;
     const elementos = messagesArea.querySelectorAll(".message");
     elementos.forEach((el, i) => {
-      el.querySelectorAll("pre").forEach((pre, j) => {
-        scrolls.set(`${i}|${this.claveBloqueCodigo(pre, j)}`, {
-          top: pre.scrollTop,
-          left: pre.scrollLeft,
-        });
-      });
+      // E57: se guarda con las DOS claves (contenido y posicion): un
+      // bloque que CRECE (una continuacion) pierde la clave por contenido
+      // pero conserva la de posicion.
+      for (const [clave, valor] of this.capturarScrollBloquesDe(el, i)) {
+        scrolls.set(clave, valor);
+      }
     });
     return scrolls;
   }
@@ -9483,12 +9584,7 @@ class MSNAI {
     if (!messagesArea || !scrolls || scrolls.size === 0) return;
     const elementos = messagesArea.querySelectorAll(".message");
     elementos.forEach((el, i) => {
-      el.querySelectorAll("pre").forEach((pre, j) => {
-        const guardado = scrolls.get(`${i}|${this.claveBloqueCodigo(pre, j)}`);
-        if (!guardado) return;
-        if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
-        if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
-      });
+      this.restaurarScrollBloquesDe(el, i, scrolls);
     });
   }
 
@@ -9723,6 +9819,13 @@ class MSNAI {
           top: pre.scrollTop,
           left: pre.scrollLeft,
         });
+        // E57: tambien la clave por posicion (respaldo para el bloque que
+        // CRECE durante el streaming: su contenido cambia en cada frame y
+        // la clave por contenido no encaja).
+        scrollsBloques.set(
+          this.claveBloquePosicion(indiceObjetivo, indice),
+          scrollsBloques.get(clave),
+        );
       });
 
       // E56: se repinta SOLO el trozo que ha cambiado (el ultimo, que es el
@@ -9753,8 +9856,12 @@ class MSNAI {
       // Y se devuelven los bloques de codigo a donde estaban.
       const bloquesNuevos = contentDiv.querySelectorAll("pre");
       bloquesNuevos.forEach((pre, indice) => {
-        const clave = this.claveBloqueCodigo(pre, indice);
-        const guardado = scrollsBloques.get(clave);
+        const porContenido = scrollsBloques.get(
+          this.claveBloqueCodigo(pre, indice),
+        );
+        const guardado =
+          porContenido ||
+          scrollsBloques.get(this.claveBloquePosicion(indiceObjetivo, indice));
         if (!guardado) return;
         if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
         if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
@@ -18804,7 +18911,28 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   }
 
   const history = [];
-  for (let i = 0; i < chat.messages.length; i++) {
+  // E57: cuando se esta continuando un mensaje, el historial se CORTA en
+  // ese mensaje: lo que vino DESPUES no va.
+  //
+  // Por que: la instruccion de continuacion dice "en este turno NO estas
+  // respondiendo a una pregunta nueva... Debes CONTINUAR ese texto". Pero
+  // el historial traia tambien las preguntas nuevas del usuario y las
+  // respuestas de los demas participantes que vinieron despues. El modelo
+  // se encontraba con las dos cosas a la vez: "no es una pregunta nueva" y
+  // una pregunta nueva. Se confundia y gastaba el presupuesto de
+  // razonamiento en decidir que hacer (medido el 02/12/2026: el
+  // participante escribio 2.198 caracteres de razonamiento preguntandose
+  // si tenia que continuar o responder, y su respuesta salio rara).
+  //
+  // Continuar una respuesta significa terminarla en SU contexto: el de la
+  // pregunta a la que estaba respondiendo.
+  const indiceExcluido = excludeMessage
+    ? chat.messages.indexOf(excludeMessage)
+    : -1;
+  const limiteHistorial =
+    indiceExcluido >= 0 ? indiceExcluido : chat.messages.length;
+
+  for (let i = 0; i < limiteHistorial; i++) {
     const m = chat.messages[i];
 
     // E36: el mensaje que se esta continuando NO va en el historial: se
@@ -19926,6 +20054,135 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
  * @param {object} continuation - Datos de la continuacion
  * @returns {string} Texto de la instruccion
  */
+/**
+ * E57: el codigo que entrega el modelo, esta COMPLETO?
+ *
+ * El modelo puede cerrar su turno con "done_reason: stop" y entregar un
+ * bloque de codigo con una llave sin cerrar. Ese fichero NO PUEDE
+ * funcionar: es un error de sintaxis, y el usuario no tiene forma de
+ * saberlo (ve un bloque de codigo que parece normal, lo descarga y al
+ * abrirlo no pasa nada).
+ *
+ * Medido el 02/12/2026 en los ficheros descargados por la QA: 2 de 16
+ * tenian llaves descuadradas (faltaba un "}"). Los dos los entrego el
+ * modelo (el fichero descargado era IDENTICO byte a byte a lo que
+ * escribio), asi que no era la app: era el modelo. Pero la app puede
+ * avisar y ofrecer "Continuar" para pedirle el resto.
+ *
+ * Solo se detectan los casos CLAROS (llaves descuadradas): un codigo
+ * equilibrado no dice nada. Asi no hay falsos positivos.
+ *
+ * @param {string} texto - Texto de la respuesta del modelo
+ * @returns {object} { incompleto: boolean, detalle: string, bloque: number }
+ */
+MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("```")) return { incompleto: false, detalle: "", bloque: -1 };
+
+  // Se recorren los bloques de codigo (cerrados) del texto.
+  const patron = /```(\w*)\n([\s\S]*?)```/g;
+  let m;
+  let numero = 0;
+  while ((m = patron.exec(s)) !== null) {
+    numero++;
+    const balance = this.balancearCodigo(m[2]);
+    if (balance.llaves !== 0 || balance.parentesis !== 0 || balance.corchetes !== 0) {
+      const partes = [];
+      if (balance.llaves !== 0) {
+        partes.push(
+          balance.llaves > 0
+            ? `${balance.llaves} llave(s) sin cerrar`
+            : `${-balance.llaves} llave(s) de mas`,
+        );
+      }
+      if (balance.parentesis !== 0) {
+        partes.push(
+          balance.parentesis > 0
+            ? `${balance.parentesis} parentesis sin cerrar`
+            : `${-balance.parentesis} parentesis de mas`,
+        );
+      }
+      if (balance.corchetes !== 0) {
+        partes.push(
+          balance.corchetes > 0
+            ? `${balance.corchetes} corchete(s) sin cerrar`
+            : `${-balance.corchetes} corchete(s) de mas`,
+        );
+      }
+      return {
+        incompleto: true,
+        detalle: partes.join(", "),
+        bloque: numero,
+        lenguaje: m[1] || "",
+      };
+    }
+  }
+  return { incompleto: false, detalle: "", bloque: -1 };
+};
+
+/**
+ * E57: cuenta llaves, parentesis y corchetes de un trozo de codigo,
+ * ignorando lo que va dentro de cadenas y comentarios (un "{'" en un
+ * texto no cuenta).
+ *
+ * @param {string} codigo - El codigo
+ * @returns {object} { llaves, parentesis, corchetes }
+ */
+MSNAI.prototype.balancearCodigo = function (codigo) {
+  const s = String(codigo || "");
+  let llaves = 0;
+  let parentesis = 0;
+  let corchetes = 0;
+  let modo = null; // null | "linea" | "bloque" | cadena
+  let escapado = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const siguiente = i + 1 < s.length ? s[i + 1] : "";
+    if (modo === "linea") {
+      if (ch === "\n") modo = null;
+      continue;
+    }
+    if (modo === "bloque") {
+      if (ch === "*" && siguiente === "/") {
+        modo = null;
+        i++;
+      }
+      continue;
+    }
+    if (modo === '"' || modo === "'" || modo === "`") {
+      if (escapado) {
+        escapado = false;
+      } else if (ch === "\\") {
+        escapado = true;
+      } else if (ch === modo) {
+        modo = null;
+      }
+      continue;
+    }
+    if (ch === "/" && siguiente === "/") {
+      modo = "linea";
+      i++;
+      continue;
+    }
+    if (ch === "/" && siguiente === "*") {
+      modo = "bloque";
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      modo = ch;
+      continue;
+    }
+    if (ch === "{") llaves++;
+    else if (ch === "}") llaves--;
+    else if (ch === "(") parentesis++;
+    else if (ch === ")") parentesis--;
+    else if (ch === "[") corchetes++;
+    else if (ch === "]") corchetes--;
+  }
+  return { llaves, parentesis, corchetes };
+};
+
 MSNAI.prototype.getContinuationInstruction = function (continuation) {
   const datos = continuation || {};
   const base =
@@ -21200,10 +21457,105 @@ MSNAI.prototype.actualizarMensajeEnDOM = function (chat, mensaje) {
   if (this.currentChatId !== chat.id) return;
   if (typeof this.renderMessages !== "function") return;
 
-  // El render completo es lo unico que hay: no hay un "updateMessage" y
-  // hacerlo a mano dejaria el bloque de razonamiento y el boton de
-  // "Continuar" desincronizados del contenido.
+  // E57: el aviso de espera ("Con este modelo esto puede tardar unos N
+  // minutos") se QUITA aqui.
+  //
+  // El aviso lo pone el turno (sendToAI) y lo quitan sus "finally". Pero
+  // la CONTINUACION va por otro camino (sendToAIWithoutStreaming) y no lo
+  // tocaba: si el aviso se habia quedado (un turno que termino con error, o
+  // que el usuario cancelo a medias), se quedaba PEGADO en el mensaje y el
+  // usuario creia que la app seguia trabajando (reportado por la QA el
+  // 02/12/2026).
+  //
+  // Aqui es donde la continuacion pinta su estado FINAL: el turno ha
+  // terminado, asi que el aviso ya no aplica (ni en el chat individual ni
+  // en la sala: las dos continuaciones pasan por aqui).
+  if (mensaje.statusNotice) {
+    this.setStatusNotice(chat, mensaje, "");
+  }
+
+  // E57: antes se repintaba el CHAT ENTERO. Con 36 mensajes son 285 ms de
+  // DOM y ~480 ms de hilo principal bloqueado (medido el 02/12/2026 en los
+  // logs de la QA: 85 avisos de "hilo principal con retraso", de hasta
+  // 738 ms). Durante ese bloqueo el navegador no responde: las barras de
+  // desplazamiento "dejan de funcionar" y la app parece congelada.
+  //
+  // Ahora solo se repinta EL MENSAJE que ha cambiado. El resto del chat se
+  // queda como esta (con su scroll, su bloque de razonamiento desplegado
+  // y sus botones).
+  if (typeof this.repintarMensajeSuelto === "function") {
+    const ok = this.repintarMensajeSuelto(chat, mensaje);
+    if (ok) return;
+  }
+  // Si el mensaje no se encuentra en el DOM (la app acaba de cambiar de
+  // chat, o el DOM esta en otro estado), se cae al render completo.
   this.renderMessages(chat);
+};
+
+/**
+ * E57: repinta UN mensaje en su sitio, sin tocar el resto del chat.
+ *
+ * Es lo mismo que hace el streaming (updateLastMessageStream), pero sin
+ * los Grilletes del streaming: aqui el texto ya esta completo.
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje que ha cambiado
+ * @returns {boolean} true si se ha repintado
+ */
+MSNAI.prototype.repintarMensajeSuelto = function (chat, mensaje) {
+  if (!chat || !mensaje || !Array.isArray(chat.messages)) return false;
+  const area = document.getElementById("messages-area");
+  if (!area) return false;
+
+  const indice = chat.messages.indexOf(mensaje);
+  if (indice < 0) return false;
+
+  const elementos = area.querySelectorAll(".message");
+  const elemento = elementos[indice];
+  if (!elemento) return false;
+
+  const contentDiv = elemento.querySelector(".message-content");
+  if (!contentDiv) return false;
+
+  // El scroll de los bloques de codigo del mensaje, ANTES de tocarlos.
+  const scrolls = this.capturarScrollBloquesDe(elemento, indice);
+
+  // El texto se repinta con el render TROZADO (el mismo del streaming):
+  // solo se rehace el trozo que ha cambiado.
+  const partes = this.renderizarTrozos(mensaje.content || "");
+  const divsTrozo = contentDiv.querySelectorAll(":scope > .msg-trozo");
+  if (divsTrozo.length === partes.length) {
+    for (let i = 0; i < partes.length; i++) {
+      if (divsTrozo[i].innerHTML !== partes[i]) {
+        divsTrozo[i].innerHTML = partes[i];
+      }
+    }
+  } else {
+    contentDiv.innerHTML = partes
+      .map((p) => `<div class="msg-trozo">${p}</div>`)
+      .join("");
+  }
+
+  // Los avisos que dependen del estado del mensaje (el boton de
+  // "Continuar", el de error y el de espera) se vuelven a pintar: si el
+  // mensaje se ha completado, el boton de "Continuar" desaparece.
+  this.attachTruncatedNotice(elemento, mensaje, chat, indice);
+  this.attachErrorNotice(elemento, mensaje);
+  this.attachStatusNotice(elemento, mensaje);
+  if (mensaje.thinking) {
+    this.syncThinkingBlock(elemento, mensaje);
+  }
+
+  // Los botones de codigo del contenido nuevo.
+  if (typeof this.setupCodeBlockButtonsForElement === "function") {
+    this.setupCodeBlockButtonsForElement(elemento);
+  } else if (typeof this.setupCodeBlockButtons === "function") {
+    this.setupCodeBlockButtons();
+  }
+
+  // Y el scroll interno de los bloques de codigo vuelve a su sitio.
+  this.restaurarScrollBloquesDe(elemento, indice, scrolls);
+  return true;
 };
 
 /**
@@ -25921,6 +26273,36 @@ MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
   return `${base}\n\n${aviso}`;
 };
 
+/**
+ * E57: el system prompt de una sala, con los marcadores RESUELTOS, para
+ * que se pueda LEER (en el export y en la impresion).
+ *
+ * Antes se exportaba la PLANTILLA tal cual: el archivo de la sala traia
+ * "Eres {{MODEL_NAME}}, un LLM participante..." y "Participantes:
+ * {{PARTICIPANT_LIST}}". Para quien lee el archivo no significaba nada
+ * (medido el 02/12/2026 en los exports de la QA de la sala cloud).
+ *
+ * Al modelo SI le llegan resueltos (ver buildExpertRoomHistory), asi que
+ * esto solo cambia lo que ve el LECTOR:
+ *   - {{PARTICIPANT_LIST}} -> la lista real de participantes.
+ *   - {{MODEL_NAME}}        -> una nota de lo que significa (cambia segun
+ *                               el participante que este leyendo).
+ *
+ * @param {object} chat - Chat de la sala
+ * @returns {string} El prompt, con los marcadores explicados
+ */
+MSNAI.prototype.resolverMarcadoresPromptSala = function (chat) {
+  const base = this.getExpertRoomSystemPrompt(chat);
+  if (!base) return "";
+  const participantes = (chat && Array.isArray(chat.models))
+    ? chat.models.join(", ")
+    : "";
+  const nombre = this.t("chat_header.prompt_model_name") || "el nombre del participante";
+  return String(base)
+    .replace(/\{\{PARTICIPANT_LIST\}\}/g, participantes)
+    .replace(/\{\{MODEL_NAME\}\}/g, nombre);
+};
+
 MSNAI.prototype.sendToAIWithoutStreaming = async function (
   message,
   chatId,
@@ -25964,7 +26346,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
             model,
             continuation?.excludeMessage,
           ))
-    : chat.messages
+    : // E57: en un chat individual, al continuar tambien se corta el
+      // historial en el mensaje que se continua (lo que vino despues
+      // contradice la instruccion de "no es una pregunta nueva").
+      chat.messages
+        .filter((m) => {
+          if (!continuation || !continuation.excludeMessage) return true;
+          const idx = chat.messages.indexOf(m);
+          const limite = chat.messages.indexOf(continuation.excludeMessage);
+          return limite < 0 || idx < limite;
+        })
         .filter(
           (m) => m.type === "user" || (m.type === "ai" && m.model === model),
         )

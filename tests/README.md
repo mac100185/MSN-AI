@@ -79,6 +79,8 @@ tests/
     test_qa_chat.js         el chat individual (barra, lista y ciclo del chat)
     test_qa_sala.js         la sala de expertos (crear, prompt propio, debate)
     test_qa_modales.js      los modales (editar, borrar, conflictos, resumen)
+    test_qa_continuacion.js  la continuación (scroll, aviso e historial)
+    test_qa_codigo_incompleto.js  el código con llaves descuadradas
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
                              test_qa_mapa.js: si un control no está aquí, el
@@ -94,6 +96,8 @@ tests/
     servidor.mjs              servidor estático para las E2E
     verify_qa_interfaz.mjs        el recorrido de la app: pulsa todos los
                                   botones, la consola tiene que quedar limpia
+    verify_continuar_scroll_e57.mjs  la continuación no congela la app ni
+                                  pierde el scroll del bloque de código
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
     verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)
     verify_continuar_ux_e40.mjs     la continuación avisa y la racha se corta en vivo (E40)
@@ -219,6 +223,8 @@ tests/
 | `test_qa_sala.js` | **La sala de expertos**: no se crea con menos de 2 modelos, guarda su **system prompt propio**, el debate viene activo en las salas solo cloud y se puede forzar, el contexto sale del proveedor en la nube y de la RAM cuando hay locales, y el turno de cada participante queda reservado | 22 |
 | `test_qa_modales.js` | **Los modales**: todos existen, tienen boton de cerrar, el global cierra la "x" y el fondo, los que dejan estado pendiente tienen su propio cierre, y confirmar/cancelar hacen lo que dicen | 22 |
 | `verify_qa_interfaz.mjs` (E2E) | **El recorrido de la app en un navegador real**: pulsa **todos** los botones seguros y comprueba que la consola queda limpia (sin errores ni 404), que la app sigue viva, que todos los modales se cierran, que todos los campos admiten escritura y que cada boton que vacia un campo vacia **su** campo | 14 |
+| `test_qa_continuacion.js` | **La continuation**: el scroll del bloque de codigo sobrevive a un bloque que CRECE (la clave por contenido no encaja y el scroll se perdia), la continuation **no repinta el chat entero** (con 36 mensajes eran 285 ms de DOM y hasta 738 ms de hilo principal bloqueado), el aviso de espera se quita al terminar, el historial **no mezcla** la pregunta nueva con la instruccion de "continua tu respuesta anterior" (el modelo se confundia y gastaba el presupuesto de razonamiento en decidir que hacer) y la costura del texto no parte el codigo | 24 |
+| `test_qa_codigo_incompleto.js` | **El codigo incompleto**: el detector encuentra los ficheros reales que la QA descarga (2 de 16 con llaves descuadradas) SIN marcar los que estan bien, y el app avisa y ofrece Continuar | 15 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
@@ -226,10 +232,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **67 grupos** numerados (del `1/67`
-> al `67/67`). Por defecto se ejecutan **66**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **69 grupos** numerados (del `1/69`
+> al `69/69`). Por defecto se ejecutan **68**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (37 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (38 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

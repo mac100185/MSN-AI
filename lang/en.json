@@ -420,7 +420,8 @@
     "debate_mode_on": "Each participant sees the previous answers",
     "debate_mode_off": "Each participant answers on its own",
     "debate_context_warning": "With {count} participants, the last one receives about {tokens} tokens of other answers. With local models the context is limited by RAM: if the answer gets cut, try with fewer participants.",
-    "continue_no_text": "The model did not continue writing. You can try again or use a different model."
+    "continue_no_text": "The model did not continue writing. You can try again or use a different model.",
+    "code_incomplete": "The delivered code is incomplete ({detail}): it cannot work like this. Press Continue to ask for the rest."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",
@@ -587,7 +588,8 @@
     "model": "Model",
     "participants": "Participants",
     "date": "Date",
-    "system_prompt": "Room system prompt"
+    "system_prompt": "Room system prompt",
+    "prompt_model_name": "the name of the participant who is answering"
   },
   "edit_room_prompt": {
     "title": "Edit the room system prompt",

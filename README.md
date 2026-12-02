@@ -1007,7 +1007,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 547 claves de traducción por idioma
+- ✅ 549 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1077,7 +1077,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**67 grupos** de comprobaciones automáticas que cubren el limitador de
+**69 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1095,6 +1095,8 @@ Entre ellos hay una **batería QA** que comprueba la app entera:
 | **El chat individual** | Crear, buscar, ordenar, exportar, importar, la fuente, el zumbido y el dictado |
 | **La sala de expertos** | Que no se cree con menos de 2 modelos, que guarde **su system prompt**, el debate por turnos y el contexto según dónde corran los modelos |
 | **Los modales** | Que todos se cierren y que confirmar/cancelar hagan lo que dicen |
+| **La continuación** | Que al continuar una respuesta **no se repinte el chat entero** (eso bloqueaba el hilo principal hasta 738 ms y dejaba las barras de desplazamiento sin responder), que el scroll del bloque de código **no se pierda** aunque haya crecido, y que el historial **no mezcle** la pregunta nueva con la instrucción de "continúa tu respuesta anterior" |
+| **El código incompleto** | Que se detecte un bloque de código al que le falta una llave (el modelo lo entrega así y el usuario lo descarga sin saber por qué no funciona) y que aparezca el botón de **Continuar** con el motivo |
 | **El recorrido en navegador** (E2E) | Pulsa **todos** los botones y comprueba que la consola queda limpia, que la app sigue viva y que los modales se cierran |
 
 ```bash
@@ -1108,9 +1110,9 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **66 grupos**: el último (el `67/67`) es la prueba
+Por defecto se ejecutan **68 grupos**: el último (el `69/69`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **37** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **38** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1138,7 +1140,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (29.236 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (29.627 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1279,9 +1281,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **33.015 líneas totales** de código frontend
+- **33.406 líneas totales** de código frontend
   - HTML: 1.284 líneas
-  - JavaScript: 29.236 líneas
+  - JavaScript: 29.627 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1293,7 +1295,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **547 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **549 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1330,8 +1332,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **67 grupos** de comprobaciones automáticas (66 por defecto; el último es
-  contra el Ollama real) y **37 E2E** de navegador (más 13 lentas con
+- **69 grupos** de comprobaciones automáticas (68 por defecto; el último es
+  contra el Ollama real) y **38 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1461,8 +1463,8 @@ node tests/tools/auditar_seguridad.mjs
 
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
-Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 65
-de 67).
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 67
+de 69).
 
 ---
 

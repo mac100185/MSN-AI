@@ -35,9 +35,49 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   - `tests/unit/qa_helpers.js`: el harness compartido (extrae los métodos
     **reales** de `msn-ai.js` y los monta sobre un doble de DOM: si la
     app cambia, las pruebas fallan).
+  - `tests/unit/test_qa_continuacion.js`: la continuación (scroll, aviso
+    de espera, historial y costura del texto).
+  - `tests/unit/test_qa_codigo_incompleto.js`: el detector de código
+    incompleto, comprobado con los ficheros REALES que descargó la QA.
+  - `tests/e2e/verify_continuar_scroll_e57.mjs`: en un navegador real, que
+    la continuación no pierda el scroll ni congele la app.
 
 ### 🛠 Arreglado
 
+- **La continuación ya no congela la app.** Al continuar una respuesta se
+  repintaba el CHAT ENTERO: con 36 mensajes eran 285 ms de DOM y hasta
+  **738 ms de hilo principal bloqueado** (85 avisos en los logs de la QA
+  del 02/12/2026). Durante ese bloqueo el navegador no respondía, y por eso
+  las barras de desplazamiento de los bloques de código "dejaban de
+  funcionar". Ahora solo se repinta **el mensaje que ha cambiado** (igual
+  que hace el streaming), como en Open WebUI, que actualiza el mensaje en
+  sitio.
+- **El scroll del bloque de código ya no se pierde al continuar.** La clave
+  del scroll era POR CONTENIDO, así que un bloque que crecía (al
+  continuarlo) no encajaba y su barra volvía al principio. Ahora hay una
+  clave POR POSICIÓN de respaldo: el bloque recupera donde estaba.
+- **El aviso de espera ya no se queda pegado.** La continuación va por un
+  camino distinto al turno normal y no quitaba el aviso "Con este modelo
+  esto puede tardar unos N minutos". Ahora se quita al pintar el estado
+  final (en el chat individual y en la sala).
+- **La continuación ya no mezcla la pregunta nueva con la instrucción de
+  "continúa tu respuesta anterior".** El historial incluía los mensajes
+  posteriores (la pregunta nueva del usuario y las respuestas de los
+  demás) mientras el system prompt decía "en este turno NO estás
+  respondiendo a una pregunta nueva". El modelo se confundía y gastaba el
+  presupuesto de razonamiento decidiendo qué hacer (2.198 caracteres de
+  razonamiento en una respuesta de 230). Ahora el historial se corta en el
+  mensaje que se continúa, como hace Open WebUI.
+- **El código incompleto se detecta y se avisa.** El modelo puede cerrar
+  su turno con "stop" y entregar un bloque al que le falta una llave: ese
+  fichero no puede funcionar y el usuario no tenía forma de saberlo (2 de
+  los 16 ficheros que descargó la QA estaban así). Ahora la app lo detecta
+  (sin falsos positivos: solo avisa si las llaves NO cuadran), marca la
+  respuesta como incompleta para que aparezca el botón de **Continuar** y
+  explica el motivo.
+- **El system prompt de la sala se exporta y se imprime Resuelto.** Salía
+  con los marcadores sin sustituir ("Eres {{MODEL_NAME}}...", "Participantes:
+  {{PARTICIPANT_LIST}}"), que no le dicen nada a quien lee el archivo.
 - **El botón del modelo de la cabecera estaba muerto.** `#model-selector`
   es un botón visible, con flecha de desplegable, que no tenía ningún
   manejador: se le daba clic y no pasaba nada. Ahora abre la pestaña

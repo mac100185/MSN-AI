@@ -336,7 +336,8 @@
     "debate_mode_on": "Sapaq participante rechaka las respuestas anteriores",
     "debate_mode_off": "Sapaq participante kikinchan",
     "debate_context_warning": "{count} participanteswan, ukhuypi ~{tokens} tokens llamk'achisqa willakuyta chaskin. Llapanan makiy modelowan, kikinchiykuyki RAMpi llapan; willakuy t'akchasqa chaymanta pisi participantemanta ruraychay.",
-    "continue_no_text": "El modelo no siguió escribiendo. Puedes volver a intentarlo o usar otro modelo."
+    "continue_no_text": "El modelo no siguió escribiendo. Puedes volver a intentarlo o usar otro modelo.",
+    "code_incomplete": "El código entregau mana tukuyqmi ({detail}): mana llapanchanatakmi. Pulsar Continuar chayta riniqta."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",
@@ -587,7 +588,8 @@
     "model": "Modelo",
     "participants": "Participantes",
     "date": "Pachakuy",
-    "system_prompt": "Kaymanta prompt de sistema"
+    "system_prompt": "Kaymanta prompt de sistema",
+    "prompt_model_name": "llapanmanta paqarisqa participanti"
   },
   "edit_room_prompt": {
     "title": "Kaymanta prompt de sistemata llamk'ay",

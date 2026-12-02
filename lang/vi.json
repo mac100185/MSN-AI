@@ -336,7 +336,8 @@
     "debate_mode_on": "Mỗi người tham gia nhìn thấy các câu trả lời trước đó",
     "debate_mode_off": "Mỗi người tham gia tự trả lời riêng",
     "debate_context_warning": "Với {count} người tham gia, người cuối sẽ nhận khoảng {tokens} token từ các câu trả lời của người khác. Với mô hình cục bộ, ngữ cảnh bị giới hạn bởi RAM: nếu câu trả lời bị cắt, hãy thử với ít người hơn.",
-    "continue_no_text": "Mô hình không tiếp tục viết. Bạn có thể thử lại hoặc dùng mô hình khác."
+    "continue_no_text": "Mô hình không tiếp tục viết. Bạn có thể thử lại hoặc dùng mô hình khác.",
+    "code_incomplete": "Mã do được không đầy đủ ({detail}): không thể hoạt động như vậy. Bấm «Tiếp tục» để yêu cầu phần còn lại."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",
@@ -587,7 +588,8 @@
     "model": "Mô hình",
     "participants": "Thành viên",
     "date": "Ngày",
-    "system_prompt": "Prompt hệ thống của phòng"
+    "system_prompt": "Prompt hệ thống của phòng",
+    "prompt_model_name": "tên của người tham gia đang trả lời"
   },
   "edit_room_prompt": {
     "title": "Sửa prompt hệ thống của phòng",
