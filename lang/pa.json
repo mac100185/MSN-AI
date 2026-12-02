@@ -360,7 +360,8 @@
     "sending_file": "⏳ ਪੂਰੀ ਫਾਈਲ ({size}KB) {count} ਮਾਡਲਾਂ ਨੂੰ ਭੇਜੀ ਜਾ ਰਹੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਉਡੀਕ ਕਰੋ...",
     "sending_large_pdf": "⏳ ਪੂਰਾ PDF ({pages} ਪੰਨੇ, {size}KB) {count} ਮਾਡਲਾਂ ਨੂੰ ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਉਡੀਕ ਕਰੋ, ਇਸ ਵਿੱਚ ਕਈ ਮਿੰਟ ਲੱਗ ਸਕਦੇ ਹਨ...",
     "sending_pdf": "⏳ ਪੂਰਾ PDF ({pages} ਪੰਨੇ, {size}KB) {count} ਮਾਡਲਾਂ ਨੂੰ ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਉਡੀਕ ਕਰੋ...",
-    "consulting_experts": "🏢 {count} ਮਾਹਿਰਾਂ ਨਾਲ ਸਲਾਹ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ..."
+    "consulting_experts": "🏢 {count} ਮਾਹਿਰਾਂ ਨਾਲ ਸਲਾਹ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ...",
+    "image_pasted": "ਤਸਵੀਰ ਸਫਲਤਾ ਨਾਲ ਪੇਸਟ ਕੀਤੀ ਗਈ"
   },
   "errors": {
     "no_connection": "Ollama ਨਾਲ ਕੋਈ ਕਨੈਕਸ਼ਨ ਨਹੀਂ",
@@ -407,7 +408,10 @@
     "image_error": "ਚਿੱਤਰ ਪ੍ਰੋਸੈਸਿੰਗ ਵਿੱਚ ਗਲਤੀ: {error}",
     "model_no_image_support": "ਚੁਣਿਆ ਗਿਆ AI ਮਾਡਲ ਚਿੱਤਰ ਪ੍ਰੋਸੈਸਿੰਗ ਦਾ ਸਮਰਥਨ ਨਹੀਂ ਕਰਦਾ",
     "chats_corrupted": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਸੰਭਾਲਿਆ ਇਤਿਹਾਸ ਖਰਾਬ ਸੀ। ਡਿਸਕ ਦੀ ਕਾਪੀ ਮੁੜ ਬਹਾਲ ਦਿੱਤੀ ਗਈ।",
-    "chats_not_saved": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਚੈਟ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੀ (ਸਟੋਰੇਜ ਭਰਿਆ ਹੋਇਆ ਹੈ)। ਇਹ ਡਿਸਕ 'ਤੇ ਸੇਵ ਹੁੰਦੀ ਹੈ, ਪਰ ਐਪ ਬੰਦ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਚੈਟ ਐਕਸਪੋਰਟ ਕਰੋ।"
+    "chats_not_saved": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਚੈਟ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੀ (ਸਟੋਰੇਜ ਭਰਿਆ ਹੋਇਆ ਹੈ)। ਇਹ ਡਿਸਕ 'ਤੇ ਸੇਵ ਹੁੰਦੀ ਹੈ, ਪਰ ਐਪ ਬੰਦ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਚੈਟ ਐਕਸਪੋਰਟ ਕਰੋ।",
+    "expert_room_modal_error": "ਮਾਹਰ ਕਮਰਾ ਮੋਡਲ ਖੋਲਣ ਵਿੱਚ ਗ਼ਲਤੀ",
+    "image_paste_failed": "ਤਸਵੀਰ ਪੇਸਟ ਕਰਨ ਵਿੱਚ ਗ਼ਲਤੀ",
+    "no_models_for_room": "ਕਮਰਾ ਬਣਾਉਣ ਲਈ ਕੋਈ ਮਾਡਲ ਉਪਲਬਧ ਨਹੀਂ ਹੈ"
   },
   "confirm": {
     "delete_attachment": "ਇਹ ਅਟੈਚਮੈਂਟ ਮਿਟਾਓ?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt saved successfully",
     "copy_success": "Prompt copied to chat",
     "name_required": "Prompt name is required",
-    "updated_success": "Prompt updated successfully"
+    "updated_success": "Prompt updated successfully",
+    "required_fields": "ਪ੍ਰੋਮਪਟ ਬਣਾਉਣ ਲਈ ਘੱਟੋਂ Role, Context ਅਤੇ Tasks ਭਰੋ।"
   },
   "prompt_manager": {
     "title": "My Saved Prompts",
@@ -575,7 +580,8 @@
     "recommended_ram": "ਕਮਰੇ ਦੇ ਪੂਰੇ ਸੰਦਰਭ ਲਈ ਸਿਫ਼ਾਰਸ਼ ਕੀਤਾ RAM: <b>{ram}</b>।",
     "machine_ram": "ਇਸ ਮਸ਼ੀਨ 'ਤੇ <b>{total}</b> RAM ਹੈ; ਐਪ {budget} ਵਰਤ ਸਕਦੀ ਹੈ।",
     "recommended_ram_short": "⚠️ ਕਮਰੇ ਦੇ ਪੂਰੇ ਸੰਦਰਭ ਨੂੰ <b>{needed}</b> ਚਾਹੀਦਾ ਹੁੰਦਾ ਅਤੇ ਬਜਟ {available} ਹੈ: ਭਾਗ ਲੈਣ ਵਾਲਿਆਂ ਦਾ ਸੰਦਰਭ ਘਟਾਇਆ ਜਾਵੇਗਾ।",
-    "estimated_wait_first_load": "ਪਹਿਲੀ ਵਾਰ ਰੈਮ ਵਿੱਚ ਲੋਡ: {models}. ਜੇ ਮਾਡਲ ਲੋਡ ਨਹੀਂ ਹੋਇਆ, ਤਾਂ ਮਸ਼ੀਨ ਅੰਦਾਜ਼ਾ ਨਾਲੋਂ ਕਿਤੇ ਵੱਧ ਦੇਰ ਲੱਗ ਸਕਦੀ ਹੈ (ਪੇਜ ਬਦਲਣ ਵੇਲੇ ਹੋਰ ਵੀ ਦੇਰ)।"
+    "estimated_wait_first_load": "ਪਹਿਲੀ ਵਾਰ ਰੈਮ ਵਿੱਚ ਲੋਡ: {models}. ਜੇ ਮਾਡਲ ਲੋਡ ਨਹੀਂ ਹੋਇਆ, ਤਾਂ ਮਸ਼ੀਨ ਅੰਦਾਜ਼ਾ ਨਾਲੋਂ ਕਿਤੇ ਵੱਧ ਦੇਰ ਲੱਗ ਸਕਦੀ ਹੈ (ਪੇਜ ਬਦਲਣ ਵੇਲੇ ਹੋਰ ਵੀ ਦੇਰ)।",
+    "error_http_410_chat": "🗑️ {model}: ਸਰਵਰ ਨੇ ਇਹ ਮਾਡਲ ਸੇਵਾ ਤੋਂ ਹਟਾ ਦਿੱਤਾ ਹੈ, ਹੁਣ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਇਸ ਨੂੰ ਮਾਡਲ ਸੂਚੀ ਤੋਂ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ।"
   },
   "chat_header": {
     "model": "ਮਾਡਲ",

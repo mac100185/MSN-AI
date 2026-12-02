@@ -264,7 +264,8 @@
     "saved_success": "Prompt saved successfully",
     "updated_success": "Prompt updated successfully",
     "copy_success": "Prompt copied to chat",
-    "name_required": "Prompt name is required"
+    "name_required": "Prompt name is required",
+    "required_fields": "Fill in at least the Role, the Context and the Tasks to generate the prompt."
   },
   "prompt_manager": {
     "title": "My Saved Prompts",

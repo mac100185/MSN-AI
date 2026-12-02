@@ -360,7 +360,8 @@
     "sending_file": "⏳ Hunt'a qillqa ({size}KB) {count} modelokunapaq kachasqa. Ama hina kaspa, suyay...",
     "sending_large_pdf": "⏳ Hunt'a PDF ({pages} p'anqanakuna, {size}KB) {count} modelokunapaq kachasqa. Ama hina kaspa, suyay, kay wakin minutukunata hap'inman...",
     "sending_pdf": "⏳ Hunt'a PDF ({pages} p'anqanakuna, {size}KB) {count} modelokunapaq kachasqa. Ama hina kaspa, suyay...",
-    "consulting_experts": "🏢 {count} yachaqkunawan tapukuspa..."
+    "consulting_experts": "🏢 {count} yachaqkunawan tapukuspa...",
+    "image_pasted": "Siq'i ruway allinllamanta yapasqa"
   },
   "errors": {
     "no_connection": "Ollama-wan mana tinkiychu",
@@ -407,7 +408,10 @@
     "image_error": "Siq'ita ruwaypi pantasqa: {error}",
     "model_no_image_support": "Akllasqa AI modelo mana siq'i ruwaykunata yanapanchu",
     "chats_corrupted": "El historial guardado en el navegador estaba dañado. Se ha restaurado la copia del disco.",
-    "chats_not_saved": "No se pudo guardar el chat en el navegador (el almacenamiento está lleno). Se guarda en el disco, pero exporta el chat antes de cerrar la app."
+    "chats_not_saved": "No se pudo guardar el chat en el navegador (el almacenamiento está lleno). Se guarda en el disco, pero exporta el chat antes de cerrar la app.",
+    "expert_room_modal_error": "Yachaqkuna wasi modal-ta akllaypi pantay",
+    "image_paste_failed": "Siq'i ruwayta yapasqan pantay",
+    "no_models_for_room": "Mana modelo kanmi wasi-ta ruwaykupaq"
   },
   "confirm": {
     "delete_attachment": "¿Kay tinkisqa willañiqita qichunki?"
@@ -492,7 +496,8 @@
     "saved_success": "Promptqa allinta waqaychasqa",
     "updated_success": "Promptqa allinta musuqchasqa",
     "copy_success": "Promptqa rimayman kicharisqa",
-    "name_required": "Promptpa sutinqa necesitakun"
+    "name_required": "Promptpa sutinqa necesitakun",
+    "required_fields": "Role, Context, Tasks imakllatan chayta kikinchiyta kikin."
   },
   "prompt_manager": {
     "title": "Waqaychasqa Promptniykuna",
@@ -558,7 +563,7 @@
     "error_http_429": "🚦 {model}: Ancha mañakuykuna. Servidorqa mañakuykunata harkakushanmi. Watiqmanta kallpachanaykipaq huk ratolla suyay.",
     "local_memory_summary": "Lokal: {budget} chawpiqta {size} → {count} huh huh",
     "estimated_wait": "Qayna muyurq mitaq ≈{time} suyay (modelo nisqaynin)",
-    "server_cap_warning": "⚠️ Servidor chiqan modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
+    "server_cap_warning": "⚠️ Servidor chiqan {count} modelo huk iskaylla qhawanata nisqan: tantan willaykusqan riniq riniqta.",
     "ram_overflow_warning": "⚠️ Akllay modelo {size} hap'isqa, presupuesto {budget}: kikillara qhawasqankuna.",
     "error_timeout_thinking": "⏱️ {model}: ary mikhuy hinaqsimantaq arí may, utaq qichayman kanchis. Kitiy chinkaytaqta ruraytaqta pisillaytaqta kay.",
     "system_prompt": "Kaymanta prompt de sistema:",
@@ -575,7 +580,8 @@
     "recommended_ram": "Wasi hunt'a willaypaq willasqa RAM: <b>{ram}</b>.",
     "machine_ram": "Kay makinapi <b>{total}</b> RAM kaq kan; aplicasyon <b>{budget}</b> llamk'achina.",
     "recommended_ram_short": "⚠️ Wasi hunt'a willay <b>{needed}</b> munasqa, presupuesto {available}: utaqkuna wataqkunapa willaypi pisiyachkan.",
-    "estimated_wait_first_load": "ℹ️ Qayna qichaytam RAM-man: {models}. Modelo mana kichaykusqanman, mashiqan takyaskhaq rimaytaq atiñam (rimaytaq qichayqan), yachaytaq."
+    "estimated_wait_first_load": "ℹ️ Qayna qichaytam RAM-man: {models}. Modelo mana kichaykusqanman, mashiqan takyaskhaq rimaytaq atiñam (rimaytaq qichayqan), yachaytaq.",
+    "error_http_410_chat": "🗑️ {model}: Kayta mana kachkan, manaraq kay. Modelo listamanta lluqsichisqa."
   },
   "chat_header": {
     "model": "Modelo",

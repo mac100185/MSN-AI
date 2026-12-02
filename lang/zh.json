@@ -270,7 +270,8 @@
     "saved_success": "提示词保存成功",
     "copy_success": "提示词已复制到聊天",
     "name_required": "提示词名称为必填项",
-    "updated_success": "提示词更新成功"
+    "updated_success": "提示词更新成功",
+    "required_fields": "至少填写角色、背景和任务后再生成提示词。"
   },
   "prompt_manager": {
     "title": "我保存的提示词",
@@ -579,7 +580,8 @@
     "recommended_ram": "房间完整上下文推荐的内存：<b>{ram}</b>。",
     "machine_ram": "本机共有 <b>{total}</b> 内存；应用可使用 {budget}。",
     "recommended_ram_short": "⚠️ 房间的完整上下文需要 <b>{needed}</b>，而预算为 {available}：参与者的上下文将被压缩。",
-    "estimated_wait_first_load": "ℹ️ 首次加载到内存：{models}。如果模型尚未加载，机器耗时会远高于预估（若正在换页则更久）。"
+    "estimated_wait_first_load": "ℹ️ 首次加载到内存：{models}。如果模型尚未加载，机器耗时会远高于预估（若正在换页则更久）。",
+    "error_http_410_chat": "🗑️ {model}：该模型已被服务器下线，不再可用，已从模型列表中移除。"
   },
   "chat_header": {
     "model": "模型",

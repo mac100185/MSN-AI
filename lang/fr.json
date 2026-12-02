@@ -264,7 +264,8 @@
     "saved_success": "Prompt sauvegardé avec succès",
     "copy_success": "Prompt copié vers le chat",
     "name_required": "Le nom du prompt est requis",
-    "updated_success": "Prompt mis à jour avec succès"
+    "updated_success": "Prompt mis à jour avec succès",
+    "required_fields": "Renseignez au moins le Rôle, le Contexte et les Tâches pour générer le prompt."
   },
   "prompt_manager": {
     "title": "Mes Prompts Sauvegardés",
@@ -490,7 +491,11 @@
     "expert_room_modal_error": "Erreur lors de l'ouverture du modal de salle d'experts",
     "no_models_for_room": "Aucun modèle disponible pour créer une salle",
     "chats_corrupted": "L'historique enregistré dans le navigateur était corrompu. La copie sur le disque a été restaurée.",
-    "chats_not_saved": "La conversation n'a pas pu être enregistrée dans le navigateur (stockage plein). Elle est enregistrée sur le disque, mais exportez-la avant de fermer l'application."
+    "chats_not_saved": "La conversation n'a pas pu être enregistrée dans le navigateur (stockage plein). Elle est enregistrée sur le disque, mais exportez-la avant de fermer l'application.",
+    "voice_network_connection": "⚠️ Erreur de connexion. La reconnaissance vocale nécessite une connexion Internet. Vérifiez votre connexion et réessayez.",
+    "voice_requires_internet": "⚠️ La reconnaissance vocale nécessite une connexion Internet. Veuillez vous connecter et réessayez.",
+    "voice_service_not_allowed": "Service de reconnaissance vocale non disponible.",
+    "voice_start_timeout": "⚠️ Impossible de se connecter au service de reconnaissance vocale. Vérifiez votre connexion Internet."
   },
   "confirm": {
     "delete_attachment": "Supprimer cette pièce jointe ?"
@@ -575,7 +580,8 @@
     "recommended_ram": "RAM recommandée pour le contexte complet de la salle : <b>{ram}</b>.",
     "machine_ram": "Cette machine dispose de <b>{total}</b> de RAM ; l'application peut utiliser {budget}.",
     "recommended_ram_short": "⚠️ Le contexte complet de la salle demanderait <b>{needed}</b> et le budget est {available} : le contexte des participants sera réduit.",
-    "estimated_wait_first_load": "ℹ️ Premier chargement en RAM : {models}. Si le modèle n'est pas chargé, la machine peut prendre bien plus de temps que prévu (encore plus si elle échange des pages)."
+    "estimated_wait_first_load": "ℹ️ Premier chargement en RAM : {models}. Si le modèle n'est pas chargé, la machine peut prendre bien plus de temps que prévu (encore plus si elle échange des pages).",
+    "error_http_410_chat": "🗑️ {model} : Ce modèle a été retiré par le serveur et n'est plus disponible. Il a été retiré de la liste des modèles."
   },
   "chat_header": {
     "model": "Modèle",

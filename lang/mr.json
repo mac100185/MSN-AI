@@ -360,7 +360,8 @@
     "sending_file": "⏳ संपूर्ण फाईल ({size}KB) {count} मॉडेल्सना पाठवत आहे. कृपया प्रतीक्षा करा...",
     "sending_large_pdf": "⏳ संपूर्ण PDF ({pages} पृष्ठे, {size}KB) {count} मॉडेल्सना पाठवत आहे. कृपया प्रतीक्षा करा, यास काही मिनिटे लागू शकतात...",
     "sending_pdf": "⏳ संपूर्ण PDF ({pages} पृष्ठे, {size}KB) {count} मॉडेल्सना पाठवत आहे. कृपया प्रतीक्षा करा...",
-    "consulting_experts": "🏢 {count} तज्ञांशी सल्लामसलत करत आहे..."
+    "consulting_experts": "🏢 {count} तज्ञांशी सल्लामसलत करत आहे...",
+    "image_pasted": "प्रतिमा यशस्वीरित्या पेस्ट केली गेली"
   },
   "errors": {
     "no_connection": "Ollama शी कनेक्शन नाही",
@@ -407,7 +408,10 @@
     "image_error": "प्रतिमा प्रक्रियेत त्रुटी: {error}",
     "model_no_image_support": "निवडलेले AI मॉडेल प्रतिमा प्रक्रियेस समर्थन देत नाही",
     "chats_corrupted": "ब्राउझरमध्ये साठवलेला इतिहास खराब होता. डिस्कवरील प्रत पुन्हा बहाल करण्यात आली.",
-    "chats_not_saved": "ब्राउझरमध्ये चॅट सेव्हता आली नाही (स्टोरेज पूर्ण आहे). ते डिस्कवर सेव्हते, पण अ‍ॅप बंद करण्यापूर्वी चॅट एक्सपोर्ट करा."
+    "chats_not_saved": "ब्राउझरमध्ये चॅट सेव्हता आली नाही (स्टोरेज पूर्ण आहे). ते डिस्कवर सेव्हते, पण अ‍ॅप बंद करण्यापूर्वी चॅट एक्सपोर्ट करा.",
+    "expert_room_modal_error": "तज्ञ खोली मोडल उघडण्यात त्रुटी",
+    "image_paste_failed": "प्रतिमा पेस्ट करण्यात त्रुटी",
+    "no_models_for_room": "खोली तयार करण्यासाठी कोणतेही मॉडेल उपलब्ध नाहीत"
   },
   "confirm": {
     "delete_attachment": "ही संलग्नक हटवायची?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt saved successfully",
     "copy_success": "Prompt copied to chat",
     "name_required": "Prompt name is required",
-    "updated_success": "Prompt updated successfully"
+    "updated_success": "Prompt updated successfully",
+    "required_fields": "प्रॉम्प्ट तयार करण्यासाठी किमान Role, Context आणि Tasks भरा."
   },
   "prompt_manager": {
     "title": "My Saved Prompts",
@@ -575,7 +580,8 @@
     "recommended_ram": "खोलीच्या संपूर्ण संदर्भासाठी शिफारस केलेला RAM: <b>{ram}</b>.",
     "machine_ram": "या मशीनवर <b>{total}</b> RAM आहे; अ‍ॅप {budget} वापरू शकतो.",
     "recommended_ram_short": "⚠️ खोलीच्या संपूर्ण संदर्भाला <b>{needed}</b> लागले असते आणि बजेट {available} आहे: सहभागींचा संदर्भ कमी केला जाईल.",
-    "estimated_wait_first_load": "पहिल्यांदा RAM मध्ये लोड: {models}. जर मॉडेल लोड नसल्यास, मशीन अंदाजापेक्षा खूप जास्त वेळ घेऊ शकते (पेज स्वॅप होत असल्यास आणखी जास्त)."
+    "estimated_wait_first_load": "पहिल्यांदा RAM मध्ये लोड: {models}. जर मॉडेल लोड नसल्यास, मशीन अंदाजापेक्षा खूप जास्त वेळ घेऊ शकते (पेज स्वॅप होत असल्यास आणखी जास्त).",
+    "error_http_410_chat": "🗑️ {model}: सर्व्हरने हे मॉडेल सेवांमधून काढून टाकले आहे, हे आता उपलब्ध नाही. ते मॉडेल यादीतून काढून टाकले गेले आहे."
   },
   "chat_header": {
     "model": "मॉडेल",

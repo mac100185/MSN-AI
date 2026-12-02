@@ -264,7 +264,8 @@
     "saved_success": "Prompt guardado correctamente",
     "updated_success": "Prompt actualizado correctamente",
     "copy_success": "Prompt copiado al chat",
-    "name_required": "El nombre del prompt es requerido"
+    "name_required": "El nombre del prompt es requerido",
+    "required_fields": "Completa al menos el Rol, el Contexto y las Tareas para generar el prompt."
   },
   "prompt_manager": {
     "title": "Mis Prompts Guardados",

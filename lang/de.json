@@ -264,7 +264,8 @@
     "saved_success": "Prompt erfolgreich gespeichert",
     "copy_success": "Prompt in den Chat kopiert",
     "name_required": "Prompt-Name ist erforderlich",
-    "updated_success": "Prompt erfolgreich aktualisiert"
+    "updated_success": "Prompt erfolgreich aktualisiert",
+    "required_fields": "Fülle mindestens Rolle, Kontext und Aufgaben aus, um den Prompt zu erzeugen."
   },
   "prompt_manager": {
     "title": "Meine gespeicherten Prompts",
@@ -490,7 +491,11 @@
     "expert_room_modal_error": "Fehler beim Öffnen des Expertenraum-Modals",
     "no_models_for_room": "Keine Modelle verfügbar, um einen Raum zu erstellen",
     "chats_corrupted": "Der im Browser gespeicherte Verlauf war beschädigt. Die Kopie auf der Festplatte wurde wiederhergestellt.",
-    "chats_not_saved": "Der Chat konnte nicht im Browser gespeichert werden (Speicher voll). Er wird auf der Festplatte gespeichert, exportiere den Chat aber vor dem Schließen der App."
+    "chats_not_saved": "Der Chat konnte nicht im Browser gespeichert werden (Speicher voll). Er wird auf der Festplatte gespeichert, exportiere den Chat aber vor dem Schließen der App.",
+    "voice_network_connection": "⚠️ Verbindungsfehler. Die Spracherkennung benötigt eine Internetverbindung. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "voice_requires_internet": "⚠️ Die Spracherkennung benötigt eine Internetverbindung. Bitte verbinden Sie sich und versuchen Sie es erneut.",
+    "voice_service_not_allowed": "Spracherkennungsdienst nicht verfügbar.",
+    "voice_start_timeout": "⚠️ Verbindung zum Spracherkennungsdienst nicht möglich. Überprüfen Sie Ihre Internetverbindung."
   },
   "confirm": {
     "delete_attachment": "Diesen Anhang löschen?"
@@ -575,7 +580,8 @@
     "recommended_ram": "Empfohlener RAM für den vollen Kontext des Raums: <b>{ram}</b>.",
     "machine_ram": "Dieser Rechner hat <b>{total}</b> RAM; die App kann {budget} nutzen.",
     "recommended_ram_short": "⚠️ Der volle Kontext des Raums bräuchte <b>{needed}</b> und das Budget ist {available}: der Kontext der Teilnehmer wird reduziert.",
-    "estimated_wait_first_load": "ℹ️ Erster Ladevorgang in den RAM: {models}. Ist das Modell nicht geladen, kann der Rechner deutlich länger brauchen als geschätzt (länger noch, wenn er Seiten tauscht)."
+    "estimated_wait_first_load": "ℹ️ Erster Ladevorgang in den RAM: {models}. Ist das Modell nicht geladen, kann der Rechner deutlich länger brauchen als geschätzt (länger noch, wenn er Seiten tauscht).",
+    "error_http_410_chat": "🗑️ {model}: Dieses Modell wurde vom Server stillgelegt und ist nicht mehr verfügbar. Es wurde aus der Modellliste entfernt."
   },
   "chat_header": {
     "model": "Modell",

@@ -360,7 +360,8 @@
     "sending_file": "⏳ Đang gửi tệp đầy đủ ({size}KB) đến {count} mô hình. Vui lòng đợi...",
     "sending_large_pdf": "⏳ Đang gửi PDF đầy đủ ({pages} trang, {size}KB) đến {count} mô hình. Vui lòng đợi, quá trình này có thể mất vài phút...",
     "sending_pdf": "⏳ Đang gửi PDF đầy đủ ({pages} trang, {size}KB) đến {count} mô hình. Vui lòng đợi...",
-    "consulting_experts": "🏢 Đang tham khảo {count} chuyên gia..."
+    "consulting_experts": "🏢 Đang tham khảo {count} chuyên gia...",
+    "image_pasted": "Đã dán hình ảnh thành công"
   },
   "errors": {
     "no_connection": "Không có kết nối với Ollama",
@@ -407,7 +408,10 @@
     "image_error": "Lỗi xử lý hình ảnh: {error}",
     "model_no_image_support": "Mô hình AI đã chọn không hỗ trợ xử lý hình ảnh",
     "chats_corrupted": "Lịch sử lưu trong trình duyệt bị hỏng. Bản sao trên đĩa đã được khôi phục.",
-    "chats_not_saved": "Không thể lưu cuộc trò chuyện trong trình duyệt (bộ nhớ đã đầy). Nó được lưu trên đĩa, nhưng hãy xuất cuộc trò chuyện trước khi đóng ứng dụng."
+    "chats_not_saved": "Không thể lưu cuộc trò chuyện trong trình duyệt (bộ nhớ đã đầy). Nó được lưu trên đĩa, nhưng hãy xuất cuộc trò chuyện trước khi đóng ứng dụng.",
+    "expert_room_modal_error": "Lỗi mở hộp thoại phòng chuyên gia",
+    "image_paste_failed": "Lỗi dán hình ảnh",
+    "no_models_for_room": "Không có mô hình nào để tạo phòng"
   },
   "confirm": {
     "delete_attachment": "Xóa tệp đính kèm này?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt đã được lưu thành công",
     "copy_success": "Prompt đã được sao chép vào trò chuyện",
     "name_required": "Tên prompt là bắt buộc",
-    "updated_success": "Prompt đã được cập nhật thành công"
+    "updated_success": "Prompt đã được cập nhật thành công",
+    "required_fields": "Điền ít nhất Vai trò, Ngữ cảnh và Nhiệm vụ để tạo prompt."
   },
   "prompt_manager": {
     "title": "Prompt đã lưu của tôi",
@@ -575,7 +580,8 @@
     "recommended_ram": "RAM khuyến nghị cho ngữ cảnh đầy đủ của phòng: <b>{ram}</b>.",
     "machine_ram": "Máy này có <b>{total}</b> RAM; ứng dụng có thể dùng {budget}.",
     "recommended_ram_short": "⚠️ Ngữ cảnh đầy đủ của phòng sẽ cần <b>{needed}</b> trong khi ngân sách là {available}: ngữ cảnh của các bên sẽ bị giảm.",
-    "estimated_wait_first_load": "ℹ️ Tải vào RAM lần đầu: {models}. Nếu mô hình chưa được tải, máy có thể mất nhiều lâu hơn dự kiến (lâu hơn nữa nếu đang hoán đổi trang)."
+    "estimated_wait_first_load": "ℹ️ Tải vào RAM lần đầu: {models}. Nếu mô hình chưa được tải, máy có thể mất nhiều lâu hơn dự kiến (lâu hơn nữa nếu đang hoán đổi trang).",
+    "error_http_410_chat": "🗑️ {model}: Mô hình này đã bị máy chủ ngừng cung cấp và không còn khả dụng. Nó đã được gỡ khỏi danh sách mô hình."
   },
   "chat_header": {
     "model": "Mô hình",

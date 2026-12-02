@@ -360,7 +360,8 @@
     "sending_file": "⏳ সম্পূর্ণ ফাইল ({size}KB) {count}টি মডেলে পাঠানো হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন...",
     "sending_large_pdf": "⏳ সম্পূর্ণ PDF ({pages} পৃষ্ঠা, {size}KB) {count}টি মডেলে পাঠানো হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন, এটি কয়েক মিনিট সময় নিতে পারে...",
     "sending_pdf": "⏳ সম্পূর্ণ PDF ({pages} পৃষ্ঠা, {size}KB) {count}টি মডেলে পাঠানো হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন...",
-    "consulting_experts": "🏢 {count}জন বিশেষজ্ঞের সাথে পরামর্শ করা হচ্ছে..."
+    "consulting_experts": "🏢 {count}জন বিশেষজ্ঞের সাথে পরামর্শ করা হচ্ছে...",
+    "image_pasted": "ছবি সফলভাবে পেস্ট করা হয়েছে"
   },
   "errors": {
     "no_connection": "Ollama এর সাথে কোনো সংযোগ নেই",
@@ -407,7 +408,10 @@
     "image_error": "ছবি প্রক্রিয়াকরণে ত্রুটি: {error}",
     "model_no_image_support": "নির্বাচিত AI মডেল ছবি প্রক্রিয়াকরণ সমর্থন করে না",
     "chats_corrupted": "ব্রাউজারে সংরক্ষিত ইতিহাসটি ক্ষতিগ্রস্ত ছিল। ডিস্কের অনুলিপি পুনরুদ্ধার করা হয়েছে।",
-    "chats_not_saved": "ব্রাউজারে চ্যাট সংরক্ষণ করা যায়নি (স্টোরেজ পূর্ণ)। এটি ডিস্কে সংরক্ষিত হয়েছে, তবে অ্যাপ বন্ধ করার আগে চ্যাট এক্সপোর্ট করুন।"
+    "chats_not_saved": "ব্রাউজারে চ্যাট সংরক্ষণ করা যায়নি (স্টোরেজ পূর্ণ)। এটি ডিস্কে সংরক্ষিত হয়েছে, তবে অ্যাপ বন্ধ করার আগে চ্যাট এক্সপোর্ট করুন।",
+    "expert_room_modal_error": "বিশেষজ্ঞ ঘর মডাল খোলার ত্রুটি",
+    "image_paste_failed": "ছবি পেস্ট করার সময় ত্রুটি",
+    "no_models_for_room": "রুম তৈরি করার জন্য কোনো মডেল নেই"
   },
   "confirm": {
     "delete_attachment": "এই সংযুক্তিটি মুছবেন?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt saved successfully",
     "copy_success": "Prompt copied to chat",
     "name_required": "Prompt name is required",
-    "updated_success": "Prompt updated successfully"
+    "updated_success": "Prompt updated successfully",
+    "required_fields": "প্রম্পট তৈরি করতে অন্তত Role, Context এবং Tasks পূরণ করুন।"
   },
   "prompt_manager": {
     "title": "My Saved Prompts",
@@ -575,7 +580,8 @@
     "recommended_ram": "রুমের সম্পূর্ণ প্রসঙ্গের জন্য প্রস্তাবিত RAM: <b>{ram}</b>।",
     "machine_ram": "এই মেশিনে <b>{total}</b> RAM আছে; অ্যাপ <b>{budget}</b> ব্যবহার করতে পারে।",
     "recommended_ram_short": "⚠️ রুমের সম্পূর্ণ প্রসঙ্গের জন্য <b>{needed}</b> দরকার হতো এবং বাজেট {available}: অংশগ্রহণকারীদের প্রসঙ্গ কমানো হবে।",
-    "estimated_wait_first_load": "প্রথমবার RAM-এ লোড: {models}। মডেলটি লোড না থাকলে, মেশিন অনুমানের চেয়ে অনেক বেশি সময় নিতে পারে (পেজ swap করলে আরও বেশি)।"
+    "estimated_wait_first_load": "প্রথমবার RAM-এ লোড: {models}। মডেলটি লোড না থাকলে, মেশিন অনুমানের চেয়ে অনেক বেশি সময় নিতে পারে (পেজ swap করলে আরও বেশি)।",
+    "error_http_410_chat": "🗑️ {model}: সার্ভার এই মডেলটি অবসরণ করেছে, তাই এটি আর উপলব্ধ নয়। এটি মডেলের তালিকা থেকে সরানো হয়েছে।"
   },
   "chat_header": {
     "model": "মডেল",

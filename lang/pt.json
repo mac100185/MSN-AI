@@ -264,7 +264,8 @@
     "saved_success": "Prompt salvo com sucesso",
     "copy_success": "Prompt copiado para o chat",
     "name_required": "O nome do prompt é obrigatório",
-    "updated_success": "Prompt atualizado com sucesso"
+    "updated_success": "Prompt atualizado com sucesso",
+    "required_fields": "Preencha pelo menos o Papel, o Contexto e as Tarefas para gerar o prompt."
   },
   "prompt_manager": {
     "title": "Meus Prompts Salvos",
@@ -579,7 +580,8 @@
     "recommended_ram": "RAM recomendada para o contexto completo da sala: <b>{ram}</b>.",
     "machine_ram": "Esta máquina tem <b>{total}</b> de RAM; a app pode usar {budget}.",
     "recommended_ram_short": "⚠️ O contexto completo da sala pediria <b>{needed}</b> e o orçamento é {available}: o contexto dos participantes será reduzido.",
-    "estimated_wait_first_load": "ℹ️ Primeira carga em RAM: {models}. Se o modelo não estiver carregado, a máquina pode demorar muito mais do que o estimado (e mais ainda se estiver a trocar páginas)."
+    "estimated_wait_first_load": "ℹ️ Primeira carga em RAM: {models}. Se o modelo não estiver carregado, a máquina pode demorar muito mais do que o estimado (e mais ainda se estiver a trocar páginas).",
+    "error_http_410_chat": "🗑️ {model}: Este modelo foi retirado pelo servidor e já não está disponível. Foi removido da lista de modelos."
   },
   "chat_header": {
     "model": "Modelo",

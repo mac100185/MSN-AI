@@ -360,7 +360,8 @@
     "sending_file": "⏳ Tam dosya ({size}KB) {count} modele gönderiliyor. Lütfen bekleyin...",
     "sending_large_pdf": "⏳ Tam PDF ({pages} sayfa, {size}KB) {count} modele gönderiliyor. Lütfen bekleyin, bu birkaç dakika sürebilir...",
     "sending_pdf": "⏳ Tam PDF ({pages} sayfa, {size}KB) {count} modele gönderiliyor. Lütfen bekleyin...",
-    "consulting_experts": "🏢 {count} uzmanla danışılıyor..."
+    "consulting_experts": "🏢 {count} uzmanla danışılıyor...",
+    "image_pasted": "Görsel başarıyla yapıştırıldı"
   },
   "errors": {
     "no_connection": "Ollama ile bağlantı yok",
@@ -407,7 +408,10 @@
     "image_error": "Resim işlenirken hata: {error}",
     "model_no_image_support": "Seçilen AI modeli resim işlemeyi desteklemiyor",
     "chats_corrupted": "Tarayıcıda kaydedilen geçmiş bozuktu. Diskteki kopya geri yüklendi.",
-    "chats_not_saved": "Sohbet tarayıcıya kaydedilemedi (depolama alanı dolu). Diskte kaydediliyor, ancak uygulamayı kapatmadan önce sohbeti dışa aktarın."
+    "chats_not_saved": "Sohbet tarayıcıya kaydedilemedi (depolama alanı dolu). Diskte kaydediliyor, ancak uygulamayı kapatmadan önce sohbeti dışa aktarın.",
+    "expert_room_modal_error": "Uzman odası penceresini açma hatası",
+    "image_paste_failed": "Görseli yapıştırma hatası",
+    "no_models_for_room": "Oda oluşturmak için kullanılabilir model yok"
   },
   "confirm": {
     "delete_attachment": "Bu eki silmek istiyor musunuz?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt başarıyla kaydedildi",
     "copy_success": "Prompt sohbete kopyalandı",
     "name_required": "Prompt adı gereklidir",
-    "updated_success": "Prompt başarıyla güncellendi"
+    "updated_success": "Prompt başarıyla güncellendi",
+    "required_fields": "Prompt'u oluşturmak için en az Rol, Bağlam ve Görevler alanlarını doldurun."
   },
   "prompt_manager": {
     "title": "Kayıtlı Promptlarım",
@@ -575,7 +580,8 @@
     "recommended_ram": "Odanın tam bağlamı için önerilen RAM: <b>{ram}</b>.",
     "machine_ram": "Bu makinede <b>{total}</b> RAM var; uygulama {budget} kullanabilir.",
     "recommended_ram_short": "⚠️ Odanın tam bağlamı <b>{needed}</b> isterdi, bütçe ise {available}: katılımcıların bağlamı küçültülecek.",
-    "estimated_wait_first_load": "ℹ️ RAM'e ilk yükleme: {models}. Model yüklü değilse makine tahmin edilenden çok daha uzun sürebilir (sayfa değiştiriyorsa daha da uzun)."
+    "estimated_wait_first_load": "ℹ️ RAM'e ilk yükleme: {models}. Model yüklü değilse makine tahmin edilenden çok daha uzun sürebilir (sayfa değiştiriyorsa daha da uzun).",
+    "error_http_410_chat": "🗑️ {model}: Bu model sunucu tarafından kaldırıldı ve artık mevcut değil. Model listesinden çıkarıldı."
   },
   "chat_header": {
     "model": "Model",

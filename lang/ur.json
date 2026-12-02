@@ -360,7 +360,8 @@
     "sending_file": "⏳ مکمل فائل ({size}KB) {count} ماڈلز کو بھیجی جا رہی ہے۔ براہ کرم انتظار کریں...",
     "sending_large_pdf": "⏳ مکمل PDF ({pages} صفحات، {size}KB) {count} ماڈلز کو بھیجی جا رہی ہے۔ براہ کرم انتظار کریں، اس میں کئی منٹ لگ سکتے ہیں...",
     "sending_pdf": "⏳ مکمل PDF ({pages} صفحات، {size}KB) {count} ماڈلز کو بھیجی جا رہی ہے۔ براہ کرم انتظار کریں...",
-    "consulting_experts": "🏢 {count} ماہرین سے مشورہ کیا جا رہا ہے..."
+    "consulting_experts": "🏢 {count} ماہرین سے مشورہ کیا جا رہا ہے...",
+    "image_pasted": "تصویر کامیابی سے پیسٹ ہو گئی"
   },
   "errors": {
     "no_connection": "Ollama سے کوئی کنکشن نہیں",
@@ -407,7 +408,10 @@
     "image_error": "تصویر پر کارروائی میں خرابی: {error}",
     "model_no_image_support": "منتخب AI ماڈل تصویر کی پروسیسنگ کی حمایت نہیں کرتا",
     "chats_corrupted": "براؤزر میں محفوظ ہسٹوری خراب تھی۔ ڈسک کی نقل بحال کر دی گئی۔",
-    "chats_not_saved": "براؤزر میں چیٹ محفوظ نہیں ہو سکی (اسٹوریج مکمل ہے)۔ یہ ڈسک پر محفوظ ہوتا ہے، لیکن ایپ بند کرنے سے پہلے چیٹ ایکسپورٹ کریں۔"
+    "chats_not_saved": "براؤزر میں چیٹ محفوظ نہیں ہو سکی (اسٹوریج مکمل ہے)۔ یہ ڈسک پر محفوظ ہوتا ہے، لیکن ایپ بند کرنے سے پہلے چیٹ ایکسپورٹ کریں۔",
+    "expert_room_modal_error": "ماہران کے کمرے کا ماڈل کھولنے میں خرابی",
+    "image_paste_failed": "تصویر پیسٹ کرنے میں خرابی",
+    "no_models_for_room": "کمرہ بنانے کے لیے کوئی ماڈل دستیاب نہیں"
   },
   "confirm": {
     "delete_attachment": "اس منسلکہ کو حذف کریں؟"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt saved successfully",
     "copy_success": "Prompt copied to chat",
     "name_required": "Prompt name is required",
-    "updated_success": "Prompt updated successfully"
+    "updated_success": "Prompt updated successfully",
+    "required_fields": "پرامپٹ بنانے کے لیے کم از کم Role، Context اور Tasks بھریں۔"
   },
   "prompt_manager": {
     "title": "My Saved Prompts",
@@ -575,7 +580,8 @@
     "recommended_ram": "کمرے کے مکمل سیاق کے لیے تجویز کردہ RAM: <b>{ram}</b>۔",
     "machine_ram": "اس مشین پر <b>{total}</b> RAM ہے؛ ایپ {budget} استعمال کر سکتی ہے۔",
     "recommended_ram_short": "⚠️ کمرے کے مکمل سیاق کو <b>{needed}</b> درکار ہوتا اور بجٹ {available} ہے: شرکاء کا سیاق کم ہو جائے گا۔",
-    "estimated_wait_first_load": "پہلی بار RAM میں لوڈ: {models}۔ اگر ماڈل لوڈ نہیں ہوا تو مشین اندازے سے کہیں زیادہ وقت لے سکتی ہے (صفحات بدلتے ہوئے تو مزید بھی)۔"
+    "estimated_wait_first_load": "پہلی بار RAM میں لوڈ: {models}۔ اگر ماڈل لوڈ نہیں ہوا تو مشین اندازے سے کہیں زیادہ وقت لے سکتی ہے (صفحات بدلتے ہوئے تو مزید بھی)۔",
+    "error_http_410_chat": "🗑️ {model}: سرور نے یہ ماڈل ریٹائر کر دیا ہے، یہ اب دستیاب نہیں۔ اسے ماڈل فہرست سے ہٹا دیا گیا ہے۔"
   },
   "chat_header": {
     "model": "ماڈل",

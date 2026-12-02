@@ -360,7 +360,8 @@
     "sending_file": "⏳ పూర్తి ఫైల్ ({size}KB) {count} మోడల్‌లకు పంపబడుతోంది. దయచేసి వేచి ఉండండి...",
     "sending_large_pdf": "⏳ పూర్తి PDF ({pages} పేజీలు, {size}KB) {count} మోడల్‌లకు పంపబడుతోంది. దయచేసి వేచి ఉండండి, దీనికి కొన్ని నిమిషాలు పట్టవచ్చు...",
     "sending_pdf": "⏳ పూర్తి PDF ({pages} పేజీలు, {size}KB) {count} మోడల్‌లకు పంపబడుతోంది. దయచేసి వేచి ఉండండి...",
-    "consulting_experts": "🏢 {count} నిపుణులను సంప్రదిస్తోంది..."
+    "consulting_experts": "🏢 {count} నిపుణులను సంప్రదిస్తోంది...",
+    "image_pasted": "చిత్రం విజయవంతంగా పేస్ట్ చేయబడింది"
   },
   "errors": {
     "no_connection": "Ollama తో కనెక్షన్ లేదు",
@@ -407,7 +408,10 @@
     "image_error": "చిత్ర ప్రాసెసింగ్‌లో లోపం: {error}",
     "model_no_image_support": "ఎంచుకున్న AI మోడల్ చిత్ర ప్రాసెసింగ్‌కు మద్దతు ఇవ్వదు",
     "chats_corrupted": "బ్రౌజర్‌లో సేవ్ చేసిన చరిత్ర పొడవదిరిగింది. డిస్క్ నుండి కాపీ పునరుద్ధరించబడింది.",
-    "chats_not_saved": "బ్రౌజర్‌లో చాట్‌ను సేవ్ చేయలేకపోయాము (స్టోరేజ్ నిండిపోయింది). ఇది డిస్క్‌లో సేవ్ అవుతుంది, కానీ యాప్ మూసే ముందు చాట్ ఎగుమతి చేయండి."
+    "chats_not_saved": "బ్రౌజర్‌లో చాట్‌ను సేవ్ చేయలేకపోయాము (స్టోరేజ్ నిండిపోయింది). ఇది డిస్క్‌లో సేవ్ అవుతుంది, కానీ యాప్ మూసే ముందు చాట్ ఎగుమతి చేయండి.",
+    "expert_room_modal_error": "నిపుణుల గది మోడల్ తెరవడంలో లోపం",
+    "image_paste_failed": "చిత్రాన్ని పేస్ట్ చేయడంలో లోపం",
+    "no_models_for_room": "గది సృష్టించడానికి ఏ మోడల్‌లు అందుబాటులో లేవు"
   },
   "confirm": {
     "delete_attachment": "ఈ అటాచ్‌మెంట్‌ను తొలగించాలా?"
@@ -467,7 +471,8 @@
     "saved_success": "Prompt saved successfully",
     "copy_success": "Prompt copied to chat",
     "name_required": "Prompt name is required",
-    "updated_success": "Prompt updated successfully"
+    "updated_success": "Prompt updated successfully",
+    "required_fields": "ప్రామ్ప్ట్‌ను సృష్టించడానికి కనీసం Role, Context మరియు Tasks ను నింపండి."
   },
   "prompt_manager": {
     "title": "My Saved Prompts",
@@ -575,7 +580,8 @@
     "recommended_ram": "గది పూర్తి సందర్భానికి సిఫార్సు చేసిన RAM: <b>{ram}</b>.",
     "machine_ram": "ఈ యంత్రిలో <b>{total}</b> RAM ఉంది; యాప్ {budget} ఉపయోగించవచ్చు.",
     "recommended_ram_short": "⚠️ గది పూర్తి సందర్భానికి <b>{needed}</b> అవసరమవుతుంది, బడ్జెట్ {available}: పాల్గొనేవారి సందర్భం తగ్గుతుంది.",
-    "estimated_wait_first_load": "మొదటిసారి RAM లో లోడ్: {models}. మోడల్ లోడ్ కాలేదంటే, యంత్రం అంచనా కంటే చాలా ఎక్కువ సమయం పడుతుంది (పేజీలు మారుస్తుంటే మరిన్ని)."
+    "estimated_wait_first_load": "మొదటిసారి RAM లో లోడ్: {models}. మోడల్ లోడ్ కాలేదంటే, యంత్రం అంచనా కంటే చాలా ఎక్కువ సమయం పడుతుంది (పేజీలు మారుస్తుంటే మరిన్ని).",
+    "error_http_410_chat": "🗑️ {model}: సర్వర్ ఈ మోడల్‌ను తొలగించింది, ఇకపై అందుబాటులో లేదు. ఇది మోడల్ జాబితా నుంచి తీసివేయబడింది."
   },
   "chat_header": {
     "model": "మోడల్",

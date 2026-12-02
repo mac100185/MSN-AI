@@ -471,7 +471,8 @@
     "saved_success": "プロンプトが正常に保存されました",
     "copy_success": "プロンプトがチャットにコピーされました",
     "name_required": "プロンプト名は必須です",
-    "updated_success": "プロンプトが正常に更新されました"
+    "updated_success": "プロンプトが正常に更新されました",
+    "required_fields": "プロンプトを生成するには、少なくとも役割・背景・タスクを入力してください。"
   },
   "prompt_manager": {
     "title": "保存されたプロンプト",
@@ -579,7 +580,8 @@
     "recommended_ram": "ルームのフルコンテキストに推奨されるメモリ: <b>{ram}</b>。",
     "machine_ram": "このマシンには <b>{total}</b> のメモリがあります。アプリが使用できるのは {budget} です。",
     "recommended_ram_short": "⚠️ ルームのフルコンテキストには <b>{needed}</b> が必要ですが、予算は {available} です。参加者のコンテキストは縮小されます。",
-    "estimated_wait_first_load": "ℹ️ 初めてRAMに読み込む:{models}。モデルがまだ読み込まれていない場合、予想よりはるかに時間がかかることがあります（ページ交換中はさらに長くなります）。"
+    "estimated_wait_first_load": "ℹ️ 初めてRAMに読み込む:{models}。モデルがまだ読み込まれていない場合、予想よりはるかに時間がかかることがあります（ページ交換中はさらに長くなります）。",
+    "error_http_410_chat": "🗑️ {model}: このモデルはサーバーから提供終了しており、利用できません。モデル一覧から削除しました。"
   },
   "chat_header": {
     "model": "モデル",
