@@ -37,7 +37,7 @@ const app = crearApp({
   dom: crearDom(),
   stubs: { settings: {}, chats: [], t: crearTraductor() },
 });
-for (const m of ["balancearCodigo", "detectarCodigoIncompleto"]) {
+for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"]) {
   montar(app, m);
 }
 

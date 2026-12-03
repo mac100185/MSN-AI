@@ -50,17 +50,89 @@ function crearInformador(titulo) {
 // Extraccion de metodos del codigo real
 // ---------------------------------------------------------------
 
-/** Devuelve el indice de la llave que cierra la que esta en openIdx. */
+/**
+ * Devuelve el indice de la llave que cierra la que esta en openIdx.
+ *
+ * OJO: tiene que entender las CADENAS y los COMENTARIOS, porque el codigo
+ * de la app tiene llaves dentro de cadenas (una expresion regular como
+ * "/\\\\{notClosed/", un selector de CSS...). Sin esto, un metodo con esas
+ * llaves NUNCA se cierra y no se puede extraer.
+ */
 function matchBrace(src, openIdx) {
   let depth = 0;
+  let modo = null; // null | linea | bloque | regex | regex-clase | cadena
+  let escapado = false;
+  let ultimoSignificativo = "";
   for (let i = openIdx; i < src.length; i++) {
-    if (src[i] === "{") depth++;
-    else if (src[i] === "}") {
+    const ch = src[i];
+    const siguiente = i + 1 < src.length ? src[i + 1] : "";
+    if (modo === "linea") {
+      if (ch === "\n") modo = null;
+      continue;
+    }
+    if (modo === "bloque") {
+      if (ch === "*" && siguiente === "/") {
+        modo = null;
+        i++;
+      }
+      continue;
+    }
+    if (modo === "regex") {
+      if (escapado) escapado = false;
+      else if (ch === "\\") escapado = true;
+      else if (ch === "[") modo = "regex-clase";
+      else if (ch === "/") modo = null;
+      continue;
+    }
+    if (modo === "regex-clase") {
+      if (ch === "]") modo = "regex";
+      continue;
+    }
+    if (modo) {
+      // una cadena
+      if (escapado) escapado = false;
+      else if (ch === "\\") escapado = true;
+      else if (ch === modo) modo = null;
+      continue;
+    }
+    if (ch === "/" && siguiente === "/") {
+      modo = "linea";
+      i++;
+      continue;
+    }
+    if (ch === "/" && siguiente === "*") {
+      modo = "bloque";
+      i++;
+      continue;
+    }
+    // Una REGEX puede llevar comillas dentro de su clase de caracteres
+    // ("/[&<>\"']/g"): si no se reconoce como regex, la comilla abre una
+    // cadena que no se cierra nunca y el metodo se desborda.
+    if (ch === "/" && esInicioDeRegex(ultimoSignificativo)) {
+      modo = "regex";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      modo = ch;
+      continue;
+    }
+    if (ch === "{") depth++;
+    else if (ch === "}") {
       depth--;
       if (depth === 0) return i;
     }
+    if (!/\s/.test(ch)) ultimoSignificativo = ch;
   }
   throw new Error("no se encontro la llave de cierre");
+}
+
+/**
+ * Una "/" empieza una REGEX (y no es una division) cuando lo que viene
+ * antes es un operador o un corchete de apertura.
+ */
+function esInicioDeRegex(anterior) {
+  if (!anterior) return true;
+  return "(,=:[!&|?{};+-*%<>~^".includes(anterior);
 }
 
 /**

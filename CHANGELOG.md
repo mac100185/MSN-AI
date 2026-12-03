@@ -96,6 +96,22 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   `qu.json` se había quedado sin el marcador `{count}` en el aviso de la
   sala de expertos.
 
+### 🛠 Arreglado
+
+- **El detector de código completo ya no confunde una regex con una llave
+  rota.** Una expresión regular como `/\{notClosed/` (una llave escapada
+  dentro de una clase de caracteres) la markaba como "código incompleto",
+  con el aviso equivocado. Ahora el detector reconoce las regex, y con
+  ellas: las cadenas, los comentarios, las clases de caracteres y las
+  divisiones. Comprobado con 13 lenguajes (Python, Shell, CSS, Rust, Go,
+  Ruby, JSON, HTML, JS) sin un solo falso positivo, y sigue acertando 16 de
+  16 con los ficheros reales de la QA.
+- **El extractor de métodos de las pruebas entendía las cadenas y los
+  comentarios, pero no las regex.** Una comilla dentro de una clase de
+  caracteres (`/[&<>"']/g`) abría una cadena que no se cerraba nunca y el
+  método se extraía truncado: cinco grupos de pruebas fallaban. Ahora el
+  extractor aplica las mismas reglas que el detector.
+
 ### 🧪 Verificado
 
 - **Los 14 ficheros que descargó la QA son IDÉNTICOS byte a byte a lo que

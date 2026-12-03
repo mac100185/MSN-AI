@@ -20133,13 +20133,32 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
   let llaves = 0;
   let parentesis = 0;
   let corchetes = 0;
-  let modo = null; // null | "linea" | "bloque" | cadena
+  let modo = null; // null | "linea" | "bloque" | "regex" | cadena
   let escapado = false;
+  let ultimoSignificativo = ""; // para saber si una "/" es regex o division
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     const siguiente = i + 1 < s.length ? s[i + 1] : "";
     if (modo === "linea") {
       if (ch === "\n") modo = null;
+      continue;
+    }
+    if (modo === "regex") {
+      // Una regex termina en la "/" que no este escapada (y no dentro de
+      // una clase de caracteres "[...]").
+      if (escapado) {
+        escapado = false;
+      } else if (ch === "\\") {
+        escapado = true;
+      } else if (ch === "[") {
+        modo = "regex-clase";
+      } else if (ch === "/") {
+        modo = null;
+      }
+      continue;
+    }
+    if (modo === "regex-clase") {
+      if (ch === "]") modo = "regex";
       continue;
     }
     if (modo === "bloque") {
@@ -20169,6 +20188,14 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
       i++;
       continue;
     }
+    // E57: una REGEX puede contener llaves sin cerrar ("/\\{notClosed/").
+    // Sin esto, el detector marcaba como incompleto un codigo que es
+    // correcto. Una "/" es el inicio de una regex cuando lo anterior es
+    // un operador o un corchete de apertura (si no, es una division).
+    if (ch === "/" && this.esInicioDeRegex(ultimoSignificativo)) {
+      modo = "regex";
+      continue;
+    }
     if (ch === '"' || ch === "'" || ch === "`") {
       modo = ch;
       continue;
@@ -20179,8 +20206,21 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
     else if (ch === ")") parentesis--;
     else if (ch === "[") corchetes++;
     else if (ch === "]") corchetes--;
+    if (!/\s/.test(ch)) ultimoSignificativo = ch;
   }
   return { llaves, parentesis, corchetes };
+};
+
+/**
+ * E57: una "/" empieza una REGEX (y no es una division) cuando lo que
+ * viene antes es un operador o un corchete de apertura.
+ *
+ * @param {string} anterior - Ultimo caracter con significado
+ * @returns {boolean} true si es el inicio de una regex
+ */
+MSNAI.prototype.esInicioDeRegex = function (anterior) {
+  if (!anterior) return true;
+  return "(,=:[!&|?{};+-*%<>~^".includes(anterior);
 };
 
 MSNAI.prototype.getContinuationInstruction = function (continuation) {

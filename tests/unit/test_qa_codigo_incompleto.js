@@ -32,7 +32,7 @@ const app = crearApp({
   dom: crearDom(),
   stubs: { settings: {}, chats: [], t: crearTraductor() },
 });
-for (const m of ["balancearCodigo", "detectarCodigoIncompleto"]) {
+for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"]) {
   montar(app, m);
 }
 
@@ -120,6 +120,21 @@ seccion("E57.2: casos de laboratorio");
       nombre: "un corchete sin cerrar",
       codigo: "const a = [1, 2;\n",
       incompleto: true,
+    },
+    {
+      nombre: "una regex con una llave escapada (NO es codigo roto)",
+      codigo: "const re = /\\{notClosed/;\nconst x = 1;\n",
+      incompleto: false,
+    },
+    {
+      nombre: "una regex con una clase de caracteres",
+      codigo: "const re = /[{}]/;\nconst x = 1;\n",
+      incompleto: false,
+    },
+    {
+      nombre: "una division (no es una regex)",
+      codigo: "const x = total / 2;\nconst y = a / b;\n",
+      incompleto: false,
     },
   ];
 
