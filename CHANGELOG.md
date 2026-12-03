@@ -13,6 +13,15 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Ronda de QA sobre los registros del 03/12/2026 (E58).** Dos E2E
+  nuevas que reproducen lo que hicieron la QA y buscan problemas del mismo
+  tipo: la sala con dos participantes cloud y codigo con errores a proposito
+  (sin avisos, sin bucles de "Continuar"), el chat individual con un
+  fichero de 30 000 caracteres (se entrega entero y con el bloque cerrado),
+  el aviso de espera con un modelo ya medido (usa el tiempo esperado), la
+  coherencia de lo que entrega el modelo (la atribucion ajena se convierte
+  en mencion) y el almacenamiento (ningun mensaje guarda un texto gigante).
+
 - **Correcciones de la ronda de QA del 03/12/2026 (E58).**
   - **El codigo roto A PROPOSITO ya no se avisa.** En la sala de expertos
     el usuario pidio "ejemplos de errores de sintaxis" y "una calculadora
