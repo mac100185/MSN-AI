@@ -97,8 +97,9 @@ for (const m of [
 seccion("E57.P.1: la lista de gramaticas es la REAL (no hay 404)");
 
 {
-  // Inventario del paquete @vscode/tree-sitter-wasm@0.3.1 (verificado en
-  // jsDelivr el 03/12/2026): son 16 ficheros .wasm.
+  // Inventario de las gramaticas que hay en el proyecto (verificado en
+  // el navegador el 03/12/2026 con el runtime 0.25.10, que es el que
+  // carga los dos sets: el de VS Code y el de tree-sitter-wasms).
   const REAL = [
     "bash",
     "c-sharp",
@@ -116,9 +117,27 @@ seccion("E57.P.1: la lista de gramaticas es la REAL (no hay 404)");
     "rust",
     "tsx",
     "typescript",
+    "c",
+    "dart",
+    "elisp",
+    "elixir",
+    "embedded_template",
+    "html",
+    "json",
+    "kotlin",
+    "lua",
+    "rescript",
+    "scala",
+    "solidity",
+    "swift",
+    "systemrdl",
+    "tlaplus",
+    "toml",
+    "vue",
+    "zig",
   ];
   check(
-    "la lista de gramaticas es la del paquete (16)",
+    "la lista de gramaticas es la del proyecto (34)",
     Array.isArray(LENGUAJES_PARSER) && LENGUAJES_PARSER.length === REAL.length,
     `${(LENGUAJES_PARSER || []).length} gramaticas`,
   );
@@ -173,7 +192,7 @@ seccion("E57.P.1: la lista de gramaticas es la REAL (no hay 404)");
   // gramatica tiene que coincidir con el del runtime).
   check(
     "el runtime va con la version fijada",
-    /web-tree-sitter@0\.27\.2/.test(SRC),
+    /web-tree-sitter@0\.25\.10/.test(SRC),
   );
   check(
     "las gramaticas van con la version fijada",
@@ -203,12 +222,19 @@ seccion("E57.P.2: el nombre del lenguaje se traduce al de la gramatica");
     ["c#", "c-sharp"],
     ["cs", "c-sharp"],
     ["c++", "cpp"],
+    ["c", "c"],
     ["css", "css"],
     ["java", "java"],
     ["php", "php"],
     ["ps1", "powershell"],
     ["ruby", "ruby"],
     ["rust", "rust"],
+    ["json", "json"],
+    ["toml", "toml"],
+    ["lua", "lua"],
+    ["vue", "vue"],
+    ["html", "html"],
+    ["kt", "kotlin"],
   ];
   for (const [entrada, esperado] of casos) {
     const r = app.normalizarLenguajeParser(entrada);
@@ -221,7 +247,16 @@ seccion("E57.P.2: el nombre del lenguaje se traduce al de la gramatica");
 
   // Los lenguajes SIN gramatica tienen que devolver "" (no se pide nada al
   // CDN: eso sale en la consola como un error de carga).
-  for (const entrada of ["html", "json", "yaml", "lua", "markdown", "scss", "less", "kotlin", "text", ""]) {
+  for (const entrada of [
+    "yaml",
+    "markdown",
+    "scss",
+    "less",
+    "text",
+    "sql",
+    "elm",
+    "",
+  ]) {
     const r = app.normalizarLenguajeParser(entrada);
     check(
       `"${entrada}" no pide gramatica`,

@@ -102,7 +102,7 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 ### 🔍 Revisión del código que entrega el modelo
 - **El código roto se avisa, no se descubre al abrirlo** - Cuando el modelo entrega un bloque que no puede funcionar (una llave sin cerrar, un paréntesis que se cierra antes de tiempo), la app lo detecta y lo dice: **«falta } (línea 42, columna 4)»**. Aparece el botón **Continuar** para pedirle el resto. Funciona igual en el chat individual y en la sala de expertos.
 - **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves sigue actuando).
-- **16 lenguajes con gramática** - Bash, C#, C++, CSS, Go, INI, Java, JavaScript, PHP, PowerShell, Python, Regex, Ruby, Rust, TSX y TypeScript. Para los demás, el detector de llaves sigue funcionando.
+- **34 lenguajes con gramática** - Bash, C, C#, C++, CSS, Dart, Elixir, Go, HTML, INI, Java, JavaScript, JSON, Kotlin, Lua, PHP, PowerShell, Python, Regex, Ruby, Rust, Scala, Solidity, Swift, TOML, TSX, TypeScript, Vue, Zig… Para los que no hay (YAML, SQL, Markdown…), el detector de llaves sigue funcionando.
 - **Cero falsos positivos** - Antes de acusar a un bloque, se comprueba que no sea un **error de etiquetado**: un bloque de TypeScript puesto como `js` se revisa también con la gramática de TSX y, si está bien, no se avisa de nada. Y si el detector de llaves se equivoca, el aviso se retira solo.
 
 ### 📦 Funciona SIN internet
@@ -1153,7 +1153,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (30.626 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (30.751 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1294,9 +1294,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **34.400 líneas totales** de código frontend
+- **34.525 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 30.626 líneas
+  - JavaScript: 30.751 líneas
   - CSS: 2.495 líneas
 
 ### Scripts

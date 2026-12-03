@@ -15,7 +15,7 @@ CDN (`cdn.jsdelivr.net`):
 | `highlight.js`          | resaltar el código                     | 125 KB + 192 lenguajes |
 | `pdfjs`                 | leer los PDF adjuntos                  | 1,4 MB |
 | `tesseract`             | OCR de los PDF escaneados              | 7,7 MB |
-| `tree-sitter`           | **comprobar si el código está roto**  | 21 MB  |
+| `tree-sitter`           | **comprobar si el código está roto**  | 38 MB  |
 
 Sin internet eso significaba: el markdown sin formatear, el código sin
 resaltar, los PDF escaneados ilegibles y **sin forma de saber si el código
@@ -57,6 +57,6 @@ atribuciones están en [LICENSES.md](LICENSES.md).
 
 ## Nota sobre el tamaño
 
-La carpeta pesa unos **33 MB** (de los cuales 21 MB son las gramáticas del
+La carpeta pesa unos **49 MB** (de los cuales 38 MB son las 34 gramáticas del
 parser). Es lo que hace que la app no dependa de internet. En el
 repositorio, git los guarda comprimidos: el clon ocupa bastante menos.

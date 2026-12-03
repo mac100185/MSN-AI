@@ -61,12 +61,15 @@ FICHEROS = [
     ("tesseract/lang/eng.traineddata.gz", f"{CDN}/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz", 2000000),
     ("tesseract/lang/spa.traineddata.gz", f"{CDN}/@tesseract.js-data/spa@1.0.0/4.0.0_best_int/spa.traineddata.gz", 2000000),
     # Parser de sintaxis (tree-sitter, el motor de Zed).
-    ("tree-sitter/web-tree-sitter.js", f"{CDN}/web-tree-sitter@0.27.2/web-tree-sitter.js", 100000),
-    ("tree-sitter/web-tree-sitter.wasm", f"{CDN}/web-tree-sitter@0.27.2/web-tree-sitter.wasm", 150000),
+    #
+    # E58: el runtime 0.25.10 es el que carga LOS DOS sets de gramaticas
+    # (el de VS Code, con "dylink.0", y el de tree-sitter-wasms, con el
+    # "dylink" antiguo). Verificado en el navegador el 03/12/2026.
+    ("tree-sitter/tree-sitter.js", f"{CDN}/web-tree-sitter@0.25.10/tree-sitter.js", 100000),
+    ("tree-sitter/tree-sitter.wasm", f"{CDN}/web-tree-sitter@0.25.10/tree-sitter.wasm", 150000),
 ]
 
-# Las gramaticas de tree-sitter (el set de VS Code: formato "dylink.0",
-# compatible con el runtime 0.27).
+# Las gramaticas de tree-sitter (set de VS Code: formato "dylink.0").
 GRAMATICAS = [
     "bash",
     "c-sharp",
@@ -86,6 +89,30 @@ GRAMATICAS = [
     "typescript",
 ]
 URL_GRAMATICAS = f"{CDN}/@vscode/tree-sitter-wasm@0.3.1/wasm"
+
+# Las que solo estan en el set de tree-sitter-wasms (formato "dylink"
+# antiguo). Anaden json, toml, lua, c, vue y los demas.
+GRAMATICAS_WASMS = [
+    "c",
+    "dart",
+    "elisp",
+    "elixir",
+    "embedded_template",
+    "html",
+    "json",
+    "kotlin",
+    "lua",
+    "rescript",
+    "scala",
+    "solidity",
+    "swift",
+    "systemrdl",
+    "tlaplus",
+    "toml",
+    "vue",
+    "zig",
+]
+URL_GRAMATICAS_WASMS = f"{CDN}/tree-sitter-wasms@0.1.13/out"
 
 # Los lenguajes de highlight.js. La lista es la del paquete de CDN (todos
 # los que existen): el resaltado tiene que funcionar sin internet para
@@ -153,6 +180,14 @@ def main() -> int:
                 2000,
             )
         )
+    for g in GRAMATICAS_WASMS:
+        tareas.append(
+            (
+                f"tree-sitter/gramaticas/tree-sitter-{g}.wasm",
+                f"{URL_GRAMATICAS_WASMS}/tree-sitter-{g}.wasm",
+                2000,
+            )
+        )
 
     # Los lenguajes de highlight.js se listan en el paquete (190 ficheros).
     try:
@@ -198,7 +233,7 @@ def main() -> int:
     manifiesto = {
         "ficheros": {},
         "lenguajes_highlightjs": len(lenguajes),
-        "gramaticas_tree_sitter": GRAMATICAS,
+        "gramaticas_tree_sitter": GRAMATICAS + GRAMATICAS_WASMS,
     }
     for relativa, url, minimo in tareas:
         destino = os.path.join(VENDOR, relativa)

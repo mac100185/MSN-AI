@@ -106,8 +106,8 @@ seccion("E58.1: la carpeta vendor/ esta en el proyecto");
     "dompurify/purify.min.js",
     "highlightjs/highlight.min.js",
     "highlightjs/github.min.css",
-    "tree-sitter/web-tree-sitter.js",
-    "tree-sitter/web-tree-sitter.wasm",
+    "tree-sitter/tree-sitter.js",
+    "tree-sitter/tree-sitter.wasm",
   ];
   const faltan = imprescindibles.filter(
     (f) => !fs.existsSync(path.join(VENDOR, f)),
@@ -155,7 +155,9 @@ seccion("E58.2: el parser de sintaxis va completo (16 gramaticas)");
   const hay = fs.existsSync(dirGramatica)
     ? fs.readdirSync(dirGramatica).filter((f) => f.endsWith(".wasm"))
     : [];
-  check("estan las 16 gramaticas", hay.length === 16, `${hay.length} gramaticas`);
+  // E58: 16 del set de VS Code + 18 del de tree-sitter-wasms (json,
+  // toml, lua, c, vue...).
+  check("estan las 34 gramaticas", hay.length === 34, `${hay.length} gramaticas`);
 
   // La lista de la app tiene que ser la misma que la de los ficheros.
   const lista = leerConstante("LENGUAJES_PARSER") || [];

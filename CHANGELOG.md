@@ -13,6 +13,20 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **34 gramáticas de sintaxis en vez de 16 (E58).** El set de VS Code
+  (las gramáticas que usa Zed) solo tiene 16, y el runtime tree-sitter
+  moderno (0.27) NO carga el otro set de gramáticas ("need dylink
+  section"). El runtime 0.25.10 sí carga los dos, así que ahora hay 34
+  lenguajes con gramática: se añaden **json** (el segundo lenguaje que más
+  escribe un modelo, y para el que el detector de llaves no sirve porque el
+  JSON no tiene llaves), **toml, lua, c, vue, html, kotlin, swift, dart,
+  solidity, elixir, scala** y más.
+  - Verificado en el navegador (03/12/2026) que cada gramática carga y
+    parsea; las que no son compatibles con el runtime (yaml, elm, ql) se
+    han dejado fuera en vez de dejar un fichero que falla al cargarlo.
+  - El CDN de respaldo sabe de qué set sale cada gramática (pedir al set
+    equivocado devolvía un 404).
+
 - **La app funciona SIN internet (E58).** Todo lo que la app necesita para
   pintar una respuesta venia del CDN: el resaltado (highlight.js), el
   renderizador de markdown (marked), el saneador (DOMPurify), la lectura de

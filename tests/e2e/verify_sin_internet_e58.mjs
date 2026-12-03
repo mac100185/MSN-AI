@@ -80,8 +80,8 @@ const manifiesto = await cdp.evaluate(`(async () => {
     return {
       ok: true,
       total: claves.length,
-      tieneRuntime: claves.includes("tree-sitter/web-tree-sitter.js"),
-      tieneWasm: claves.includes("tree-sitter/web-tree-sitter.wasm"),
+      tieneRuntime: claves.includes("tree-sitter/tree-sitter.js"),
+      tieneWasm: claves.includes("tree-sitter/tree-sitter.wasm"),
       tieneMarked: claves.includes("marked/marked.min.js"),
       tienePurify: claves.includes("dompurify/purify.min.js"),
       tieneHljs: claves.includes("highlightjs/highlight.min.js"),
@@ -111,8 +111,8 @@ check(
 check("el lector de PDF esta en el proyecto", manifiesto.tienePdf);
 check("el OCR esta en el proyecto", manifiesto.tieneOcr);
 check(
-  "estan las 16 gramaticas del parser",
-  manifiesto.gramaticas === 16,
+  "estan las gramaticas del parser",
+  manifiesto.gramaticas === 34,
   `${manifiesto.gramaticas} gramaticas`,
 );
 check(
@@ -242,6 +242,91 @@ check(
   parser.error ? `linea ${parser.error.fila}` : "sin error",
 );
 check("un codigo correcto no da error", parser.bueno === null);
+
+// ===================================================================
+console.log("\n--- E58.4b: los PDF y el OCR tambien funcionan ---\n");
+
+// El PDF: se genera uno minimo en el navegador y se lee con pdf.js (que
+// usa el worker LOCAL).
+const pdf = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  // Un PDF minimo con un texto ("Hola offline").
+  const pdfTexto =
+    "%PDF-1.4\\n" +
+    "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\\n" +
+    "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\\n" +
+    "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R" +
+    "/Resources<</Font<</F1 5 0 R>>>>>>endobj\\n" +
+    "4 0 obj<</Length 46>>stream\\n" +
+    "BT /F1 18 Tf 20 60 Td (Hola offline) Tj ET\\n" +
+    "endstream\\nendobj\\n" +
+    "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\\n" +
+    "trailer<</Root 1 0 R/Size 6>>\\n";
+  const bytes = new Uint8Array(pdfTexto.length);
+  for (let i = 0; i < pdfTexto.length; i++) bytes[i] = pdfTexto.charCodeAt(i);
+  const fichero = new File([bytes], "prueba.pdf", { type: "application/pdf" });
+
+  let texto = "";
+  let error = "";
+  try {
+    const r = await app.processPdfFile(fichero);
+    texto = (r && r.text) || "";
+  } catch (e) {
+    error = String(e && e.message ? e.message : e);
+  }
+  return { texto, error };
+})()`);
+
+check(
+  "un PDF se lee sin internet (pdf.js con el worker local)",
+  pdf.texto.includes("Hola offline"),
+  pdf.error ? pdf.error : `texto: "${pdf.texto.trim().slice(0, 40)}"`,
+);
+
+// El OCR: se comprueban las rutas (locales) y se arranca el worker de
+// verdad (que carga el nucleo WASM y los datos del idioma). Si el worker
+// levanta, el OCR puede funcionar sin internet.
+const ocr = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  const opciones = app.opcionesOcr();
+  const salida = {
+    workerPath: opciones.workerPath || "",
+    corePath: opciones.corePath || "",
+    langPath: opciones.langPath || "",
+    arranco: false,
+    error: "",
+  };
+  try {
+    await app.cargarLibreriaVendor("tesseract");
+    const worker = await Tesseract.createWorker("eng", 1, opciones);
+    salida.arranco = true;
+    await worker.terminate();
+  } catch (e) {
+    salida.error = String(e && e.message ? e.message : e);
+  }
+  return salida;
+})()`);
+
+check(
+  "el worker del OCR es local",
+  ocr.workerPath.includes("/vendor/"),
+  ocr.workerPath,
+);
+check(
+  "el nucleo (WASM) del OCR es local",
+  ocr.corePath.includes("/vendor/"),
+  ocr.corePath,
+);
+check(
+  "los datos del idioma del OCR son locales",
+  ocr.langPath.includes("/vendor/"),
+  ocr.langPath,
+);
+check(
+  "el worker del OCR arranca sin internet (carga el nucleo y el idioma)",
+  ocr.arranco === true,
+  ocr.error,
+);
 
 // ===================================================================
 console.log("\n--- E58.5: la consola queda limpia ---\n");

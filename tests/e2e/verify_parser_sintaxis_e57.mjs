@@ -223,6 +223,31 @@ check(
     ? `falso positivo: ${JSON.stringify(casos.pythonComoJs)}`
     : "",
 );
+
+// E58: el set de tree-sitter-wasms (json, toml, lua, c...). El JSON es
+// el segundo lenguaje que mas escribe un modelo (y el detector de llaves
+// no sirve para el: el JSON no tiene llaves).
+const json = await cdp.evaluate(`(async () => {
+  const app = window.msnai;
+  const parser = await app.cargarParserLenguaje("json");
+  const roto = parser
+    ? app.buscarErrorSintaxis(parser, '{\\n  "a": 1,\\n  "b": [1, 2')
+    : null;
+  const bueno = parser
+    ? app.buscarErrorSintaxis(parser, '{\\n  "a": 1,\\n  "b": [1, 2]\\n}')
+    : "sin parser";
+  const toml = await app.cargarParserLenguaje("toml");
+  return { parser: !!parser, roto, bueno, toml: !!toml };
+})()`);
+
+check("la gramatica de JSON carga", json.parser === true);
+check(
+  "un JSON cortado avisa del simbolo que falta",
+  !!json.roto && json.roto.falta === true,
+  json.roto ? `linea ${json.roto.fila} tipo ${json.roto.tipo}` : "sin error",
+);
+check("un JSON correcto no da error", json.bueno === null);
+check("y tambien la de TOML", json.toml === true);
 check(
   "un error LOCALIZADO si se acusa (una expresion que falta)",
   !!casos.expresion,

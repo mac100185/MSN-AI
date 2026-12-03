@@ -4079,6 +4079,30 @@ class MSNAI {
   }
 
   /**
+   * E58: donde busca el OCR el worker, el nucleo (WASM) y los datos del
+   * idioma.
+   *
+   * Con la carpeta "vendor/" del proyecto, el OCR funciona SIN internet:
+   * el nucleo (4,7 MB) y los datos de los idiomas (eng y spa) son locales.
+   * El CDN queda de respaldo.
+   *
+   * @returns {object} Las opciones para Tesseract
+   */
+  opcionesOcr() {
+    const cfgTess = MSNAI.LIBRERIAS_VENDOR.tesseract;
+    const opciones = {
+      workerPath: this.rutaVendor(cfgTess.worker.fichero, cfgTess.worker.cdn),
+      corePath: this.rutaVendor(cfgTess.core.fichero, cfgTess.core.cdn),
+    };
+    // Los datos del idioma (eng y spa): en local van en una sola carpeta.
+    const manifiesto = this._vendorManifiesto || {};
+    if (manifiesto["tesseract/lang/eng.traineddata.gz"]) {
+      opciones.langPath = `${this.rutaVendorBase()}${cfgTess.lang.carpeta}`;
+    }
+    return opciones;
+  }
+
+  /**
    * Aplica OCR a un PDF escaneado
    * @param {ArrayBuffer} arrayBuffer - Datos del PDF
    * @param {number} numPages - Número de páginas
@@ -4093,19 +4117,9 @@ class MSNAI {
       throw new Error(this.t("pdf.ocr_not_available"));
     }
 
-    // E58: el worker, el nucleo (WASM) y los datos del idioma van de la
-    // carpeta "vendor/" (el CDN queda de respaldo).
-    const cfgTess = MSNAI.LIBRERIAS_VENDOR.tesseract;
-    const opcionesOcr = {
-      workerPath: this.rutaVendor(cfgTess.worker.fichero, cfgTess.worker.cdn),
-      corePath: this.rutaVendor(cfgTess.core.fichero, cfgTess.core.cdn),
-    };
-    // Los datos del idioma (eng y spa): en local van en una sola carpeta.
-    const hayEngLocal =
-      (this._vendorManifiesto || {})["tesseract/lang/eng.traineddata.gz"];
-    if (hayEngLocal) {
-      opcionesOcr.langPath = `${MSNAI.VENDOR_BASE}${cfgTess.lang.carpeta}`;
-    }
+    // E58: el metodo se llama aparte para que las rutas se puedan
+    // comprobar (y para no duplicar la logica).
+    const opciones = this.opcionesOcr();
 
     // E28: PDF.js desconecta el buffer que recibe. Se le da una copia para
     // que el buffer de quien llama siga siendo valido.
@@ -4141,7 +4155,7 @@ class MSNAI {
           canvas.toDataURL(),
           "spa+eng", // Español e inglés
           {
-            ...opcionesOcr,
+            ...opciones,
             logger: (info) => {
               if (info.status === "recognizing text") {
                 console.log(
@@ -16254,6 +16268,19 @@ MSNAI.prototype.cargarManifiestoVendor = async function () {
  * @param {string} urlCdn - La del CDN (respaldo)
  * @returns {string} La URL que hay que pedir
  */
+MSNAI.prototype.rutaVendorBase = function () {
+  const base =
+    (typeof document !== "undefined" && document.baseURI) ||
+    (typeof location !== "undefined" && location.href) ||
+    "";
+  try {
+    if (base) return new URL(MSNAI.VENDOR_BASE, base).href;
+  } catch {
+    // Se cae al camino de abajo.
+  }
+  return MSNAI.VENDOR_BASE;
+};
+
 MSNAI.prototype.rutaVendor = function (relativa, urlCdn) {
   const manifiesto = this._vendorManifiesto || {};
   if (!manifiesto[relativa]) return urlCdn;
@@ -16261,16 +16288,11 @@ MSNAI.prototype.rutaVendor = function (relativa, urlCdn) {
   // dentro de un script clasico no se puede resolver ("Failed to resolve
   // module specifier"). Se construye con document.baseURI, asi que tambien
   // funciona si la app se sirve en un subdirectorio.
-  const base =
-    (typeof document !== "undefined" && document.baseURI) ||
-    (typeof location !== "undefined" && location.href) ||
-    "";
   try {
-    if (base) return new URL(`${MSNAI.VENDOR_BASE}${relativa}`, base).href;
+    return new URL(`${MSNAI.VENDOR_BASE}${relativa}`, document.baseURI).href;
   } catch {
-    // Se cae al camino de abajo.
+    return `${MSNAI.VENDOR_BASE}${relativa}`;
   }
-  return `${MSNAI.VENDOR_BASE}${relativa}`;
 };
 
 /**
@@ -16382,25 +16404,36 @@ MSNAI.prototype.cargarLibreriasEsenciales = async function () {
  *
  * No hay un set con los 190 lenguajes de Highlight.js: una gramatica de
  * parser pesa 100 veces mas que un lexico (la mediana son 647 KB) y solo
- * hay unas 16 precompiladas que se puedan usar desde el navegador. Para los
+ * hay unas 34 precompiladas que se puedan usar desde el navegador. Para los
  * que no hay, el detector de llaves (balancearCodigo) sigue haciendo su
  * trabajo.
  *
  * El runtime y las gramaticas van fijados por version: el ABI de la
  * gramatica tiene que coincidir con el del runtime (si no, el parser
  * dice "Incompatible language version").
+ *
+ * E58: hay DOS sets de gramaticas y el runtime 0.25.10 es el que carga
+ * los dos:
+ *   - El de VS Code ("dylink.0"): 16 gramaticas (las que usa Zed).
+ *   - El de tree-sitter-wasms ("dylink", el formato antiguo): 18 mas
+ *     (json, toml, lua, c, vue, kotlin, swift...).
+ *
+ * Verificado en el navegador el 03/12/2026: con el runtime 0.27.2 solo
+ * cargaba el set de VS Code (el otro pide "need dylink section"); con
+ * 0.25.10 cargan los dos.
  */
 MSNAI.TREE_SITTER_RUNTIME =
-  "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.27.2/web-tree-sitter.js";
-MSNAI.TREE_SITTER_GRAMATICAS =
+  "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.25.10/tree-sitter.js";
+MSNAI.TREE_SITTER_GRAMATICAS_VSCODE =
   "https://cdn.jsdelivr.net/npm/@vscode/tree-sitter-wasm@0.3.1/wasm/";
-
+MSNAI.TREE_SITTER_GRAMATICAS_WASMS =
+  "https://cdn.jsdelivr.net/npm/tree-sitter-wasms@0.1.13/out/";
 /**
  * E57: los lenguajes que tienen gramatica de parser.
  *
  * Es una lista blanca (como la de los lenguajes de Highlight.js) para no
  * pedir al CDN un fichero que no existe (eso sale en la consola como un
- * error de carga: "Failed to load resource: 404").
+ * error de carga).
  *
  * Los nombres son EXACTAMENTE los del fichero del set de VS Code
  * (tree-sitter-c-sharp.wasm, tree-sitter-tsx.wasm...). Verificado el
@@ -16408,6 +16441,7 @@ MSNAI.TREE_SITTER_GRAMATICAS =
  * No hay json, ni yaml, ni lua, ni markdown, ni html, ni c plano.
  */
 MSNAI.LENGUAJES_PARSER = [
+  // Set de VS Code (formato "dylink.0").
   "bash",
   "c-sharp",
   "cpp",
@@ -16424,6 +16458,55 @@ MSNAI.LENGUAJES_PARSER = [
   "rust",
   "tsx",
   "typescript",
+  // Set de tree-sitter-wasms (formato "dylink", antiguo). Son los que
+  // anaden json, toml, lua, c, vue y los demas (verificado en el navegador
+  // el 03/12/2026: cargan y parsean con el runtime 0.25.10).
+  "c",
+  "dart",
+  "elisp",
+  "elixir",
+  "embedded_template",
+  "html",
+  "json",
+  "kotlin",
+  "lua",
+  "rescript",
+  "scala",
+  "solidity",
+  "swift",
+  "systemrdl",
+  "tlaplus",
+  "toml",
+  "vue",
+  "zig",
+];
+
+/**
+ * E58: las gramaticas que SOLO estan en el set de tree-sitter-wasms.
+ *
+ * Para el CDN de respaldo hay que saber de que set sale cada una: pedir
+ * al set de VS Code una gramatica que solo esta en el otro devuelve un
+ * 404 (y sale en la consola del navegador).
+ */
+MSNAI.GRAMATICAS_SOLO_WASMS = [
+  "c",
+  "dart",
+  "elisp",
+  "elixir",
+  "embedded_template",
+  "html",
+  "json",
+  "kotlin",
+  "lua",
+  "rescript",
+  "scala",
+  "solidity",
+  "swift",
+  "systemrdl",
+  "tlaplus",
+  "toml",
+  "vue",
+  "zig",
 ];
 
 /**
@@ -16459,7 +16542,30 @@ MSNAI.ALIAS_PARSER = {
   ps: "powershell",
   ps1: "powershell",
   pwsh: "powershell",
-  toml: "ini",
+  // E58: los lenguajes del set de tree-sitter-wasms.
+  htm: "html",
+  json: "json",
+  json5: "json",
+  jsonc: "json",
+  toml: "toml",
+  lua: "lua",
+  c: "c",
+  h: "c",
+  kt: "kotlin",
+  kotlin: "kotlin",
+  swift: "swift",
+  dart: "dart",
+  scala: "scala",
+  sol: "solidity",
+  zig: "zig",
+  ex: "elixir",
+  exs: "elixir",
+  vue: "vue",
+  res: "rescript",
+  el: "elisp",
+  tlaplus: "tlaplus",
+  systemrdl: "systemrdl",
+  et: "embedded_template",
 };
 
 /**
@@ -16534,8 +16640,13 @@ MSNAI.prototype.cargarRuntimeParser = async function () {
   this._parserRuntimeCargando = (async () => {
     // E58: primero la copia local (carpeta "vendor/"), que es la que hay
     // en una instalacion sin internet. Si no esta, se pide al CDN.
+    //
+    // E58: el runtime 0.25.10 es el que carga LOS DOS sets de gramaticas
+    // (el de VS Code, con "dylink.0", y el de tree-sitter-wasms, con el
+    // "dylink" antiguo). Verificado en el navegador el 03/12/2026 con las
+    // 34 gramaticas.
     const url = this.rutaVendor(
-      "tree-sitter/web-tree-sitter.js",
+      "tree-sitter/tree-sitter.js",
       MSNAI.TREE_SITTER_RUNTIME,
     );
     try {
@@ -16587,7 +16698,7 @@ MSNAI.prototype.cargarParserLenguaje = async function (lang) {
     // ficheros tienen que estar en la MISMA carpeta.
     const url = this.rutaVendor(
       `tree-sitter/gramaticas/tree-sitter-${l}.wasm`,
-      `${MSNAI.TREE_SITTER_GRAMATICAS}tree-sitter-${l}.wasm`,
+      this.urlCdnGramatica(l),
     );
     const gramaticaCargada = await mod.Language.load(url);
     const parser = new mod.Parser();
@@ -16604,6 +16715,20 @@ MSNAI.prototype.cargarParserLenguaje = async function (lang) {
     this._parsersPorLenguaje.set(l, null);
     return null;
   }
+};
+
+/**
+ * E58: de que set del CDN sale la gramatica de un lenguaje.
+ *
+ * @param {string} l - Nombre de la gramatica
+ * @returns {string} La URL del CDN
+ */
+MSNAI.prototype.urlCdnGramatica = function (l) {
+  const base =
+    MSNAI.GRAMATICAS_SOLO_WASMS.indexOf(l) !== -1
+      ? MSNAI.TREE_SITTER_GRAMATICAS_WASMS
+      : MSNAI.TREE_SITTER_GRAMATICAS_VSCODE;
+  return `${base}tree-sitter-${l}.wasm`;
 };
 
 /**
