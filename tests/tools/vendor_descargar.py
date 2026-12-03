@@ -26,7 +26,7 @@ Uso:
 Los ficheros se comprueban por tamano (el servidor responde 404 con un
 texto de 50 bytes, no con el fichero: asi se detecta).
 """
-import collections
+
 import hashlib
 import json
 import os
@@ -40,7 +40,6 @@ VENDOR = os.path.join(ROOT, "vendor")
 # El CDN. Todas las versiones van fijadas: un "latest" cambiaria el
 # comportamiento de la app sin que nadie se entere.
 CDN = "https://cdn.jsdelivr.net/npm"
-CDN_GH = "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0"
 
 # --- Lo que se descarga -------------------------------------------------
 # (ruta dentro de vendor/, URL, tamano minimo en bytes)
@@ -49,17 +48,37 @@ FICHEROS = [
     ("marked/marked.min.js", f"{CDN}/marked@12.0.2/marked.min.js", 20000),
     ("dompurify/purify.min.js", f"{CDN}/dompurify@3.0.5/dist/purify.min.js", 10000),
     # Resaltado de codigo.
-    ("highlightjs/highlight.min.js", f"{CDN}/@highlightjs/cdn-assets@11.10.0/highlight.min.js", 100000),
-    ("highlightjs/github.min.css", f"{CDN}/@highlightjs/cdn-assets@11.10.0/styles/github.min.css", 800),
+    (
+        "highlightjs/highlight.min.js",
+        f"{CDN}/@highlightjs/cdn-assets@11.10.0/highlight.min.js",
+        100000,
+    ),
+    (
+        "highlightjs/github.min.css",
+        f"{CDN}/@highlightjs/cdn-assets@11.10.0/styles/github.min.css",
+        800,
+    ),
     # Lectura de PDF (el worker va aparte: es el que hace el trabajo).
     ("pdfjs/pdf.min.js", f"{CDN}/pdfjs-dist@3.11.174/build/pdf.min.js", 250000),
     ("pdfjs/pdf.worker.min.js", f"{CDN}/pdfjs-dist@3.11.174/build/pdf.worker.min.js", 900000),
     # OCR: el nucleo (4,7 MB) y el idioma (inglés).
     ("tesseract/tesseract.min.js", f"{CDN}/tesseract.js@5.0.4/dist/tesseract.min.js", 50000),
     ("tesseract/worker.min.js", f"{CDN}/tesseract.js@5.0.4/dist/worker.min.js", 100000),
-    ("tesseract/tesseract-core.wasm.js", f"{CDN}/tesseract.js-core@5.0.0/tesseract-core.wasm.js", 4000000),
-    ("tesseract/lang/eng.traineddata.gz", f"{CDN}/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz", 2000000),
-    ("tesseract/lang/spa.traineddata.gz", f"{CDN}/@tesseract.js-data/spa@1.0.0/4.0.0_best_int/spa.traineddata.gz", 2000000),
+    (
+        "tesseract/tesseract-core.wasm.js",
+        f"{CDN}/tesseract.js-core@5.0.0/tesseract-core.wasm.js",
+        4000000,
+    ),
+    (
+        "tesseract/lang/eng.traineddata.gz",
+        f"{CDN}/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz",
+        2000000,
+    ),
+    (
+        "tesseract/lang/spa.traineddata.gz",
+        f"{CDN}/@tesseract.js-data/spa@1.0.0/4.0.0_best_int/spa.traineddata.gz",
+        2000000,
+    ),
     # Parser de sintaxis (tree-sitter, el motor de Zed).
     #
     # E58: el runtime 0.25.10 es el que carga LOS DOS sets de gramaticas
@@ -120,7 +139,7 @@ URL_GRAMATICAS_WASMS = f"{CDN}/tree-sitter-wasms@0.1.13/out"
 URL_LENGUAJES_HLJS = f"{CDN}/@highlightjs/cdn-assets@11.10.0/languages"
 
 
-def descarga(url: bytes = None, destino: str = None, minimo: int = 0) -> bool:
+def descarga(url: str, destino: str, minimo: int = 0) -> bool:
     """Descarga una URL a un fichero. True si ha ido bien."""
     req = urllib.request.Request(url, headers={"User-Agent": "msn-ai-vendor"})
     try:
@@ -148,10 +167,7 @@ def sha256(ruta: str) -> str:
 
 def lista_lenguajes_hljs() -> list:
     """Los lenguajes que hay en el paquete de CDN de highlight.js."""
-    url = (
-        "https://data.jsdelivr.com/v1/packages/npm/"
-        "@highlightjs/cdn-assets@11.10.0?structure=flat"
-    )
+    url = "https://data.jsdelivr.com/v1/packages/npm/@highlightjs/cdn-assets@11.10.0?structure=flat"
     req = urllib.request.Request(url, headers={"User-Agent": "msn-ai-vendor"})
     with urllib.request.urlopen(req, timeout=60) as r:
         datos = json.load(r)
@@ -235,7 +251,7 @@ def main() -> int:
         "lenguajes_highlightjs": len(lenguajes),
         "gramaticas_tree_sitter": GRAMATICAS + GRAMATICAS_WASMS,
     }
-    for relativa, url, minimo in tareas:
+    for relativa, _url, _minimo in tareas:
         destino = os.path.join(VENDOR, relativa)
         if os.path.exists(destino):
             manifiesto["ficheros"][relativa] = sha256(destino)
