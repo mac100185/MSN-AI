@@ -82,6 +82,7 @@ tests/
     test_qa_continuacion.js  la continuación (scroll, aviso e historial)
     test_qa_codigo_incompleto.js  el código con llaves descuadradas
     test_qa_coherencia.js      la coherencia de las conversaciones reales
+    test_qa_parser_sintaxis.js  el parser de sintaxis (la línea exacta del error)
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
                              test_qa_mapa.js: si un control no está aquí, el
@@ -99,6 +100,8 @@ tests/
                                   botones, la consola tiene que quedar limpia
     verify_continuar_scroll_e57.mjs  la continuación no congela la app ni
                                   pierde el scroll del bloque de código
+    verify_parser_sintaxis_e57.mjs  el parser de sintaxis: la línea exacta
+                                  del error y cero falsos positivos
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
     verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)
     verify_continuar_ux_e40.mjs     la continuación avisa y la racha se corta en vivo (E40)
@@ -226,6 +229,8 @@ tests/
 | `verify_qa_interfaz.mjs` (E2E) | **El recorrido de la app en un navegador real**: pulsa **todos** los botones seguros y comprueba que la consola queda limpia (sin errores ni 404), que la app sigue viva, que todos los modales se cierran, que todos los campos admiten escritura y que cada boton que vacia un campo vacia **su** campo | 14 |
 | `test_qa_continuacion.js` | **La continuation**: el scroll del bloque de codigo sobrevive a un bloque que CRECE (la clave por contenido no encaja y el scroll se perdia), la continuation **no repinta el chat entero** (con 36 mensajes eran 285 ms de DOM y hasta 738 ms de hilo principal bloqueado), el aviso de espera se quita al terminar, el historial **no mezcla** la pregunta nueva con la instruccion de "continua tu respuesta anterior" (el modelo se confundia y gastaba el presupuesto de razonamiento en decidir que hacer) y la costura del texto no parte el codigo | 24 |
 | `test_qa_codigo_incompleto.js` | **El codigo incompleto**: el detector encuentra los ficheros reales que la QA descarga (2 de 16 con llaves descuadradas) SIN marcar los que estan bien, y el app avisa y ofrece Continuar | 15 |
+| `test_qa_parser_sintaxis.js` | **El parser de sintaxis** (tree-sitter, el motor de Zed): la lista de gramáticas es la REAL del paquete (16, sin pedir ficheros inexistentes), los alias no apuntan a nada, el recorrido del árbol encuentra el error sin saltarse hermanos, la app avisa con la línea y la columna exactas, retira los falsos positivos del detector de llaves y lo usa en el chat individual, en la sala y en la continuación | 63 |
+| `verify_parser_sintaxis_e57.mjs` (E2E) | **El parser de sintaxis en un navegador real**: el runtime y la gramática se descargan sin errores en la consola, un código con una llave sin cerrar da el error en la línea EXACTA, un código correcto no da ninguna alarma, y una regex, una cadena o un comentario con llaves tampoco. Además, un TypeScript etiquetado como `js` no se acusa y un falso positivo del detector de llaves se retira | 22 |
 | `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -234,10 +239,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **70 grupos** numerados (del `1/70`
-> al `70/70`). Por defecto se ejecutan **69**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **71 grupos** numerados (del `1/71`
+> al `71/71`). Por defecto se ejecutan **70**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (38 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (39 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

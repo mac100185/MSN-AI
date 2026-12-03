@@ -99,6 +99,12 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Imprimir chat** - Versión imprimible con estilos.
 - **Resumir conversación** - Sustituye los mensajes antiguos por un resumen para dejar sitio al resto de la conversación (como el `/compact` de Zed). Solo aparece si el servidor de Ollama lo admite.
 
+### 🔍 Revisión del código que entrega el modelo
+- **El código roto se avisa, no se descubre al abrirlo** - Cuando el modelo entrega un bloque que no puede funcionar (una llave sin cerrar, un paréntesis que se cierra antes de tiempo), la app lo detecta y lo dice: **«falta } (línea 42, columna 4)»**. Aparece el botón **Continuar** para pedirle el resto. Funciona igual en el chat individual y en la sala de expertos.
+- **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves no necesita nada).
+- **16 lenguajes con gramática** - Bash, C#, C++, CSS, Go, INI, Java, JavaScript, PHP, PowerShell, Python, Regex, Ruby, Rust, TSX y TypeScript. Para los demás, el detector de llaves sigue funcionando.
+- **Cero falsos positivos** - Antes de acusar a un bloque, se comprueba que no sea un **error de etiquetado**: un bloque de TypeScript puesto como `js` se revisa también con la gramática de TSX y, si está bien, no se avisa de nada. Y si el detector de llaves se equivoca, el aviso se retira solo.
+
 ### 🧠 Control del razonamiento
 - **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se le pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
 - **Niveles de razonamiento que no mienten** - El interruptor de encendido y apagado del razonamiento funciona con cualquier modelo. Los **niveles** (`Bajo`, `Medio`, `Alto`, `Máximo`) solo se ofrecen donde sirven: la app lee en `/api/show` qué controles admite cada modelo y **solo ofrece y solo manda lo que ese modelo admite**. Con solo modelos locales (que solo aceptan encender y apagar) el ajuste general muestra los niveles **deshabilitados** y explica por que; con un chat concreto el selector ofrece `Razona` / `Sin razonamiento` / `Sin nivel (decide el modelo)`. Si un modelo acepta el nivel pero no lo hace caso, se marca en la propia lista (no se bloquea el selector) y la app deja de pedir ese nivel en concreto.
@@ -1007,7 +1013,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 549 claves de traducción por idioma
+- ✅ 551 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1077,7 +1083,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**70 grupos** de comprobaciones automáticas que cubren el limitador de
+**71 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1111,9 +1117,9 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **69 grupos**: el último (el `70/70`) es la prueba
+Por defecto se ejecutan **70 grupos**: el último (el `71/71`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **38** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **39** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1141,7 +1147,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (29.667 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (30.350 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1168,7 +1174,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 58 grupos + E2E
+│   ├── run.sh                  # Runner: 71 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1282,9 +1288,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **33.446 líneas totales** de código frontend
+- **34.129 líneas totales** de código frontend
   - HTML: 1.284 líneas
-  - JavaScript: 29.667 líneas
+  - JavaScript: 30.350 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1296,7 +1302,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **549 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **551 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1333,8 +1339,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **70 grupos** de comprobaciones automáticas (69 por defecto; el último es
-  contra el Ollama real) y **38 E2E** de navegador (más 13 lentas con
+- **71 grupos** de comprobaciones automáticas (70 por defecto; el último es
+  contra el Ollama real) y **39 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1464,8 +1470,8 @@ node tests/tools/auditar_seguridad.mjs
 
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
-Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 68
-de 70).
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 69
+de 71).
 
 ---
 

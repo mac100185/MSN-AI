@@ -13,6 +13,28 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Parser de sintaxis del código que entrega el modelo (E57).** Cuando el
+  modelo entrega un bloque que no puede funcionar (una llave sin cerrar), la
+  app lo decía pero sin decir **dónde**. Ahora usa **tree-sitter**, el mismo
+  motor de análisis sintáctico que usa **Zed**, en WebAssembly:
+  - El aviso dice la **línea y la columna exactas**: «falta `}` (línea 42,
+    columna 4)», y aparece el botón **Continuar** para pedir el resto.
+  - Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en
+    el bloque, con la versión fijada. Sin red, la app sigue igual (el
+    detector de llaves no necesita nada).
+  - **16 lenguajes** con gramática (Bash, C#, C++, CSS, Go, INI, Java,
+    JavaScript, PHP, PowerShell, Python, Regex, Ruby, Rust, TSX y
+    TypeScript). La lista es la real del paquete: antes se pedían ficheros
+    que no existían y el navegador lo avisaba con un 404 en la consola.
+  - **Cero falsos positivos**: un bloque de TypeScript etiquetado como `js`
+    se revisa también con la gramática de TSX, y si el detector de llaves se
+    equivoca, el aviso se retira solo.
+  - Funciona igual en el **chat individual**, en la **sala de expertos** y en
+    las **continuaciones** (antes la sala no revisaba nada).
+  - Pruebas: `tests/unit/test_qa_parser_sintaxis.js` (grupo nuevo) y
+    `tests/e2e/verify_parser_sintaxis_e57.mjs` (E2E nueva, en un navegador
+    real). El runner pasa de 70 a 71 grupos y de 38 a 39 E2E.
+
 - **Batería QA que recorre TODOS los botones y opciones de la app.** La
   app tiene 114 controles y solo 32 estaban tocados por alguna prueba: el
   72 % de la superficie no se probaba nunca. Ahora hay diez grupos nuevos
