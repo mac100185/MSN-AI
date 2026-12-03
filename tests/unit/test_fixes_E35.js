@@ -245,8 +245,15 @@ console.log("\n=== E35.4: el boton de 'Continuar' ===\n");
     // explicar el prefill (textoDelModelo). Lo que se comprueba es que el
     // argumento del razonamiento sea "undefined" (que es lo que hace que
     // lo decida getThinkOption) y no "false".
-    /continuarEnChat[\s\S]{0,5000}?undefined,/.test(src) &&
-      /continuarEnSala[\s\S]{0,3000}?undefined,/.test(src),
+    //
+    // E60: se mira el METODO entero, no una ventana de caracteres: el
+    // metodo ha seguido creciendo (la costura de la continuacion) y una
+    // ventana fija deja de encontrar lo que busca. Es el mismo motivo por el
+    // que el E35 dejo de medir la distancia dentro del bloque "if".
+    /sendToAI\(\s*[^)]*?undefined,/.test(extractFn("continuarEnChat")) &&
+      /sendToAIWithoutStreaming\([\s\S]{0,600}?undefined,/.test(
+        extractFn("continuarEnSala"),
+      ),
     "E35: antes se forzaba think=false (QA lo pidio al reves)",
   );
   check(

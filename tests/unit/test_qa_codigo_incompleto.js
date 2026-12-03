@@ -50,16 +50,29 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
   } else {
     // Se leen los HTML descargados por la QA y se extrae su JS.
     //
-    // E58: los ficheros de la ronda del 03/12/2026 son el juego que la QA
-    // descargó: al final FUNCIONABA (el usuario lo dijo), asi que
-    // ninguno tiene que estar roto. El detector no puede marcar ninguno
-    // (serian falsos positivos).
+    // E60: la premisa anterior ("ninguno tiene que estar roto, porque al
+    // final FUNCIONABA") era incompleta: lo que funcionaba era la ULTIMA
+    // version (mario-10.html). Los intermedios estaban ROTOS, y por eso el
+    // usuario tuvo que seguir pulsando "Continuar" (medido el 03/12/2026):
+    //
+    //   - index.html   : la primera respuesta de gemma4 en la sala de expertos
+    //                    (le falta una llave de cierre DENTRO del <script>).
+    //   - mario-2.html : la costura de la continuacion ("y +.fillRect(...)").
+    //   - mario-8.html : otra costura de la continuacion.
+    //
+    // Comprobado con el motor de JavaScript de Node (node --check): SOLO
+    // esos tres no compilan. Los demas compilan.
+    //
+    // Lo que se comprueba ahora es lo que de verdad importa: el detector
+    // tiene que marcar los ROTOS (para ofrecer "Continuar") y NO marcar
+    // ninguno de los que funcionan (falsos positivos).
     const ficheros = fs
       .readdirSync(LOGS)
       .filter((f) => f.endsWith(".html"));
     let conJs = 0;
-    let detectado = 0;
-    const marcados = [];
+    const falsosPositivos = [];
+    const rotosNoDetectados = [];
+    let rotos = 0;
     for (const f of ficheros) {
       const html = fs.readFileSync(path.join(LOGS, f), "utf8");
       const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
@@ -67,18 +80,37 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
         .join("\n");
       if (!js.trim()) continue;
       conJs++;
+
+      // ¿Compila? (el motor de Node dice la verdad)
+      let compila = true;
+      try {
+        new Function(js);
+      } catch {
+        compila = false;
+      }
+
       const r = app.detectarCodigoIncompleto("```js\n" + js + "\n```");
-      if (r.incompleto) {
-        detectado++;
-        marcados.push(`${f} (${r.detalle})`);
+      if (compila && r.incompleto) {
+        falsosPositivos.push(`${f} (${r.detalle})`);
+      }
+      if (!compila) {
+        rotos++;
+        if (!r.incompleto) rotosNoDetectados.push(f);
       }
     }
     check(
       "el detector NO marca los ficheros que funcionan (sin falsos positivos)",
-      detectado === 0,
-      marcados.length
-        ? `marcados: ${marcados.join(", ")}`
-        : `${conJs} ficheros correctos sin marcar`,
+      falsosPositivos.length === 0,
+      falsosPositivos.length
+        ? `marcados: ${falsosPositivos.join(", ")}`
+        : `${conJs - rotos} ficheros correctos sin marcar`,
+    );
+    check(
+      "y SÍ marca los que estan rotos de verdad (para poder continuar)",
+      rotosNoDetectados.length === 0,
+      rotosNoDetectados.length
+        ? `sin avisar: ${rotosNoDetectados.join(", ")}`
+        : `${rotos} ficheros rotos detectados`,
     );
   }
 }

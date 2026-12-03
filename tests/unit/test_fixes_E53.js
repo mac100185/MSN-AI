@@ -85,6 +85,60 @@ function extraerCuerpo(nombre) {
   return null;
 }
 
+/**
+ * E60: extrae un metodo entero (con "async" o sin el), saltando los
+ * COMENTARIOS y las CADENAS al contar las llaves.
+ *
+ * Antes se usaba una ventana de 9000 caracteres: el metodo ha seguido
+ * creciendo y la ventana dejaba de encontrar lo que se busca.
+ */
+function extraerMetodo(nombre) {
+  const re = new RegExp(
+    "MSNAI\\.prototype\\." + nombre + "\\s*=\\s*(?:async\\s+)?function",
+  );
+  const m = re.exec(src);
+  if (!m) return "";
+  const desde = src.indexOf("{", m.index);
+  let prof = 0;
+  let k = desde;
+  while (k < src.length) {
+    const c = src[k];
+    if (c === "/" && src[k + 1] === "/") {
+      while (k < src.length && src[k] !== "\n") k++;
+      continue;
+    }
+    if (c === "/" && src[k + 1] === "*") {
+      k += 2;
+      while (k < src.length && !(src[k] === "*" && src[k + 1] === "/")) k++;
+      k += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const comilla = c;
+      k++;
+      while (k < src.length) {
+        if (src[k] === "\\") {
+          k += 2;
+          continue;
+        }
+        if (src[k] === comilla) {
+          k++;
+          break;
+        }
+        k++;
+      }
+      continue;
+    }
+    if (c === "{") prof++;
+    else if (c === "}") {
+      prof--;
+      if (prof === 0) return src.slice(m.index, k + 1);
+    }
+    k++;
+  }
+  return src.slice(m.index);
+}
+
 // ===================================================================
 console.log("\n=== E53.1: el prefill es el texto EXACTO del modelo ===\n");
 // ===================================================================
@@ -176,14 +230,11 @@ console.log("\n=== E53.1: el prefill es el texto EXACTO del modelo ===\n");
 console.log("\n=== E53.2: una respuesta con el bloque abierto NO esta completa ===\n");
 // ===================================================================
 {
-  const chat = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnChat"),
-    src.indexOf("MSNAI.prototype.continuarEnChat") + 9000,
-  );
-  const sala = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnSala"),
-    src.indexOf("MSNAI.prototype.continuarEnSala") + 9000,
-  );
+  // E60: se mira el METODO entero, no una ventana de caracteres: el metodo
+  // sigue creciendo (la costura de la continuacion, E60) y una ventana fija
+  // deja de encontrar lo que busca.
+  const chat = extraerMetodo("continuarEnChat");
+  const sala = extraerMetodo("continuarEnSala");
   check(
     "el chat individual comprueba si el bloque de codigo ha quedado abierto",
     /analisis\.abierta/.test(chat),

@@ -5387,9 +5387,6 @@ class MSNAI {
       chat.title = this.generateChatTitle(chat);
     }
 
-    this.renderMessages(chat);
-    this.playSound("message-out");
-
     const aiMessage = {
       type: "ai",
       content: "",
@@ -5400,7 +5397,15 @@ class MSNAI {
       model: chat.model,
     };
     chat.messages.push(aiMessage);
+
+    // E60: UN SOLO render. Antes habia dos seguidos (uno al anadir el
+    // mensaje del usuario y otro al anadir el hueco de la IA), y cada uno
+    // rehacia el chat ENTERO: medido el 03/12/2026 en los registros de la QA,
+    // 13 de los 68 renders completos (5,8 s de hilo principal bloqueado en
+    // total) venian de aqui. Con dos renders seguidos, enviar un mensaje
+    // bloqueaba la interfaz mas de medio segundo (maximo: 506 ms de golpe).
     this.renderMessages(chat);
+    this.playSound("message-out");
 
     // Mostrar thinking solo si es el chat actual
     if (this.currentChatId === chat.id) {
@@ -8037,8 +8042,19 @@ class MSNAI {
       }
 
       if (respuestaTruncada && contentChars > 0) {
+        // E60: el motivo se distingue. Antes salia siempre "se agotó el
+        // presupuesto de generación", incluso cuando el motivo era el CODIGO
+        // INCOMPLETO (el modelo habia terminado bien, con "done_reason:
+        // stop", pero habia dejado una llave sin cerrar). Quien leia el
+        // registro de la consola se llevaba una conclusion equivocada (medido
+        // el 03/12/2026 en los registros de la QA).
+        const motivoCodigo =
+          turno && turno.aiMessage && turno.aiMessage.truncatedReason === "codigo-incompleto";
         console.warn(
-          `⚠️ [Stream] ${chat.model} devolvió la respuesta cortada (se agotó el presupuesto de generación). Se conserva lo escrito y se ofrece continuar.`,
+          `⚠️ [Stream] ${chat.model} ` +
+            (motivoCodigo
+              ? "entrego codigo incompleto (se conserva lo escrito y se ofrece continuar)."
+              : "devolvió la respuesta cortada (se agotó el presupuesto de generación). Se conserva lo escrito y se ofrece continuar."),
         );
         // E51: si el razonamiento es mucho mas largo que la respuesta, el
         // presupuesto se lo llevo EL RAZONAMIENTO. Se marca el modelo para
@@ -11301,11 +11317,43 @@ class MSNAI {
     // final del render, como hace el navegador al repintar la pagina.
     const terminoBusqueda =
       this.searchHits && this.searchHits.length ? this.searchTerm || "" : "";
+    //
+    // E60: con los nodos REUTILIZADOS, las marcas de la busqueda anterior NO
+    // se pierden al rehacer el DOM (siguen dentro del nodo). Si no se quitan
+    // aqui, la busqueda se aplica DOS veces (marcas duplicadas) y al
+    // limpiarla quedan las de la anterior (medido el 03/12/2026 en la E2E
+    // del buscador: "al limpiar no queda ninguna marca").
+    if (this.searchHits && this.searchHits.length) {
+      this.clearSearchResults();
+    }
     this.searchHits = [];
     this.searchGroups = [];
     this.searchHitIndex = -1;
 
+    // E60: los mensajes que NO han cambiado se REUTILIZAN (su nodo del DOM
+    // ya esta construido). Rehacerlos desde cero es lo que congela la app:
+    // medido el 03/12/2026 en los registros de la QA, 68 renders completos
+    // sumaban 5,8 segundos de hilo principal bloqueado (maximo: 506 ms de
+    // golpe, con el chat entero por medio).
+    //
+    // El nodo se reutiliza solo si su "firma" no ha cambiado (ver
+    // firmaDeMensaje): si cambio algo, se rehace.
+    if (!this._cacheNodos) this._cacheNodos = new WeakMap();
+
     chat.messages.forEach((message, index) => {
+      const firma = this.firmaDeMensaje(message, index);
+      const cacheado = this._cacheNodos.get(message);
+      if (
+        cacheado &&
+        cacheado.firma === firma &&
+        cacheado.nodo &&
+        typeof cacheado.nodo.appendChild === "function"
+      ) {
+        // El nodo ya esta construido: solo se vuelve a colgar.
+        messagesArea.appendChild(cacheado.nodo);
+        return;
+      }
+
       const messageElement = document.createElement("div");
       messageElement.className = "message";
 
@@ -11334,6 +11382,7 @@ class MSNAI {
         if (marcador) {
           messageElement.classList.add("message-compaction");
           messageElement.appendChild(marcador);
+          this._cacheNodos.set(message, { firma, nodo: messageElement });
           messagesArea.appendChild(messageElement);
           return;
         }
@@ -11404,6 +11453,9 @@ class MSNAI {
 
       // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
       this.attachStatusNotice(messageElement, message);
+
+      // E60: el nodo queda cacheado para poder reutilizarlo.
+      this._cacheNodos.set(message, { firma, nodo: messageElement });
 
       messagesArea.appendChild(messageElement);
     });
@@ -17003,6 +17055,110 @@ MSNAI.prototype.analizarSintaxis = async function (codigo, lang) {
  * @param {string} texto - Texto de la respuesta
  * @returns {Promise<object|null>} { error, bloque, lenguaje, revisados } o null
  */
+/**
+ * E60: dentro de un bloque HTML hay JavaScript y CSS, y el parser de HTML no
+ * los entiende.
+ *
+ * Que pasaba: el parser de HTML veia un error de sintaxis que cubria TODO el
+ * bloque (el codigo del <script> no es HTML) y la app lo descartaba como
+ * "desajuste de lenguaje" (la regla del 70 % de la E58). El resultado era que
+ * una llave de cierre que faltara DENTRO del <script> no se avisaba: el
+ * usuario se bajaba un fichero que no funcionaba, sin ninguna pista (medido
+ * el 03/12/2026 en la primera respuesta de gemma4 en la sala de expertos: 71
+ * llaves abiertas y 70 cerradas, y la app no dijo nada).
+ *
+ * Aqui se saca el codigo de los <script> y los <style> para que se analicen
+ * con SU gramatica (javascript y css), que si lo entienden.
+ *
+ * @param {string} codigo - Codigo del bloque
+ * @param {string} lang - Lenguaje del bloque
+ * @returns {Array<{lang: string, code: string, indice: number}>} Los trozos
+ *   incrustados con su desplazamiento dentro del bloque
+ */
+MSNAI.prototype.extraerCodigoIncrustado = function (codigo, lang) {
+  const l = String(lang || "").toLowerCase();
+  const conCodigo = ["html", "htm", "xhtml", "vue", "svelte"];
+  if (conCodigo.indexOf(l) === -1) return [];
+
+  const texto = String(codigo || "");
+  if (!texto) return [];
+
+  const salida = [];
+
+  const scripts = texto.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi);
+  for (const m of scripts) {
+    const js = m[1];
+    if (!js || !js.trim()) continue;
+    salida.push({
+      lang: "javascript",
+      code: js,
+      indice: m.index === undefined ? 0 : m.index + m[0].indexOf(js),
+    });
+  }
+
+  const estilos = texto.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi);
+  for (const m of estilos) {
+    const css = m[1];
+    if (!css || !css.trim()) continue;
+    salida.push({
+      lang: "css",
+      code: css,
+      indice: m.index === undefined ? 0 : m.index + m[0].indexOf(css),
+    });
+  }
+
+  return salida;
+};
+
+/**
+ * E60: revisa el codigo de un bloque, INCLUDINGO el JavaScript y el CSS que
+ * lleva dentro si el bloque es HTML.
+ *
+ * @param {string} codigo - Codigo del bloque
+ * @param {string} lang - Lenguaje del bloque
+ * @returns {Promise<object|null>} El error (o null si esta bien)
+ */
+MSNAI.prototype.revisarBloqueConParser = async function (codigo, lang) {
+  const error = await this.analizarSintaxis(codigo, lang);
+  if (error) return error;
+
+  // El bloque esta bien como HTML. Ahora se mira lo que lleva DENTRO: un
+  // <script> con un "}" sin cerrar no lo ve la gramatica de HTML.
+  const incrustados =
+    typeof this.extraerCodigoIncrustado === "function"
+      ? this.extraerCodigoIncrustado(codigo, lang)
+      : [];
+  for (const inc of incrustados) {
+    const errorInc = await this.analizarSintaxis(inc.code, inc.lang);
+    if (!errorInc) continue;
+
+    // La linea se corrige para que sea la del BLOQUE (lo que ve el usuario
+    // en la pantalla), no la del trozo extraido.
+    const antes = String(codigo).slice(0, inc.indice || 0);
+    const desplazamiento = antes.split("\n").length - 1;
+    const ajustado = {
+      fila: errorInc.fila + desplazamiento,
+      columna: errorInc.columna,
+      tipo: errorInc.tipo,
+      falta: errorInc.falta,
+    };
+    // Si el error esta en la PRIMERA linea del trozo, la columna tambien
+    // hay que corregirla (en las demas ya es la del bloque).
+    if (desplazamiento > 0 && errorInc.fila === 1) {
+      const primeraLinea = String(inc.code).split("\n")[0] || "";
+      ajustado.columna = errorInc.columna + primeraLinea.length;
+    }
+    console.warn(
+      `🌳 [Parser] el <${inc.lang}> dentro del bloque ${lang} tiene un error ` +
+        `de sintaxis en la linea ${ajustado.fila}, columna ${ajustado.columna} ` +
+        `(${ajustado.falta ? "falta" : "error"} "${ajustado.tipo}").`,
+    );
+    return ajustado;
+  }
+
+  return null;
+};
+
 MSNAI.prototype.revisarCodigoConParser = async function (texto) {
   const s = String(texto || "");
   if (!s.includes("```")) return null;
@@ -17049,7 +17205,10 @@ MSNAI.prototype.revisarCodigoConParser = async function (texto) {
       continue;
     }
     revisados++;
-    const error = await this.analizarSintaxis(codigo, lang);
+    const error =
+      typeof this.revisarBloqueConParser === "function"
+        ? await this.revisarBloqueConParser(codigo, lang)
+        : await this.analizarSintaxis(codigo, lang);
     if (error) {
       console.warn(
         `🌳 [Parser] bloque ${i + 1} (${lang}) con error de sintaxis en la ` +
@@ -17339,6 +17498,54 @@ MSNAI.prototype.limpiarCachesRender = function () {
   this.cacheTrozosBytes = 0;
   if (this.cacheResaltado) this.cacheResaltado.clear();
   this.cacheResaltadoBytes = 0;
+  // E60: los NODOS reutilizados llevan dentro el HTML ya resaltado: si
+  // cambia el idioma o llega una grammatica nueva, hay que rehacerlos.
+  if (this._cacheNodos) this._cacheNodos = new WeakMap();
+};
+
+/**
+ * E60: la "firma" de un mensaje: si NO cambia, su nodo del DOM se puede
+ * REUTILIZAR tal cual (no hay que rehacerlo).
+ *
+ * Que mira: todo lo que afecta a lo que se pinta (el contenido, el
+ * razonamiento, los avisos, el indice...). Si el indice cambia (porque se
+ * inserto o borro un mensaje por en medio), la firma cambia y el nodo se
+ * rehace: el boton de "Continuar" lleva el indice dentro.
+ *
+ * El contenido se mira por longitud y por sus extremos: durante el
+ * streaming crece (la longitud cambia), y un cambio por en medio con la
+ * misma longitud es practicamente imposible.
+ *
+ * @param {object} message - Mensaje
+ * @param {number} index - Posicion en el chat
+ * @returns {string} La firma
+ */
+MSNAI.prototype.firmaDeMensaje = function (message, index) {
+  const m = message || {};
+  const c = String(m.content || "");
+  return [
+    index,
+    m.type || "",
+    m.timestamp || "",
+    m.model || "",
+    c.length,
+    c.slice(0, 48),
+    c.slice(-48),
+    String(m.thinking || "").length,
+    m.truncated ? 1 : 0,
+    m.truncatedReason || "",
+    m.truncatedNotice || "",
+    m.truncatedCodigo ? JSON.stringify(m.truncatedCodigo) : "",
+    m.statusNotice || "",
+    m.isError ? 1 : 0,
+    m.error || "",
+    m.isCompaction ? 1 : 0,
+    m.isSystem ? 1 : 0,
+    m.isPendingSlot ? 1 : 0,
+    m.slotId || "",
+    String(m.streamingContent || "").length,
+    Array.isArray(m.versionesAnteriores) ? m.versionesAnteriores.length : 0,
+  ].join("\u0001");
 };
 
 /**
@@ -21855,7 +22062,68 @@ MSNAI.prototype.analizarVallas = function (texto) {
 };
 
 /**
- * E36: concatenacion INTELIGENTE de la continuacion.
+ * E60: cuantos caracteres del PRINCIPIO de una continuacion REPITEN lo que
+ * ya estaba escrito.
+ *
+ * Por que hace falta: al continuar, el modelo a veces reescribe el final
+ * (para tener contexto de donde lo dejo). Si ese trozo se concatena a pelo,
+ * el texto queda PARTIDO por la mitad y el codigo ya no ensambla.
+ *
+ * Medido el 03/12/2026 en los ficheros que descargo la QA: el modelo entrego
+ * "ctx.fillRect(x + 11, y +" y al continuar entrego ".fillRect(x + 11, y + 9,
+ * 4, 5);". Pegado a pelo queda
+ * "ctx.fillRect(x + 11, y +.fillRect(x + 11, y + 9, 4, 5);" y el JavaScript
+ * NO COMPILA (era uno de los dos ficheros rotos de la prueba).
+ *
+ * La sala ya lo hacia (appendWithOverlap); en el chat individual faltaba.
+ *
+ * Se devuelve CUANTOS caracteres hay que quitar del principio del
+ * fragmento nuevo (0 si no hay solape).
+ *
+ * @param {string} previo - Lo que ya estaba escrito
+ * @param {string} nuevo - El fragmento que devuelve el modelo
+ * @param {number} maxSolape - Tamaño máximo del solapamiento a buscar
+ * @returns {number} Caracteres a quitar del principio de "nuevo"
+ */
+MSNAI.prototype.detectarSolapeContinuacion = function (
+  previo,
+  nuevo,
+  maxSolape = 2000,
+) {
+  const p = String(previo || "");
+  const n = String(nuevo || "");
+  if (!p || !n) return 0;
+
+  const limite = Math.min(maxSolape, p.length, n.length);
+  if (limite <= 0) return 0;
+
+  // El modelo puede empezar el fragmento con la SANGRA de la linea que ya
+  // estaba a medias (mismo caso que appendWithOverlap): el solape se busca
+  // tambien sin ella.
+  const sinSangria = n.replace(/^[ \t]+/, "");
+  const desplazamiento = n.length - sinSangria.length;
+
+  let mejor = 0;
+  let mejorDesplazamiento = 0;
+  for (const candidato of [
+    { texto: n, desplazamiento: 0 },
+    { texto: sinSangria, desplazamiento: desplazamiento },
+  ]) {
+    const maximo = Math.min(limite, candidato.texto.length);
+    for (let k = maximo; k > mejor; k--) {
+      if (p.slice(-k) === candidato.texto.slice(0, k)) {
+        mejor = k;
+        mejorDesplazamiento = candidato.desplazamiento;
+        break;
+      }
+    }
+  }
+
+  return mejor > 0 ? mejorDesplazamiento + mejor : 0;
+};
+
+/**
+ * E60: concatenacion INTELIGENTE de la continuacion.
  *
  * Al continuar, el modelo a veces repite la ultima linea o el ultimo bloque
  * que ya estaba escrito (el prefill le dice "continua desde aqui", pero
@@ -22413,13 +22681,56 @@ MSNAI.prototype.continuarEnChat = async function (
   // scroll de los bloques de codigo se rompia.
   this.mensajeEnEscritura[chat.id] = mensaje;
 
-  const onToken = (token) => {
-    turno.buffer += token;
+  // E60: el modelo puede REPETIR el final de lo que ya escribio (para tener
+  // contexto de donde lo dejo). Pegado a pelo, el texto queda partido por la
+  // mitad y el codigo descargado no ensambla (medido el 03/12/2026: dos de los
+  // ficheros que descargo la QA no compilaban, con "ctx.fillRect(x + 11, y +"
+  // + ".fillRect(x + 11, y + 9, 4, 5);").
+  //
+  // La sala ya lo hacia (appendWithOverlap); aqui faltaba.
+  //
+  // Como el texto llega token a token, el PRINCIPIO del fragmento se retiene
+  // hasta que hay suficiente para decidir si hay solape. Retenerlo es
+  // preferible a publicarlo y luego BORRARLO: el usuario veria el texto
+  // saltar (que es justo lo que se quejo de la app en la E47).
+  const UMBRAL_SOLAPE = 300;
+  const estadoSolape = { frag: "", decidido: false };
+
+  const publicar = (texto) => {
+    if (!texto) return;
+    turno.buffer += texto;
     mensaje.content = turno.buffer;
     this.accumulatedResponses[chat.id] = turno.buffer;
     if (this.currentChatId === chat.id) {
       this.scheduleStreamUpdate(chat);
     }
+  };
+
+  const decidirSolape = () => {
+    if (estadoSolape.decidido) return;
+    estadoSolape.decidido = true;
+    const saltar =
+      typeof this.detectarSolapeContinuacion === "function"
+        ? this.detectarSolapeContinuacion(turno.buffer, estadoSolape.frag)
+        : 0;
+    if (saltar > 0) {
+      console.warn(
+        `🔗 [Continuar] ${modelo}: el modelo repitio ${saltar} caracteres que ` +
+          `ya estaban escritos. Se quitan para que el codigo no quede partido.`,
+      );
+    }
+    const resto = estadoSolape.frag.slice(saltar);
+    estadoSolape.frag = "";
+    publicar(resto);
+  };
+
+  const onToken = (token) => {
+    if (estadoSolape.decidido) {
+      publicar(token);
+      return;
+    }
+    estadoSolape.frag += token;
+    if (estadoSolape.frag.length >= UMBRAL_SOLAPE) decidirSolape();
   };
 
   console.log(
@@ -22457,6 +22768,11 @@ MSNAI.prototype.continuarEnChat = async function (
     turno,
     datosContinuacion,
   );
+
+  // E60: el stream ha terminado. Si el fragmento no llego al umbral de
+  // decision, se decide ahora (con el texto que haya): si no, ese texto se
+  // perderia y el mensaje quedaria truncado sin avisar.
+  decidirSolape();
 
   // E39: si la continuacion NO trajo texto, el modelo se ha gastado el
   // presupuesto razonando (medido el 27/11/2026 con lfm3-vl:latest y
