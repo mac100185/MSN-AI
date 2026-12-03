@@ -356,6 +356,14 @@ emitir ""
 titulo "Notas"
 emitir "  · La RAM disponible es la que puede usar Ollama para los modelos locales."
 emitir "  · Si Ollama va por CPU (sin GPU o sin el driver), las respuestas tardan mucho más."
+if [ "$CONTENEDOR" != "no" ]; then
+    # En un contenedor lo que se ve NO es el equipo del usuario: es la maquina
+    # virtual o el limite del contenedor. Sin esta nota, QA podria leer "8 GB"
+    # y pensar que el equipo de pruebas tiene 8 GB.
+    emitir "  · ⚠️ ESTAS EN UN CONTENEDOR: la RAM y la CPU de arriba son las del"
+    emitir "    contenedor, no las de tu equipo. Para lo que veas en 'docker-compose.yml'"
+    emitir "    (memory:, cpus:) es el limite REAL que tiene la app."
+fi
 emitir "  · Copia este bloque en el reporte del error: con él se sabe si el problema"
 emitir "    es del equipo (sin RAM, sin GPU) o de la app."
 emitir ""

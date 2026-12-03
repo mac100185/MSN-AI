@@ -148,6 +148,18 @@ console.log("\n=== E59.3: los tres lanzadores lo llaman al arrancar ===\n");
     /-ProjectRoot\s+"\$ProjectRoot"\s+-Port\s+"\$script:ServerPort"/.test(win),
   );
 
+  // Docker tambien es un despliegue que usa QA (tambien en Windows).
+  const docker = read("docker/docker-entrypoint.sh");
+  check("Docker tambien llama al informe del entorno", /informe_entorno\.sh/.test(docker));
+  check(
+    "y le pasa la raiz del contenedor y el puerto",
+    /informe_entorno\.sh \/app "\$MSN_AI_PORT"/.test(docker),
+  );
+  check(
+    "y su fallo no para el arranque del contenedor",
+    /informe_entorno\.sh[^\n]*\|\| true/.test(docker),
+  );
+
   // Para mirar el CODIGO se quitan los comentarios: si no, un comentario que
   // menciona "| Out-Null" (explicando por que NO se usa) haria fallar la
   // comprobacion.
@@ -221,6 +233,14 @@ console.log("\n=== E59.4: el informe tiene las secciones de diagnostico ===\n");
   check(
     "informa del espacio en disco (un disco lleno rompe la app)",
     /campo "Sistema \(\/\)"/.test(sh),
+  );
+  check(
+    "dentro de un contenedor avisa de que la RAM es la del contenedor",
+    /CONTENEDOR"\s*!=\s*"no"/.test(sh) && /ESTAS EN UN CONTENEDOR/.test(sh),
+  );
+  check(
+    "y el aviso sale con el texto (no solo en el codigo)",
+    /emitir "  · ⚠️ ESTAS EN UN CONTENEDOR/.test(sh),
   );
   check(
     "guarda una copia del informe para poder adjuntarla",

@@ -212,6 +212,16 @@ start_web_server() {
         bash /app/host_info.sh "http://${OLLAMA_HOST}" /app/host-info.json "$OLLAMA_URL_PUBLICA" 2>/dev/null || true
     fi
 
+    # Informe del hardware y del sistema operativo (E59), como en los
+    # lanzadores de macOS, Linux y Windows.
+    #
+    # DENTRO de un contenedor lo que se ve es el limite del contenedor (o la
+    # maquina virtual de Docker Desktop), no el equipo del usuario: el
+    # informe lo avisa, para que QA no lo lea como "mi equipo tiene 8 GB".
+    if [ -f "/app/tools/informe_entorno.sh" ]; then
+        bash /app/tools/informe_entorno.sh /app "$MSN_AI_PORT" 2>/dev/null || true
+    fi
+
     # Try Python first
     #
     # E48: se usa tools/server.py (y no "python3 -m http.server") porque

@@ -391,6 +391,11 @@ línea se omite y la app arranca igual.
 > powershell -ExecutionPolicy Bypass -File tools\informe_entorno.ps1 -ProjectRoot "." -Port 8000
 > ```
 
+> 💡 En **Docker** también sale, pero **la RAM y la CPU que muestra son las del
+> contenedor**, no las de tu equipo: el informe lo avisa para que no se lea mal.
+> Lo que de verdad limita la app es lo que pongas en `docker-compose.yml`
+> (`memory:` y `cpus:`).
+
 **Nota:** el informe cuenta lo que ocupa la app **sin** `tmp_msn/` (donde se
 guardan las copias de referencia y las pruebas, que no son parte de la app).
 

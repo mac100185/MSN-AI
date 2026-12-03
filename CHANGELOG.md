@@ -23,7 +23,10 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   la RAM que ocupan). Se guarda una copia en `tmp_msn/informe-entorno.txt`.
   Hay un script para macOS/Linux (`tools/informe_entorno.sh`) y otro para
   Windows (`tools/informe_entorno.ps1`), y **nunca detienen el arranque**: si
-  un dato no se puede leer, esa línea se omite.
+  un dato no se puede leer, esa línea se omite. También sale en la edición
+  **Docker** (que avisa de que, dentro del contenedor, la RAM y la CPU son
+  las del contenedor y no las del equipo: lo que manda es el `memory:` del
+  `docker-compose.yml`).
 
 - **La imagen de Docker incluye las librerias del proyecto.** El
   `.dockerignore` excluia los `.gz` (los datos del idioma del OCR, que son
