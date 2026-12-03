@@ -7901,6 +7901,15 @@ class MSNAI {
           if (destinoIncompleto) {
             destinoIncompleto.truncated = true;
             destinoIncompleto.truncatedReason = "codigo-incompleto";
+            // E57: se guarda de donde salio el aviso. Si el parser de
+            // verdad (tree-sitter) dice que el codigo esta bien, este aviso
+            // era un falso positivo y se retira.
+            destinoIncompleto.truncatedCodigo = {
+              bloque: analisisCodigo.bloque,
+              detalle: analisisCodigo.detalle,
+              fila: 0,
+              columna: 0,
+            };
             destinoIncompleto.truncatedNotice =
               this.t("chat.code_incomplete", {
                 detail: analisisCodigo.detalle,
@@ -7912,6 +7921,31 @@ class MSNAI {
             }
           }
         }
+      }
+
+      // E57: el PARSER de verdad (tree-sitter) revisa el codigo entregado y
+      // AFINA el aviso: dice la linea y la columna exactas del error y, si
+      // el detector de llaves se equivoco, retira el aviso.
+      //
+      // Va en segundo plano (sin esperar): el hilo principal no se bloquea
+      // (con un bloque de 50 000 chars el parseo son ~40 ms) y el aviso de
+      // llaves, que es sincrono, ya ha salido.
+      if (
+        turno &&
+        turno.aiMessage &&
+        typeof this.aplicarAnalisisSintaxis === "function"
+      ) {
+        // El texto a analizar es el COMPLETO. En una CONTINUACION,
+        // `fullResponse` son solo los tokens NUEVOS: analizar solo esa parte
+        // daria un error falso (el trozo empieza en mitad de una funcion y
+        // parece tener las llaves descuadradas).
+        const textoParaAnalizar =
+          turno.conservarBuffer && turno.buffer
+            ? String(turno.buffer)
+            : String(fullResponse || "");
+        this.aplicarAnalisisSintaxis(chat, turno.aiMessage, textoParaAnalizar).catch(
+          () => {},
+        );
       }
 
       if (respuestaTruncada && contentChars > 0) {
@@ -7934,7 +7968,13 @@ class MSNAI {
         const destino = turno && turno.aiMessage;
         if (destino) {
           destino.truncated = true;
-          destino.truncatedReason = "length";
+          // E57: si el motivo es el codigo incompleto, NO se pisa con
+          // "length": asi se distingue "el modelo se quedo sin presupuesto"
+          // de "el modelo entrego un codigo que no puede funcionar" (y el
+          // parser puede afinar el segundo).
+          if (destino.truncatedReason !== "codigo-incompleto") {
+            destino.truncatedReason = "length";
+          }
           if (typeof this.actualizarAvisoIncompletas === "function") {
             this.actualizarAvisoIncompletas();
           }
@@ -16070,6 +16110,466 @@ MSNAI.ALIAS_LENGUAJE = {
 };
 
 /**
+ * E57: los PARSERS de sintaxis (tree-sitter).
+ *
+ * Highlight.js RESALTA el codigo pero no lo analiza: no puede decir si un
+ * bloque esta roto (un "{" sin cerrar) o si esta bien. Para eso hace falta
+ * un parser de verdad.
+ *
+ * Se usa tree-sitter (el mismo motor que usa Zed, el editor): un solo
+ * motor en WebAssembly y una gramatica por lenguaje. Las gramaticas se
+ * BAJAN bajo demanda, solo la del lenguaje que aparece en el bloque, y
+ * desde una URL fijada por version (igual que se hace con los lenguajes
+ * de Highlight.js).
+ *
+ * No hay un set con los 190 lenguajes de Highlight.js: una gramatica de
+ * parser pesa 100 veces mas que un lexico (la mediana son 647 KB) y solo
+ * hay unas 16 precompiladas que se puedan usar desde el navegador. Para los
+ * que no hay, el detector de llaves (balancearCodigo) sigue haciendo su
+ * trabajo.
+ *
+ * El runtime y las gramaticas van fijados por version: el ABI de la
+ * gramatica tiene que coincidir con el del runtime (si no, el parser
+ * dice "Incompatible language version").
+ */
+MSNAI.TREE_SITTER_RUNTIME =
+  "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.27.2/web-tree-sitter.js";
+MSNAI.TREE_SITTER_GRAMATICAS =
+  "https://cdn.jsdelivr.net/npm/@vscode/tree-sitter-wasm@0.3.1/wasm/";
+
+/**
+ * E57: los lenguajes que tienen gramatica de parser.
+ *
+ * Es una lista blanca (como la de los lenguajes de Highlight.js) para no
+ * pedir al CDN un fichero que no existe (eso sale en la consola como un
+ * error de carga: "Failed to load resource: 404").
+ *
+ * Los nombres son EXACTAMENTE los del fichero del set de VS Code
+ * (tree-sitter-c-sharp.wasm, tree-sitter-tsx.wasm...). Verificado el
+ * 03/12/2026 contra el inventario del paquete en jsDelivr: 16 gramaticas.
+ * No hay json, ni yaml, ni lua, ni markdown, ni html, ni c plano.
+ */
+MSNAI.LENGUAJES_PARSER = [
+  "bash",
+  "c-sharp",
+  "cpp",
+  "css",
+  "go",
+  "ini",
+  "java",
+  "javascript",
+  "php",
+  "powershell",
+  "python",
+  "regex",
+  "ruby",
+  "rust",
+  "tsx",
+  "typescript",
+];
+
+/**
+ * E57: como se llama en tree-sitter cada lenguaje que escribe la gente.
+ *
+ * Es la misma idea que ALIAS_LENGUAJE, pero para el parser: el modelo
+ * escribe "```js" y tree-sitter la llama "javascript".
+ *
+ * SOLO se apuntan languages que existen en LENGUAJES_PARSER: apuntar uno
+ * que no esta haria que la app pidiera un fichero inexistente.
+ */
+MSNAI.ALIAS_PARSER = {
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  node: "javascript",
+  ts: "typescript",
+  tsx: "tsx",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
+  console: "bash",
+  py: "python",
+  python3: "python",
+  rb: "ruby",
+  rs: "rust",
+  golang: "go",
+  "c#": "c-sharp",
+  cs: "c-sharp",
+  csharp: "c-sharp",
+  "c++": "cpp",
+  ps: "powershell",
+  ps1: "powershell",
+  pwsh: "powershell",
+  toml: "ini",
+};
+
+/**
+ * E57: gramaticas de RESERVA, para cuando el modelo etiqueta mal el bloque.
+ *
+ * El riesgo real de un parser es el falso positivo: el modelo escribe
+ * TypeScript y lo etiqueta "```js", o escribe JSX y lo etiqueta
+ * "```javascript". Con la gramatica exacta, eso se ve como un error de
+ * sintaxis y la app avisaria de un codigo que esta bien.
+ *
+ * Por eso, cuando la gramatica exacta encuentra un error, se prueban las
+ * gramaticas que son SUPERCONJUNTOS (una superset del lenguaje): si
+ * alguna lo parsea sin errores, el codigo esta bien y no se avisa.
+ *
+ *   - javascript -> typescript, tsx  (TypeScript y JSX son supersets)
+ *   - typescript -> tsx
+ *
+ * Solo se descargan cuando ya hay un error suspected: el camino normal
+ * (codigo correcto) solo baja una gramatica.
+ */
+MSNAI.GRAMATICAS_SUPERSET = {
+  javascript: ["typescript", "tsx"],
+  typescript: ["tsx"],
+};
+
+/**
+ * E57: cuanto codigo se analiza como mucho, por bloque.
+ *
+ * Un bloque de codigo gigante (un fichero de 300 KB) tarda en parsearse y
+ * no aporta nada que un bloque de 50 KB no aporte. El limite evita que
+ * una respuesta enorme bloquee el navegador.
+ */
+MSNAI.PARSER_MAX_BYTES = 200000;
+
+/**
+ * E57: cuantos bloques se revisan por respuesta.
+ */
+MSNAI.PARSER_MAX_BLOQUES = 4;
+
+/**
+ * E57: el nombre del lenguaje tal cual lo escribe el modelo,traducido al
+ * que usa tree-sitter.
+ *
+ * @param {string} lang - Nombre tal cual lo escribio el modelo
+ * @returns {string} Nombre de la gramatica ("" si no hay)
+ */
+MSNAI.prototype.normalizarLenguajeParser = function (lang) {
+  if (!lang) return "";
+  const l = String(lang).toLowerCase().trim();
+  if (MSNAI.LENGUAJES_PARSER.indexOf(l) !== -1) return l;
+  const alias = MSNAI.ALIAS_PARSER[l];
+  if (alias && MSNAI.LENGUAJES_PARSER.indexOf(alias) !== -1) return alias;
+  return "";
+};
+
+/**
+ * E57: carga el runtime de tree-sitter (una sola vez) y devuelve el
+ * modulo.
+ *
+ * El runtime son 155 KB de JS + 210 KB de WASM. Se carga desde una URL
+ * fijada por version, como las demas librerias de la app.
+ *
+ * @returns {Promise<object|null>} El modulo (null si no se pudo cargar)
+ */
+MSNAI.prototype.cargarRuntimeParser = async function () {
+  if (this._parserRuntime) return this._parserRuntime;
+  if (this._parserRuntimeCargando) return this._parserRuntimeCargando;
+  // E57: si ya se sabe que no se puede cargar (sin red, sin WASM), NO se
+  // vuelve a intentarlo en cada respuesta: el navegador anotaria un
+  // error de red por cada mensaje con codigo (ruido en la consola).
+  if (this._parserRuntimeFallo) return null;
+  this._parserRuntimeCargando = (async () => {
+    try {
+      const mod = await import(MSNAI.TREE_SITTER_RUNTIME);
+      await mod.Parser.init();
+      this._parserRuntime = mod;
+      console.log("🌳 [Parser] runtime de tree-sitter cargado");
+      return mod;
+    } catch (e) {
+      // Sin red, sin WASM, o lo que sea: el detector de llaves sigue
+      // haciendo su trabajo. No es un error que rompa la app.
+      console.warn(
+        `🌳 [Parser] no se pudo cargar el runtime de tree-sitter: ${String(
+          e && e.message ? e.message : e,
+        )}`,
+      );
+      this._parserRuntime = null;
+      this._parserRuntimeFallo = true;
+      return null;
+    } finally {
+      this._parserRuntimeCargando = null;
+    }
+  })();
+  return this._parserRuntimeCargando;
+};
+
+/**
+ * E57: carga (y cachea) la gramatica de un lenguaje.
+ *
+ * Las gramaticas se piden UNA por una, solo la del lenguaje que aparece
+ * en el bloque, y se guardan en memoria. La lista blanca
+ * (LENGUAJES_PARSER) evita pedir ficheros que no existen.
+ *
+ * @param {string} lang - Nombre del lenguaje (normalizado)
+ * @returns {Promise<object|null>} El parser, o null si no se pudo cargar
+ */
+MSNAI.prototype.cargarParserLenguaje = async function (lang) {
+  const l = this.normalizarLenguajeParser(lang);
+  if (!l) return null;
+  if (!this._parsersPorLenguaje) this._parsersPorLenguaje = new Map();
+  if (this._parsersPorLenguaje.has(l)) {
+    return this._parsersPorLenguaje.get(l);
+  }
+  const mod = await this.cargarRuntimeParser();
+  if (!mod) return null;
+  try {
+    const url = `${MSNAI.TREE_SITTER_GRAMATICAS}tree-sitter-${l}.wasm`;
+    const gramaticaCargada = await mod.Language.load(url);
+    const parser = new mod.Parser();
+    parser.setLanguage(gramaticaCargada);
+    this._parsersPorLenguaje.set(l, parser);
+    console.log(`🌳 [Parser] gramática de ${l} cargada`);
+    return parser;
+  } catch (e) {
+    console.warn(
+      `🌳 [Parser] no se pudo cargar la gramática de ${l}: ${String(
+        e && e.message ? e.message : e,
+      )}`,
+    );
+    this._parsersPorLenguaje.set(l, null);
+    return null;
+  }
+};
+
+/**
+ * E57: el nodo con el error de sintaxis (si hay) de un codigo.
+ *
+ * @param {object} parser - El parser del lenguaje
+ * @param {string} codigo - El codigo a analizar
+ * @returns {object|null} { fila, columna, tipo, falta } o null si no hay error
+ */
+MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
+  if (!parser || !codigo) return null;
+  let arbol;
+  try {
+    arbol = parser.parse(codigo);
+  } catch {
+    return null;
+  }
+  if (!arbol || !arbol.rootNode || !arbol.rootNode.hasError) return null;
+
+  // Se recorren TODOS los nodos con error, para dos cosas:
+  //   - saber cuanto del bloque esta roto (si es casi todo, no es un
+  //     codigo truncado: es un desajuste de lenguaje).
+  //   - quedarse con el simbolo que FALTA (que es lo accionable: "falta }").
+  //
+  // No se usa el cursor de tree-sitter: al subir y bajar por el arbol se
+  // puede saltar un hermano (el cursor se queda en el ultimo nodo visited
+  // y un solo gotoParent no vuelve al nivel correcto). El recorrido con la
+  // lista de hijos es determinista y no se salta nada.
+  const faltantes = [];
+  const errores = [];
+  const rangos = [];
+  const recorrer = (nodo, profundidad) => {
+    if (!nodo || profundidad > 200) return;
+    if (nodo.isMissing) {
+      faltantes.push(nodo);
+      rangos.push([nodo.startIndex, nodo.endIndex]);
+      return;
+    }
+    if (nodo.type === "ERROR") {
+      errores.push(nodo);
+      rangos.push([nodo.startIndex, nodo.endIndex]);
+      // Dentro del ERROR puede estar el simbolo que falta: se sigue
+      // bajando para encontrarlo.
+      for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+      return;
+    }
+    for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+  };
+  recorrer(arbol.rootNode, 0);
+
+  if (!faltantes.length && !errores.length) return null;
+
+  // Cuanto del bloque esta roto: se.UNEN los tramos con error (un nodo
+  // puede estar dentro de otro y los tramos se solapan).
+  rangos.sort((a, b) => a[0] - b[0]);
+  let cubierto = 0;
+  let desde = null;
+  let hasta = null;
+  for (const [a, b] of rangos) {
+    if (desde === null) {
+      desde = a;
+      hasta = b;
+      continue;
+    }
+    if (a <= hasta) {
+      if (b > hasta) hasta = b;
+    } else {
+      cubierto += hasta - desde;
+      desde = a;
+      hasta = b;
+    }
+  }
+  if (desde !== null) cubierto += hasta - desde;
+
+  // E57: como se distingue "codigo roto" de "el modelo etiqueto mal el
+  // bloque" (un "```js" a un fichero de Python).
+  //
+  //   - Un simbolo QUE FALTA ("}") es senal de que el codigo esta cortado:
+  //     se avisa siempre.
+  //   - Un ERROR generico ("no se esto") puede ser un desajuste de
+  //     lenguaje. Solo se acusa si es LOCALIZADO (no se come el bloque) y
+  //     no empieza en la primera posicion (un desajuste de lenguaje
+  //     rompe al parser desde el primer token).
+  const total = String(codigo).length;
+  const proporcion = total > 0 ? cubierto / total : 0;
+  const primerError = errores[0] || faltantes[0];
+  const empiezaEnLaPrimera =
+    !!primerError && primerError.startIndex === 0 && proporcion > 0.1;
+
+  if (!faltantes.length && (proporcion > 0.3 || empiezaEnLaPrimera)) {
+    console.log(
+      `🌳 [Parser] el error cubre el ${Math.round(proporcion * 100)} % ` +
+        "del bloque: parece un desajuste de lenguaje, no se avisa.",
+    );
+    return null;
+  }
+
+  // El simbolo que FALTA es lo accionable ("falta }" en la linea 4). Si no
+  // hay ninguno, se usa el primer ERROR.
+  const elegido = faltantes.length ? faltantes[0] : errores[0];
+  if (!elegido) return null;
+  return {
+    fila: elegido.startPosition.row + 1,
+    columna: elegido.startPosition.column + 1,
+    tipo: elegido.type,
+    falta: !!elegido.isMissing,
+  };
+};
+
+/**
+ * E57: el codigo esta bien segun el parser de su lenguaje?
+ *
+ * Cuando la gramatica exacta encuentra un error, se prueban las
+ * gramaticas de reserva (superconjuntos): si alguna lo parsea sin
+ * errores, el codigo esta bien y no se avisa de nada (es el caso del
+ * modelo que etiqueta "```js" un bloque de TypeScript o de JSX).
+ *
+ * @param {string} codigo - El codigo
+ * @param {string} lang - Nombre del lenguaje (normalizado)
+ * @returns {Promise<object|null>} { fila, columna, tipo, falta } o null
+ */
+MSNAI.prototype.analizarSintaxis = async function (codigo, lang) {
+  const l = this.normalizarLenguajeParser(lang);
+  if (!l) return null;
+  const parser = await this.cargarParserLenguaje(l);
+  if (!parser) return null;
+  const error = this.buscarErrorSintaxis(parser, codigo);
+  if (!error) return null;
+
+  // Puede ser un falso positivo por el lenguaje mal puesto: se prueban las
+  // gramaticas de reserva antes de acusar al codigo.
+  const reservas = MSNAI.GRAMATICAS_SUPERSET[l] || [];
+  for (const otra of reservas) {
+    const parserOtro = await this.cargarParserLenguaje(otra);
+    if (!parserOtro) continue;
+    if (!this.buscarErrorSintaxis(parserOtro, codigo)) {
+      console.log(
+        `🌳 [Parser] el bloque marcado como ${l} es correcto como ${otra}: ` +
+          "no se avisa de un falso positivo.",
+      );
+      return null;
+    }
+  }
+  return error;
+};
+
+/**
+ * E57: revisa los bloques de codigo de una respuesta con el parser.
+ *
+ * Devuelve el primer bloque con un error de sintaxis (con la linea y la
+ * columna exactas) o null si ningun bloque revisable tiene errores.
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {Promise<object|null>} { error, bloque, lenguaje, revisados } o null
+ */
+MSNAI.prototype.revisarCodigoConParser = async function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("```")) return null;
+
+  // Se usan los MISMOS bloques que ve el usuario (protectCodeBlocks saca
+  // el lenguaje y el codigo, y ademas detecta las vallas SIN cerrar: ese
+  // bloque llega hasta el final del texto, que es justo el caso de una
+  // respuesta cortada).
+  let bloques = [];
+  try {
+    if (typeof this.protectCodeBlocks === "function") {
+      bloques = (this.protectCodeBlocks(s).bloques || []).slice(
+        0,
+        MSNAI.PARSER_MAX_BLOQUES,
+      );
+    }
+  } catch {
+    bloques = [];
+  }
+  if (!bloques.length) {
+    // Respaldo: si el extractor de bloques no esta disponible, se usa el
+    // patron simple (solo bloques cerrados).
+    const patron = /```(\w*)\n([\s\S]*?)```/g;
+    let m;
+    let n = 0;
+    while ((m = patron.exec(s)) !== null && n < MSNAI.PARSER_MAX_BLOQUES) {
+      n++;
+      bloques.push({ lang: m[1] || "", code: m[2] });
+    }
+  }
+
+  let revisados = 0;
+  for (let i = 0; i < bloques.length; i++) {
+    const bloque = bloques[i] || {};
+    const codigo = String(bloque.code || "");
+    if (!codigo.trim()) continue;
+    const lang = this.normalizarLenguajeParser(bloque.lang || "");
+    if (!lang) continue;
+    if (codigo.length > MSNAI.PARSER_MAX_BYTES) {
+      console.log(
+        `🌳 [Parser] bloque ${i + 1} (${lang}) demasiado grande ` +
+          `(${codigo.length} caracteres): no se analiza.`,
+      );
+      continue;
+    }
+    revisados++;
+    const error = await this.analizarSintaxis(codigo, lang);
+    if (error) {
+      console.warn(
+        `🌳 [Parser] bloque ${i + 1} (${lang}) con error de sintaxis en la ` +
+          `linea ${error.fila}, columna ${error.columna} ` +
+          `(${error.falta ? "falta" : "error"} "${error.tipo}").`,
+      );
+      return {
+        error,
+        bloque: i + 1,
+        lenguaje: lang,
+        revisados,
+      };
+    }
+  }
+  if (!revisados) return null;
+  // Todos los bloques con gramatica estan bien: sirve para DESMARCAR un
+  // aviso de llaves que era un falso positivo.
+  return { error: null, bloque: -1, lenguaje: "", revisados };
+};
+
+/**
+ * E57: el texto del aviso cuando el parser encuentra el error.
+ *
+ * @param {object} error - { fila, columna, tipo, falta }
+ * @returns {string} Detalle tecnico
+ */
+MSNAI.prototype.detalleErrorSintaxis = function (error) {
+  if (!error) return "";
+  const donde = `linea ${error.fila}, columna ${error.columna}`;
+  if (error.falta) return `falta "${error.tipo}" (${donde})`;
+  return `error de sintaxis "${error.tipo}" (${donde})`;
+};
+
+/**
  * E47: traduce el nombre del lenguaje al que usa highlight.js.
  *
  * @param {string} lang - Nombre tal cual lo escribio el modelo
@@ -18483,6 +18983,17 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         void indiceFinal;
       }
 
+      // E57: el PARSER de verdad (tree-sitter) revisa el codigo que ha
+      // entregado el participante. En la sala NO habia revision: un
+      // participante podia entregar un fichero que no compila y el usuario
+      // no se enteraba hasta que lo abria (reportado por la QA el
+      // 02/12/2026).
+      //
+      // Va en segundo plano (sin esperar): la sala no se frena.
+      if (typeof this.aplicarAnalisisSintaxis === "function") {
+        this.aplicarAnalisisSintaxis(chat, aiMessage).catch(() => {});
+      }
+
       console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
       return { model, success: true, adjuntosEnviados: result.adjuntosEnviados };
@@ -20212,6 +20723,168 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
 };
 
 /**
+ * E57: el PARSER de verdad (tree-sitter) da el veredicto sobre el codigo que
+ * entrega el modelo, y ese veredicto se aplica al mensaje.
+ *
+ * El detector de llaves (detectarCodigoIncompleto) es rapido y funciona sin
+ * red, pero solo ve los llaves. El parser ve el codigo ENTERO y por eso:
+ *
+ *   - dice la LINEA y la COLUMNA exactas del error (el usuario puede ir
+ *     directa al fallo en vez de buscar a mano).
+ *   - encuentra errores que el detector de llaves no ve (una parenthesis
+ *     que se cierra antes de tiempo, una palabra reservada mal puesta, un
+ *     bloque de Python sin los dos puntos...).
+ *   - DESMARCA los falsos positivos del detector de llaves: si las llaves
+ *     estan descuadradas pero el parser dice que el codigo esta bien, el
+ *     aviso era erroneo y se retira (no se pide al modelo que continue un
+ *     codigo que ya estaba bien).
+ *
+ * Va en SEGUNDO PLANO: se llama sin esperar. El aviso de llaves (sincrono)
+ * sale inmediatamente y el parser lo afina cuando puede.
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de IA ya guardado
+ * @param {string} [texto] - Texto a analizar (si no, el del mensaje)
+ * @returns {Promise<object|null>} El veredicto (null si no se pudo revisar)
+ */
+MSNAI.prototype.aplicarAnalisisSintaxis = async function (
+  chat,
+  mensaje,
+  texto,
+) {
+  try {
+    return await this._aplicarAnalisisSintaxis(chat, mensaje, texto);
+  } catch (e) {
+    // Esta llamada se hace SIN ESPERAR (en segundo plano): si aqui
+    // saltase una excepcion, el navegador se quejaria con un "unhandled
+    // rejection" y en Node el proceso terminaria con codigo 1 (fue lo que
+    // paso en la E2E del 03/12/2026).
+    console.warn(
+      `🌳 [Parser] no se pudo aplicar el análisis del código: ${String(
+        e && e.message ? e.message : e,
+      )}`,
+    );
+    return null;
+  }
+};
+
+/**
+ * E57: el trabajo de verdad de aplicarAnalisisSintaxis (envuelto en el
+ * try/catch del metodo publico).
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de IA ya guardado
+ * @param {string} [texto] - Texto a analizar (si no, el del mensaje)
+ * @returns {Promise<object|null>} El veredicto (null si no se pudo revisar)
+ */
+MSNAI.prototype._aplicarAnalisisSintaxis = async function (
+  chat,
+  mensaje,
+  texto,
+) {
+  if (!chat || !mensaje) return null;
+  const contenido = typeof texto === "string" ? texto : mensaje.content;
+  const s = typeof contenido === "string" ? contenido : "";
+  if (!s.includes("```")) return null;
+  // No se analiza dos veces el MISMO texto: el streaming y la sala pueden
+  // llamar a esta funcion por el mismo camino. Si el texto ha cambiado (una
+  // CONTINUACION), se vuelve a analizar (el codigo puede haberse
+  // arreglado... o seguir roto en otro punto).
+  if (mensaje._analisisSintaxisTexto === s) return null;
+  mensaje._analisisSintaxisTexto = s;
+
+  let veredicto = null;
+  try {
+    veredicto = await this.revisarCodigoConParser(s);
+  } catch (e) {
+    console.warn(
+      `🌳 [Parser] el análisis del código falló: ${String(
+        e && e.message ? e.message : e,
+      )}`,
+    );
+    return null;
+  }
+  if (!veredicto) return null;
+
+  if (veredicto.error) {
+    const detalle = this.detalleErrorSintaxis(veredicto.error);
+    // El aviso se construye con la clave del idioma del usuario: el
+    // detalle tecnico ("falta }") va traducido tambien (si no, un usuario
+    // que no habla espanol ve el aviso a medias).
+    const marca = {
+      token: veredicto.error.tipo,
+      line: veredicto.error.fila,
+      column: veredicto.error.columna,
+    };
+    const aviso = veredicto.error.falta
+      ? this.t("chat.code_syntax_error_missing", marca) ||
+        `El código entregado tiene un error de sintaxis: falta "${marca.token}" ` +
+          `(línea ${marca.line}, columna ${marca.column}). ` +
+          "No puede funcionar así. Pulsa Continuar para pedir el resto."
+      : this.t("chat.code_syntax_error_invalid", marca) ||
+        `El código entregado tiene un error de sintaxis: "${marca.token}" ` +
+          `no es válido (línea ${marca.line}, columna ${marca.column}). ` +
+          "No puede funcionar así. Pulsa Continuar para pedir el resto.";
+
+    mensaje.truncatedCodigo = {
+      bloque: veredicto.bloque,
+      detalle,
+      fila: veredicto.error.fila,
+      columna: veredicto.error.columna,
+    };
+    if (!mensaje.truncated) {
+      // El detector de llaves no vio nada (el error no es de llaves): ahora
+      // el parser lo ha visto. Se marca la respuesta como incompleta.
+      mensaje.truncated = true;
+      mensaje.truncatedReason = "codigo-incompleto";
+      mensaje.truncatedNotice = aviso;
+    } else if (mensaje.truncatedReason === "codigo-incompleto") {
+      // Ya estaba marcada por las llaves: se AFINA el aviso con la linea
+      // exacta (que es mas util que "1 llave sin cerrar").
+      mensaje.truncatedNotice = aviso;
+    } else {
+      // Esta truncada por otro motivo (el modelo se quedo sin presupuesto):
+      // el aviso del codigo se AÑADE, no se sustituye.
+      mensaje.truncatedNotice = `${mensaje.truncatedNotice || ""} ${aviso}`.trim();
+    }
+    console.warn(
+      `🌳 [Parser] la respuesta queda marcada como incompleta: ${detalle}.`,
+    );
+  } else if (mensaje.truncatedCodigo || mensaje.truncatedReason === "codigo-incompleto") {
+    // El detector de llaves se equivoco: el parser dice que el codigo esta
+    // bien. Se retira el aviso (no se ofrece "Continuar" por un codigo que
+    // ya estaba bien).
+    //
+    // Se mira tambien el motivo (y no solo la marca `truncatedCodigo`): si
+    // el mensaje esta marcado como "codigo-incompleto", el UNICO motivo de
+    // que este incompleto es el codigo, asi que se puede retirar sin mas.
+    console.log(
+      "🌳 [Parser] el código está bien: se retira el aviso de código roto.",
+    );
+    delete mensaje.truncatedCodigo;
+    if (mensaje.truncatedReason === "codigo-incompleto") {
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+    }
+  }
+
+  // Se repinta SOLO este mensaje (no el chat entero: con 36 mensajes son
+  // 285 ms de DOM y el navegador se congela, medido el 02/12/2026).
+  if (typeof this.actualizarMensajeEnDOM === "function") {
+    this.actualizarMensajeEnDOM(chat, mensaje);
+  }
+  if (typeof this.actualizarAvisoIncompletas === "function") {
+    this.actualizarAvisoIncompletas();
+  }
+  if (typeof this.saveChats === "function") {
+    this.saveChats();
+  }
+  return veredicto;
+};
+
+/**
+ * E57: el texto de la instruccion
  * E57: una "/" empieza una REGEX (y no es una division) cuando lo que
  * viene antes es un operador o un corchete de apertura.
  *
@@ -21483,6 +22156,16 @@ MSNAI.prototype.continuarEnSala = async function (
   // pierde (medido el 28/11/2026: el mensaje tenia el texto en memoria pero
   // no en el almacenamiento).
   this.saveChats();
+
+  // E57: el PARSER de verdad (tree-sitter) revisa el codigo que ha dejado
+  // el participante. En la sala el codigo NO se revisaba (el detector de
+  // llaves solo se usaba en el chat individual): por eso un participante
+  // podia entregar un fichero roto sin que nadie se enterase.
+  //
+  // Va en segundo plano: la continuacion no espera al parser.
+  if (typeof this.aplicarAnalisisSintaxis === "function") {
+    this.aplicarAnalisisSintaxis(chat, mensaje).catch(() => {});
+  }
 };
 
 /**

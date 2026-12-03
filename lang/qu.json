@@ -337,7 +337,9 @@
     "debate_mode_off": "Sapaq participante kikinchan",
     "debate_context_warning": "{count} participanteswan, ukhuypi ~{tokens} tokens llamk'achisqa willakuyta chaskin. Llapanan makiy modelowan, kikinchiykuyki RAMpi llapan; willakuy t'akchasqa chaymanta pisi participantemanta ruraychay.",
     "continue_no_text": "El modelo no siguió escribiendo. Puedes volver a intentarlo o usar otro modelo.",
-    "code_incomplete": "El código entregau mana tukuyqmi ({detail}): mana llapanchanatakmi. Pulsar Continuar chayta riniqta."
+    "code_incomplete": "El código entregau mana tukuyqmi ({detail}): mana llapanchanatakmi. Pulsar Continuar chayta riniqta.",
+    "code_syntax_error_missing": "El kódigo entregau manaraq sisintaksispaynin: nispa {token} (ñiqi {line}, ñawpaq {column}). Mana llapanchanatakmi. Pulsar Continuar chayta riniqta.",
+    "code_syntax_error_invalid": "El kódigo entregau manaraq sisintaksispaynin: {token} mana chiqapchuqmi (ñiqi {line}, ñawpaq {column}). Mana llapanchanatakmi. Pulsar Continuar chayta riniqta."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

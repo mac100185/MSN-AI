@@ -337,7 +337,9 @@
     "debate_mode_off": "Sapaq participante responde por su cuenta",
     "debate_context_warning": "Con {count} participantes, el último recibirá unas {tokens} tokens de respuestas ajenas. Con modelos locales el contexto está limitado por la RAM: si la respuesta se corta, prueba con menos participantes.",
     "continue_no_text": "El modelo no siga writing. Puedes volver a intentarlo o usar otro modelo.",
-    "code_incomplete": "El kódigo entregau está incompleto ({detail}): no puede funcionar así. Pulsar Continuar pa pedi l resto."
+    "code_incomplete": "El kódigo entregau está incompleto ({detail}): no puede funcionar así. Pulsar Continuar pa pedi l resto.",
+    "code_syntax_error_missing": "El kódigo entregau tiene un error de sintaxis: falta {token} (linia {line}, columna {column}). No puede funcionar así. Pulsar Continuar pa pedi l resto.",
+    "code_syntax_error_invalid": "El kódigo entregau tiene un error de sintaxis: {token} no es válido (linia {line}, columna {column}). No puede funcionar así. Pulsar Continuar pa pedi l resto."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

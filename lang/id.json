@@ -337,7 +337,9 @@
     "debate_mode_off": "Setiap peserta menjawab sendiri",
     "debate_context_warning": "Dengan {count} peserta, yang terakhir menerima sekitar {tokens} token jawaban orang lain. Dengan model lokal, konteks dibatasi RAM: kalau jawabannya terpotong, coba dengan lebih sedikit peserta.",
     "continue_no_text": "Model tidak melanjutkan menulis. Anda dapat mencoba lagi atau menggunakan model lain.",
-    "code_incomplete": "Kode yang diberikan tidak lengkap ({detail}): tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya."
+    "code_incomplete": "Kode yang diberikan tidak lengkap ({detail}): tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya.",
+    "code_syntax_error_missing": "Kode yang diberikan memiliki kesalahan sintaks: {token} tidak ada (baris {line}, kolom {column}). Tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya.",
+    "code_syntax_error_invalid": "Kode yang diberikan memiliki kesalahan sintaks: {token} tidak valid (baris {line}, kolom {column}). Tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

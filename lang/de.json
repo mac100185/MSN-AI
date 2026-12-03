@@ -421,7 +421,9 @@
     "debate_mode_off": "Jeder Teilnehmer antwortet für sich",
     "debate_context_warning": "Bei {count} Teilnehmern bekommt der letzte etwa {tokens} Tokens fremder Antworten. Bei lokalen Modellen begrenzt der RAM den Kontext: Wenn die Antwort abgeschnitten wird, versuche es mit weniger Teilnehmern.",
     "continue_no_text": "Das Modell hat nicht weitergeschrieben. Du kannst es erneut versuchen oder ein anderes Modell verwenden.",
-    "code_incomplete": "Der gelieferte Code ist unvollständig ({detail}): so kann er nicht funktionieren. Drücke Weiter, um den Rest zu holen."
+    "code_incomplete": "Der gelieferte Code ist unvollständig ({detail}): so kann er nicht funktionieren. Drücke Weiter, um den Rest zu holen.",
+    "code_syntax_error_missing": "Der gelieferte Code hat einen Syntaxfehler: {token} fehlt (Zeile {line}, Spalte {column}). So kann er nicht funktionieren. Drücke Weiter, um den Rest zu holen.",
+    "code_syntax_error_invalid": "Der gelieferte Code hat einen Syntaxfehler: {token} ist ungültig (Zeile {line}, Spalte {column}). So kann er nicht funktionieren. Drücke Weiter, um den Rest zu holen."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

@@ -337,7 +337,9 @@
     "debate_mode_off": "각 참여자가 따로 답한다",
     "debate_context_warning": "참여자가 {count}명이면 마지막 참여자는 다른 답변을 약 {tokens} 토큰 받습니다. 로컬 모델에서는 컨텍스트가 RAM에 제한됩니다. 답변이 잘리면 참여자를 줄여 보세요.",
     "continue_no_text": "모델이 계속 작성하지 않았습니다. 다시 시도하거나 다른 모델을 사용할 수 있습니다.",
-    "code_incomplete": "전달된 코드가 불완전합니다({detail}): 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요."
+    "code_incomplete": "전달된 코드가 불완전합니다({detail}): 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요.",
+    "code_syntax_error_missing": "전달된 코드에 구문 오류가 있습니다: {token} 이(가) 없습니다(행 {line}, 열 {column}). 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요.",
+    "code_syntax_error_invalid": "전달된 코드에 구문 오류가 있습니다: {token} 이(가) 올바르지 않습니다(행 {line}, 열 {column}). 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

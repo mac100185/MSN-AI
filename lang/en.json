@@ -421,7 +421,9 @@
     "debate_mode_off": "Each participant answers on its own",
     "debate_context_warning": "With {count} participants, the last one receives about {tokens} tokens of other answers. With local models the context is limited by RAM: if the answer gets cut, try with fewer participants.",
     "continue_no_text": "The model did not continue writing. You can try again or use a different model.",
-    "code_incomplete": "The delivered code is incomplete ({detail}): it cannot work like this. Press Continue to ask for the rest."
+    "code_incomplete": "The delivered code is incomplete ({detail}): it cannot work like this. Press Continue to ask for the rest.",
+    "code_syntax_error_missing": "The delivered code has a syntax error: {token} is missing (line {line}, column {column}). It cannot work like this. Press Continue to ask for the rest.",
+    "code_syntax_error_invalid": "The delivered code has a syntax error: {token} is not valid (line {line}, column {column}). It cannot work like this. Press Continue to ask for the rest."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

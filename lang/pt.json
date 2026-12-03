@@ -421,7 +421,9 @@
     "debate_mode_off": "Cada participante responde por si",
     "debate_context_warning": "Com {count} participantes, o último recebe cerca de {tokens} tokens de respostas alheias. Com modelos locais o contexto é limitado pela RAM: se a resposta for cortada, experimente com menos participantes.",
     "continue_no_text": "O modelo não continuou escrevendo. Você pode tentar novamente ou usar outro modelo.",
-    "code_incomplete": "O código entregue está incompleto ({detail}): não pode funcionar assim. Clique em Continuar para pedir o resto."
+    "code_incomplete": "O código entregue está incompleto ({detail}): não pode funcionar assim. Clique em Continuar para pedir o resto.",
+    "code_syntax_error_missing": "O código entregue tem um erro de sintaxe: falta {token} (linha {line}, coluna {column}). Não pode funcionar assim. Clique em Continuar para pedir o resto.",
+    "code_syntax_error_invalid": "O código entregue tem um erro de sintaxe: {token} não é válido (linha {line}, coluna {column}). Não pode funcionar assim. Clique em Continuar para pedir o resto."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

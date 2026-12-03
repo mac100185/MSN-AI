@@ -421,7 +421,9 @@
     "debate_mode_off": "Chaque participant répond de son côté",
     "debate_context_warning": "Avec {count} participants, le dernier reçoit environ {tokens} tokens de réponses étrangères. Avec des modèles locaux, la RAM limite le contexte : si la réponse est coupée, essaie avec moins de participants.",
     "continue_no_text": "Le modèle n'a pas continué à écrire. Vous pouvez réessayer ou utiliser un autre modèle.",
-    "code_incomplete": "Le code fourni est incomplet ({detail}) : il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite."
+    "code_incomplete": "Le code fourni est incomplet ({detail}) : il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite.",
+    "code_syntax_error_missing": "Le code fourni contient une erreur de syntaxe : {token} est manquant (ligne {line}, colonne {column}). Il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite.",
+    "code_syntax_error_invalid": "Le code fourni contient une erreur de syntaxe : {token} n'est pas valide (ligne {line}, colonne {column}). Il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",
