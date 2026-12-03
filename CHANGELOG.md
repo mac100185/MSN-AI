@@ -22,6 +22,11 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   inglés, y el resto de la respuesta es claramente español: una respuesta
   que el usuario pidió en inglés no se toca.
 
+- **Una herramienta de QA para reproducir la costura**:
+  `node tools/qa_comprobar_cositura.js` toma el fichero que descargó la QA
+  (con la costura rota), le aplica la unión corregida y comprueba que su
+  JavaScript compila.
+
 - **El chat individual ya quita el texto que el modelo repite al continuar**
   (E60). Este era el motivo de que el usuario tuviera que pedir «Continuar»
   varias veces seguidas en las salas individuales y de que el código
