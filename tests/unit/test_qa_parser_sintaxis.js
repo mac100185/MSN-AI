@@ -93,6 +93,7 @@ for (const m of [
   "_aplicarAnalisisSintaxis",
   "promptDelTurno",
   "pideCodigoRoto",
+  "autoContinuarSiProcede",
 ]) {
   montar(app, m);
 }

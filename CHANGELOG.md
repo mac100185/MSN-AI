@@ -13,6 +13,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **La continuacion automatica encadena hasta 3 veces (E58).** La
+  continuacion automatica de la respuesta cortada (que se anadio en esta
+  misma ronda) ahora continua sola hasta 3 veces seguidas, mientras el modelo
+  siga avanzando. Si el modelo deja de traer texto, se para y el boton
+  "Continuar" queda disponible. Asi, en el caso real de la QA (el modelo
+  entregando un fichero de 37 000 caracteres: 8 000 -> 24 000 -> 72 000
+  tokens), el usuario no pulsa nada.
+
 - **Ronda de QA sobre los registros del 03/12/2026 (E58).** Dos E2E
   nuevas que reproducen lo que hicieron la QA y buscan problemas del mismo
   tipo: la sala con dos participantes cloud y codigo con errores a proposito

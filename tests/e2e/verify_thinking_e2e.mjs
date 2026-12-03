@@ -414,10 +414,14 @@ await cdp.evaluate(`(() => {
 })()`);
 
 console.log("→ Esperando a que se capture el payload...");
+// E58: 60 s noaban bastaba cuando la bateria va completa (el modelo local
+// tarda mas en cargarse si la maquina esta ocupada con otras pruebas): la
+// prueba fallaba de forma intermitente y eso hace que el equipo de QA
+// desconfie de la bateria. 180 s es de sobra para un 4B en CPU.
 await waitFor(
   cdp,
   `Array.isArray(window.__captured) && window.__captured.length > 0`,
-  60000,
+  180000,
   "captura del payload",
 );
 const capturados = await cdp.evaluate(`JSON.stringify(window.__captured)`);

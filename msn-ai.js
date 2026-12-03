@@ -5645,45 +5645,15 @@ class MSNAI {
       this.setStatusNotice(chat, aiMessage, "");
 
       // E58: si la respuesta se ha CORTADO por el presupuesto y el modelo
-      // es de nube (la continuacion llega en segundos), se continua UNA vez
-      // sin que el usuario tenga que pulsar el boton.
+      // es de nube, se continua sola (hasta 3 veces seguidas, mientras el
+      // modelo siga avanzando).
       //
       // Por que: la QA (03/12/2026) tuvo que pulsar "Continuar" varias
       // veces seguidas en los chats individuales (el modelo entrega un
       // fichero largo y se queda sin presupuesto a mitad) y el boton
       // aparecia repetido. Con la continuacion automatica, el usuario
       // recibe la respuesta completa sin clics.
-      //
-      // Solo UNA vez, y solo si el corte fue por el presupuesto (no si el
-      // codigo esta roto: ahi continuar no arregla nada) y solo en la nube
-      // (en local la continuacion puede tardar minutos y el usuario
-      // prefiero decidir). Si el modelo vuelve a cortarse, el boton
-      // "Continuar" vuelve a estar disponible.
-      const cortadaPorPresupuesto =
-        aiMessage.truncated === true && aiMessage.truncatedReason === "length";
-      const esNube =
-        typeof this.isCloudModel === "function" && this.isCloudModel(chat.model);
-      if (!this._autoContinuado) this._autoContinuado = new WeakSet();
-      if (
-        cortadaPorPresupuesto &&
-        esNube &&
-        !this._autoContinuado.has(aiMessage)
-      ) {
-        this._autoContinuado.add(aiMessage);
-        const indice = chat.messages.indexOf(aiMessage);
-        console.log(
-          `🔄 [Auto-continuar] ${chat.model}: la respuesta se cortó por el ` +
-            `presupuesto y el modelo es de nube: se continúa una vez solo.`,
-        );
-        try {
-          await this.continuarRespuesta(chat.id, indice);
-        } catch (error) {
-          console.warn(
-            "⚠️ [Auto-continuar] la continuación automática falló:",
-            error,
-          );
-        }
-      }
+      await this.autoContinuarSiProcede(chat, aiMessage);
 
       // E37: el turno ha funcionado: los adjuntos que se mandaron enteros se
       // marcan como ya leidos (en los siguientes turnos solo se manda su
@@ -17101,7 +17071,87 @@ MSNAI.prototype.revisarCodigoConParser = async function (texto) {
 };
 
 /**
- * E57: el texto del aviso cuando el parser encuentra el error.
+ * E58: continua SOLA la respuesta que se ha cortado por el presupuesto.
+ *
+ * Cuando el modelo entrega un fichero largo y se queda sin tokens a
+ * mitad, el usuario tenía que pulsar "Continuar" varias veces seguidas
+ * (lo que reporto la QA el 03/12/2026). Con esto, la app continua sola:
+ *
+ *  - Solo si el corte fue por el PRESUPUESTO ("length"). Si el corte fue
+ *    porque el codigo esta roto, continuar no arregla nada.
+ *  - Solo con modelos de NUBE (la continuacion llega en segundos; en
+ *    local puede tardar minutos y el usuario prefiero decidir).
+ *  - Hasta 3 veces seguidas, y solo mientras el modelo siga AVANZANDO (si
+ *    la continuacion no trae texto nuevo, se para: el modelo no esta
+ *    escribiendo, y el boton "Continuar" queda disponible).
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de IA
+ * @returns {Promise<boolean>} true si se ha seguido continuando
+ */
+MSNAI.prototype.autoContinuarSiProcede = async function (chat, mensaje) {
+  try {
+    if (!chat || !mensaje) return false;
+    // El corte tiene que ser por el presupuesto (no por el codigo roto).
+    if (mensaje.truncated !== true || mensaje.truncatedReason !== "length") {
+      return false;
+    }
+    // Solo en la nube.
+    const esNube =
+      typeof this.isCloudModel === "function" && this.isCloudModel(chat.model);
+    if (!esNube) return false;
+
+    // Como mucho 3 continuaciones automaticas por mensaje.
+    if (!this._autoContinuado) this._autoContinuado = new WeakMap();
+    const estado = this._autoContinuado.get(mensaje) || {
+      veces: 0,
+      ultimoCrecimiento: null,
+    };
+    const veces = estado.veces;
+    if (veces >= 3) return false;
+
+    // Si la ultima continuacion no trajo texto (el modelo no avanza), no
+    // se sigue: se deja el boton para que decida el usuario.
+    if (
+      veces > 0 &&
+      typeof estado.ultimoCrecimiento === "number" &&
+      estado.ultimoCrecimiento < 500
+    ) {
+      console.log(
+        `🔄 [Auto-continuar] ${chat.model}: la continuación solo añadió ` +
+          `${estado.ultimoCrecimiento} caracteres: no se sigue (el modelo no ` +
+          `avanza).`,
+      );
+      return false;
+    }
+
+    const indice = chat.messages.indexOf(mensaje);
+    if (indice < 0) return false;
+    const largoAntes = String(mensaje.content || "").length;
+    this._autoContinuado.set(mensaje, {
+      veces: veces + 1,
+      ultimoCrecimiento: null,
+    });
+    console.log(
+      `🔄 [Auto-continuar] ${chat.model}: la respuesta se cortó por el ` +
+        `presupuesto y el modelo es de nube: se continúa sola ` +
+        `(${veces + 1} de 3).`,
+    );
+    await this.continuarRespuesta(chat.id, indice);
+    const crecimiento = String(mensaje.content || "").length - largoAntes;
+    this._autoContinuado.set(mensaje, {
+      veces: veces + 1,
+      ultimoCrecimiento: crecimiento,
+    });
+    return true;
+  } catch (error) {
+    console.warn("⚠️ [Auto-continuar] la continuación automática falló:", error);
+    return false;
+  }
+};
+
+/**
+ * E58: el texto del aviso cuando el parser encuentra el error.
  *
  * @param {object} error - { fila, columna, tipo, falta }
  * @returns {string} Detalle tecnico
@@ -22549,6 +22599,13 @@ MSNAI.prototype.continuarEnChat = async function (
   // modelo agoto el limite de generacion'": el aviso se quedaba ahi, ya
   // sin nada que continuar.
   this.actualizarMensajeEnDOM(chat, mensaje);
+
+  // E58: si la continuacion tambien se corto por el presupuesto, se
+  // continua sola otra vez (hasta 3). Asi el usuario no tiene que pulsar
+  // "Continuar" mientras el modelo sigue avanzando.
+  if (typeof this.autoContinuarSiProcede === "function") {
+    await this.autoContinuarSiProcede(chat, mensaje);
+  }
 };
 
 /**
