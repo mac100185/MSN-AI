@@ -315,7 +315,16 @@ class Manejador(SimpleHTTPRequestHandler):
                 return
             datos = leer_chats()
             if datos is None:
-                self._json(404, "{}", self._cabeceras_cors())
+                # E62: todavia NO hay chats guardados: eso no es un error.
+                # Antes se contestaba 404 y el navegador anotaba "Failed to
+                # load resource: 404" en la consola en el PRIMER arranque
+                # (lo reporto la QA el 03/12/2026). Ahora se contesta 200 con
+                # la lista vacia, que es lo que la app espera.
+                self._json(
+                    200,
+                    json.dumps({"version": 1, "savedAt": None, "chats": []}),
+                    self._cabeceras_cors(),
+                )
             else:
                 self._json(200, json.dumps(datos, ensure_ascii=False), self._cabeceras_cors())
             return

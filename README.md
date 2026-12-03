@@ -88,7 +88,7 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **API Key para Modelos Cloud** 🔐 - Autenticación segura para modelos Ollama Cloud
 
 ### 💬 Gestión de Chats
-- **Persistencia automática** - localStorage del navegador **y copia en disco** (`~/.msn-ai/chats.json`): si el navegador limpia su caché, los chats se recuperan del servidor local.
+- **Persistencia automática** - localStorage del navegador **y copia en disco** (`~/.msn-ai/chats.json`): si el navegador limpia su caché, los chats se recuperan del servidor local. En el **primer arranque** (aún no hay copia) el servidor contesta «no hay chats» con un 200, así que la consola del navegador queda limpia.
 - **Búsqueda avanzada** - En todos los chats o dentro de uno específico.
 - **Buscador del chat actual** 🔎 - Como el `Ctrl+F` del navegador: resalta **solo en el texto** (nunca dentro de un atributo), cuenta las coincidencias («3 de 12») y navega entre ellas con `Enter`, `Shift+Enter` y `F3`. El resaltado se queda al cerrar el modal y se puede limpiar.
 - **Ordenar historial** - Por fecha ascendente/descendente.

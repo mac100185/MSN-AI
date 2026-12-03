@@ -323,7 +323,17 @@ export function manejarApiChats(req, res, urlPath, hostServidor = "127.0.0.1") {
   if (req.method === "GET") {
     const datos = leerChats();
     if (!datos) {
-      responder(404, "{}", cabecerasCORS);
+      // E62: todavia NO hay chats guardados: eso no es un error. Antes se
+      // contestaba 404 y el navegador anotaba "Failed to load resource: 404"
+      // en la consola en el PRIMER arranque (lo reporto la QA el 03/12/2026:
+      // "el simple echo de cargar por primera vez el APP, en la consola se
+      // presentan errores 400, 404"). Ahora se contesta 200 con la lista
+      // vacia, que es lo que la app espera.
+      responder(
+        200,
+        JSON.stringify({ version: 1, savedAt: null, chats: [] }),
+        cabecerasCORS,
+      );
       return true;
     }
     responder(200, JSON.stringify(datos), cabecerasCORS);

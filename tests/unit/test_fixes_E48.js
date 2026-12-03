@@ -135,6 +135,24 @@ console.log("\n=== E48.1: los chats NO se pierden al reiniciar ===\n");
       !/fetch\("\/api\/chats"/.test(src) &&
       /urlPath !== "\/api\/msn-chats"/.test(api),
   );
+  // E62: en el PRIMER arranque no hay chats guardados. Antes el servidor
+  // contestaba 404 y el navegador anotaba "Failed to load resource: 404" en
+  // la consola (lo reporto la QA: "el simple echo de cargar por primera vez
+  // el APP, en la consola se presentan errores 400, 404"). Ahora contesta 200
+  // con la lista vacia.
+  check(
+    "el servidor de Node contesta 200 (no 404) cuando aun no hay chats",
+    /responder\(\s*200,\s*JSON\.stringify\(\{ version: 1, savedAt: null, chats: \[\] \}\)/.test(
+      api,
+    ),
+  );
+  check(
+    "y el de Python tambien (los dos sirven lo mismo)",
+    /"chats": \[\]/.test(read("tools/server.py")) &&
+      !/self\._json\(404, "\{\}", self\._cabeceras_cors\(\)\)/.test(
+        read("tools/server.py"),
+      ),
+  );
   check(
     "solo se restaura si la copia del disco es MAS RECIENTE",
     /if \(!vacio && local && remoto && local >= remoto\) return;/.test(src),

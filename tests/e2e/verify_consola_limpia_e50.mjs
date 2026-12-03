@@ -62,9 +62,18 @@ await waitForAppReady(cdp);
 // (los modelos, el estado del servidor).
 await sleep(4000);
 
-const erroresConsola = cdp.consola.filter((l) =>
-  /error|failed|404|400|uncaught/i.test(String(l)),
-);
+// E62: el filtro mira el NIVEL de la linea de consola, no TODO su texto.
+// Antes buscaba "404" o "400" en cualquier linea: el identificador del chat
+// de bienvenida lleva la marca de tiempo y a veces contiene "404"
+// ("welcome-1796340494209"), asi que la prueba fallaba sola 1 de cada 4
+// veces, sin que hubiera ningun error.
+const erroresConsola = cdp.consola.filter((l) => {
+  const linea = String(l);
+  if (!/^\s*\[(error|assert|severe)\]/i.test(linea)) return false;
+  // Un error de red del navegador ("Failed to load resource: 404") tambien
+  // se cuenta (es lo que reporto la QA).
+  return true;
+});
 const erroresRed = (cdp.redes || []).filter((r) => r.status >= 400);
 
 check(
@@ -80,7 +89,9 @@ check(
 check(
   "no hay respuestas HTTP con error (ni 400 ni 404)",
   erroresRed.length === 0,
-  erroresRed.length ? String(erroresRed[0]).slice(0, 120) : "",
+  erroresRed.length
+    ? `${erroresRed[0].status} ${erroresRed[0].url}`.slice(0, 160)
+    : "",
 );
 
 const estado = await cdp.evaluate(`(() => {

@@ -33,8 +33,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 // E48: la API de los chats (la misma del servidor del proyecto).
 // Las pruebas la usan con su propia carpeta, para no tocar la del usuario.
-process.env.MSN_AI_DATA_DIR =
+export const CARPETA_CHATS_E2E =
   process.env.MSN_AI_DATA_DIR || join(tmpdir(), "msn-ai-e2e-chats");
+process.env.MSN_AI_DATA_DIR = CARPETA_CHATS_E2E;
 const { manejarApiChats } = await import("../../tools/chats-api.mjs");
 
 export const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname);
@@ -420,6 +421,18 @@ const MIME = {
  * No depende de Python: solo Node.
  */
 export function startServer(root = REPO_ROOT, port = E2E_PORT) {
+  // E62: la carpeta de chats de las pruebas se VACIA al arrancar el
+  // servidor. Sin esto, los chats que dejan las pruebas anteriores se
+  // acumulan y algunas comprobaciones dependen de cuantos chats hay (la
+  // E50 comprueba que la app abre con UNA conversacion, no veinte en
+  // blanco): al ejecutar la suite dos veces seguidas, la comprobacion
+  // fallaba sola.
+  try {
+    rmSync(CARPETA_CHATS_E2E, { recursive: true, force: true });
+  } catch {
+    /* si no se puede borrar, se sigue (la carpeta se crea al guardar) */
+  }
+
   const server = createServer((req, res) => {
     let pathname;
     try {

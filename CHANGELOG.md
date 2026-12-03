@@ -254,6 +254,30 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+- **La consola ya no enseña un 404 en el primer arranque** (E62). La app
+  pide al servidor los chats que tiene guardados; en una maquina nueva (o
+  con el fichero borrado) no hay ninguno y el servidor contestaba **404**, así
+  que el navegador anotaba «Failed to load resource: 404» en la consola. Era
+  justo lo que reportaba la QA: «el simple echo de cargar por primera vez el
+  APP, en la consola se presentan errores 400, 404». Ahora los dos servidores
+  (el de Node y el de Python) contestan **200** con la lista vacía.
+- **Una E2E que fallaba sola 1 de cada 4 veces** (E62). La de los razonamientos
+  instalaba el doble del `fetch` **después** de cargar la página, y la
+  recarga que hace para aplicar los ajustes lo echaba: la app llamaba al
+  modelo real de la nube y el bloque de razonamiento no llegaba (la prueba
+  esperaba 300 s y fallaba). Ahora el doble se instala con
+  `Page.addScriptToEvaluateOnNewDocument` y se comprueba que sigue puesto
+  después de recargar.
+- **La E2E de la consola limpia fallaba por el identificador del chat**
+  (E62). Buscaba «404» o «400» en **todo** el texto de la consola, y el
+  identificador del chat de bienvenida lleva la marca de tiempo: a veces
+  contiene «404» («welcome-1796340494209»). Ahora se mira el **nivel** de la
+  línea de consola (solo cuentan las de nivel error).
+- **La carpeta de chats de las pruebas E2E se vacía al arrancar el
+  servidor** (E62). Los chats que dejaban las pruebas anteriores se
+  acumulaban y algunas comprobaciones dependen de cuántos chats hay: al
+  ejecutar la suite dos veces seguidas, la comprobación de «la app abre con
+  UNA conversación, no veinte en blanco» fallaba sola.
 - **El botón «Continuar» ya no se queda pegado en la sala de expertos**
   (E62). Cuando el modelo no devolvía el bloque corregido (o el bloque roto
   ya no se encontraba en el mensaje), el mensaje se quedaba marcado como
