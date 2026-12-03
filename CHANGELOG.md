@@ -13,6 +13,18 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Al arrancar se imprime el informe del hardware y del sistema operativo**
+  (E59). QA lo pide para poder adjuntarlo a los reportes de error: sin él no
+  hay forma de saber si un fallo es del equipo (sin RAM, sin GPU, Ollama yendo
+  por CPU, el disco casi lleno) o de la app. Al arrancar (`./start.sh --auto`
+  en Windows, macOS o Linux) sale un bloque con el sistema, la CPU, la
+  memoria (total, usada, disponible y swap), la GPU, el disco, la red y el
+  software (Node, Python, Ollama y los modelos que están cargados en RAM, con
+  la RAM que ocupan). Se guarda una copia en `tmp_msn/informe-entorno.txt`.
+  Hay un script para macOS/Linux (`tools/informe_entorno.sh`) y otro para
+  Windows (`tools/informe_entorno.ps1`), y **nunca detienen el arranque**: si
+  un dato no se puede leer, esa línea se omite.
+
 - **La imagen de Docker incluye las librerias del proyecto.** El
   `.dockerignore` excluia los `.gz` (los datos del idioma del OCR, que son
   `.gz`): en la imagen, el OCR no tendria datos. Ahora entran. Y hay una

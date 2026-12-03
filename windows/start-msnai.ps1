@@ -387,6 +387,24 @@ function Start-WebServer {
         Write-Host "No se pudieron detectar los datos del host (se usara la deteccion del navegador)" -ForegroundColor DarkGray
     }
 
+    # Informe del hardware y del sistema operativo (E59). QA lo pide para
+    # adjuntarlo a los reportes de error: con el se sabe si el problema es del
+    # equipo (sin RAM, sin GPU) o de la app.
+    #
+    # NUNCA debe parar el arranque: si el informe falla, se sigue igual.
+    try {
+        $informeScript = Join-Path $ProjectRoot "tools\informe_entorno.ps1"
+        if (Test-Path $informeScript) {
+            Write-Host "Generando el informe del equipo (hardware y sistema)..." -ForegroundColor DarkGray
+            # Sin "| Out-Null": el informe se muestra en pantalla a proposito,
+            # que es lo que QA quiere pegar en el reporte de error.
+            & powershell -ExecutionPolicy Bypass -File $informeScript `
+                -ProjectRoot "$ProjectRoot" -Port "$script:ServerPort"
+        }
+    } catch {
+        Write-Host "No se pudo generar el informe del equipo (no afecta al arranque)" -ForegroundColor DarkGray
+    }
+
     $pythonCmd = $null
     if (Get-Command python -ErrorAction SilentlyContinue) {
         $pythonCmd = "python"

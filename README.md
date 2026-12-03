@@ -344,6 +344,56 @@ Unblock-File -Path .\start.ps1
 > ```
 
 
+### 📋 El informe del equipo (al arrancar)
+
+Al arrancar, el lanzador imprime en la terminal un **informe detallado del
+hardware y del sistema operativo** donde se está ejecutando la app:
+
+```
+── Sistema ──────────────────────────────────────────────────────────
+  Sistema operativo  : macOS 26.7.3 (build 25G342)
+  Núcleo            : 25.6.0
+  Arquitectura       : x86_64
+  ...
+── Memoria ──────────────────────────────────────────────────────────
+  Total              : 16.0 GB
+  Usada              : 9.7 GB
+  Disponible         : 6.3 GB
+  Swap               : 941.5 MB de 2.0 GB
+── GPU ──────────────────────────────────────────────────────────
+  Modelo             : Intel UHD Graphics 630
+  VRAM               : 1536 MB
+  Metal              : Metal 3
+...
+── Software ──────────────────────────────────────────────────────────
+  Ollama             : 0.40.17 (http://localhost:11434)
+  Modelos en RAM     : qwen3.5:0.8b
+  RAM de los modelos : 547.5 MB
+```
+
+Sirve para **saber si un fallo es del equipo o de la app**: sin RAM, sin GPU,
+un disco casi lleno, Ollama yendo por CPU en vez de por GPU… todo eso hace que
+las respuestas tarden una eternidad o se corten, y sin el informe es imposible
+saberlo.
+
+El informe se guarda también en `tmp_msn/informe-entorno.txt` para poder
+adjuntarlo al reporte del error. Funciona igual en **Windows**, **macOS** y
+**Linux**, y **nunca detiene el arranque**: si algún dato no se puede leer, esa
+línea se omite y la app arranca igual.
+
+> 💡 Se puede generar otra vez cuando haga falta, sin arrancar la app:
+>
+> ```bash
+> bash tools/informe_entorno.sh . 8000     # macOS / Linux
+> ```
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File tools\informe_entorno.ps1 -ProjectRoot "." -Port 8000
+> ```
+
+**Nota:** el informe cuenta lo que ocupa la app **sin** `tmp_msn/` (donde se
+guardan las copias de referencia y las pruebas, que no son parte de la app).
+
 ### 💻 Local Edition - Por sistema operativo individual
 #### 🐧 Linux
 ```bash
@@ -1203,6 +1253,8 @@ MSN-AI/
 │   ├── server.mjs              # Servidor web en Node.js (sin npm) + API de chats
 │   ├── server.py               # Servidor web en Python (el que usa Docker) + API
 │   ├── chats-api.mjs           # API de chats en disco (usada por los dos)
+│   ├── informe_entorno.sh      # Informe del hardware y del SO (macOS/Linux)
+│   ├── informe_entorno.ps1     # El mismo informe para Windows
 │   └── update_*.py             # Utilidades de traducción (i18n)
 │
 ├── 📁 types/                   # Tipos globales para el editor

@@ -229,6 +229,13 @@ start_server() {
         "http://localhost:11434" \
         "$PROJECT_ROOT/host-info.json" 2>/dev/null || true
 
+    # Informe del hardware y del sistema operativo (E59). QA lo pide para
+    # adjuntarlo a los reportes de error: con el se sabe si el problema es del
+    # equipo (sin RAM, sin GPU) o de la app.
+    #
+    # NUNCA debe parar el arranque: si el informe falla, se sigue igual.
+    bash "$PROJECT_ROOT/tools/informe_entorno.sh" "$PROJECT_ROOT" "$PORT" 2>/dev/null || true
+
     # Servidor web: Node.js (incluido en el repo, sin dependencias) ->
     # Python 3 -> Python 2 (obsoleto).
     #
