@@ -312,15 +312,20 @@ console.log("\n=== E44.2: el resaltado de sintaxis ===\n");
   }
 
   check(
-    "el HTML carga el tema de hljs",
+    "el tema de hljs se carga (E58: lo pone la app, desde vendor/)",
     // E47: la ruta que funciona es "build/styles/github.min.css". La que
     // habia ("build/highlight.min.css") no existe en el CDN y devolvia 404
     // (el navegador lo enseaba en la consola).
-    /build\/styles\/github\.min\.css/.test(read("msn-ai.html")),
+    // E58: el tema ya no lo carga el HTML con un <link> al CDN: lo pone la
+    // app al arrancar, desde la carpeta "vendor/" del proyecto (o del CDN si
+    // no esta), para que el resaltado tambien funcione sin internet.
+    /styles\/github\.min\.css/.test(read("msn-ai.js")) &&
+      !/build\/highlight\.min\.css/.test(read("msn-ai.js")),
   );
   check(
     "y no se pide la variante que no existe",
-    !/build\/highlight\.min\.css/.test(read("msn-ai.html")),
+    !/build\/highlight\.min\.css/.test(read("msn-ai.html")) &&
+      !/build\/highlight\.min\.css/.test(read("msn-ai.js")),
   );
   check(
     "y hay un CSS de respaldo por si el CDN no esta",

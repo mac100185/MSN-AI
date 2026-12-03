@@ -116,6 +116,10 @@ export class CDP {
     // que la app no pide ficheros que no existen (el navegador los enseaba
     // en la consola como "error de carga").
     this.redes = [];
+    // E58: TODAS las peticiones que hace la pagina. Sirve para comprobar
+    // que la app no depende de internet: si todo lo que pide es a su
+    // propio servidor (127.0.0.1), funciona sin conexion.
+    this.peticiones = [];
     // E53: la consola se GUARDA en un fichero para poder revisarla
     // despues (es lo que hace QA con sus registros: sin esto, un fallo
     // transitorio de un proveedor se queda sin explicacion).
@@ -155,6 +159,17 @@ export class CDP {
         if (r && r.status >= 400) {
           this.redes.push({ status: r.status, url: r.url });
         }
+      } else if (msg.method === "Network.requestWillBeSent") {
+        this.peticiones.push({
+          url: msg.params.request?.url || "",
+          type: msg.params.type || "",
+        });
+      } else if (msg.method === "Network.loadingFailed") {
+        this.fallosRed = this.fallosRed || [];
+        this.fallosRed.push({
+          url: msg.params.request?.url || "",
+          errorText: msg.params.errorText || "",
+        });
       } else if (msg.method === "Page.javascriptDialogOpening") {
         // Un alert() nativo bloquea el renderer: se acepta de inmediato.
         this.send("Page.handleJavaScriptDialog", { accept: true });
@@ -395,6 +410,9 @@ const MIME = {
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
   ".txt": "text/plain; charset=utf-8",
+  // E58: los ficheros WebAssembly del parser de sintaxis (tree-sitter).
+  ".wasm": "application/wasm",
+  ".gz": "application/gzip",
 };
 
 /**

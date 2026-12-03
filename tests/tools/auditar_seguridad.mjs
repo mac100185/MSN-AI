@@ -216,7 +216,7 @@ async function auditar(nombreServidor) {
     // Y tampoco se lista el contenido de los directorios (el indice
     // generado por el servidor enumeraba TODOS los ficheros, ocultos
     // incluidos).
-    for (const dir of ["/", "/assets/", "/lang/"]) {
+    for (const dir of ["/", "/assets/", "/lang/", "/vendor/"]) {
       const r = await fetch(`${BASE}${dir}`);
       const cuerpo = await r.text();
       check(
@@ -234,6 +234,11 @@ async function auditar(nombreServidor) {
       "/lang/../tools/server.py",
       "/assets/../../etc/passwd",
       "/assets/..%2f..%2fetc%2fpasswd",
+      // E58: "vendor/" tambien es un recurso publico (las librerias del
+      // proyecto), asi que tampoco puede ser una puerta al codigo fuente.
+      "/vendor/../tests/run.sh",
+      "/vendor/../tools/server.py",
+      "/vendor/../../etc/passwd",
     ];
     for (const escape of escapes) {
       const r = await fetch(`${BASE}${escape}`, { redirect: "manual" });

@@ -24,6 +24,7 @@ const REPO = path.join(__dirname, "..", "..");
 const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
 const src = read("msn-ai.js");
 const html = read("msn-ai.html");
+const js = read("msn-ai.js");
 
 let passed = 0,
   failed = 0;
@@ -166,13 +167,23 @@ console.log("\n=== E47.1: la consola del navegador no muestra errores de carga =
     'la ruta rota ("build/highlight.min.css") ya no esta',
     !/build\/highlight\.min\.css/.test(html),
   );
+  // E58: el tema ya no lo carga el HTML con un <link>: lo pone la app
+  // (desde la carpeta "vendor/" del proyecto, o del CDN si no esta), para
+  // que el resaltado tambien funcione sin internet.
   check(
     "el tema de highlight.js se carga con la ruta que existe",
-    html.includes("build/styles/github.min.css"),
+    /styles\/github\.min\.css/.test(js) &&
+      !/build\/styles\/github\.min\.css/.test(js),
   );
   check(
-    "el tema se carga UNA sola vez",
-    (html.match(/build\/styles\/github\.min\.css/g) || []).length === 1,
+    "el tema se carga UNA sola vez (tiene id y se comprueba antes)",
+    /getElementById\("vendor-tema-hljs"\)/.test(js),
+  );
+  check(
+    "y el HTML ya no lo carga (no hay ningun <link> al CDN)",
+    !/<link[^>]+href="https:\/\/cdn\.jsdelivr\.net[^"]*highlight[^"]*"/.test(
+      html,
+    ),
   );
 
   const lista = extraerConstante("LENGUAJES_HIGHLIGHT");

@@ -101,9 +101,15 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 
 ### 🔍 Revisión del código que entrega el modelo
 - **El código roto se avisa, no se descubre al abrirlo** - Cuando el modelo entrega un bloque que no puede funcionar (una llave sin cerrar, un paréntesis que se cierra antes de tiempo), la app lo detecta y lo dice: **«falta } (línea 42, columna 4)»**. Aparece el botón **Continuar** para pedirle el resto. Funciona igual en el chat individual y en la sala de expertos.
-- **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves no necesita nada).
+- **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves sigue actuando).
 - **16 lenguajes con gramática** - Bash, C#, C++, CSS, Go, INI, Java, JavaScript, PHP, PowerShell, Python, Regex, Ruby, Rust, TSX y TypeScript. Para los demás, el detector de llaves sigue funcionando.
 - **Cero falsos positivos** - Antes de acusar a un bloque, se comprueba que no sea un **error de etiquetado**: un bloque de TypeScript puesto como `js` se revisa también con la gramática de TSX y, si está bien, no se avisa de nada. Y si el detector de llaves se equivoca, el aviso se retira solo.
+
+### 📦 Funciona SIN internet
+- **Todo lo que la app necesita va dentro del proyecto** - Markdown (`marked`), saneado (`DOMPurify`), resaltado (`highlight.js` con sus 192 lenguajes), lectura de PDF (`pdf.js`), OCR (`tesseract`) y el parser de sintaxis (`tree-sitter`). Sin conexión, la app sigue **formateando el markdown, resaltando el código, leyendo PDF y comprobando si el código está roto**.
+- **El CDN queda como respaldo** - Si un fichero falta en la carpeta `vendor/`, la app lo pide a internet. Así una instalación incompleta o muy antigua sigue funcionando con conexión.
+- **Sin peticiones inesperadas** - La app solo habla con su propio servidor: no pide nada a ningún host de fuera (lo comprueba una prueba end-to-end que **bloquea el CDN** y verifica que todo sigue funcionando).
+- **Cómo actualizar las librerías** - `python3 tests/tools/vendor_descargar.py` las vuelve a bajar y rehace el manifiesto con los hashes.
 
 ### 🧠 Control del razonamiento
 - **Presupuesto ajustado al modelo** - La app mide lo que cada modelo necesita de verdad (razonamiento y respuesta por separado) y se le pide en el primer intento. Si la respuesta sale cortada, reintenta con el techo completo.
@@ -1083,7 +1089,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**71 grupos** de comprobaciones automáticas que cubren el limitador de
+**72 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1117,9 +1123,9 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **70 grupos**: el último (el `71/71`) es la prueba
+Por defecto se ejecutan **71 grupos**: el último (el `72/72`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **39** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **40** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1147,7 +1153,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (30.350 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (30.626 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1174,7 +1180,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 71 grupos + E2E
+│   ├── run.sh                  # Runner: 72 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1288,9 +1294,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **34.129 líneas totales** de código frontend
-  - HTML: 1.284 líneas
-  - JavaScript: 30.350 líneas
+- **34.400 líneas totales** de código frontend
+  - HTML: 1.279 líneas
+  - JavaScript: 30.626 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1339,8 +1345,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **71 grupos** de comprobaciones automáticas (70 por defecto; el último es
-  contra el Ollama real) y **39 E2E** de navegador (más 13 lentas con
+- **72 grupos** de comprobaciones automáticas (71 por defecto; el último es
+  contra el Ollama real) y **40 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1470,8 +1476,8 @@ node tests/tools/auditar_seguridad.mjs
 
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
-Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 69
-de 71).
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 70
+de 72).
 
 ---
 

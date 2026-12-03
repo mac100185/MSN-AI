@@ -13,6 +13,31 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **La app funciona SIN internet (E58).** Todo lo que la app necesita para
+  pintar una respuesta venia del CDN: el resaltado (highlight.js), el
+  renderizador de markdown (marked), el saneador (DOMPurify), la lectura de
+  PDF (pdf.js), el OCR (tesseract) y el parser de sintaxis (tree-sitter).
+  En un PC con solo LLMs locales y SIN conexion eso significaba: el
+  markdown sin formatear, el codigo sin resaltar, los PDF escaneados
+  ilegibles y sin forma de saber si el codigo del modelo estaba roto.
+  - Ahora las librerias van en la carpeta `vendor/` del proyecto, con la
+    version fijada (33 MB: 21 MB son las 16 gramaticas del parser).
+  - El CDN queda como **respaldo**: si un fichero no esta, se pide a
+    internet. Una instalacion incompleta o muy antigua sigue funcionando.
+  - Un manifiesto (`vendor/manifiesto.json`) dice que ficheros hay en
+    local: la app nunca pide un fichero que no existe (ni un 404 en la
+    consola).
+  - Los servidores (Node y Python) sirven la carpeta, y la imagen de
+    Docker la incluye (con los datos del OCR, que son `.gz`).
+  - Pruebas: `tests/unit/test_qa_vendor_e58.js` (grupo nuevo) y
+    `tests/e2e/verify_sin_internet_e58.mjs`, que **bloquea el CDN** y
+    comprueba que la app arranca, que el markdown se formatea, que el
+    codigo se resalta, que el parser da la linea exacta y que no pide
+    NADA fuera de su propio servidor. El runner pasa de 71 a 72 grupos
+    y de 39 a 40 E2E.
+  - `tests/tools/vendor_descargar.py`: vuelve a bajar las librerias y
+    rehace el manifiesto (con los hashes) para poder actualizarlas.
+
 - **Parser de sintaxis del código que entrega el modelo (E57).** Cuando el
   modelo entrega un bloque que no puede funcionar (una llave sin cerrar), la
   app lo decía pero sin decir **dónde**. Ahora usa **tree-sitter**, el mismo
