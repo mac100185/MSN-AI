@@ -86,6 +86,7 @@ tests/
     test_qa_vendor_e58.js      las librerías dentro del proyecto (sin internet)
     test_qa_auto_continuar_e58.js  la continuación automática de la respuesta
                                   cortada por el presupuesto
+    verificar_dockerignore.py    comprueba qué entra (y qué no) en la imagen
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
                              test_qa_mapa.js: si un control no está aquí, el

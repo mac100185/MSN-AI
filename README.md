@@ -420,11 +420,25 @@ Get-Process -Name "python" | Where-Object {$_.CommandLine -like "*http.server*"}
 
 ## 📋 Requisitos del Sistema
 
+> 🌐 **La app NO necesita internet.** Las librerías que usa (el resaltado de
+> código, el renderizador de markdown, el saneador de HTML, el lector de PDF,
+> el OCR y el parser de sintaxis) van **dentro del proyecto**, en la carpeta
+> `vendor/`. Se puede trabajar con LLMs locales en un PC **sin conexión**:
+> el markdown se formatea, el código se resalta y se comprueba si está roto.
+>
+> Internet solo hace falta para:
+> - **Bajar los modelos** de Ollama (la primera vez).
+> - **Usar modelos en la nube** (por definición van a internet).
+> - **Actualizar las librerías** (`python3 tests/tools/vendor_descargar.py`).
+>
+> El CDN queda como **respaldo**: si faltara un fichero en `vendor/`, la app
+> lo pediría a internet en vez de romperse.
+
 ### 🐳 Docker Edition
 - **Docker Engine** 20.10+ o Docker Desktop
 - **SO**: Linux (Ubuntu 18.04+, Debian 10+), Windows 10/11, macOS 10.14+
 - **RAM**: 2GB+ (16GB recomendado para modelos grandes)
-- **Disco**: 10GB+ libre
+- **Disco**: 10GB+ libre (la app ocupa ~50 MB con las librerías dentro)
 - **GPU**: NVIDIA (opcional, para aceleración)
 
 ### 💻 Local Edition
@@ -1174,6 +1188,16 @@ MSN-AI/
 ├── 📄 pyproject.toml            # Configuración de ruff (Python)
 ├── 📄 jsconfig.json             # Configuración del editor (JavaScript)
 ├── 📄 pyrightconfig.json        # Configuración de Pyright (Python)
+│
+├── 📁 vendor/                  # Librerías del proyecto (para funcionar SIN internet)
+│   ├── marked/                 # Renderizador de markdown
+│   ├── dompurify/              # Saneador de HTML (imprescindible)
+│   ├── highlightjs/            # Resaltador de código (+ 192 lenguajes)
+│   ├── tree-sitter/            # Parser de sintaxis (gramáticas de 34 lenguajes)
+│   ├── pdfjs/                  # Lector de PDF
+│   ├── tesseract/              # OCR (núcleo + datos de idioma)
+│   ├── manifiesto.json         # Qué hay en cada sitio (con sus hashes)
+│   └── README.md               # Qué es esto y cómo se actualiza
 │
 ├── 📁 tools/                   # Utilidades sin dependencias
 │   ├── server.mjs              # Servidor web en Node.js (sin npm) + API de chats

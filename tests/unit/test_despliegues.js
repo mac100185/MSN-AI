@@ -134,6 +134,17 @@ console.log("\n=== B: Docker ===\n");
     "el material de ingeniería inversa (_rea/) también",
     /^_rea\/$/m.test(dockerignore),
   );
+  // E58: la carpeta vendor/ (las librerias del proyecto, para que la app
+  // funcione sin internet) tiene que entrar en la imagen, INCLUDINGO los
+  // datos .gz del OCR (el .dockerignore los excluia).
+  check(
+    "los datos .gz del OCR entran en la imagen",
+    /!vendor\/\*\*\/\*\.gz/.test(dockerignore),
+  );
+  check(
+    "y existe la herramienta que lo comprueba",
+    exists("tests/tools/verificar_dockerignore.py"),
+  );
 
   const dockerfile = read("docker/Dockerfile");
   check(

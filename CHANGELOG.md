@@ -13,6 +13,16 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **La imagen de Docker incluye las librerias del proyecto.** El
+  `.dockerignore` excluia los `.gz` (los datos del idioma del OCR, que son
+  `.gz`): en la imagen, el OCR no tendria datos. Ahora entran. Y hay una
+  herramienta nueva (`tests/tools/verificar_dockerignore.py`) que comprueba
+  que TODO lo critico entra en la imagen (los ficheros existen de verdad y
+  ningun patron los deja fuera) y que lo que no debe entrar (`.env`,
+  `tmp_msn/`, `.git/`, los repositorios de referencia) sigue fuera.
+  Como el daemon de Docker no se puede ejecutar en una maquina sin
+  Docker, la comprobacion simula su logica de patrones.
+
 - **La continuacion automatica encadena hasta 3 veces (E58).** La
   continuacion automatica de la respuesta cortada (que se anadio en esta
   misma ronda) ahora continua sola hasta 3 veces seguidas, mientras el modelo
