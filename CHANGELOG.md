@@ -13,6 +13,37 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **El chat individual ya quita el texto que el modelo repite al continuar**
+  (E60). Este era el motivo de que el usuario tuviera que pedir «Continuar»
+  varias veces seguidas en las salas individuales y de que el código
+  descargado no funcionara: al continuar, el modelo repite el final de lo
+  que ya había escrito y la app lo concatenaba a pelo. La línea quedaba
+  partida — «ctx.fillRect(x + 11, y +.fillRect(x + 11, y + 9, 4, 5);» — y el
+  JavaScript no compilaba. De los once ficheros que descargó la QA, dos no
+  compilaban por esto. La sala lo tenía bien; el chat individual no. Ahora
+  los dos quitan el solape, y el texto repetido no llega a verse (el
+  principio del fragmento se retiene hasta que se sabe si lo repite).
+
+- **El parser ve el JavaScript y el CSS que hay dentro de un bloque HTML**
+  (E60). El parser de HTML da un error que cubre todo el bloque (el código
+  de un `<script>` no es HTML) y la app lo descartaba como «desajuste de
+  lenguaje»: una llave de cierre que faltara dentro del `<script>` no se
+  avisaba y el usuario se bajaba un fichero roto sin ninguna pista. Ahora
+  el JavaScript de dentro se analiza con su gramática y el aviso dice la
+  línea y la columna exactas.
+
+- **El registro de consola dice el motivo real del corte** (E60). Antes
+  ponía siempre «se agotó el presupuesto de generación», incluso cuando el
+  motivo era el código incompleto (el modelo había terminado bien). Quien
+  leía el registro se llevaba una conclusión equivocada.
+
+- **Menos bloqueos de la interfaz** (E60). Al enviar un mensaje se
+  rehacía el chat entero **dos veces** seguidas, y los mensajes que no
+  habían cambiado se reconstruían desde cero. Medido en los registros de la
+  QA: 68 renders completos sumaban 5,8 segundos de hilo principal
+  bloqueado (máximo: 506 ms de golpe). Ahora se renderiza una vez y los
+  mensajes que no han cambiado reutilizan su nodo.
+
 - **Al arrancar se imprime el informe del hardware y del sistema operativo**
   (E59). QA lo pide para poder adjuntarlo a los reportes de error: sin él no
   hay forma de saber si un fallo es del equipo (sin RAM, sin GPU, Ollama yendo
