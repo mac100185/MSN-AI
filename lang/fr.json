@@ -427,7 +427,10 @@
     "code_syntax_error_generic": "Le code fourni contient une erreur de syntaxe (ligne {line}, colonne {column}) : il ne peut pas fonctionner ainsi.",
     "long_wait_minutes": "Avec ce modèle, cela peut prendre environ {minutes} minutes. Tu peux l'arrêter avec le bouton rouge.",
     "long_wait_seconds": "Avec ce modèle, cela peut prendre environ {seconds} secondes. Tu peux l'arrêter avec le bouton rouge.",
-    "long_wait_max": "Avec ce modèle, cela peut prendre JUSQU'À {minutes} minutes. Tu peux l'arrêter avec le bouton rouge."
+    "long_wait_max": "Avec ce modèle, cela peut prendre JUSQU'À {minutes} minutes. Tu peux l'arrêter avec le bouton rouge.",
+    "continue_instruction_fix_code": "IMPORTANT : dans ce tour, tu ne réponds PAS à une nouvelle question. Le code que tu as livré contient une erreur de syntaxe, il ne peut donc pas fonctionner. Ton travail est de le CORRIGER, pas de continuer à écrire. Livre UNIQUEMENT le bloc de code corrigé et complet, en commençant par les marqueurs du langage et en les terminant par les marqueurs de fermeture. Pas de prose, pas d'explication, ne répète pas le bloc précédent : seulement le bloc corrigé.",
+    "continue_fix_failed": "Le modèle n'a pas réussi à corriger le code. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
+    "continue_fix_still_broken": "Le code a toujours une erreur de syntaxe après la correction. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

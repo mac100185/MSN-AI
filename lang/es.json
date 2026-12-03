@@ -427,7 +427,10 @@
     "code_syntax_error_generic": "El código entregado tiene un error de sintaxis (línea {line}, columna {column}): no puede funcionar así.",
     "long_wait_minutes": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
     "long_wait_seconds": "Con este modelo esto puede tardar unos {seconds} segundos. Puedes detenerlo con el botón rojo.",
-    "long_wait_max": "Con este modelo esto puede tardar HASTA {minutes} minutos. Puedes detenerlo con el botón rojo."
+    "long_wait_max": "Con este modelo esto puede tardar HASTA {minutes} minutos. Puedes detenerlo con el botón rojo.",
+    "continue_instruction_fix_code": "IMPORTANTE: en este turno NO estás respondiendo a una pregunta nueva. El código que entregaste tiene un error de sintaxis, así que no puede funcionar. Tu trabajo es CORREGIRLO, no seguir escribiendo. Vuelve a entregar ÚNICAMENTE el bloque de código corregido y completo, empezando por las vallas del lenguaje y terminando en las vallas de cierre. No escribas prosa, no expliques, no repitas el bloque anterior: solo el bloque ya corregido.",
+    "continue_fix_failed": "El modelo no ha conseguido corregir el código. Copia el bloque y corrígelo, o pide una versión nueva.",
+    "continue_fix_still_broken": "El código sigue teniendo un error de sintaxis después de la corrección. Copia el bloque y corrígelo, o pide una versión nueva."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

@@ -343,7 +343,10 @@
     "code_syntax_error_generic": "El kódigo entregau manaraq sisintaksispaynin (ñiqi {line}, ñawpaq {column}): mana llapanchanatakmi.",
     "long_wait_minutes": "Kay modelo chayqa, achka qamk'araman wikchay {minutes} minuta raykunki. Puka q'illapiwanak raqchaspaq atikunki.",
     "long_wait_seconds": "Kay modelo chayqa, achka qamk'araman wikchay {seconds} segundu raykunki. Puka q'illapiwanak raqchaspaq atikunki.",
-    "long_wait_max": "Kay modelo chayqa, hatun llapanchanakamu {minutes} minuta raykullam. Puka q'illapiwanak raqchaspaq atikunki."
+    "long_wait_max": "Kay modelo chayqa, hatun llapanchanakamu {minutes} minuta raykullam. Puka q'illapiwanak raqchaspaq atikunki.",
+    "continue_instruction_fix_code": "YUYANI: kayta mana sutinchiyita, mana achka rikuchkanakuyta. Chaskasqa kodenpi hatun qillqasqapas, mana rurichkanakuyta. Rurichina qayna pay, mana qillaypaq. Llapanmi rikuchisqan qillay: chaylla kanchisqapas rikuchisqapas, wataq qillaymanta qallarin.",
+    "continue_fix_failed": "Mana modelu mana kunanchan. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay.",
+    "continue_fix_still_broken": "Rurichiyusqaraqpas, man'a hatun qillqasqapas. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

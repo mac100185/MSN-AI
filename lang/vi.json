@@ -343,7 +343,10 @@
     "code_syntax_error_generic": "Mã do được có lỗi cú pháp (dòng {line}, cột {column}): không thể hoạt động như vậy.",
     "long_wait_minutes": "Với mô hình này có thể mất khoảng {minutes} phút. Bạn có thể dừng bằng nút đỏ.",
     "long_wait_seconds": "Với mô hình này có thể mất khoảng {seconds} giây. Bạn có thể dừng bằng nút đỏ.",
-    "long_wait_max": "Với mô hình này có thể mất tối đa {minutes} phút. Bạn có thể dừng bằng nút đỏ."
+    "long_wait_max": "Với mô hình này có thể mất tối đa {minutes} phút. Bạn có thể dừng bằng nút đỏ.",
+    "continue_instruction_fix_code": "QUAN TRỌNG: ở lượt này bạn KHÔNG trả lời một câu hỏi mới. Đoạn mã bạn đưa có lỗi cú pháp nên không chạy được. Việc của bạn là SỬA NÓ, không phải viết tiếp. Hãy gửi DUY NHẤT khối mã đã sửa, đầy đủ, bắt đầu bằng dấu ngôn ngữ và kết thúc bằng dấu đóng. Không viết văn xuôi, không giải thích, không lặp lại khối trước: chỉ khối đã sửa.",
+    "continue_fix_failed": "Mô hình không thể sửa mã. Hãy sao chép khối mã và tự sửa, hoặc yêu cầu một phiên bản mới.",
+    "continue_fix_still_broken": "Mã vẫn còn lỗi cú pháp trong mã sau khi sửa. Hãy sao chép khối mã và tự sửa, hoặc yêu cầu một phiên bản mới."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

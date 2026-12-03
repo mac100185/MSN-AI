@@ -343,7 +343,10 @@
     "code_syntax_error_generic": "Teslim edilen kodda sözdizimi hatası var (satır {line}, sütun {column}): bu şekilde çalışamaz.",
     "long_wait_minutes": "Bu model yaklaşık {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
     "long_wait_seconds": "Bu model yaklaşık {seconds} saniye sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
-    "long_wait_max": "Bu model en fazla {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz."
+    "long_wait_max": "Bu model en fazla {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
+    "continue_instruction_fix_code": "ÖNEMLİ: bu turda yeni bir soruya yanıt vermiyorsun. Teslim ettiğin kodda sözdizimi hatası var, bu yüzden çalışmayacak. İşin onu DÜZELTMEK, yazmaya devam etmek değil. Yalnızca düzeltilmiş ve eksiksiz kod bloğunu, dil işaretleriyle başlayıp kapanış işaretleriyle bitirerek teslim et. Açıklama yazma, tekrar etme, önceki bloğu tekrarlama: sadece düzeltilmiş blok.",
+    "continue_fix_failed": "Model kod düzeltemedi. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
+    "continue_fix_still_broken": "Düzeltmeden sonra da kodda sözdizimi hatası var. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

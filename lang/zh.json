@@ -427,7 +427,10 @@
     "code_syntax_error_generic": "给出的代码有语法错误（第 {line} 行，第 {column} 列）：这样无法运行。",
     "long_wait_minutes": "这个模型大约需要 {minutes} 分钟。你可以按红色按钮停止。",
     "long_wait_seconds": "这个模型大约需要 {seconds} 秒。你可以按红色按钮停止。",
-    "long_wait_max": "这个模型最多需要 {minutes} 分钟。你可以按红色按钮停止。"
+    "long_wait_max": "这个模型最多需要 {minutes} 分钟。你可以按红色按钮停止。",
+    "continue_instruction_fix_code": "重要：这一轮你不是在回答新问题。你给出的代码有语法错误，所以无法运行。你的任务是修正它，而不是继续往下写。请只交付修正后的完整代码块：用语言的围栏开头，用闭合的围栏结尾。不要写说明，不要解释，不要重复之前的代码块：只给修正后的那一块。",
+    "continue_fix_failed": "模型没能修正这段代码。请复制该代码块自行修正，或索取一个新版本。",
+    "continue_fix_still_broken": "修正之后代码仍然有语法错误。请复制该代码块自行修正，或索取一个新版本。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

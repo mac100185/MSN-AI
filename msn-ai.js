@@ -8002,6 +8002,11 @@ class MSNAI {
               detalle: analisisCodigo.detalle,
               fila: 0,
               columna: 0,
+              // E62: el codigo del bloque roto, para poder pedir la
+              // correccion (el parser lo afina despues).
+              codigo: analisisCodigo.codigo || "",
+              lenguaje: analisisCodigo.lenguaje || "",
+              abierto: false,
             };
             destinoIncompleto.truncatedNotice =
               this.t("chat.code_incomplete", {
@@ -17220,6 +17225,16 @@ MSNAI.prototype.revisarCodigoConParser = async function (texto) {
         error,
         bloque: i + 1,
         lenguaje: lang,
+        // E62: el bloque roto se guarda ENTERO (con su posicion), para
+        // poder pedirle al modelo que lo corrija sin tener que volver a
+        // dividir los bloques (los detectores usan divisores distintos y el
+        // numero de bloque no siempre coincide).
+        codigoBloque: codigo,
+        abierto:
+          bloque.posFin !== undefined &&
+          bloque.posFin >= String(texto).length,
+        posInicio: bloque.posInicio,
+        posFin: bloque.posFin,
         revisados,
       };
     }
@@ -20884,6 +20899,126 @@ MSNAI.prototype.detectarFragmentoEnOtroIdioma = function (texto) {
 };
 
 /**
+ * E62: los bloques de codigo de un texto (los mismos que ve el usuario).
+ *
+ * @param {string} contenido - Contenido del mensaje
+ * @returns {Array} Los bloques (vacio si no se puede dividir)
+ */
+MSNAI.prototype.bloquesDeCodigo = function (contenido) {
+  try {
+    const info = this.protectCodeBlocks(String(contenido || ""));
+    return (info && info.bloques ? info.bloques : []) || [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * E62: la ficha de un bloque de codigo (con la posicion y si esta ABIERTO).
+ *
+ * @param {object} bloque - El bloque (de protectCodeBlocks)
+ * @param {number} num - Numero del bloque (1 = el primero)
+ * @param {string} contenido - El texto completo
+ * @returns {object} { bloque, lenguaje, codigo, numeroLineas, abierto, ... }
+ */
+MSNAI.prototype.fichaBloque = function (bloque, num, contenido) {
+  const texto = String(contenido || "");
+  return {
+    bloque: num,
+    lenguaje: bloque.lang || "",
+    codigo: bloque.code || "",
+    numeroLineas: String(bloque.code || "").split("\n").length,
+    // Sin valla de cierre, el bloque llega hasta el final del texto: el
+    // modelo se corto dentro y hay que SEGUIR escribiendo, no corregir.
+    abierto: bloque.posFin >= texto.length,
+    posInicio: bloque.posInicio,
+    posFin: bloque.posFin,
+  };
+};
+
+/**
+ * E62: elige el bloque CORREGIDO de lo que ha devuelto el modelo.
+ *
+ * El modelo puede devolver prosa y luego el bloque, o varios bloques. Se
+ * prefiere el PRIMERO que sea DISTINTO del bloque roto: si devuelve el mismo
+ * codigo, no ha corregido nada (y se avisa al usuario).
+ *
+ * @param {string} contenido - Lo que ha devuelto el modelo
+ * @param {string} codigoRoto - El codigo que estaba roto
+ * @returns {object|null} La ficha del bloque elegido (null si no hay ninguno)
+ */
+MSNAI.prototype.elegirBloqueCorregido = function (contenido, codigoRoto) {
+  const bloques = this.bloquesDeCodigo(contenido);
+  const roto = String(codigoRoto || "").trim();
+  let elegido = null;
+  let numero = 0;
+  for (const b of bloques) {
+    numero++;
+    const codigo = String(b.code || "");
+    if (!codigo.trim()) continue;
+    if (codigo.trim() !== roto) {
+      elegido = this.fichaBloque(b, numero, contenido);
+      break;
+    }
+    if (!elegido) elegido = this.fichaBloque(b, numero, contenido);
+  }
+  // Si el unico bloque es IDENTICO al roto, el modelo no ha corregido nada:
+  // se devuelve null (el llamante avisa al usuario).
+  if (!elegido) return null;
+  if (String(elegido.codigo || "").trim() === roto) return null;
+  return elegido;
+};
+
+/**
+ * E62: sustituye un bloque de codigo POR SU CONTENIDO.
+ *
+ * El numero de bloque no sirve para esto: el detector de llaves y el parser
+ * usan divisores de bloques distintos, asi que el "bloque 3" de uno puede
+ * ser el "bloque 5" del otro. El CODIGO si es el mismo en los dos, asi que
+ * se busca por ahi.
+ *
+ * @param {string} contenido - Contenido del mensaje
+ * @param {string} codigoBuscado - El codigo del bloque a sustituir
+ * @param {string} nuevo - El bloque nuevo (con sus vallas)
+ * @returns {string|null} El contenido nuevo (o null si no se ha encontrado)
+ */
+MSNAI.prototype.reemplazarBloquePorCodigo = function (
+  contenido,
+  codigoBuscado,
+  nuevo,
+) {
+  const texto = String(contenido || "");
+  const buscado = String(codigoBuscado || "").trim();
+  if (!buscado) return null;
+  const bloques = this.bloquesDeCodigo(texto);
+  for (const b of bloques) {
+    if (String(b.code || "").trim() !== buscado) continue;
+    return texto.slice(0, b.posInicio) + nuevo + texto.slice(b.posFin);
+  }
+  // Si no esta exacto (el modelo normaliza los espacios, o el detector de
+  // llaves y el parser cuentan los espacios de otra forma), se busca por la
+  // valla de apertura del bloque: se compara el inicio.
+  const inicio = buscado.split("\n")[0].trim();
+  if (inicio) {
+    for (const b of bloques) {
+      const primera = String(b.code || "").split("\n")[0].trim();
+      if (primera !== inicio) continue;
+      return texto.slice(0, b.posInicio) + nuevo + texto.slice(b.posFin);
+    }
+  }
+  // Ultimo recurso: se compara SIN espacios (la sangria de la valla la
+  // quita protectCodeBlocks, y el detector de llaves no). Asi el bloque se
+  // localiza aunque el codigo tenga otra indentacion.
+  const sinEspacios = (t) => String(t || "").replace(/\s+/g, "");
+  const objetivo = sinEspacios(buscado);
+  for (const b of bloques) {
+    if (sinEspacios(b.code) !== objetivo) continue;
+    return texto.slice(0, b.posInicio) + nuevo + texto.slice(b.posFin);
+  }
+  return null;
+};
+
+/**
  * E41: limpia el texto CORRUPTO que algunos modelos en la nube devuelven.
  *
  * Medido el 27/11/2026 con minimax-m3.1-flash:cloud (4 de cada 10 llamadas):
@@ -21554,6 +21689,8 @@ MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
         detalle: partes.join(", "),
         bloque: numero,
         lenguaje: m[1] || "",
+        // E62: el codigo del bloque roto (para poder pedir la correccion).
+        codigo: m[2] || "",
       };
     }
   }
@@ -21780,6 +21917,12 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
       bloque: veredicto.bloque,
       detalle,
       fila: veredicto.error.fila,
+      // E62: el codigo del bloque roto y su posicion: para poder pedirle
+      // al modelo que lo corrija (y sustituirlo despues) sin tener que
+      // volver a dividir los bloques.
+      codigo: veredicto.codigoBloque || "",
+      lenguaje: veredicto.lenguaje || "",
+      abierto: !!veredicto.abierto,
       columna: veredicto.error.columna,
     };
     if (!mensaje.truncated) {
@@ -21848,6 +21991,35 @@ MSNAI.prototype.esInicioDeRegex = function (anterior) {
 
 MSNAI.prototype.getContinuationInstruction = function (continuation) {
   const datos = continuation || {};
+
+  // E62: cuando lo que falta NO es texto sino un ARREGLO, la instruccion de
+  // "continua donde lo cortaste" es incorrecta: el modelo seguia escribiendo
+  // prosa y el bloque roto se quedaba roto (y el boton "Continuar" se
+  // quedaba pegado). Medido el 03/12/2026: ocho pulsaciones para un
+  // codigo que ya estaba casi entero.
+  //
+  // Con esta instruccion, el modelo devuelve el bloque CORREGIDO, que la app
+  // sustituye por el que estaba roto.
+  if (datos.errorCodigo) {
+    const e = datos.errorCodigo;
+    const baseCorreccion =
+      this.t("chat.continue_instruction_fix_code") ||
+      "IMPORTANTE: en este turno NO estas respondiendo a una pregunta nueva. " +
+        "El codigo que entregaste tiene un error de sintaxis, asi que NO " +
+        "puede funcionar. Tu trabajo es CORREGIRLO, no seguir escribiendo. " +
+        "Vuelve a entregar UNICAMENTE el bloque de codigo corregido y " +
+        "completo, empezando por las vallas del lenguaje y terminando en las " +
+        "vallas de cierre. No escribas prosa, no expliques, no repitas el " +
+        "bloque anterior: solo el bloque ya corregido.";
+    const posicion = e.fila
+      ? `El error esta en la linea ${e.fila}${e.columna ? ", columna " + e.columna : ""} del bloque.`
+      : "";
+    const detalle = e.detalle ? ` Detalle: ${e.detalle}.` : "";
+    return `${baseCorreccion}\n${posicion}${detalle}\n\n` +
+      `El bloque a corregir (numero ${e.bloque || 1}):\n` +
+      `\`\`\`${e.lenguaje || ""}\n${e.codigo}\n\`\`\``;
+  }
+
   const base =
     this.t("chat.continue_instruction") ||
     "IMPORTANTE: en este turno NO estas respondiendo a una pregunta nueva. " +
@@ -22773,10 +22945,50 @@ MSNAI.prototype.continuarEnChat = async function (
   const fuente = this.normalizarVallasCodigo(
     this.textoDelModelo(this.stripThinkingBlock(mensaje.content || "")),
   );
-  const prefill = this.buildContinuationPrefill(
-    fuente,
-    this.getContinuationTailChars(modelo, chat.models),
-  );
+
+  // E62: si lo que falta no es TEXTO sino un ARREGLO (el codigo tiene un
+  // error de sintaxis), "continuar donde lo cortaste" no sirve de nada: el
+  // modelo seguia escribiendo prosa y el bloque roto se quedaba roto.
+  //
+  // Medido el 03/12/2026 (registros de la QA): el usuario pulso "Continuar"
+  // OCHO VECES seguidas (el mensaje fue de 28 310 a 85 562 caracteres) y el
+  // boton se quedaba pegado con "El codigo entregado tiene un error de
+  // sintaxis (linea 331, columna 5)". Ademas, el codigo que el usuario
+  // descarga estaba bien: el error estaba en un bloque ANTERIOR del mismo
+  // mensaje.
+  //
+  // Aqui se pide la CORRECCION: el modelo recibe el bloque roto (solo ese,
+  // que puede tener 30 000 caracteres) y devuelve el bloque corregido, que
+  // sustituye al que estaba roto.
+  const esCorreccion = mensaje.truncatedReason === "codigo-incompleto";
+  let errorCodigo = null;
+  if (esCorreccion) {
+    const info = mensaje.truncatedCodigo || {};
+    const codigoRoto = String(info.codigo || "");
+    // Si el bloque esta ABIERTO, el modelo se corto dentro: hay que SEGUIR
+    // escribiendo (eso es una continuacion normal), no corregir. Si esta
+    // CERRADO, el error esta en medio y continuar no lo arregla: hay que
+    // pedir la correccion.
+    if (codigoRoto && !info.abierto) {
+      errorCodigo = {
+        bloque: Number(info.bloque) || 1,
+        lenguaje: String(info.lenguaje || ""),
+        codigo: codigoRoto,
+        fila: Number(info.fila) || 0,
+        columna: Number(info.columna) || 0,
+        detalle: String(info.detalle || ""),
+      };
+    }
+  }
+
+  // El prefill de una CORRECCION es vacio: el modelo no tiene que seguir
+  // escribiendo nada, tiene que devolver el bloque corregido.
+  const prefill = errorCodigo
+    ? { content: "", cutIndex: 0, openFence: null, fenceLength: 3 }
+    : this.buildContinuationPrefill(
+        fuente,
+        this.getContinuationTailChars(modelo, chat.models),
+      );
 
   // E35: el buffer arranca con lo que el modelo YA escribio: la
   // continuacion se pega debajo, no lo sustituye.
@@ -22797,6 +23009,10 @@ MSNAI.prototype.continuarEnChat = async function (
     aiMessage: mensaje,
     conservarBuffer: true,
   };
+
+  // E62: el contenido ORIGINAL (antes de la correccion), para poder
+  // sustituir el bloque roto por el corregido.
+  const contenidoOriginal = turno.buffer;
 
   // E53 (Fase 3): el mensaje que se continua NO es el ultimo del chat (hay
   // mensajes despues). Se apunta aqui para que el repintado en vivo vaya al
@@ -22857,7 +23073,10 @@ MSNAI.prototype.continuarEnChat = async function (
   };
 
   console.log(
-    `🔄 [Continuar] ${modelo}: se continua la respuesta (${turno.buffer.length} caracteres ya escritos)`,
+    errorCodigo
+      ? `🔧 [Continuar] ${modelo}: se pide corregir el bloque ${errorCodigo.bloque} ` +
+          `(${errorCodigo.codigo.length} caracteres).`
+      : `🔄 [Continuar] ${modelo}: se continua la respuesta (${turno.buffer.length} caracteres ya escritos)`,
   );
 
   // E35 (QA): la continuacion RESPETA el interruptor de razonamiento del
@@ -22872,6 +23091,8 @@ MSNAI.prototype.continuarEnChat = async function (
     excludeMessage: mensaje,
     originalText: fuente,
     openFence: prefill.openFence,
+    // E62: los datos del bloque roto (para pedir la correccion).
+    errorCodigo: errorCodigo,
   };
 
   // E50: las longitudes se comparan SIN los espacios sobrantes: el bloque de
@@ -22896,6 +23117,124 @@ MSNAI.prototype.continuarEnChat = async function (
   // decision, se decide ahora (con el texto que haya): si no, ese texto se
   // perderia y el mensaje quedaria truncado sin avisar.
   decidirSolape();
+
+  // E62: si lo que se ha pedido era una CORRECCION, lo que ha devuelto el
+  // modelo es el bloque corregido: se sustituye por el que estaba roto.
+  //
+  // Sin esto, el mensaje se quedaba con el bloque roto (mas el corregido
+  // pegado al final) y el aviso seguia diciendo "el codigo tiene un error
+  // de sintaxis": el boton "Continuar" se quedaba PEGADO (medido el
+  // 03/12/2026).
+  if (errorCodigo) {
+    const respuesta = String(turno.buffer || "").slice(
+      contenidoOriginal.length,
+    );
+    const bloqueNuevo = this.elegirBloqueCorregido(respuesta, errorCodigo.codigo);
+    if (bloqueNuevo) {
+      const vallas =
+        "```" +
+        (bloqueNuevo.lenguaje || errorCodigo.lenguaje || "") +
+        "\n" +
+        String(bloqueNuevo.codigo || "").replace(/\s+$/, "") +
+        "\n```";
+      // El bloque se busca POR SU CODIGO (no por numero: los detectores
+      // usan divisores distintos y el numero no siempre coincide).
+      const sustituido = this.reemplazarBloquePorCodigo(
+        contenidoOriginal,
+        errorCodigo.codigo,
+        vallas,
+      );
+      if (sustituido !== null) {
+        turno.buffer = sustituido;
+        mensaje.content = sustituido;
+        this.accumulatedResponses[chat.id] = sustituido;
+        console.log(
+          `🔧 [Continuar] ${modelo}: el bloque ${errorCodigo.bloque} se ha ` +
+            `sustituido por la version corregida (${sustituido.length} caracteres).`,
+        );
+        // Se vuelve a analizar el codigo: si ya esta bien, el aviso se retira
+        // solo (y con el, el boton "Continuar").
+        mensaje.truncated = false;
+        delete mensaje.truncatedReason;
+        delete mensaje.truncatedNotice;
+        delete mensaje.truncatedCodigo;
+        mensaje.correccionesIntentadas =
+          (Number(mensaje.correccionesIntentadas) || 0) + 1;
+        if (typeof this.aplicarAnalisisSintaxis === "function") {
+          // E62: el parser vuelve a revisar el codigo corregido. Va en
+          // SEGUNDO PLANO (no bloquea el hilo principal: parsear un bloque
+          // de 50 000 caracteres son ~40 ms).
+          //
+          // Si el codigo SIGUE roto despues de corregirlo, no se ofrece
+          // "Continuar" otra vez: el usuario lo pulsaria una y otra vez (lo
+          // hizo ocho veces seguidas el 03/12/2026).
+          this.aplicarAnalisisSintaxis(chat, mensaje, sustituido)
+            .then(() => {
+              // El parser deja la marca "truncatedCodigo" si el codigo sigue
+              // roto (y la borra si esta bien): no hace falta el veredicto.
+              if (!mensaje.truncatedCodigo) return;
+              console.warn(
+                `⚠️ [Continuar] ${modelo}: el codigo corregido sigue roto. ` +
+                  `Se deja de ofrecer "Continuar" en este mensaje.`,
+              );
+              mensaje.truncated = false;
+              delete mensaje.truncatedReason;
+              delete mensaje.truncatedNotice;
+              delete mensaje.truncatedCodigo;
+              mensaje.errorNotice =
+                this.t("chat.continue_fix_still_broken") ||
+                "El codigo sigue teniendo un error de sintaxis despues de la " +
+                  "correccion. Copia el bloque y corrigelo, o pide una version nueva.";
+              this.cleanupStreamResources(chat.id);
+              if (this.currentChatId === chat.id) {
+                this.actualizarMensajeEnDOM(chat, mensaje);
+              }
+              if (typeof this.saveChats === "function") this.saveChats();
+              if (typeof this.actualizarAvisoIncompletas === "function") {
+                this.actualizarAvisoIncompletas();
+              }
+            })
+            .catch(() => {});
+        }
+        // E62: los recursos del streaming se limpian ANTES de repintar (si
+        // no, el chat se queda marcado como "respondiendo" y el repintado
+        // del mensaje no aparece).
+        this.cleanupStreamResources(chat.id);
+        if (this.currentChatId === chat.id) {
+          this.actualizarMensajeEnDOM(chat, mensaje);
+        }
+        if (typeof this.saveChats === "function") this.saveChats();
+        if (typeof this.actualizarAvisoIncompletas === "function") {
+          this.actualizarAvisoIncompletas();
+        }
+        return;
+      }
+    }
+    // El modelo no ha devuelto el bloque: no se puede corregir. Se avisa y no
+    // se ofrece "Continuar" otra vez (si no, el bucle de pulsaciones).
+    console.warn(
+      `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido. ` +
+        `Se deja de ofrecer "Continuar" en este mensaje.`,
+    );
+    mensaje.truncated = false;
+    delete mensaje.truncatedReason;
+    delete mensaje.truncatedNotice;
+    delete mensaje.truncatedCodigo;
+    mensaje.errorNotice =
+      this.t("chat.continue_fix_failed") ||
+      "El modelo no ha conseguido corregir el código. Copia el bloque y " +
+        "corrígelo, o pide una versión nueva.";
+    // E62: los recursos del streaming se limpian ANTES de repintar.
+    this.cleanupStreamResources(chat.id);
+    if (this.currentChatId === chat.id) {
+      this.actualizarMensajeEnDOM(chat, mensaje);
+    }
+    if (typeof this.saveChats === "function") this.saveChats();
+    if (typeof this.actualizarAvisoIncompletas === "function") {
+      this.actualizarAvisoIncompletas();
+    }
+    return;
+  }
 
   // E39: si la continuacion NO trajo texto, el modelo se ha gastado el
   // presupuesto razonando (medido el 27/11/2026 con lfm3-vl:latest y
@@ -23077,10 +23416,36 @@ MSNAI.prototype.continuarEnSala = async function (
   const fuente = this.normalizarVallasCodigo(
     this.textoDelModelo(this.stripThinkingBlock(mensaje.content || "")),
   );
-  const prefill = this.buildContinuationPrefill(
-    fuente,
-    this.getContinuationTailChars(modelo, chat.models),
-  );
+
+  // E62: igual que en el chat individual: si lo que falta no es TEXTO sino
+  // un ARREGLO (el bloque de codigo tiene un error de sintaxis y esta
+  // cerrado), "continuar donde lo cortaste" no lo arregla: el modelo seguia
+  // escribiendo y el boton se quedaba PEGADO (medido el 03/12/2026 en la sala
+  // de expertos: el mensaje se quedaba con "truncated: codigo-incompleto"
+  // para siempre).
+  const esCorreccion = mensaje.truncatedReason === "codigo-incompleto";
+  let errorCodigo = null;
+  if (esCorreccion) {
+    const info = mensaje.truncatedCodigo || {};
+    const codigoRoto = String(info.codigo || "");
+    if (codigoRoto && !info.abierto) {
+      errorCodigo = {
+        bloque: Number(info.bloque) || 1,
+        lenguaje: String(info.lenguaje || ""),
+        codigo: codigoRoto,
+        fila: Number(info.fila) || 0,
+        columna: Number(info.columna) || 0,
+        detalle: String(info.detalle || ""),
+      };
+    }
+  }
+
+  const prefill = errorCodigo
+    ? { content: "", cutIndex: 0, openFence: null, fenceLength: 3 }
+    : this.buildContinuationPrefill(
+        fuente,
+        this.getContinuationTailChars(modelo, chat.models),
+      );
 
   const res = await this.sendToAIWithoutStreaming(
     instruccion,
@@ -23099,6 +23464,8 @@ MSNAI.prototype.continuarEnSala = async function (
       excludeMessage: mensaje,
       originalText: fuente,
       openFence: prefill.openFence,
+      // E62: los datos del bloque roto (para pedir la correccion).
+      errorCodigo: errorCodigo,
     },
   );
 
@@ -23154,6 +23521,69 @@ MSNAI.prototype.continuarEnSala = async function (
 
   mensaje.content = this.appendWithOverlap(base, res.content);
 
+  // E62: si lo que se ha pedido era una CORRECCION, lo que ha devuelto el
+  // modelo es el bloque corregido: se sustituye por el que estaba roto (si
+  // no, el mensaje se queda con el bloque roto y el aviso sigue diciendo
+  // "el codigo tiene un error de sintaxis": el boton se queda PEGADO).
+  if (errorCodigo) {
+    const bloqueNuevo = this.elegirBloqueCorregido(res.content, errorCodigo.codigo);
+    if (bloqueNuevo) {
+      const vallas =
+        "```" +
+        (bloqueNuevo.lenguaje || errorCodigo.lenguaje || "") +
+        "\n" +
+        String(bloqueNuevo.codigo || "").replace(/\s+$/, "") +
+        "\n```";
+      const sustituido = this.reemplazarBloquePorCodigo(
+        base,
+        errorCodigo.codigo,
+        vallas,
+      );
+      if (sustituido !== null) {
+        mensaje.content = sustituido;
+        console.log(
+          `🔧 [Continuar] ${modelo}: el bloque ${errorCodigo.bloque} se ha ` +
+            `sustituido por la version corregida.`,
+        );
+        mensaje.truncated = false;
+        delete mensaje.truncatedReason;
+        delete mensaje.truncatedNotice;
+        delete mensaje.truncatedCodigo;
+        mensaje.correccionesIntentadas =
+          (Number(mensaje.correccionesIntentadas) || 0) + 1;
+      } else {
+        // E62: el bloque roto no se ha encontrado (el modelo cambio el
+        // texto del bloque al corregirlo). Antes el mensaje se quedaba
+        // marcado y el boton "Continuar" se quedaba PEGADO (medido el
+        // 03/12/2026 en la sala de expertos).
+        console.warn(
+          `⚠️ [Continuar] ${modelo}: no se ha encontrado el bloque roto para ` +
+            `sustituirlo. Se deja de ofrecer "Continuar" en este mensaje.`,
+        );
+        mensaje.truncated = false;
+        delete mensaje.truncatedReason;
+        delete mensaje.truncatedNotice;
+        delete mensaje.truncatedCodigo;
+        mensaje.errorNotice =
+          this.t("chat.continue_fix_failed") ||
+          "El modelo no ha conseguido corregir el código. Copia el bloque y " +
+            "corrígelo, o pide una versión nueva.";
+      }
+    } else {
+      console.warn(
+        `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido.`,
+      );
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+      delete mensaje.truncatedCodigo;
+      mensaje.errorNotice =
+        this.t("chat.continue_fix_failed") ||
+        "El modelo no ha conseguido corregir el código. Copia el bloque y " +
+          "corrígelo, o pide una versión nueva.";
+    }
+  }
+
   // E48: el texto FUSIONADO se vuelve a limpiar. La union puede dejar
   // basura (el modelo escribe caracteres de otro idioma) o una repeticion
   // degenerada (si el modelo se enrolla al continuar). Antes el texto
@@ -23178,7 +23608,11 @@ MSNAI.prototype.continuarEnSala = async function (
   if (res.thinking) {
     mensaje.thinking = String(mensaje.thinking || "") + res.thinking;
   }
-  if (res.truncated) {
+  // E62: si lo que se ha pedido era una CORRECCION, el estado del mensaje
+  // lo manda la correccion (no el "se corto a mitad"). Si el modelo se
+  // corto mientras corrigia, el codigo sigue sin arreglar: no se vuelve a
+  // ofrecer "Continuar" (si no, el usuario lo pulsaria una y otra vez).
+  if (res.truncated && !errorCodigo) {
     mensaje.truncated = true;
     mensaje.truncatedReason = "length";
   } else {
@@ -23189,14 +23623,19 @@ MSNAI.prototype.continuarEnSala = async function (
     // E53: pero solo si el bloque de codigo ha quedado CERRADO. Con el
     // bloque abierto la respuesta no esta completa (el usuario tiene que
     // poder seguir continuando para cerrarlo).
-    const analisis = this.analizarVallas(mensaje.content || "");
-    if (analisis.abierta) {
-      mensaje.truncated = true;
-      mensaje.truncatedReason = "length";
-      console.warn(
-        `⚠️ [Continuar] ${modelo}: la respuesta sigue con el bloque de ` +
-          `código abierto: se puede seguir continuando para cerrarlo.`,
-      );
+    //
+    // E62: con una CORRECCION el bloque se cierra siempre (la app pone las
+    // dos vallas), asi que aqui no hay nada que volver a marcar.
+    if (!errorCodigo) {
+      const analisis = this.analizarVallas(mensaje.content || "");
+      if (analisis.abierta) {
+        mensaje.truncated = true;
+        mensaje.truncatedReason = "length";
+        console.warn(
+          `⚠️ [Continuar] ${modelo}: la respuesta sigue con el bloque de ` +
+            `código abierto: se puede seguir continuando para cerrarlo.`,
+        );
+      }
     }
   }
 
@@ -23234,9 +23673,36 @@ MSNAI.prototype.continuarEnSala = async function (
   // llaves solo se usaba en el chat individual): por eso un participante
   // podia entregar un fichero roto sin que nadie se enterase.
   //
+  // E62: si lo que se ha pedido era una CORRECCION, aqui se comprueba si el
+  // codigo corregido SIGUE roto: si es asi, no se vuelve a ofrecer
+  // "Continuar" (el usuario lo pulsaria una y otra vez: lo hizo ocho veces
+  // seguidas el 03/12/2026).
+  //
   // Va en segundo plano: la continuacion no espera al parser.
   if (typeof this.aplicarAnalisisSintaxis === "function") {
-    this.aplicarAnalisisSintaxis(chat, mensaje).catch(() => {});
+    this.aplicarAnalisisSintaxis(chat, mensaje)
+      .then(() => {
+        if (!errorCodigo) return;
+        if (!mensaje.truncatedCodigo) return;
+        console.warn(
+          `⚠️ [Continuar] ${modelo}: el codigo corregido sigue roto. Se deja ` +
+            `de ofrecer "Continuar" en este mensaje.`,
+        );
+        mensaje.truncated = false;
+        delete mensaje.truncatedReason;
+        delete mensaje.truncatedNotice;
+        delete mensaje.truncatedCodigo;
+        mensaje.errorNotice =
+          this.t("chat.continue_fix_still_broken") ||
+          "El codigo sigue teniendo un error de sintaxis despues de la " +
+            "correccion. Copia el bloque y corrigelo, o pide una version nueva.";
+        this.actualizarMensajeEnDOM(chat, mensaje);
+        if (typeof this.actualizarAvisoIncompletas === "function") {
+          this.actualizarAvisoIncompletas();
+        }
+        this.saveChats();
+      })
+      .catch(() => {});
   }
 };
 

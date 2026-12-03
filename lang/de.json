@@ -427,7 +427,10 @@
     "code_syntax_error_generic": "Der gelieferte Code hat einen Syntaxfehler (Zeile {line}, Spalte {column}): so kann er nicht funktionieren.",
     "long_wait_minutes": "Mit diesem Modell kann es etwa {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
     "long_wait_seconds": "Mit diesem Modell kann es etwa {seconds} Sekunden dauern. Du kannst es mit dem roten Knopf stoppen.",
-    "long_wait_max": "Mit diesem Modell kann es BIS ZU {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen."
+    "long_wait_max": "Mit diesem Modell kann es BIS ZU {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
+    "continue_instruction_fix_code": "WICHTIG: In diesem Zug beantwortest du KEINE neue Frage. Der Code, den du geliefert hast, hat einen Syntaxfehler und kann deshalb nicht funktionieren. Deine Aufgabe ist es, ihn zu KORRIGIEREN, nicht weiterzuschreiben. Liefere NUR den korrigierten, vollständigen Codeblock, beginnend mit den Sprach-Markierungen und endend mit den schließenden Markierungen. Kein Prosa, keine Erklärung, wiederhole nicht den vorherigen Block: nur den korrigierten Block.",
+    "continue_fix_failed": "Das Modell hat den Code nicht korrigieren können. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version.",
+    "continue_fix_still_broken": "Der Code hat auch nach der Korrektur noch einen Syntaxfehler. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",
