@@ -616,13 +616,24 @@ seccion("E57.P.5: el parser se usa en TODOS los caminos");
   // E57: la llamada es en segundo plano (sin esperar). Si no captura el
   // error, el navegador se queja con un "unhandled rejection" y en Node el
   // proceso TERMINA con codigo 1 (fue lo que rompio la E2E el 03/12/2026).
-  const llamadas = [
-    ...SRC.matchAll(/this\.aplicarAnalisisSintaxis\([^;]*\);/g),
-  ].map((m) => m[0]);
+  //
+  // E62: hay mas de una llamada (la correccion del codigo roto). Se
+  // comprueba UNA POR UNA: para cada llamada, el texto que va hasta la
+  // siguiente llamada tiene que tener un ".catch(".
+  const sitios = [...SRC.matchAll(/this\.aplicarAnalisisSintaxis\(/g)].map(
+    (mm) => mm.index,
+  );
+  const sinCatch = sitios.filter((i) => {
+    const siguiente = sitios.find((j) => j > i);
+    const fin = siguiente === undefined ? SRC.length : siguiente;
+    // El trozo va hasta la SIGUIENTE llamada (asi una llamada sin catch no
+    // puede "tomar prestado" el catch de la siguiente).
+    return !SRC.slice(i, Math.min(fin, i + 3000)).includes(".catch(");
+  });
   check(
     "todas las llamadas en segundo plano capturan el error",
-    llamadas.length === 3 && llamadas.every((c) => c.includes(".catch(")),
-    `${llamadas.length} llamadas`,
+    sinCatch.length === 0 && sitios.length >= 4,
+    `${sitios.length} llamadas, ${sinCatch.length} sin catch`,
   );
   check(
     "y el metodo publico tiene su propio try/catch",

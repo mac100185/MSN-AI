@@ -25,6 +25,7 @@
  *         indice (se desplazaba al anadir un bloque).
  */
 const fs = require("fs");
+const { textoDe, textoDeClase } = require("./extraer_metodo");
 const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -47,10 +48,7 @@ function check(nombre, cond, detalle = "") {
 console.log("\n=== E53.17.1: el aviso de espera no queda pegado ===\n");
 // ===================================================================
 {
-  const enviar = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 100000,
-  );
+  const enviar = textoDeClase(src, "sendToAI");
   check(
     "sendToAI limpia SU PROPIO aviso al terminar (en su finally)",
     /setStatusNotice\(chat, turno\.aiMessage, ""\)/.test(enviar),
@@ -69,10 +67,7 @@ console.log("\n=== E53.17.1: el aviso de espera no queda pegado ===\n");
 console.log("\n=== E53.17.2: la continuacion no se cuelga en bucle ===\n");
 // ===================================================================
 {
-  const continuar = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnChat"),
-    src.indexOf("MSNAI.prototype.continuarEnChat") + 12000,
-  );
+  const continuar = textoDe(src, "continuarEnChat");
   check(
     "si el reintento SIN razonamiento tampoco trae texto, se PARA",
     /ni con razonamiento ni sin el/.test(continuar),
@@ -100,10 +95,7 @@ console.log("\n=== E53.17.2: la continuacion no se cuelga en bucle ===\n");
 console.log("\n=== E53.17.3: el boton 'Copiar al Chat' no tapa el chat ===\n");
 // ===================================================================
 {
-  const enviar = src.slice(
-    src.indexOf("  async sendMessage("),
-    src.indexOf("  async sendMessage(") + 30000,
-  );
+  const enviar = textoDeClase(src, "sendMessage");
   check(
     "al enviar un mensaje se cierra el modal del prompt generado",
     /prompt-result-modal/.test(enviar) &&

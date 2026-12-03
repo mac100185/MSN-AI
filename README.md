@@ -105,6 +105,8 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves sigue actuando).
 - **34 lenguajes con gramática** - Bash, C, C#, C++, CSS, Dart, Elixir, Go, HTML, INI, Java, JavaScript, JSON, Kotlin, Lua, PHP, PowerShell, Python, Regex, Ruby, Rust, Scala, Solidity, Swift, TOML, TSX, TypeScript, Vue, Zig… Para los que no hay (YAML, SQL, Markdown…), el detector de llaves sigue funcionando.
 - **Cero falsos positivos** - Antes de acusar a un bloque, se comprueba que no sea un **error de etiquetado**: un bloque de TypeScript puesto como `js` se revisa también con la gramática de TSX y, si está bien, no se avisa de nada. Y si el detector de llaves se equivoca, el aviso se retira solo.
+- **El botón «Continuar» sabe lo que falta** - Si lo que falta es **texto**, se le pide al modelo que siga escribiendo donde se cortó (como siempre). Pero si lo que falta es un **arreglo** (un bloque cerrado con un error de sintaxis en medio), «continuar» no arregla nada: el modelo seguía escribiendo prosa y el bloque roto se quedaba roto. En ese caso la app le pide al modelo **el bloque corregido** y lo **sustituye** por el que estaba roto. Así el botón no se queda pegado ni hay que pulsarlo ocho veces seguidas.
+- **Si la corrección tampoco funciona, se para** - Si el modelo devuelve el mismo código, o el código corregido sigue roto, la app **deja de ofrecer «Continuar»** en ese mensaje y te dice qué hacer (copiar el bloque y corregirlo a mano, o pedir una versión nueva). No hay bucles de pulsaciones.
 
 ### ⏱️ Tiempos y continuaciones
 - **El aviso de espera dice lo que va a tardar de verdad** - «Con este modelo esto puede tardar **unos 40 segundos**» (o «**hasta 12 minutos**» si todavía no se sabe lo rápido que es). Antes decía siempre el tiempo *máximo* de espera (12 minutos en los modelos cloud que razonan) y la respuesta llegaba a los 20 segundos.
@@ -1163,7 +1165,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**76 grupos** de comprobaciones automáticas que cubren el limitador de
+**77 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1197,9 +1199,9 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **75 grupos**: el último (el `76/76`) es la prueba
+Por defecto se ejecutan **76 grupos**: el último (el `77/77`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **42** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **44** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1227,7 +1229,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (31.454 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (31.920 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1266,7 +1268,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 76 grupos + E2E
+│   ├── run.sh                  # Runner: 77 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1380,9 +1382,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **35.228 líneas totales** de código frontend
+- **35.694 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 31.454 líneas
+  - JavaScript: 31.920 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1394,7 +1396,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **555 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **558 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1431,8 +1433,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **76 grupos** de comprobaciones automáticas (74 por defecto; el último es
-  contra el Ollama real) y **43 E2E** de navegador (más 13 lentas con
+- **77 grupos** de comprobaciones automáticas (76 por defecto; el último es
+  contra el Ollama real) y **44 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1562,8 +1564,8 @@ node tests/tools/auditar_seguridad.mjs
 
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
-Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 74
-de 76).
+Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 75
+de 77).
 
 ---
 

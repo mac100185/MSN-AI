@@ -44,16 +44,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const {
-  balanceBrutas,
-  leerFuente,
-  metodosPeligrosos,
-  sinLiterales,
-  textoDe,
-  textoDeClase,
-  tramosNoCodigo,
-  cierreDelBloque,
-} = require("./extraer_metodo");
+const { balanceBrutas, leerFuente, metodosPeligrosos, sinLiterales, textoDe, textoDeClase, tramosNoCodigo, cierreDelBloque } = require("./extraer_metodo");
 
 const REPO = path.join(__dirname, "..", "..");
 const UNIT = path.join(REPO, "tests", "unit");

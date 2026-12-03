@@ -23,6 +23,7 @@
  * Ejecutar con: node tests/unit/test_fixes_E30.js
  */
 const fs = require("fs");
+const { textoDeClase } = require("./extraer_metodo");
 const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -315,10 +316,7 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
   //
   // La ventana es amplia (E54: al limpiar el texto del modelo al final del
   // turno, el "requestBody.think" quedo fuera de los 40 000 caracteres).
-  const chat = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 60000,
-  );
+  const chat = textoDeClase(src, "sendToAI");
   check(
     "el chat individual pide el nivel a getThinkOption",
     /this\.getThinkOption\(chat\.model, firstAttemptNumPredict, chat\)/.test(
@@ -352,10 +350,7 @@ console.log("\n=== E30.7: compatibilidad con servidores antiguos ===");
   // busca esta a 39542 (el mensaje de "invalid think value") y a 40114 (el
   // reintento con think=true), y el metodo sendToAI es largo. Se amplia a
   // 60000 para que el test no dependa de cuanto codigo hay por encima.
-  const chat = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 60000,
-  );
+  const chat = textoDeClase(src, "sendToAI");
   check(
     "el chat individual reintenta con think=true si el servidor no conoce el nivel",
     /invalid think value/.test(chat) && /requestBody\.think = true/.test(chat),
@@ -406,10 +401,7 @@ console.log("\n=== E30.8: hay modelos que ignoran el nivel ===");
     /noteModelIgnoresNivel\(model[,)]/.test(sala),
   );
 
-  const chat = src.slice(
-    src.indexOf("  async sendMessage("),
-    src.indexOf("  async sendMessage(") + 40000,
-  );
+  const chat = textoDeClase(src, "sendMessage");
   check(
     "el chat individual marca el modelo que ignora el nivel",
     /noteModelIgnoresNivel\(chat\.model[,)]/.test(chat),

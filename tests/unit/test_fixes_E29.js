@@ -34,6 +34,7 @@
  * Ejecutar con: node tests/unit/test_fixes_E29.js
  */
 const fs = require("fs");
+const { textoDe, textoDeClase } = require("./extraer_metodo");
 const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -275,10 +276,7 @@ console.log("\n=== E29.3: el marcador de respuesta incompleta ===");
 
 console.log("\n=== E29.4: deteccion de compactacion sin falsos positivos ===");
 {
-  const cuerpo = src.slice(
-    src.indexOf("MSNAI.prototype.checkCompactionSupport"),
-    src.indexOf("MSNAI.prototype.checkCompactionSupport") + 6000,
-  );
+  const cuerpo = textoDe(src, "checkCompactionSupport");
   check(
     "la deteccion exige la forma de error de la API de Ollama",
     /error\.type === "invalid_request_error"/.test(cuerpo),
@@ -361,10 +359,7 @@ console.log("\n=== E29.5: el techo no puede colapsar a un valor inservible ===")
     `techo=${techoSinSitio}`,
   );
 
-  const chat = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 60000,
-  );
+  const chat = textoDeClase(src, "sendToAI");
   check(
     "el chat individual suelta el historial si el prompt no deja sitio",
     // E53: se sueltan INTERVENCIONES completas del historial, no lineas
@@ -400,10 +395,7 @@ console.log("\n=== E29.7: el reintento sin razonamiento pide el techo ===");
   // E29: con la peticion SIN razonamiento, todo el presupuesto es para la
   // respuesta: pedir el dimensionado optimista (o el minimo) es pedir justo
   // lo que ya demostro que no daba. Con el techo, el turno entra.
-  const chat = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 60000,
-  );
+  const chat = textoDeClase(src, "sendToAI");
   check(
     "el chat individual pide el techo cuando la peticion va sin razonamiento",
     /thinkOption === false && budgetCeiling > firstAttemptNumPredict/.test(chat),

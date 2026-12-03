@@ -332,15 +332,29 @@ console.log("\n=== E60.6: los ficheros REALES de la QA ===\n");
 {
   // Si los ficheros que descargo la QA estan a mano, se comprueba con ellos:
   // el codigo roto tiene que ser el de la costura.
+  //
+  // OJO: esos ficheros NO estan en el repositorio (tmp_msn/ esta en el
+  // .gitignore). Si no estan, la comprobacion se SALTA: una prueba que
+  // depende de ficheros que no se versionan hace fallar la suite en una
+  // copia limpia del repositorio.
   const dir = path.join(REPO, "tmp_msn", "logs_pruebas");
-  const hay = fs.existsSync(dir);
-  check(
-    "hay registros de la QA para comprobarlo",
-    hay,
-    hay ? dir : "no estan (la prueba se salta)",
+  const hayDir = fs.existsSync(dir);
+  const ficherosQA = hayDir
+    ? fs
+        .readdirSync(dir)
+        .filter((f) => f.startsWith("mario") && f.endsWith(".html"))
+        .sort()
+    : [];
+  const hayFichero =
+    hayDir && ficherosQA.length >= 2 && fs.existsSync(path.join(dir, "mario-2.html"));
+
+  console.log(
+    hayFichero
+      ? "  ℹ️  Se comprueba con los ficheros reales que descargo la QA."
+      : "  ℹ️  Los ficheros reales de la QA no estan aqui: la comprobacion se salta.",
   );
 
-  if (hay) {
+  if (hayFichero) {
     const app = montarApp([
       "detectarSolapeContinuacion",
       "appendWithOverlap",
@@ -348,19 +362,6 @@ console.log("\n=== E60.6: los ficheros REALES de la QA ===\n");
       "quitarReemisiones",
       "normalizarParaComparar",
     ]);
-
-    const buscar = (dir, prefijo) =>
-      fs
-        .readdirSync(dir)
-        .filter((f) => f.startsWith(prefijo) && f.endsWith(".html"))
-        .sort();
-
-    const ficheros = buscar(dir, "mario");
-    check(
-      "estan los ficheros que descargo la QA",
-      ficheros.length >= 2,
-      `${ficheros.length} ficheros`,
-    );
 
     // Se comprueba el fichero que mas se parecio al de la costura.
     const texto = fs.readFileSync(path.join(dir, "mario-2.html"), "utf8");

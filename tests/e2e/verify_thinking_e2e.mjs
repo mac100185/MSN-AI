@@ -55,21 +55,17 @@ await cdp.send("Log.enable");
 // ---------------------------------------------------------------- FASE A
 console.log("\n=== FASE A: el razonamiento se muestra plegado ===\n");
 
-await cdp.send("Page.navigate", { url: APP_URL });
-await waitForAppReady(cdp);
-
-// E41: la FASE A va contra un servidor SIMULADO. Antes iba contra el modelo
-// real de la nube y eso la hacia INESTABLE: un modelo en la nube no razona
-// en todas las llamadas (y a veces devuelve el texto corrupto), asi que el
-// bloque de razonamiento a veces no llegaba y la prueba fallaba sola.
-//
-// Lo que hay que comprobar es lo que hace la APP con el razonamiento, no
-// si el modelo ha decidido razonar esta vez. El mock devuelve siempre
-// razonamiento, asi que la comprobacion es determinista.
-//
-// La FASE B (que necesita el modelo local de verdad) vuelve a usar el
-// servidor real: por eso el mock se quita al terminar la FASE A.
-await cdp.evaluate(`(() => {
+// E62: el DOBLE (el fetch simulado) se instala ANTES de que la pagina cargue,
+// con Page.addScriptToEvaluateOnNewDocument. Antes se instalaba despues de
+// la navegacion, con un eval: al recargar la pagina (que hace la prueba para
+// aplicar los ajustes) el doble se PERDIA y la app llamaba al modelo real de
+// la nube. Entonces el bloque de razonamiento no llegaba (depende de si el
+// modelo razona esa vez) y la prueba fallaba sola, a los 300 s de espera.
+// Era un fallo INTERMITENTE: 1 de cada 4 veces.
+const DOBLE_FETCH = `
+(() => {
+  if (window.__doblePuesto) return;
+  window.__doblePuesto = true;
   const original = window.fetch;
   window.__fetchOriginal = original;
   window.fetch = async function (input, init) {
@@ -102,6 +98,63 @@ await cdp.evaluate(`(() => {
       headers: { 'Content-Type': 'application/x-ndjson' },
     });
   };
+})();
+`;
+await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: DOBLE_FETCH });
+
+await cdp.send("Page.navigate", { url: APP_URL });
+await waitForAppReady(cdp);
+
+// E41: la FASE A va contra un servidor SIMULADO. Antes iba contra el modelo
+// real de la nube y eso la hacia INESTABLE: un modelo en la nube no razona
+// en todas las llamadas (y a veces devuelve el texto corrupto), asi que el
+// bloque de razonamiento a veces no llegaba y la prueba fallaba sola.
+//
+// Lo que hay que comprobar es lo que hace la APP con el razonamiento, no
+// si el modelo ha decidido razonar esta vez. El mock devuelve siempre
+// razonamiento, asi que la comprobacion es determinista.
+//
+// La FASE B (que necesita el modelo local de verdad) vuelve a usar el
+// servidor real: por eso el mock se quita al terminar la FASE A.
+// El doble ya esta instalado (Page.addScriptToEvaluateOnNewDocument). Se
+// comprueba que sigue puesto despues de la recarga.
+await cdp.evaluate(`(() => {
+  if (!window.__doblePuesto) {
+    // Por si el navegador no soporta el script previo: se instala ahora.
+    window.__doblePuesto = true;
+    const original = window.fetch;
+    window.__fetchOriginal = original;
+    window.fetch = async function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (!url.includes('/api/chat') && !url.includes('/api/generate')) {
+        return original.apply(this, arguments);
+      }
+      let body = {};
+      try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) {}
+      const Razonamiento = 'razonamiento de prueba: el modelo analiza la pregunta ' +
+        'y decide responder en dos frases.';
+      const Respuesta = 'El arte barroco se desarrollo entre 1600 y 1750, ' +
+        'en Italia, Francia y Espana, con dramatismo y contraste de luces.';
+      const cuerpo = url.includes('/api/chat')
+        ? JSON.stringify({
+            model: body.model,
+            message: { content: Respuesta, thinking: Razonamiento },
+            done: true, done_reason: 'stop', eval_count: 40,
+            eval_duration: 1000000000, prompt_eval_count: 10,
+            total_duration: 2000000000,
+          })
+        : JSON.stringify({
+            model: body.model, response: Respuesta, thinking: Razonamiento,
+            done: true, done_reason: 'stop', eval_count: 40,
+            eval_duration: 1000000000, prompt_eval_count: 10,
+            total_duration: 2000000000,
+          }) + '\\n';
+      return new Response(cuerpo, {
+        status: 200,
+        headers: { 'Content-Type': 'application/x-ndjson' },
+      });
+    };
+  }
   return true;
 })()`);
 await waitFor(
@@ -131,6 +184,17 @@ await waitFor(
   `!!(window.msnai && window.msnai.availableModels && window.msnai.availableModels.length > 0)`,
   40000,
   "recarga con ajustes",
+);
+
+// E62: el doble tiene que SEGUIR PUESTO despues de la recarga. Antes se
+// instalaba con un eval (despues de cargar la pagina) y la recarga lo
+// echaba: la app llamaba al modelo real y el bloque de razonamiento no
+// llegaba (1 de cada 4 veces la prueba fallaba sola).
+const doblePuesto = await cdp.evaluate(`!!window.__doblePuesto`);
+check(
+  "el doble del fetch sigue puesto despues de recargar la pagina",
+  doblePuesto,
+  doblePuesto ? "" : "se ha perdido: la app llamaria al modelo real",
 );
 
 console.log("→ Abriendo la sala de expertos...");

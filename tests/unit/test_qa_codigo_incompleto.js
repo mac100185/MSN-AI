@@ -95,7 +95,19 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
       }
       if (!compila) {
         rotos++;
-        if (!r.incompleto) rotosNoDetectados.push(f);
+        // E62: el detector de llaves SOLO ve llaves, parentesis y corchetes.
+        // Un JavaScript roto con las llaves bien (medido el 03/12/2026 con
+        // gokumario.html: el modelo metio prosa dentro del <script>, 73 llaves
+        // abiertas y 73 cerradas) NO lo ve el detector: lo ve el PARSER
+        // (tree-sitter), que es el que dice la linea exacta. Aqui solo se
+        // comprueba que el detector avise de lo que es SU caso.
+        const llavesDesbalanceadas =
+          (js.match(/{/g) || []).length !== (js.match(/}/g) || []).length ||
+          (js.match(/\(/g) || []).length !== (js.match(/\)/g) || []).length ||
+          (js.match(/\[/g) || []).length !== (js.match(/\]/g) || []).length;
+        if (llavesDesbalanceadas && !r.incompleto) {
+          rotosNoDetectados.push(f);
+        }
       }
     }
     check(

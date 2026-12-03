@@ -13,6 +13,21 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **El botón «Continuar» sabe si lo que falta es texto o un ARREGLO**
+  (E62). El botón pedía siempre «continúa tu respuesta donde se cortó», pero
+  cuando lo que faltaba no era texto sino una **corrección** (un bloque de
+  código CERRADO con un error de sintaxis en medio), continuar no arreglaba
+  nada: el modelo seguía escribiendo prosa, el bloque roto se quedaba roto y
+  el botón se quedaba **pegado** con el aviso «El código entregado tiene un
+  error de sintaxis (línea 331, columna 5)». La QA lo pulsó **ocho veces
+  seguidas** (el mensaje pasó de 28 310 a 85 562 caracteres). Ahora, cuando
+  lo que falta es un arreglo, la app le pide al modelo **el bloque
+  corregido** (con el bloque roto dentro y la línea y la columna del error)
+  y **sustituye** el bloque roto por el corregido. Si el modelo no corrige,
+  o el código corregido sigue roto, el botón **deja de ofrecerse** y se
+  avisa al usuario: no hay bucles de pulsaciones. Funciona igual en el chat
+  individual y en la sala de expertos.
+
 - **Un extractor de código COMPARTIDO para las pruebas (E61)** y un test que
   lo vigila. La suite sacaba el texto de los métodos de `msn-ai.js` contando
   llaves a pelo, y ese contador ve las llaves de los comentarios, de las
@@ -239,6 +254,23 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+- **El botón «Continuar» ya no se queda pegado en la sala de expertos**
+  (E62). Cuando el modelo no devolvía el bloque corregido (o el bloque roto
+  ya no se encontraba en el mensaje), el mensaje se quedaba marcado como
+  incompleto para siempre: el botón «Continuar» no se iba nunca. Ahora el
+  mensaje se desmarca, se avisa al usuario y el botón desaparece.
+- **El chat individual no se quedaba «respondiendo» al corregir el código**
+  (E62). La rama de corrección limpiaba los recursos del streaming *después*
+  de un `return`, así que nunca se ejecutaba: el chat se quedaba con el
+  estado «respondiendo» y el mensaje corregido no se repintaba. Ahora los
+  recursos se limpian **antes** de repintar.
+- **Las traducciones del aviso «no se ha podido corregir» estaban mal en seis
+  idiomas** (E62). `id`, `ja`, `pa`, `qu`, `ur`, `vi` y `zh` tenían el texto
+  largo de la *instrucción* al modelo (un bloque que el usuario no debería ver
+  en un aviso de error) en vez del aviso corto. La herramienta que escribe
+  las claves (`tests/tools/anadir_claves_i18n.py`) tenía además dos listas de
+  idiomas (la segunda pisaba a la primera) y un texto en aymara con caracteres
+  chinos. Arregladas las dos cosas.
 - **La continuación ya no congela la app.** Al continuar una respuesta se
   repintaba el CHAT ENTERO: con 36 mensajes eran 285 ms de DOM y hasta
   **738 ms de hilo principal bloqueado** (85 avisos en los logs de la QA

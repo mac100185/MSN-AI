@@ -29,6 +29,7 @@
  *     escrito.
  */
 const fs = require("fs");
+const { textoDe } = require("./extraer_metodo");
 const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -403,10 +404,7 @@ console.log("\n=== E50.6: el resumen se parece al /compact de Zed ===\n");
   check(
     "y la sala usa ese mismo marco",
     /getCompactionContextNotice/.test(
-      src.slice(
-        src.indexOf("MSNAI.prototype.buildExpertRoomHistory"),
-        src.indexOf("MSNAI.prototype.buildExpertRoomHistory") + 8000,
-      ),
+      textoDe(src, "buildExpertRoomHistory"),
     ),
   );
 }

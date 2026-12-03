@@ -221,6 +221,52 @@ function montarTodos(app, nombres, fuente = SRC) {
   return montados;
 }
 
+/**
+ * Monta los metodos indicados Y los que estos necesitan (la cadena de
+ * dependencias: lo que el metodo llama con "this.algo(...)").
+ *
+ * POR QUE EXISTE (E62): al montar un metodo a mano se montan solo sus
+ * dependencias DIRECTAS, pero un metodo puede necesitar a otro que este en
+ * el fichero (por ejemplo, protectCodeBlocks llama a asignarNombresFichero,
+ * que a su vez llama a otras cuatro). Si falta una, el metodo falla con
+ * "no es una funcion" DENTRO de un try/catch: el error se traga y el metodo
+ * devuelve null, y la prueba falla sin decir por que.
+ *
+ * Con esta funcion se monta todo lo que hace falta y la prueba dice que
+ * metodos se han montado.
+ *
+ * @param {object} app - La app
+ * @param {string[]} nombres - Metodos que se quieren montar
+ * @param {string} [fuente] - El codigo fuente
+ * @returns {string[]} Los metodos que se han montado (incluidas las deps)
+ */
+function montarConDependencias(app, nombres, fuente = SRC) {
+  const cola = Array.isArray(nombres) ? [...nombres] : [nombres];
+  const vistos = new Set();
+  const montados = [];
+  while (cola.length) {
+    const n = cola.shift();
+    if (vistos.has(n)) continue;
+    vistos.add(n);
+    if (montar(app, n, fuente)) montados.push(n);
+    // Se mira el cuerpo del metodo (ya montado o no): sus llamadas a
+    // "this.algo(...)" son dependencias que tambien hay que montar.
+    const m = extraerMetodo(n, fuente);
+    if (!m) continue;
+    for (const d of m.cuerpo.matchAll(/\bthis\.([A-Za-z0-9_$]+)\s*\(/g)) {
+      const dep = d[1];
+      if (vistos.has(dep)) continue;
+      // Si la app YA tiene ese metodo, es un DOBLE (un stub del banco de
+      // pruebas): no se monta el real, que necesitaria mas estado del que
+      // el doble resuelve (por ejemplo, el traductor "t" de verdad busca
+      // this.availableLanguages y el doble no la tiene).
+      if (typeof app[dep] === "function") continue;
+      cola.push(dep);
+    }
+  }
+  return montados;
+}
+
 // ---------------------------------------------------------------
 // El doble de DOM
 // ---------------------------------------------------------------
@@ -539,6 +585,7 @@ module.exports = {
   matchBrace,
   montar,
   montarTodos,
+  montarConDependencias,
   crearDom,
   crearApp,
   crearLocalStorage,

@@ -33,6 +33,7 @@
  * desplazaban y el scroll iba a otro bloque.
  */
 const fs = require("fs");
+const { textoDe, textoDeClase } = require("./extraer_metodo");
 const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
@@ -115,10 +116,7 @@ console.log("\n=== E54.1: el reintento repinta en SU mensaje ===\n");
 {
   // El `finally` de sendToAI NO puede borrar el mensaje en escritura si el
   // turno es una continuacion (el reintento la necesita).
-  const enviar = src.slice(
-    src.indexOf("  async sendToAI("),
-    src.indexOf("  async sendToAI(") + 100000,
-  );
+  const enviar = textoDeClase(src, "sendToAI");
   const bloque = enviar.slice(
     enviar.indexOf("delete this.mensajeEnEscritura[chatId]") - 400,
     enviar.indexOf("delete this.mensajeEnEscritura[chatId]") + 80,
@@ -196,10 +194,7 @@ console.log("\n=== E54.1: el reintento repinta en SU mensaje ===\n");
 console.log("\n=== E54.2: el boton Continuar desaparece al completar ===\n");
 // ===================================================================
 {
-  const continuar = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnChat"),
-    src.indexOf("MSNAI.prototype.continuarEnChat") + 14000,
-  );
+  const continuar = textoDe(src, "continuarEnChat");
   check(
     "la continuacion del chat individual REPINTA el mensaje al terminar",
     /this\.actualizarMensajeEnDOM\(chat, mensaje\)/.test(continuar),
@@ -211,10 +206,7 @@ console.log("\n=== E54.2: el boton Continuar desaparece al completar ===\n");
   );
 
   // La sala ya lo hacia: las dos rutas se comportan igual.
-  const sala = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnSala"),
-    src.indexOf("MSNAI.prototype.continuarEnSala") + 14000,
-  );
+  const sala = textoDe(src, "continuarEnSala");
   check(
     "la sala tambien repinta el mensaje (las dos rutas iguales)",
     /this\.actualizarMensajeEnDOM\(chat, mensaje\)/.test(sala),
@@ -222,10 +214,7 @@ console.log("\n=== E54.2: el boton Continuar desaparece al completar ===\n");
 
   // El estado de "mensaje en escritura" lo suelta quien posee el ciclo de
   // vida de la continuacion (no sendToAI, que puede seguir con el reintento).
-  const resp = src.slice(
-    src.indexOf("MSNAI.prototype.continuarRespuesta"),
-    src.indexOf("MSNAI.prototype.continuarRespuesta") + 9000,
-  );
+  const resp = textoDe(src, "continuarRespuesta");
   check(
     "al terminar la continuacion se suelta el mensaje en escritura",
     /delete this\.mensajeEnEscritura\[chatId\]/.test(resp),
@@ -244,10 +233,7 @@ console.log("\n=== E54.3: el render completo conserva el scroll ===\n");
     "y otro que lo restaura",
     /restaurarScrollBloques\(messagesArea, scrolls\) \{/.test(src),
   );
-  const render = src.slice(
-    src.indexOf("  renderMessages(chat) {"),
-    src.indexOf("  renderMessages(chat) {") + 40000,
-  );
+  const render = textoDeClase(src, "renderMessages");
   check(
     "el render captura el scroll ANTES de tirar el DOM",
     render.indexOf("capturarScrollBloques") <
@@ -268,10 +254,7 @@ console.log("\n=== E54.3: el render completo conserva el scroll ===\n");
 console.log("\n=== E54.4: la sala usa la misma clave que el chat ===\n");
 // ===================================================================
 {
-  const sala = src.slice(
-    src.indexOf("  pintarHuecoSalaAhora(chat, estado) {"),
-    src.indexOf("  pintarHuecoSalaAhora(chat, estado) {") + 6000,
-  );
+  const sala = textoDeClase(src, "pintarHuecoSalaAhora");
   check(
     "la sala guarda el scroll con la clave de contenido",
     /scrollsBloques\.set\(this\.claveBloqueCodigo\(pre, indice\)/.test(sala),

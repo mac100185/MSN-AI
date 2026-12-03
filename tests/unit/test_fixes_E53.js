@@ -141,14 +141,12 @@ console.log("\n=== E53.1: el prefill es el texto EXACTO del modelo ===\n");
   }
 
   // Y los DOS caminos de continuacion tienen que usarlo.
-  const continuarChat = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnChat"),
-    src.indexOf("MSNAI.prototype.continuarEnChat") + 4000,
-  );
-  const continuarSala = src.slice(
-    src.indexOf("MSNAI.prototype.continuarEnSala"),
-    src.indexOf("MSNAI.prototype.continuarEnSala") + 4000,
-  );
+  //
+  // E61: se usa el extractor COMPARTIDO en vez de una ventana de 4000
+  // caracteres: el metodo ha seguido creciendo (la correccion del codigo, E62)
+  // y la ventana dejaba de encontrar lo que se busca.
+  const continuarChat = extraerMetodo("continuarEnChat");
+  const continuarSala = extraerMetodo("continuarEnSala");
   check(
     "el chat individual usa textoDelModelo para el prefill",
     /const fuente = this\.normalizarVallasCodigo\(\s*this\.textoDelModelo\(/.test(
