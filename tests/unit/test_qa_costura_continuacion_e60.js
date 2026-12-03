@@ -540,6 +540,94 @@ console.log("\n=== E60.6: los ficheros REALES de la QA ===\n");
   }
 }
 
+// ===================================================================
+console.log("\n=== E60.7: el fragmento final en otro idioma ===\n");
+// ===================================================================
+{
+  const app = montarApp(["detectarFragmentoEnOtroIdioma", "sanearTextoCorrupto"]);
+  check(
+    "existe detectarFragmentoEnOtroIdioma",
+    !!app.detectarFragmentoEnOtroIdioma,
+  );
+
+  const esp =
+    "Esta es la respuesta del modelo en español. Explica el algoritmo que " +
+    "se ha implementado y da los pasos que hay que seguir para que " +
+    "funcione correctamente. ";
+
+  const casos = [
+    {
+      nombre: "el caso real de la QA (se quita)",
+      texto: esp + "\n hopefully the simulator will fulfill the requested functionality.",
+      quitar: true,
+    },
+    {
+      nombre: "una respuesta ENTERA en ingles (no se toca)",
+      texto:
+        "Here is the explanation of the algorithm and the steps you should " +
+        "follow to make it work correctly. The implementation uses a queue and " +
+        "a hash table, and each operation takes constant time.\n" +
+        "This is the final remark of the answer.",
+      quitar: false,
+    },
+    {
+      nombre: "una respuesta normal en español (no se toca)",
+      texto: esp + "Y esto es la conclusion final de la respuesta.",
+      quitar: false,
+    },
+    {
+      nombre: "un fragmento que parece codigo (no se toca)",
+      texto: esp + "\n const x = 1; return x;",
+      quitar: false,
+    },
+    {
+      nombre: "una pregunta en ingles al final (no se toca)",
+      texto: esp + "\nWhat do you think?",
+      quitar: false,
+    },
+    {
+      nombre: "un parrafo en ingles con su salto (no se toca)",
+      texto:
+        esp +
+        "\nthe model will do it and the user will see the result with the data.",
+      quitar: false,
+    },
+  ];
+
+  for (const c of casos) {
+    const r = app.detectarFragmentoEnOtroIdioma(c.texto);
+    const quitado = r !== null;
+    check(
+      c.nombre,
+      quitado === c.quitar,
+      quitado ? "quitado" : "intacto",
+    );
+    if (quitado) {
+      check(
+        "  y el texto que queda es el de antes del fragmento",
+        !r.includes("hopefully") && r.includes("funcione correctamente"),
+      );
+    }
+  }
+
+  // Y con el saneado completo: la respuesta se limpia pero NO se marca como
+  // incompleta (el modelo habia terminado: no hay que pedir "Continuar").
+  if (app.sanearTextoCorrupto) {
+    const r = app.sanearTextoCorrupto(
+      esp + "\n hopefully the simulator will fulfill the requested functionality.",
+    );
+    check(
+      "el saneado quita el fragmento",
+      r && !r.texto.includes("hopefully"),
+    );
+    check(
+      "y NO marca la respuesta como incompleta (no hay que continuar)",
+      r && r.corruptoEnCola === false,
+      r ? `corruptoEnCola=${r.corruptoEnCola}` : "-",
+    );
+  }
+}
+
 console.log(`\nRESULTADO: ${passed} pruebas correctas, ${failed} fallidas`);
 process.exit(failed === 0 ? 0 : 1);
 }

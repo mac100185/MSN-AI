@@ -13,6 +13,15 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **El fragmento final en otro idioma se limpia** (E60). A veces el modelo
+  suelta al final una frase en otro idioma que se le ha escapado del
+  razonamiento: en la sala de expertos, la respuesta de minimax terminaba con
+  una línea en inglés (« hopefully the simulator will fulfill the requested
+  functionality.») que no era parte de la respuesta. Ahora se quita, pero
+  solo si la cola no tiene ni una palabra en español, tiene varias en
+  inglés, y el resto de la respuesta es claramente español: una respuesta
+  que el usuario pidió en inglés no se toca.
+
 - **El chat individual ya quita el texto que el modelo repite al continuar**
   (E60). Este era el motivo de que el usuario tuviera que pedir «Continuar»
   varias veces seguidas en las salas individuales y de que el código

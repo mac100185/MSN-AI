@@ -20787,6 +20787,102 @@ MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
 };
 
 /**
+ * E60: detecta un FRAGMENTO FINAL en otro idioma al final de la respuesta.
+ *
+ * Cuando el modelo suelta al final una frase en otro idioma que se le ha
+ * escapado del razonamiento, el usuario lee una respuesta que se corta a lo
+ * bruto. Medido el 03/12/2026 en la sala de expertos: la respuesta de
+ * minimax terminaba con una linea en ingles (" hopefully the simulator
+ * will fulfill the requested functionality.") que no era parte de la
+ * respuesta (el razonamiento estaba en su campo: "We need respond Spanish
+ * brief thanks...").
+ *
+ * La regla es MUY estricta, para no borrar contenido legitimo:
+ *
+ *   - La cola tiene que ser CORTA (una frase) y estar sola en su linea.
+ *   - La cola NO puede tener NI UNA palabra comun en español.
+ *   - La cola tiene que tener VARIAS palabras comunes en ingles.
+ *   - El resto del texto tiene que ser claramente español.
+ *
+ * Si el usuario pide la respuesta en ingles, la cola y el texto tendran los
+ * dos palabras en ingles: no se toca nada.
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {string|null} El texto SIN el fragmento (o null si no hay nada)
+ */
+MSNAI.prototype.detectarFragmentoEnOtroIdioma = function (texto) {
+  const t = String(texto || "");
+  if (t.length < 120) return null;
+
+  // Palabras comunes que NO dan falsos positivos (se evitan las que tambien
+  // existen en español: "a", "no", "son", "un", "con"...).
+  const ESP = new Set([
+    "de", "la", "el", "los", "las", "un", "una", "unos", "unas", "que",
+    "con", "para", "por", "del", "se", "su", "lo", "al", "como", "más",
+    "pero", "este", "esta", "esto", "está", "están", "han", "hay", "muy",
+    "ya", "cuando", "donde", "porque", "también", "cada", "sin", "sobre",
+    "entre", "todo", "todos", "todas", "otro", "otra", "hacer", "puede",
+    "tiene", "tienen", "aquí", "sólo", "solo", "así", "mientras", "código",
+    "archivo", "siguiente", "anterior",
+  ]);
+  const ING = new Set([
+    "the", "will", "would", "should", "could", "this", "that", "there",
+    "their", "them", "they", "from", "with", "have", "has", "been", "into",
+    "which", "when", "while", "where", "what", "your", "you", "our", "and",
+    "but", "for", "not", "are", "was", "were", "its", "can", "also", "then",
+    "than", "these", "those", "such", "each", "any", "all", "more", "most",
+    "very", "just", "only", "here", "now", "how", "why", "who",
+  ]);
+
+  // La cola: la ultima frase, como mucho 240 caracteres.
+  const cola = t.slice(-240);
+  // Tiene que estar SOLA en su linea (suele venir precedida de un salto) Y
+  // empezar con un espacio: una linea que empieza con espacio es la
+  // CONTINUACION de un parrafo, no un parrafo nuevo. Asi no se toca una
+  // respuesta que termine en ingles de verdad (el usuario la pidio asi).
+  const m = cola.match(/\n[ \t]+([^\n]{20,240})$/);
+  if (!m) return null;
+  const fragmento = m[1];
+  // Un fragmento con puntuacion de codigo no se toca (puede ser codigo).
+  // El acento grave va como \x60 (dentro de una expresion regular, un
+  // acento grave crudo es el inicio de una plantilla y rompe los
+  // extractores por llaves de las pruebas).
+  if (/[{};=<>[\]()|\x60]/.test(fragmento)) return null;
+
+  const palabras = fragmento
+    .toLowerCase()
+    .replace(/[^a-záéíóúñü\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (palabras.length < 4) return null;
+
+  let enIng = 0;
+  let enEsp = 0;
+  for (const p of palabras) {
+    if (ESP.has(p)) enEsp++;
+    else if (ING.has(p)) enIng++;
+  }
+  // Ni una palabra en español y varias en ingles: es un fragmento extraneo.
+  if (enEsp > 0 || enIng < 3) return null;
+
+  // Y el resto del texto tiene que ser claramente español.
+  const antes = t.slice(0, t.length - m[0].length + (m[0].length - m[1].length));
+  const palabrasAntes = antes
+    .slice(-800)
+    .toLowerCase()
+    .replace(/[^a-záéíóúñü\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const distintas = new Set();
+  for (const p of palabrasAntes) {
+    if (ESP.has(p)) distintas.add(p);
+  }
+  if (distintas.size < 3) return null;
+
+  return antes.replace(/\s+$/, "") + "\n";
+};
+
+/**
  * E41: limpia el texto CORRUPTO que algunos modelos en la nube devuelven.
  *
  * Medido el 27/11/2026 con minimax-m3.1-flash:cloud (4 de cada 10 llamadas):
@@ -20933,6 +21029,31 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   if (sinRaros !== out) {
     detalles.push("fragmentos de otro alfabeto");
     out = sinRaros;
+  }
+
+  // 4) FRAGMENTO FINAL en otro idioma (E60).
+  //
+  // A veces el modelo suelta al final una frase en otro idioma que se le ha
+  // escapado del razonamiento. Medido el 03/12/2026 en la sala de expertos:
+  // la respuesta de minimax terminaba con
+  //   " hopefully the simulator will fulfill the requested functionality."
+  // una linea suelta, en ingles, que no era parte de la respuesta (el
+  // razonamiento estaba en el campo correcto: "We need respond Spanish
+  // brief thanks..."). El usuario leia una respuesta que se cortaba a lo
+  // bruto.
+  //
+  // La regla es MUY estricta a proposito, para no borrar contenido
+  // legitimo: solo se quita si la cola NO tiene ni una palabra comun en
+  // español, tiene varias en ingles, y el resto del texto es claramente
+  // español. Si el usuario pide una respuesta en ingles, la cola tendra
+  // palabras en ingles Y el texto tambien: no se toca nada.
+  const fragmentoFinal =
+    typeof this.detectarFragmentoEnOtroIdioma === "function"
+      ? this.detectarFragmentoEnOtroIdioma(out)
+      : null;
+  if (fragmentoFinal) {
+    detalles.push("fragmento final en otro idioma");
+    out = fragmentoFinal;
   }
 
   // Los espacios del texto NO se tocan: un bloque de codigo con sangria
