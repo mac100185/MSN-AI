@@ -105,6 +105,9 @@ tests/
                                   del error y cero falsos positivos
     verify_sin_internet_e58.mjs     la app con el CDN bloqueado: formatea,
                                   resalta y analiza el código igual
+    verify_bugs_qa_e58.mjs         los bugs de la QA del 03/12/2026: el
+                                  código roto a propósito, el aviso de
+                                  espera y el tamaño del almacenamiento
     verify_thinking_e2e.mjs        bloque plegable y control de `think` en salas
     verify_texto_corrupto_e41.mjs   la respuesta corrupta del modelo se limpia (E41)
     verify_continuar_ux_e40.mjs     la continuación avisa y la racha se corta en vivo (E40)
@@ -236,6 +239,7 @@ tests/
 | `verify_parser_sintaxis_e57.mjs` (E2E) | **El parser de sintaxis en un navegador real**: el runtime y la gramática se descargan sin errores en la consola, un código con una llave sin cerrar da el error en la línea EXACTA, un código correcto no da ninguna alarma, y una regex, una cadena o un comentario con llaves tampoco. Además, un TypeScript etiquetado como `js` no se acusa y un falso positivo del detector de llaves se retira | 22 |
 | `test_qa_vendor_e58.js` | **Las librerías dentro del proyecto**: que estén las que hacen falta (markdown, saneado, resaltado, parser, PDF y OCR), que el manifiesto cuadre con lo que hay en disco, que la app pida lo local primero y el CDN de respaldo, que el HTML no cargue nada del CDN, que los dos servidores sirvan la carpeta (y que no sea una puerta al código fuente) y que las licencias estén | 22 |
 | `verify_sin_internet_e58.mjs` (E2E) | **La app sin internet**: con el CDN bloqueado, la app arranca, el markdown se formatea, el código se resalta, el parser da la línea exacta del error, no hay errores en la consola y **no se pide nada fuera del propio servidor** | 16 |
+| `verify_bugs_qa_e58.mjs` (E2E) | **Los bugs de la QA del 03/12/2026**: el código roto a propósito no se avisa (y el mensaje no se marca como incompleto: no hay bucle de «Continuar»), el aviso de espera usa el tiempo esperado y no el máximo, el texto analizado no se guarda en el mensaje y el chat individual cuenta las continuaciones | 14 |
 | `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |

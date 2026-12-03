@@ -49,12 +49,17 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
     );
   } else {
     // Se leen los HTML descargados por la QA y se extrae su JS.
+    //
+    // E58: los ficheros de la ronda del 03/12/2026 son el juego que la QA
+    // descargó: al final FUNCIONABA (el usuario lo dijo), asi que
+    // ninguno tiene que estar roto. El detector no puede marcar ninguno
+    // (serian falsos positivos).
     const ficheros = fs
       .readdirSync(LOGS)
       .filter((f) => f.endsWith(".html"));
     let conJs = 0;
     let detectado = 0;
-    const falsos = [];
+    const marcados = [];
     for (const f of ficheros) {
       const html = fs.readFileSync(path.join(LOGS, f), "utf8");
       const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
@@ -65,18 +70,15 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
       const r = app.detectarCodigoIncompleto("```js\n" + js + "\n```");
       if (r.incompleto) {
         detectado++;
-        falsos.push(`${f} (${r.detalle})`);
+        marcados.push(`${f} (${r.detalle})`);
       }
     }
     check(
-      "el detector encuentra los ficheros con el codigo roto",
-      detectado === 2,
-      `${detectado} de ${conJs} ficheros marcados como incompletos: ${falsos.join(", ")}`,
-    );
-    check(
-      "y NO marca los que estan bien (sin falsos positivos)",
-      detectado === 2,
-      `${conJs - detectado} ficheros correctos sin marcar`,
+      "el detector NO marca los ficheros que funcionan (sin falsos positivos)",
+      detectado === 0,
+      marcados.length
+        ? `marcados: ${marcados.join(", ")}`
+        : `${conJs} ficheros correctos sin marcar`,
     );
   }
 }

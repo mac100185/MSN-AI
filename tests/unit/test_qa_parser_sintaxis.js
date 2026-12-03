@@ -70,6 +70,7 @@ function leerConstante(nombre) {
 const LENGUAJES_PARSER = leerConstante("LENGUAJES_PARSER");
 const ALIAS_PARSER = leerConstante("ALIAS_PARSER");
 const GRAMATICAS_SUPERSET = leerConstante("GRAMATICAS_SUPERSET");
+const PATRONES_CODIGO_ROTO = leerConstante("PATRONES_CODIGO_ROTO") || [];
 
 // Los metodos montados usan las constantes de la clase (MSNAI.*), asi que se
 // define un MSNAI global con lo que la prueba necesita.
@@ -77,6 +78,7 @@ global.MSNAI = {
   LENGUAJES_PARSER,
   ALIAS_PARSER,
   GRAMATICAS_SUPERSET,
+  PATRONES_CODIGO_ROTO,
 };
 
 const app = crearApp({
@@ -89,6 +91,8 @@ for (const m of [
   "detalleErrorSintaxis",
   "aplicarAnalisisSintaxis",
   "_aplicarAnalisisSintaxis",
+  "promptDelTurno",
+  "pideCodigoRoto",
 ]) {
   montar(app, m);
 }
@@ -490,6 +494,80 @@ async function comprobarAplicacion() {
       `truncated=${mensaje3.truncated} reason=${mensaje3.truncatedReason}`,
     );
 
+    // ===================================================================
+    seccion("E57.P.4b: el codigo roto A PROPOSITO no se avisa (E58)");
+
+    {
+      // El caso real de la QA (03/12/2026): en la sala de expertos el
+      // usuario pidio "elaboren ejemplos de errores comunes de sintaxis" y
+      // "elaboren una calculadora basica en python pero que el codigo tenga
+      // errores". Los dos participantes deliverieron codigo roto A PROPOSITO
+      // y la app lo detecto (bien), pero marco los mensajes como
+      // "incompletos" y ofrecio "Continuar". El usuario lo pulso seis veces
+      // seguidas: un bucle.
+      const casos = [
+        {
+          prompt:
+            "elaboren ejemplos de errores comunes de sintaxis en varios lenguajes",
+          roto: true,
+        },
+        {
+          prompt:
+            "elaboren una calculadora basica en python pero que el codigo tenga errores, expliquen los errores y luego sus correcciones",
+          roto: true,
+        },
+        { prompt: "hazme un programa en python que calcule el area", roto: false },
+        { prompt: "corrige este error de sintaxis del fichero", roto: false },
+        { prompt: "escribe una web en html y css", roto: false },
+      ];
+
+      for (const c of casos) {
+        const chatInt = {
+          id: "c-intencion",
+          messages: [
+            { type: "user", content: c.prompt },
+            { type: "ai", content: "```python\ndef f():\nprint(1)\n```" },
+          ],
+        };
+        const mensajeInt = chatInt.messages[1];
+        check(
+          `"${c.prompt.slice(0, 40)}..." -> ${c.roto ? "codigo roto pedido" : "codigo normal"}`,
+          app.pideCodigoRoto(chatInt, mensajeInt) === c.roto,
+        );
+      }
+
+      // Y el efecto: con el prompt de "errores a proposito", el mensaje NO se
+      // marca como incompleto (no hay boton de "Continuar" en un bucle).
+      const chatInt2 = {
+        id: "c-intencion-2",
+        messages: [
+          {
+            type: "user",
+            content:
+              "elaboren una calculadora en python pero que el codigo tenga errores",
+          },
+          { type: "ai", content: "```python\ndef f():\nprint(1)\n```" },
+        ],
+      };
+      const mensajeInt2 = chatInt2.messages[1];
+      app.revisarCodigoConParser = async () => ({
+        error: { fila: 2, columna: 1, tipo: "ERROR", falta: false },
+        bloque: 1,
+        lenguaje: "python",
+        revisados: 1,
+      });
+      const veredictoInt = await app.aplicarAnalisisSintaxis(chatInt2, mensajeInt2);
+      check(
+        "no se avisa del codigo roto que el usuario ha pedido",
+        veredictoInt === null,
+      );
+      check(
+        "y el mensaje NO se marca como incompleto (no hay bucle de Continuar)",
+        mensajeInt2.truncated !== true,
+        `truncated=${mensajeInt2.truncated}`,
+      );
+    }
+
 }
 
 // ===================================================================
@@ -523,7 +601,11 @@ seccion("E57.P.5: el parser se usa en TODOS los caminos");
   check(
     "un ERROR generico que se come casi todo el bloque no se acusa " +
       "(desajuste de lenguaje)",
-    /proporcion > 0\.3/.test(SRC),
+    /proporcion > 0\.7/.test(SRC),
+  );
+  check(
+    "y si el parser no entiende ni la primera construccion, tampoco",
+    /empiezaEnLaPrimera/.test(SRC),
   );
   check(
     "pero un simbolo que FALTA si se acusa (codigo cortado)",

@@ -101,9 +101,14 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 
 ### 🔍 Revisión del código que entrega el modelo
 - **El código roto se avisa, no se descubre al abrirlo** - Cuando el modelo entrega un bloque que no puede funcionar (una llave sin cerrar, un paréntesis que se cierra antes de tiempo), la app lo detecta y lo dice: **«falta } (línea 42, columna 4)»**. Aparece el botón **Continuar** para pedirle el resto. Funciona igual en el chat individual y en la sala de expertos.
+- **Si pediste código con errores, no te avisa** - Cuando pides «ejemplos de errores de sintaxis» o «una calculadora **que tenga errores**», el modelo entrega código roto **a propósito**: eso no es un fallo y no hay que seguir pidiendo «Continuar» (la app lo sabe por lo que pediste).
 - **Parser de verdad (tree-sitter)** - El mismo motor de análisis sintáctico que usa **Zed**, en WebAssembly. Se baja **bajo demanda**: solo la gramática del lenguaje que aparece en el bloque, y con la versión fijada. Si no hay red, la app sigue funcionando igual (el detector de llaves sigue actuando).
 - **34 lenguajes con gramática** - Bash, C, C#, C++, CSS, Dart, Elixir, Go, HTML, INI, Java, JavaScript, JSON, Kotlin, Lua, PHP, PowerShell, Python, Regex, Ruby, Rust, Scala, Solidity, Swift, TOML, TSX, TypeScript, Vue, Zig… Para los que no hay (YAML, SQL, Markdown…), el detector de llaves sigue funcionando.
 - **Cero falsos positivos** - Antes de acusar a un bloque, se comprueba que no sea un **error de etiquetado**: un bloque de TypeScript puesto como `js` se revisa también con la gramática de TSX y, si está bien, no se avisa de nada. Y si el detector de llaves se equivoca, el aviso se retira solo.
+
+### ⏱️ Tiempos y continuaciones
+- **El aviso de espera dice lo que va a tardar de verdad** - «Con este modelo esto puede tardar **unos 40 segundos**» (o «**hasta 12 minutos**» si todavía no se sabe lo rápido que es). Antes decía siempre el tiempo *máximo* de espera (12 minutos en los modelos cloud que razonan) y la respuesta llegaba a los 20 segundos.
+- **La respuesta cortada se continúa sola (una vez)** - Si el modelo se queda sin presupuesto a mitad de un fichero largo, la app **continúa por su cuenta** (solo en la nube, y solo una vez) en lugar de obligarte a pulsar «Continuar» varias veces. Si vuelve a cortarse, el botón sigue ahí para que decides tú.
 
 ### 📦 Funciona SIN internet
 - **Todo lo que la app necesita va dentro del proyecto** - Markdown (`marked`), saneado (`DOMPurify`), resaltado (`highlight.js` con sus 192 lenguajes), lectura de PDF (`pdf.js`), OCR (`tesseract`) y el parser de sintaxis (`tree-sitter`). Sin conexión, la app sigue **formateando el markdown, resaltando el código, leyendo PDF y comprobando si el código está roto**.
@@ -1019,7 +1024,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 551 claves de traducción por idioma
+- ✅ 555 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1125,7 +1130,7 @@ bash tests/run.sh --e2e
 
 Por defecto se ejecutan **71 grupos**: el último (el `72/72`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **40** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **41** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1153,7 +1158,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (30.751 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (30.958 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1294,9 +1299,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **34.525 líneas totales** de código frontend
+- **34.732 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 30.751 líneas
+  - JavaScript: 30.958 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1308,7 +1313,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **551 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **555 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1346,7 +1351,7 @@ MSN-AI/
 
 ### Pruebas
 - **72 grupos** de comprobaciones automáticas (71 por defecto; el último es
-  contra el Ollama real) y **40 E2E** de navegador (más 13 lentas con
+  contra el Ollama real) y **41 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner

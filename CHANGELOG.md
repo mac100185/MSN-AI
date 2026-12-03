@@ -13,6 +13,38 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Correcciones de la ronda de QA del 03/12/2026 (E58).**
+  - **El codigo roto A PROPOSITO ya no se avisa.** En la sala de expertos
+    el usuario pidio "ejemplos de errores de sintaxis" y "una calculadora
+    pero que el codigo tenga errores": los dos participantes deliverieron
+    codigo roto a proposito, la app lo detecto (bien) pero marco los
+    mensajes como incompletos y ofrecio "Continuar". El usuario lo pulso
+    seis veces seguidas (un bucle). Ahora la app mira lo que pediste: si
+    pediste codigo con errores, no hay nada que avisar ni que continuar.
+  - **El aviso de espera dice el tiempo ESPERADO, no el maximo.** Decia
+    "puede tardar unos 12 minutos" en modelos cloud que respondian en 20
+    segundos (el 12 era el tope de espera, no la prediccion). Ahora dice
+    "unos 40 segundos" cuando ya se sabe la velocidad del modelo, y "hasta
+    N minutos" solo cuando todavia no se sabe (el primer turno).
+  - **La respuesta cortada se continua sola (una vez, solo en la nube).**
+    La QA tuvo que pulsar "Continuar" varias veces seguidas en los chats
+    individuales (el modelo entrega un fichero largo y se queda sin
+    presupuesto a mitad). Con la continuacion automatica, el usuario
+    recibe la respuesta completa sin clics; si vuelve a cortarse, el boton
+    sigue ahi.
+  - **El chat individual cuenta las continuaciones** (como la sala), asi
+    que el usuario y la exportacion saben cuantas hubo.
+  - **El texto analizado ya no se guarda en el mensaje.** Se guardaba
+    entero en cada mensaje (el campo "_analisisSintaxisTexto"): doblaba el
+    tamano del chats.json y de las exportaciones. Ahora su huella va en una
+    tabla WeakMap, que no se serializa.
+  - **El aviso del parser ya no dice "ERROR no es valido"** (el nodo
+    generico de tree-sitter no dice nada): dice la linea y la columna.
+  - **La heuristica de "desajuste de lenguaje" era demasiado agresiva:**
+    descartaba errores REALES en bloques cortos (un 30 % del bloque). Ahora
+    solo se descarta lo que el parser no entiende desde la primera
+    construccion (un "```js" a un fichero de Python).
+
 - **34 gramáticas de sintaxis en vez de 16 (E58).** El set de VS Code
   (las gramáticas que usa Zed) solo tiene 16, y el runtime tree-sitter
   moderno (0.27) NO carga el otro set de gramáticas ("need dylink
