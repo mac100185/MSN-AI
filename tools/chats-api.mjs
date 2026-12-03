@@ -240,6 +240,10 @@ export const RECURSOS_PUBLICOS = [
   "assets",
   "lang",
   "types",
+  // E58: las librerias del proyecto (marked, DOMPurify, highlight.js,
+  // pdf.js, tesseract y el parser de sintaxis tree-sitter). Van dentro
+  // del proyecto para que la app funcione SIN internet.
+  "vendor",
 ];
 
 /**

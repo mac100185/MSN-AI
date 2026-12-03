@@ -126,6 +126,12 @@ settings.local.*
 *.bz2
 *.xz
 
+# E58: pero los datos del idioma del OCR (eng y spa) SI tienen que entrar:
+# sin ellos, un PDF escaneado no se puede leer SIN internet (que es
+# justo el caso de uso que cubre la carpeta "vendor/").
+!vendor/**/*.gz
+!vendor/**/**/*.gz
+
 # Certificate files (security)
 *.pem
 *.key

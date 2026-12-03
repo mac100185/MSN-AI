@@ -82,6 +82,11 @@ const MIME = {
   ".ttf": "font/ttf",
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
+  // E58: los ficheros WebAssembly del parser de sintaxis (tree-sitter).
+  // El tipo correcto hace que el navegador los pueda compilar con
+  // WebAssembly.instantiateStreaming (y no solo con instantiate).
+  ".wasm": "application/wasm",
+  ".gz": "application/gzip",
 };
 
 function send(res, status, body, headers = {}) {

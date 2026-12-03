@@ -3945,10 +3945,18 @@ class MSNAI {
    * @returns {Promise<{text: string, numPages: number}>}
    */
   async processPdfFile(file) {
+    // E58: pdf.js va en la carpeta "vendor/" (para que los PDF se puedan
+    // leer sin internet). Se carga aqui, bajo demanda: solo hace falta
+    // cuando el usuario adjunta un PDF.
+    await this.cargarLibreriaVendor("pdfjs");
+
     // Configurar PDF.js worker
     if (typeof pdfjsLib !== "undefined") {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+      const cfgPdf = MSNAI.LIBRERIAS_VENDOR.pdfjs;
+      pdfjsLib.GlobalWorkerOptions.workerSrc = this.rutaVendor(
+        cfgPdf.worker.fichero,
+        cfgPdf.worker.cdn,
+      );
     }
 
     let arrayBuffer;
@@ -4077,8 +4085,26 @@ class MSNAI {
    * @returns {Promise<string>}
    */
   async applyOcrToPdf(arrayBuffer, numPages) {
+    // E58: el OCR va en la carpeta "vendor/" (para que los PDF escaneados
+    // se puedan leer sin internet). Se carga aqui, bajo demanda.
+    await this.cargarLibreriaVendor("pdfjs");
+    await this.cargarLibreriaVendor("tesseract");
     if (typeof Tesseract === "undefined") {
       throw new Error(this.t("pdf.ocr_not_available"));
+    }
+
+    // E58: el worker, el nucleo (WASM) y los datos del idioma van de la
+    // carpeta "vendor/" (el CDN queda de respaldo).
+    const cfgTess = MSNAI.LIBRERIAS_VENDOR.tesseract;
+    const opcionesOcr = {
+      workerPath: this.rutaVendor(cfgTess.worker.fichero, cfgTess.worker.cdn),
+      corePath: this.rutaVendor(cfgTess.core.fichero, cfgTess.core.cdn),
+    };
+    // Los datos del idioma (eng y spa): en local van en una sola carpeta.
+    const hayEngLocal =
+      (this._vendorManifiesto || {})["tesseract/lang/eng.traineddata.gz"];
+    if (hayEngLocal) {
+      opcionesOcr.langPath = `${MSNAI.VENDOR_BASE}${cfgTess.lang.carpeta}`;
     }
 
     // E28: PDF.js desconecta el buffer que recibe. Se le da una copia para
@@ -4115,6 +4141,7 @@ class MSNAI {
           canvas.toDataURL(),
           "spa+eng", // Español e inglés
           {
+            ...opcionesOcr,
             logger: (info) => {
               if (info.status === "recognizing text") {
                 console.log(
@@ -14766,6 +14793,14 @@ class MSNAI {
       `   ai-connection-status: ${statusText ? statusText.textContent : "NO ENCONTRADO"}`,
     );
 
+    // E58: las librerias del proyecto (marked, DOMPurify, highlight.js) se
+    // cargan de la carpeta "vendor/" (con el CDN de respaldo).
+    //
+    // Sin esto, sin internet el markdown no se formatea, el codigo no se
+    // resalta y el saneado NO se puede hacer (y sin saneado, el HTML que
+    // devuelve el modelo se inyectaria crudo en la pagina).
+    await this.cargarLibreriasEsenciales();
+
     // Inicializar renderizador de Markdown
     this.initMarkdownRenderer();
 
@@ -16110,6 +16145,229 @@ MSNAI.ALIAS_LENGUAJE = {
 };
 
 /**
+ * E58: las librerias del proyecto van DENTRO (carpeta "vendor/").
+ *
+ * Antes, TODO lo que la app necesita para pintar una respuesta venia del
+ * CDN: el resaltado (highlight.js), el renderizador de markdown (marked),
+ * el saneador (DOMPurify), la lectura de PDF (pdf.js), el OCR (tesseract)
+ * y el parser de sintaxis (tree-sitter). Sin internet la app se quedaba a
+ * medias: el markdown sin formatear, el codigo sin resaltar y sin forma de
+ * comprobar si el codigo que entrega el modelo esta roto. Es justo el caso
+ * de uso que se quiere cubrir: un PC con solo LLMs locales y SIN conexion.
+ *
+ * Ahora los ficheros van en el propio proyecto (con la version fijada) y
+ * el CDN se queda como RESPALDO: si un fichero no esta en "vendor/", se
+ * pide al CDN. Asi una instalacion incompleta (o muy antigua) sigue
+ * funcionando con internet.
+ *
+ * Para saber que hay en "vendor/" se lee "vendor/manifiesto.json" (lo
+ * genera tests/tools/vendor_descargar.py): asi no se pide un fichero que no
+ * existe (el navegador lo enseña en la consola como un 404).
+ */
+MSNAI.VENDOR_BASE = "vendor/";
+
+MSNAI.LIBRERIAS_VENDOR = {
+  marked: {
+    fichero: "marked/marked.min.js",
+    global: "marked",
+    cdn: "https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js",
+  },
+  dompurify: {
+    fichero: "dompurify/purify.min.js",
+    global: "DOMPurify",
+    cdn: "https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js",
+  },
+  hljs: {
+    fichero: "highlightjs/highlight.min.js",
+    global: "hljs",
+    cdn: "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js",
+    css: {
+      fichero: "highlightjs/github.min.css",
+      cdn: "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/styles/github.min.css",
+    },
+  },
+  pdfjs: {
+    fichero: "pdfjs/pdf.min.js",
+    global: "pdfjsLib",
+    cdn: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+    worker: {
+      fichero: "pdfjs/pdf.worker.min.js",
+      cdn: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+    },
+  },
+  tesseract: {
+    fichero: "tesseract/tesseract.min.js",
+    global: "Tesseract",
+    cdn: "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js",
+    worker: {
+      fichero: "tesseract/worker.min.js",
+      cdn: "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/worker.min.js",
+    },
+    core: {
+      fichero: "tesseract/tesseract-core.wasm.js",
+      cdn: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0/tesseract-core.wasm.js",
+    },
+    lang: {
+      carpeta: "tesseract/lang",
+      cdn: "https://cdn.jsdelivr.net/npm/@tesseract.js-data",
+    },
+  },
+};
+
+/**
+ * E58: lee el manifiesto de "vendor/" (que ficheros hay en local).
+ *
+ * Con el manifiesto, la app sabe exactamente que ficheros puede pedir en
+ * local: no hace falta "probar" si existen (un HEAD o un GET que falla
+ * sale en la consola del navegador como un 404).
+ *
+ * @returns {Promise<object>} { "ruta/fichero": hash }
+ */
+MSNAI.prototype.cargarManifiestoVendor = async function () {
+  if (this._vendorManifiesto !== undefined) return this._vendorManifiesto;
+  try {
+    const r = await fetch(`${MSNAI.VENDOR_BASE}manifiesto.json`, {
+      cache: "no-cache",
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const datos = await r.json();
+    this._vendorManifiesto = (datos && datos.ficheros) || {};
+    console.log(
+      `📦 [Vendor] ${Object.keys(this._vendorManifiesto).length} ficheros locales disponibles.`,
+    );
+  } catch {
+    // Sin manifiesto (instalacion antigua o sin la carpeta vendor/): todo
+    // se pedira al CDN.
+    this._vendorManifiesto = {};
+    console.warn(
+      "📦 [Vendor] no hay manifiesto local: se usará el CDN para las librerías.",
+    );
+  }
+  return this._vendorManifiesto;
+};
+
+/**
+ * E58: la ruta de un fichero: la del proyecto si esta en "vendor/", la del
+ * CDN si no.
+ *
+ * @param {string} relativa - Ruta dentro de "vendor/"
+ * @param {string} urlCdn - La del CDN (respaldo)
+ * @returns {string} La URL que hay que pedir
+ */
+MSNAI.prototype.rutaVendor = function (relativa, urlCdn) {
+  const manifiesto = this._vendorManifiesto || {};
+  if (!manifiesto[relativa]) return urlCdn;
+  // E58: la URL tiene que ser ABSOLUTA. Un import() con una ruta relativa
+  // dentro de un script clasico no se puede resolver ("Failed to resolve
+  // module specifier"). Se construye con document.baseURI, asi que tambien
+  // funciona si la app se sirve en un subdirectorio.
+  const base =
+    (typeof document !== "undefined" && document.baseURI) ||
+    (typeof location !== "undefined" && location.href) ||
+    "";
+  try {
+    if (base) return new URL(`${MSNAI.VENDOR_BASE}${relativa}`, base).href;
+  } catch {
+    // Se cae al camino de abajo.
+  }
+  return `${MSNAI.VENDOR_BASE}${relativa}`;
+};
+
+/**
+ * E58: carga un script y espera a que este listo.
+ *
+ * @param {string} url - URL del script
+ * @returns {Promise<boolean>} true si cargo
+ */
+MSNAI.prototype.cargarScriptVendor = function (url) {
+  return new Promise((resolve) => {
+    const etiqueta = document.createElement("script");
+    etiqueta.src = url;
+    etiqueta.async = false;
+    etiqueta.onload = () => resolve(true);
+    etiqueta.onerror = () => resolve(false);
+    document.head.appendChild(etiqueta);
+  });
+};
+
+/**
+ * E58: carga una libreria del proyecto (local primero, CDN de respaldo).
+ *
+ * @param {string} clave - "marked", "dompurify", "hljs", "pdfjs" o "tesseract"
+ * @returns {Promise<boolean>} true si esta disponible
+ */
+MSNAI.prototype.cargarLibreriaVendor = async function (clave) {
+  const cfg = MSNAI.LIBRERIAS_VENDOR[clave];
+  if (!cfg) return false;
+  if (typeof window !== "undefined" && window[cfg.global]) return true;
+  if (!this._librariasCargando) this._librariasCargando = {};
+  if (this._librariasCargando[clave]) return this._librariasCargando[clave];
+
+  const promesa = (async () => {
+    const local = this.rutaVendor(cfg.fichero, cfg.cdn);
+    if (local !== cfg.cdn) {
+      if (await this.cargarScriptVendor(local)) {
+        console.log(`📦 [Vendor] ${clave} cargado del proyecto.`);
+        return true;
+      }
+      console.warn(
+        `📦 [Vendor] ${clave}: el fichero local no se pudo cargar, se pide al CDN.`,
+      );
+    }
+    if (await this.cargarScriptVendor(cfg.cdn)) {
+      console.log(`📦 [Vendor] ${clave} cargado del CDN.`);
+      return true;
+    }
+    console.error(`❌ [Vendor] no se pudo cargar ${clave} (ni local ni CDN).`);
+    return false;
+  })();
+  this._librariasCargando[clave] = promesa;
+  return promesa;
+};
+
+/**
+ * E58: el tema de color del resaltado (el fichero CSS).
+ *
+ * @returns {boolean} true si se ha puesto
+ */
+MSNAI.prototype.cargarTemaResaltado = function () {
+  if (document.getElementById("vendor-tema-hljs")) return true;
+  const cfg = MSNAI.LIBRERIAS_VENDOR.hljs;
+  if (!cfg.css) return false;
+  const link = document.createElement("link");
+  link.id = "vendor-tema-hljs";
+  link.rel = "stylesheet";
+  link.href = this.rutaVendor(cfg.css.fichero, cfg.css.cdn);
+  document.head.appendChild(link);
+  return true;
+};
+
+/**
+ * E58: carga las librerias que la app NECESITA para pintar una respuesta.
+ *
+ * Son las tres que se usan en cada mensaje: el renderizador de markdown,
+ * el saneador (sin el, el HTML del modelo no se sanea) y el resaltado.
+ *
+ * @returns {Promise<object>} { marked, dompurify, hljs } con true/false
+ */
+MSNAI.prototype.cargarLibreriasEsenciales = async function () {
+  await this.cargarManifiestoVendor();
+  const [okMarkdown, okSaneado, okResaltado] = await Promise.all([
+    this.cargarLibreriaVendor("marked"),
+    this.cargarLibreriaVendor("dompurify"),
+    this.cargarLibreriaVendor("hljs"),
+  ]);
+  this.cargarTemaResaltado();
+  if (!okMarkdown || !okSaneado || !okResaltado) {
+    console.warn(
+      "⚠️ [Vendor] faltan librerías: el markdown puede no formatearse " +
+        "(y el saneado no se puede hacer).",
+    );
+  }
+  return { marked: okMarkdown, dompurify: okSaneado, hljs: okResaltado };
+};
+
+/**
  * E57: los PARSERS de sintaxis (tree-sitter).
  *
  * Highlight.js RESALTA el codigo pero no lo analiza: no puede decir si un
@@ -16274,8 +16532,14 @@ MSNAI.prototype.cargarRuntimeParser = async function () {
   // error de red por cada mensaje con codigo (ruido en la consola).
   if (this._parserRuntimeFallo) return null;
   this._parserRuntimeCargando = (async () => {
+    // E58: primero la copia local (carpeta "vendor/"), que es la que hay
+    // en una instalacion sin internet. Si no esta, se pide al CDN.
+    const url = this.rutaVendor(
+      "tree-sitter/web-tree-sitter.js",
+      MSNAI.TREE_SITTER_RUNTIME,
+    );
     try {
-      const mod = await import(MSNAI.TREE_SITTER_RUNTIME);
+      const mod = await import(url);
       await mod.Parser.init();
       this._parserRuntime = mod;
       console.log("🌳 [Parser] runtime de tree-sitter cargado");
@@ -16318,7 +16582,13 @@ MSNAI.prototype.cargarParserLenguaje = async function (lang) {
   const mod = await this.cargarRuntimeParser();
   if (!mod) return null;
   try {
-    const url = `${MSNAI.TREE_SITTER_GRAMATICAS}tree-sitter-${l}.wasm`;
+    // E58: primero la copia local (carpeta "vendor/"): el runtime busca
+    // su propio .wasm con una URL relativa al modulo, asi que los dos
+    // ficheros tienen que estar en la MISMA carpeta.
+    const url = this.rutaVendor(
+      `tree-sitter/gramaticas/tree-sitter-${l}.wasm`,
+      `${MSNAI.TREE_SITTER_GRAMATICAS}tree-sitter-${l}.wasm`,
+    );
     const gramaticaCargada = await mod.Language.load(url);
     const parser = new mod.Parser();
     parser.setLanguage(gramaticaCargada);
@@ -16616,9 +16886,15 @@ MSNAI.prototype.cargarLenguajeExtra = function (lang) {
   // llaman a hljs.registerLanguage y valen para el navegador). El
   // paquete "highlight.js/lib/languages" es CommonJS ("module.exports")
   // y no funciona en el navegador.
-  const url = `https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/languages/${encodeURIComponent(
-    l,
-  )}.min.js`;
+  //
+  // E58: primero se intenta la copia LOCAL (carpeta "vendor/"), que es la
+  // que hay en una instalacion sin internet. Si no esta, se pide al CDN.
+  const url = this.rutaVendor(
+    `highlightjs/languages/${encodeURIComponent(l)}.min.js`,
+    `https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/languages/${encodeURIComponent(
+      l,
+    )}.min.js`,
+  );
   const etiquetaScript = document.createElement("script");
   etiquetaScript.src = url;
   etiquetaScript.async = true;
