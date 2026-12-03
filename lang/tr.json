@@ -339,7 +339,11 @@
     "continue_no_text": "Model yazmaya devam etmedi. Tekrar deneyebilir veya farklı bir model kullanabilirsiniz.",
     "code_incomplete": "Teslim edilen kod eksik ({detail}): bu şekilde çalışamaz. Kalanını istemek için «Devam et»e basın.",
     "code_syntax_error_missing": "Teslim edilen kodda sözdizimi hatası var: {token} eksik (satır {line}, sütun {column}). Bu şekilde çalışamaz. Kalanını istemek için «Devam et»e basın.",
-    "code_syntax_error_invalid": "Teslim edilen kodda sözdizimi hatası var: {token} geçerli değil (satır {line}, sütun {column}). Bu şekilde çalışamaz. Kalanını istemek için «Devam et»e basın."
+    "code_syntax_error_invalid": "Teslim edilen kodda sözdizimi hatası var: {token} geçerli değil (satır {line}, sütun {column}). Bu şekilde çalışamaz. Kalanını istemek için «Devam et»e basın.",
+    "code_syntax_error_generic": "Teslim edilen kodda sözdizimi hatası var (satır {line}, sütun {column}): bu şekilde çalışamaz.",
+    "long_wait_minutes": "Bu model yaklaşık {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
+    "long_wait_seconds": "Bu model yaklaşık {seconds} saniye sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
+    "long_wait_max": "Bu model en fazla {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

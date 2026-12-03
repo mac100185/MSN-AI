@@ -5644,6 +5644,47 @@ class MSNAI {
       // (si se queda, el usuario creeria que la app sigue reintentando).
       this.setStatusNotice(chat, aiMessage, "");
 
+      // E58: si la respuesta se ha CORTADO por el presupuesto y el modelo
+      // es de nube (la continuacion llega en segundos), se continua UNA vez
+      // sin que el usuario tenga que pulsar el boton.
+      //
+      // Por que: la QA (03/12/2026) tuvo que pulsar "Continuar" varias
+      // veces seguidas en los chats individuales (el modelo entrega un
+      // fichero largo y se queda sin presupuesto a mitad) y el boton
+      // aparecia repetido. Con la continuacion automatica, el usuario
+      // recibe la respuesta completa sin clics.
+      //
+      // Solo UNA vez, y solo si el corte fue por el presupuesto (no si el
+      // codigo esta roto: ahi continuar no arregla nada) y solo en la nube
+      // (en local la continuacion puede tardar minutos y el usuario
+      // prefiero decidir). Si el modelo vuelve a cortarse, el boton
+      // "Continuar" vuelve a estar disponible.
+      const cortadaPorPresupuesto =
+        aiMessage.truncated === true && aiMessage.truncatedReason === "length";
+      const esNube =
+        typeof this.isCloudModel === "function" && this.isCloudModel(chat.model);
+      if (!this._autoContinuado) this._autoContinuado = new WeakSet();
+      if (
+        cortadaPorPresupuesto &&
+        esNube &&
+        !this._autoContinuado.has(aiMessage)
+      ) {
+        this._autoContinuado.add(aiMessage);
+        const indice = chat.messages.indexOf(aiMessage);
+        console.log(
+          `🔄 [Auto-continuar] ${chat.model}: la respuesta se cortó por el ` +
+            `presupuesto y el modelo es de nube: se continúa una vez solo.`,
+        );
+        try {
+          await this.continuarRespuesta(chat.id, indice);
+        } catch (error) {
+          console.warn(
+            "⚠️ [Auto-continuar] la continuación automática falló:",
+            error,
+          );
+        }
+      }
+
       // E37: el turno ha funcionado: los adjuntos que se mandaron enteros se
       // marcan como ya leidos (en los siguientes turnos solo se manda su
       // referencia, no el documento entero otra vez). Si el turno falla, el
@@ -7129,16 +7170,46 @@ class MSNAI {
             // s (45 minutos). El usuario solo veia "IA esta pensando..." y
             // tiro de la consulta a mano a los 577 s, pensando que la app
             // se habia colgado.
+            //
+            // E58: el aviso dice el TIEMPO ESPERADO, no el tiempo maximo
+            // de espera. Antes decia el maximo (que en los modelos cloud
+            // que razonan son 12 minutos: el minimo × 4) y la respuesta
+            // llegaba en 20 segundos: el usuario se asustaba por nada
+            // (reportado por la QA el 03/12/2026 con gemma4:31b-cloud).
+            //
+            // Si no se conoce la velocidad del modelo (el primer turno),
+            // se dice el maximo ("hasta N minutos"), que es la verdad.
             if (esperaMs > 90000 && turno && turno.aiMessage) {
-              const minutos = Math.max(1, Math.round(esperaMs / 60000));
-              this.setStatusNotice(
-                chat,
-                turno.aiMessage,
-                this.t("chat.long_wait", { minutes: minutos }) ||
-                  `Con este modelo esto puede tardar unos ${minutos} minutos ` +
-                    `(${Math.round(esperaMs / 1000)} s). Puedes detenerlo ` +
-                    `con el botón rojo.`,
+              const tiempoEsperadoMs = this.getExpectedTimeMs(
+                chat.model,
+                firstAttemptNumPredict,
+                this.estimateTokens(prompt),
               );
+              const minutos = Math.max(1, Math.round(esperaMs / 60000));
+              let texto;
+              if (tiempoEsperadoMs > 0) {
+                const segEsperados = Math.max(5, Math.round(tiempoEsperadoMs / 1000));
+                texto =
+                  segEsperados >= 90
+                    ? this.t("chat.long_wait_minutes", {
+                        minutes: Math.max(1, Math.round(segEsperados / 60)),
+                      }) ||
+                      `Con este modelo esto puede tardar unos ${Math.max(
+                        1,
+                        Math.round(segEsperados / 60),
+                      )} minutos. Puedes detenerlo con el botón rojo.`
+                    : this.t("chat.long_wait_seconds", {
+                        seconds: segEsperados,
+                      }) ||
+                      `Con este modelo esto puede tardar unos ${segEsperados} segundos. ` +
+                        "Puedes detenerlo con el botón rojo.";
+              } else {
+                texto =
+                  this.t("chat.long_wait_max", { minutes: minutos }) ||
+                  `Con este modelo esto puede tardar HASTA ${minutos} minutos. ` +
+                    "Puedes detenerlo con el botón rojo.";
+              }
+              this.setStatusNotice(chat, turno.aiMessage, texto);
             }
             const combinedSignal = AbortSignal.any([
               this.abortControllers[chatId].signal,
@@ -7928,8 +7999,14 @@ class MSNAI {
       // INCOMPLETA: aparece el boton de "Continuar" para pedirle el
       // resto, y se avisa de por que.
       if (!respuestaTruncada && contentChars > 0) {
-        const analisisCodigo =
-          typeof this.detectarCodigoIncompleto === "function"
+        // E58: si el usuario ha pedido codigo con errores A PROPOSITO, el
+        // codigo roto no es un fallo: no se avisa y no se ofrece
+        // "Continuar" (si no, el usuario lo pulsa N veces y la app pide
+        // seguir en un bucle).
+        const codigoRotoPedido = this.pideCodigoRoto(chat, turno && turno.aiMessage);
+        const analisisCodigo = codigoRotoPedido
+          ? { incompleto: false }
+          : typeof this.detectarCodigoIncompleto === "function"
             ? this.detectarCodigoIncompleto(fullResponse)
             : { incompleto: false };
         if (analisisCodigo.incompleto) {
@@ -16606,6 +16683,74 @@ MSNAI.PARSER_MAX_BYTES = 200000;
 MSNAI.PARSER_MAX_BLOQUES = 4;
 
 /**
+ * E58: cuando el usuario PIDE codigo con errores a proposito, el codigo
+ * roto no es un fallo: es lo que ha pedido.
+ *
+ * Medido el 03/12/2026 en la sala de expertos de la QA: el usuario pidio
+ * "elaboren ejemplos de errores comunes de sintaxis" y "elaboren una
+ * calculadora basica en python pero que el codigo tenga errores". Los
+ * dos participantes deliverieron codigo roto A PROPOSITO y la app lo
+ * detecto (bien), pero marco los mensajes como "incompletos" y ofrecio
+ * "Continuar". El usuario lo pulso seis veces seguidas: cada vez el modelo
+ * anadia mas ejemplos y la app volvia a pedir continuar. Un bucle.
+ *
+ * Aqui se mira lo que pidio el usuario: si pidio errores a proposito, el
+ * aviso de "codigo roto" NO se pone (no hay nada que avisar) y el mensaje
+ * no se marca como incompleto (no hay nada que continuar).
+ *
+ * Los patrones son deliberadamente ESTRECHOS: todos dicen que el codigo
+ * DEBE tener errores. "Corrige este error de sintaxis" NO coincide con
+ * ninguno (ahi el usuario quiere que se avise).
+ */
+MSNAI.PATRONES_CODIGO_ROTO = [
+  /con\s+errores/i,
+  /que\s+tenga\s+errores/i,
+  /tenga\s+errores/i,
+  /errores?\s+(de\s+sintaxis|comunes|intencionales|deliberados|voluntarios)/i,
+  /deliberadamente/i,
+  /intencional(mente)?/i,
+  /a\s+prop[oó]sito/i,
+  /con\s+fallos/i,
+  /with\s+errors/i,
+  /intentionally/i,
+  /on\s+purpose/i,
+  /deliberately/i,
+];
+
+/**
+ * E58: el prompt que produjo este mensaje (el ultimo del usuario).
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de IA
+ * @returns {string} El texto del usuario ("" si no hay)
+ */
+MSNAI.prototype.promptDelTurno = function (chat, mensaje) {
+  if (!chat || !Array.isArray(chat.messages)) return "";
+  const i = chat.messages.indexOf(mensaje);
+  const fin = i < 0 ? chat.messages.length : i;
+  for (let k = fin - 1; k >= 0; k--) {
+    const m = chat.messages[k];
+    if (m && m.type === "user" && !m.isCompaction && !m.isPendingSlot) {
+      return String(m.content || "");
+    }
+  }
+  return "";
+};
+
+/**
+ * E58: el usuario ha pedido codigo con errores A PROPOSITO?
+ *
+ * @param {object} chat - Chat del mensaje
+ * @param {object} mensaje - Mensaje de IA
+ * @returns {boolean} true si el codigo roto es lo que se ha pedido
+ */
+MSNAI.prototype.pideCodigoRoto = function (chat, mensaje) {
+  const prompt = this.promptDelTurno(chat, mensaje);
+  if (!prompt) return false;
+  return MSNAI.PATRONES_CODIGO_ROTO.some((re) => re.test(prompt));
+};
+
+/**
  * E57: el nombre del lenguaje tal cual lo escribe el modelo,traducido al
  * que usa tree-sitter.
  *
@@ -16809,16 +16954,20 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
   //   - Un simbolo QUE FALTA ("}") es senal de que el codigo esta cortado:
   //     se avisa siempre.
   //   - Un ERROR generico ("no se esto") puede ser un desajuste de
-  //     lenguaje. Solo se acusa si es LOCALIZADO (no se come el bloque) y
-  //     no empieza en la primera posicion (un desajuste de lenguaje
-  //     rompe al parser desde el primer token).
+  //     lenguaje. La senal de desajuste es que el parser NO ENTIENDE NI LA
+  //     PRIMERA CONSTRUCCION: el error empieza en la posicion 0. Si el
+  //     error esta mas adelante y es LOCALIZADO, es un error de verdad.
+  //
+  // E58: el umbral de "cuanto esta roto" era del 30 % y descartaba errores
+  // REALES en bloques cortos (medido el 03/12/2026: un "x = {1, 2" sin
+  // cerrar en 23 caracteres ocupaba el 39 % y se pasaba por alto). Ahora es
+  // del 70 %: solo se descarta lo que esta roto de verdad.
   const total = String(codigo).length;
   const proporcion = total > 0 ? cubierto / total : 0;
   const primerError = errores[0] || faltantes[0];
-  const empiezaEnLaPrimera =
-    !!primerError && primerError.startIndex === 0 && proporcion > 0.1;
+  const empiezaEnLaPrimera = !!primerError && primerError.startIndex === 0;
 
-  if (!faltantes.length && (proporcion > 0.3 || empiezaEnLaPrimera)) {
+  if (!faltantes.length && (proporcion > 0.7 || empiezaEnLaPrimera)) {
     console.log(
       `🌳 [Parser] el error cubre el ${Math.round(proporcion * 100)} % ` +
         "del bloque: parece un desajuste de lenguaje, no se avisa.",
@@ -21184,6 +21333,16 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
   texto,
 ) {
   if (!chat || !mensaje) return null;
+  // E58: si el usuario ha pedido codigo con errores A PROPOSITO, el codigo
+  // roto no es un fallo: no se avisa (medido el 03/12/2026 en la sala de
+  // expertos: el usuario pidio "ejemplos de errores de sintaxis" y la app
+  // le ofrecio "Continuar" seis veces seguidas).
+  if (this.pideCodigoRoto(chat, mensaje)) {
+    console.log(
+      "🌳 [Parser] el usuario pidió código con errores a propósito: no se avisa.",
+    );
+    return null;
+  }
   const contenido = typeof texto === "string" ? texto : mensaje.content;
   const s = typeof contenido === "string" ? contenido : "";
   if (!s.includes("```")) return null;
@@ -21191,8 +21350,14 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
   // llamar a esta funcion por el mismo camino. Si el texto ha cambiado (una
   // CONTINUACION), se vuelve a analizar (el codigo puede haberse
   // arreglado... o seguir roto en otro punto).
-  if (mensaje._analisisSintaxisTexto === s) return null;
-  mensaje._analisisSintaxisTexto = s;
+  //
+  // E58: el texto NO se guarda en el mensaje (se guardaba entero y
+  // acababa en el almacenamiento y en las exportaciones: doblaba el
+  // tamaño del chats.json). Se guarda su huella en una tabla WeakMap, que
+  // no se serializa.
+  if (!this._analisisSintaxis) this._analisisSintaxis = new WeakMap();
+  if (this._analisisSintaxis.get(mensaje) === s) return null;
+  this._analisisSintaxis.set(mensaje, s);
 
   let veredicto = null;
   try {
@@ -21217,15 +21382,19 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
       line: veredicto.error.fila,
       column: veredicto.error.columna,
     };
-    const aviso = veredicto.error.falta
-      ? this.t("chat.code_syntax_error_missing", marca) ||
-        `El código entregado tiene un error de sintaxis: falta "${marca.token}" ` +
-          `(línea ${marca.line}, columna ${marca.column}). ` +
-          "No puede funcionar así. Pulsa Continuar para pedir el resto."
-      : this.t("chat.code_syntax_error_invalid", marca) ||
-        `El código entregado tiene un error de sintaxis: "${marca.token}" ` +
-          `no es válido (línea ${marca.line}, columna ${marca.column}). ` +
-          "No puede funcionar así. Pulsa Continuar para pedir el resto.";
+    const aviso = !veredicto.error.tipo || veredicto.error.tipo === "ERROR"
+      ? this.t("chat.code_syntax_error_generic", marca) ||
+        `El código entregado tiene un error de sintaxis (línea ${marca.line}, ` +
+          `columna ${marca.column}): no puede funcionar así.`
+      : veredicto.error.falta
+        ? this.t("chat.code_syntax_error_missing", marca) ||
+          `El código entregado tiene un error de sintaxis: falta "${marca.token}" ` +
+            `(línea ${marca.line}, columna ${marca.column}). ` +
+            "No puede funcionar así. Pulsa Continuar para pedir el resto."
+        : this.t("chat.code_syntax_error_invalid", marca) ||
+          `El código entregado tiene un error de sintaxis: "${marca.token}" ` +
+            `no es válido (línea ${marca.line}, columna ${marca.column}). ` +
+            "No puede funcionar así. Pulsa Continuar para pedir el resto.";
 
     mensaje.truncatedCodigo = {
       bloque: veredicto.bloque,
@@ -22359,6 +22528,12 @@ MSNAI.prototype.continuarEnChat = async function (
   }
 
   this.cleanupStreamResources(chat.id);
+
+  // E58: se cuenta cuantas veces se ha tenido que continuar esta respuesta
+  // (en la sala ya se contaba: ver continuarEnSala). Sin esto, el usuario no
+  // veia que le habia tocado continuarla cinco veces y la exportacion no lo
+  // decia ("[continuada N veces]").
+  mensaje.continuaciones = (Number(mensaje.continuaciones) || 0) + 1;
 
   // E53 (Fase 3): el mensaje se PINTA al final, igual que en la sala
   // (ver `continuarEnSala` -> `actualizarMensajeEnDOM`).
@@ -25419,6 +25594,38 @@ MSNAI.prototype.getTimeoutMsForModel = function (
   }
 
   return presupuesto;
+};
+
+/**
+ * E58: cuanto se espera DE VERDAD a este modelo (no el maximo).
+ *
+ * El tiempo maximo de espera (getTimeoutMsForModel) es un tope para no
+ * cortar nunca una respuesta: en los modelos cloud que razonan son 12
+ * minutos (el minimo × 4). Ese numero, como aviso, es una exaggeration:
+ * la respuesta llega en 20 segundos y el usuario se asusta por nada
+ * (reportado por la QA el 03/12/2026).
+ *
+ * Aqui se calcula el tiempo ESPERADO con la velocidad ya medida del
+ * modelo (el prefill va a 1,5 veces la velocidad de generacion, con
+ * margen). Si no se conoce la velocidad (el primer turno), se devuelve 0
+ * y el aviso usa el maximo ("hasta N minutos").
+ *
+ * @param {string} model - Modelo
+ * @param {number} numPredict - Tokens que se van a pedir
+ * @param {number} promptTokens - Tokens del prompt (0 si no se sabe)
+ * @returns {number} Milisegundos esperados (0 si no se puede saber)
+ */
+MSNAI.prototype.getExpectedTimeMs = function (
+  model,
+  numPredict,
+  promptTokens = 0,
+) {
+  const velocidad = this.getEstimatedTokensPerSecond(model);
+  if (!(velocidad > 0) || !(numPredict > 0)) return 0;
+  const tokensPrompt = Number(promptTokens) || 0;
+  const tiempoPrefill =
+    tokensPrompt > 0 ? (tokensPrompt / (velocidad * 1.5)) * 1000 * 1.25 : 0;
+  return (numPredict / velocidad) * 1000 * 1.25 + tiempoPrefill;
 };
 
 /**

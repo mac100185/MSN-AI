@@ -339,7 +339,11 @@
     "continue_no_text": "모델이 계속 작성하지 않았습니다. 다시 시도하거나 다른 모델을 사용할 수 있습니다.",
     "code_incomplete": "전달된 코드가 불완전합니다({detail}): 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요.",
     "code_syntax_error_missing": "전달된 코드에 구문 오류가 있습니다: {token} 이(가) 없습니다(행 {line}, 열 {column}). 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요.",
-    "code_syntax_error_invalid": "전달된 코드에 구문 오류가 있습니다: {token} 이(가) 올바르지 않습니다(행 {line}, 열 {column}). 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요."
+    "code_syntax_error_invalid": "전달된 코드에 구문 오류가 있습니다: {token} 이(가) 올바르지 않습니다(행 {line}, 열 {column}). 이 상태로는 동작하지 않습니다. 계속을 눌러 나머지를 요청하세요.",
+    "code_syntax_error_generic": "전달된 코드에 구문 오류가 있습니다(행 {line}, 열 {column}): 이 상태로는 동작하지 않습니다.",
+    "long_wait_minutes": "이 모델은 약 {minutes}분이 걸릴 수 있습니다. 빨간 버튼으로 중단할 수 있습니다.",
+    "long_wait_seconds": "이 모델은 약 {seconds}초가 걸릴 수 있습니다. 빨간 버튼으로 중단할 수 있습니다.",
+    "long_wait_max": "이 모델은 최대 {minutes}분이 걸릴 수 있습니다. 빨간 버튼으로 중단할 수 있습니다."
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

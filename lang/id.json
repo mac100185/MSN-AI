@@ -339,7 +339,11 @@
     "continue_no_text": "Model tidak melanjutkan menulis. Anda dapat mencoba lagi atau menggunakan model lain.",
     "code_incomplete": "Kode yang diberikan tidak lengkap ({detail}): tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya.",
     "code_syntax_error_missing": "Kode yang diberikan memiliki kesalahan sintaks: {token} tidak ada (baris {line}, kolom {column}). Tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya.",
-    "code_syntax_error_invalid": "Kode yang diberikan memiliki kesalahan sintaks: {token} tidak valid (baris {line}, kolom {column}). Tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya."
+    "code_syntax_error_invalid": "Kode yang diberikan memiliki kesalahan sintaks: {token} tidak valid (baris {line}, kolom {column}). Tidak akan bisa berjalan seperti ini. Tekan Lanjutkan untuk meminta sisanya.",
+    "code_syntax_error_generic": "Kode yang diberikan memiliki kesalahan sintaks (baris {line}, kolom {column}): tidak akan bisa berjalan seperti ini.",
+    "long_wait_minutes": "Dengan model ini mungkin memerlukan sekitar {minutes} menit. Anda bisa menghentikannya dengan tombol merah.",
+    "long_wait_seconds": "Dengan model ini mungkin memerlukan sekitar {seconds} detik. Anda bisa menghentikannya dengan tombol merah.",
+    "long_wait_max": "Dengan model ini mungkin memerlukan paling lama {minutes} menit. Anda bisa menghentikannya dengan tombol merah."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

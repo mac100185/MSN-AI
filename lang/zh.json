@@ -423,7 +423,11 @@
     "continue_no_text": "模型没有继续写作。您可以重试或使用其他模型。",
     "code_incomplete": "给出的代码不完整（{detail}）：这样无法运行。点击「继续」以索要剩余部分。",
     "code_syntax_error_missing": "给出的代码有语法错误：缺少 {token}（第 {line} 行，第 {column} 列）。这样无法运行。点击「继续」以索要剩余部分。",
-    "code_syntax_error_invalid": "给出的代码有语法错误：{token} 无效（第 {line} 行，第 {column} 列）。这样无法运行。点击「继续」以索要剩余部分。"
+    "code_syntax_error_invalid": "给出的代码有语法错误：{token} 无效（第 {line} 行，第 {column} 列）。这样无法运行。点击「继续」以索要剩余部分。",
+    "code_syntax_error_generic": "给出的代码有语法错误（第 {line} 行，第 {column} 列）：这样无法运行。",
+    "long_wait_minutes": "这个模型大约需要 {minutes} 分钟。你可以按红色按钮停止。",
+    "long_wait_seconds": "这个模型大约需要 {seconds} 秒。你可以按红色按钮停止。",
+    "long_wait_max": "这个模型最多需要 {minutes} 分钟。你可以按红色按钮停止。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

@@ -423,7 +423,11 @@
     "continue_no_text": "O modelo não continuou escrevendo. Você pode tentar novamente ou usar outro modelo.",
     "code_incomplete": "O código entregue está incompleto ({detail}): não pode funcionar assim. Clique em Continuar para pedir o resto.",
     "code_syntax_error_missing": "O código entregue tem um erro de sintaxe: falta {token} (linha {line}, coluna {column}). Não pode funcionar assim. Clique em Continuar para pedir o resto.",
-    "code_syntax_error_invalid": "O código entregue tem um erro de sintaxe: {token} não é válido (linha {line}, coluna {column}). Não pode funcionar assim. Clique em Continuar para pedir o resto."
+    "code_syntax_error_invalid": "O código entregue tem um erro de sintaxe: {token} não é válido (linha {line}, coluna {column}). Não pode funcionar assim. Clique em Continuar para pedir o resto.",
+    "code_syntax_error_generic": "O código entregue tem um erro de sintaxe (linha {line}, coluna {column}): não pode funcionar assim.",
+    "long_wait_minutes": "Com este modelo, pode levar cerca de {minutes} minutos. Pode parar com o botão vermelho.",
+    "long_wait_seconds": "Com este modelo, pode levar cerca de {seconds} segundos. Pode parar com o botão vermelho.",
+    "long_wait_max": "Com este modelo, pode levar até {minutes} minutos. Pode parar com o botão vermelho."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

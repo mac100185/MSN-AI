@@ -423,7 +423,11 @@
     "continue_no_text": "Le modèle n'a pas continué à écrire. Vous pouvez réessayer ou utiliser un autre modèle.",
     "code_incomplete": "Le code fourni est incomplet ({detail}) : il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite.",
     "code_syntax_error_missing": "Le code fourni contient une erreur de syntaxe : {token} est manquant (ligne {line}, colonne {column}). Il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite.",
-    "code_syntax_error_invalid": "Le code fourni contient une erreur de syntaxe : {token} n'est pas valide (ligne {line}, colonne {column}). Il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite."
+    "code_syntax_error_invalid": "Le code fourni contient une erreur de syntaxe : {token} n'est pas valide (ligne {line}, colonne {column}). Il ne peut pas fonctionner ainsi. Appuie sur Continuer pour demander la suite.",
+    "code_syntax_error_generic": "Le code fourni contient une erreur de syntaxe (ligne {line}, colonne {column}) : il ne peut pas fonctionner ainsi.",
+    "long_wait_minutes": "Avec ce modèle, cela peut prendre environ {minutes} minutes. Tu peux l'arrêter avec le bouton rouge.",
+    "long_wait_seconds": "Avec ce modèle, cela peut prendre environ {seconds} secondes. Tu peux l'arrêter avec le bouton rouge.",
+    "long_wait_max": "Avec ce modèle, cela peut prendre JUSQU'À {minutes} minutes. Tu peux l'arrêter avec le bouton rouge."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

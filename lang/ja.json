@@ -339,7 +339,11 @@
     "continue_no_text": "モデルは書き込みを続けませんでした。もう一度試すか、別のモデルを使用できます。",
     "code_incomplete": "渡されたコードが不完全です（{detail}）：このままでは動作しません。続けるを押すと残りを求められます。",
     "code_syntax_error_missing": "渡されたコードには構文エラーがあります：{token} がありません（{line} 行、{column} 列）。このままでは動作しません。続けるを押すと残りを求められます。",
-    "code_syntax_error_invalid": "渡されたコードには構文エラーがあります：{token} が正しくありません（{line} 行、{column} 列）。このままでは動作しません。続けるを押すと残りを求められます。"
+    "code_syntax_error_invalid": "渡されたコードには構文エラーがあります：{token} が正しくありません（{line} 行、{column} 列）。このままでは動作しません。続けるを押すと残りを求められます。",
+    "code_syntax_error_generic": "渡されたコードには構文エラーがあります（{line} 行、{column} 列）：このままでは動作しません。",
+    "long_wait_minutes": "このモデルでは約 {minutes} 分かかることがあります。赤いボタンで停止できます。",
+    "long_wait_seconds": "このモデルでは約 {seconds} 秒かかることがあります。赤いボタンで停止できます。",
+    "long_wait_max": "このモデルでは最大 {minutes} 分かかることがあります。赤いボタンで停止できます。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

@@ -339,7 +339,11 @@
     "continue_no_text": "Mô hình không tiếp tục viết. Bạn có thể thử lại hoặc dùng mô hình khác.",
     "code_incomplete": "Mã do được không đầy đủ ({detail}): không thể hoạt động như vậy. Bấm «Tiếp tục» để yêu cầu phần còn lại.",
     "code_syntax_error_missing": "Mã do được có lỗi cú pháp: thiếu {token} (dòng {line}, cột {column}). Không thể hoạt động như vậy. Bấm «Tiếp tục» để yêu cầu phần còn lại.",
-    "code_syntax_error_invalid": "Mã do được có lỗi cú pháp: {token} không hợp lệ (dòng {line}, cột {column}). Không thể hoạt động như vậy. Bấm «Tiếp tục» để yêu cầu phần còn lại."
+    "code_syntax_error_invalid": "Mã do được có lỗi cú pháp: {token} không hợp lệ (dòng {line}, cột {column}). Không thể hoạt động như vậy. Bấm «Tiếp tục» để yêu cầu phần còn lại.",
+    "code_syntax_error_generic": "Mã do được có lỗi cú pháp (dòng {line}, cột {column}): không thể hoạt động như vậy.",
+    "long_wait_minutes": "Với mô hình này có thể mất khoảng {minutes} phút. Bạn có thể dừng bằng nút đỏ.",
+    "long_wait_seconds": "Với mô hình này có thể mất khoảng {seconds} giây. Bạn có thể dừng bằng nút đỏ.",
+    "long_wait_max": "Với mô hình này có thể mất tối đa {minutes} phút. Bạn có thể dừng bằng nút đỏ."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

@@ -423,7 +423,11 @@
     "continue_no_text": "The model did not continue writing. You can try again or use a different model.",
     "code_incomplete": "The delivered code is incomplete ({detail}): it cannot work like this. Press Continue to ask for the rest.",
     "code_syntax_error_missing": "The delivered code has a syntax error: {token} is missing (line {line}, column {column}). It cannot work like this. Press Continue to ask for the rest.",
-    "code_syntax_error_invalid": "The delivered code has a syntax error: {token} is not valid (line {line}, column {column}). It cannot work like this. Press Continue to ask for the rest."
+    "code_syntax_error_invalid": "The delivered code has a syntax error: {token} is not valid (line {line}, column {column}). It cannot work like this. Press Continue to ask for the rest.",
+    "code_syntax_error_generic": "The delivered code has a syntax error (line {line}, column {column}): it cannot work like this.",
+    "long_wait_minutes": "With this model this can take about {minutes} minutes. You can stop it with the red button.",
+    "long_wait_seconds": "With this model this can take about {seconds} seconds. You can stop it with the red button.",
+    "long_wait_max": "With this model this can take UP TO {minutes} minutes. You can stop it with the red button."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",
