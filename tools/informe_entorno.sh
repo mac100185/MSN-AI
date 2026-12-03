@@ -37,11 +37,6 @@ human_bytes() {
     }'
 }
 
-# Separa los decimales con punto (igual que el resto del informe).
-num() {
-    printf '%s' "${1:-0}" | awk -F, '{gsub(/[^0-9.]/, "", $1); print ($1 == "" ? "0" : $1)}'
-}
-
 # Convierte "2048.00M" (formato de vm.swapusage) a bytes.
 # El "M" se perdia al quedarse solo con los digitos: 2048M son 2 GB, no 2 MB.
 swap_a_bytes() {
