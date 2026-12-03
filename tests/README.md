@@ -86,6 +86,8 @@ tests/
     test_qa_vendor_e58.js      las librerías dentro del proyecto (sin internet)
     test_qa_auto_continuar_e58.js  la continuación automática de la respuesta
                                   cortada por el presupuesto
+    test_qa_informe_entorno_e59.js  el informe del hardware y del sistema
+                                  operativo que sale al arrancar
     verificar_dockerignore.py    comprueba qué entra (y qué no) en la imagen
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
@@ -248,6 +250,7 @@ tests/
 | `verify_bugs_qa_e58.mjs` (E2E) | **Los bugs de la QA del 03/12/2026**: el código roto a propósito no se avisa (y el mensaje no se marca como incompleto: no hay bucle de «Continuar»), el aviso de espera usa el tiempo esperado y no el máximo, el texto analizado no se guarda en el mensaje y el chat individual cuenta las continuaciones | 14 |
 | `verify_qa_ronda_e58.mjs` (E2E) | **Ronda de QA sobre los registros del 03/12/2026**: la sala con dos participantes y código con errores a propósito no genera avisos ni bucles de «Continuar», el mensaje largo se entrega entero, el aviso de espera usa el tiempo esperado, la atribución ajena se convierte en mención y ningún mensaje guarda un texto gigante | 13 |
 | `test_qa_auto_continuar_e58.js` | **La continuación automática**: una respuesta cortada por el presupuesto se continúa sola (hasta 3 veces, y solo mientras el modelo avanza), pero solo en la nube; si el corte fue porque el código está roto o el modelo es local, no se toca (decide el usuario) | 12 |
+| `test_qa_informe_entorno_e59.js` | **El informe del equipo**: que el script exista y sea ejecutable (macOS/Linux) y tenga su equivalente en Windows, que los tres lanzadores lo llamen al arrancar y que su fallo **no** pare el arranque, que el informe tenga las secciones de diagnóstico (sistema, CPU, memoria, GPU, disco, red, software) y que **los datos sean ciertos**: la RAM que informa es la real de la máquina y el tamaño de la app no incluye `tmp_msn/` | 63 |
 | `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -256,10 +259,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **72 grupos** numerados (del `1/72`
-> al `72/72`). Por defecto se ejecutan **71**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **74 grupos** numerados (del `1/74`
+> al `74/74`). Por defecto se ejecutan **73**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (40 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (42 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
