@@ -16492,7 +16492,7 @@ MSNAI.prototype.cargarLibreriasEsenciales = async function () {
  * E57: los PARSERS de sintaxis (tree-sitter).
  *
  * Highlight.js RESALTA el codigo pero no lo analiza: no puede decir si un
- * bloque esta roto (un "{" sin cerrar) o si esta bien. Para eso hace falta
+ * bloque esta roto (una llave de apertura sin cerrar) o si esta bien. Para eso hace falta
  * un parser de verdad.
  *
  * Se usa tree-sitter (el mismo motor que usa Zed, el editor): un solo
@@ -16918,7 +16918,8 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
   // Se recorren TODOS los nodos con error, para dos cosas:
   //   - saber cuanto del bloque esta roto (si es casi todo, no es un
   //     codigo truncado: es un desajuste de lenguaje).
-  //   - quedarse con el simbolo que FALTA (que es lo accionable: "falta }").
+  //   - quedarse con el simbolo que FALTA (que es lo accionable: "falta la
+  //     llave de cierre").
   //
   // No se usa el cursor de tree-sitter: al subir y bajar por el arbol se
   // puede saltar un hermano (el cursor se queda en el ultimo nodo visited
@@ -16973,15 +16974,15 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
   // E57: como se distingue "codigo roto" de "el modelo etiqueto mal el
   // bloque" (un "```js" a un fichero de Python).
   //
-  //   - Un simbolo QUE FALTA ("}") es senal de que el codigo esta cortado:
-  //     se avisa siempre.
+  //   - Un simbolo QUE FALTA (el de cierre) es senal de que el codigo esta
+  //     cortado: se avisa siempre.
   //   - Un ERROR generico ("no se esto") puede ser un desajuste de
   //     lenguaje. La senal de desajuste es que el parser NO ENTIENDE NI LA
   //     PRIMERA CONSTRUCCION: el error empieza en la posicion 0. Si el
   //     error esta mas adelante y es LOCALIZADO, es un error de verdad.
   //
   // E58: el umbral de "cuanto esta roto" era del 30 % y descartaba errores
-  // REALES en bloques cortos (medido el 03/12/2026: un "x = {1, 2" sin
+  // REALES en bloques cortos (medido el 03/12/2026: un "x = 1, 2" sin
   // cerrar en 23 caracteres ocupaba el 39 % y se pasaba por alto). Ahora es
   // del 70 %: solo se descarta lo que esta roto de verdad.
   const total = String(codigo).length;
@@ -16997,8 +16998,8 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
     return null;
   }
 
-  // El simbolo que FALTA es lo accionable ("falta }" en la linea 4). Si no
-  // hay ninguno, se usa el primer ERROR.
+  // El simbolo que FALTA es lo accionable ("falta la llave de cierre" en la
+  // linea 4). Si no hay ninguno, se usa el primer ERROR.
   const elegido = faltantes.length ? faltantes[0] : errores[0];
   if (!elegido) return null;
   return {
@@ -17123,7 +17124,7 @@ MSNAI.prototype.revisarBloqueConParser = async function (codigo, lang) {
   if (error) return error;
 
   // El bloque esta bien como HTML. Ahora se mira lo que lleva DENTRO: un
-  // <script> con un "}" sin cerrar no lo ve la gramatica de HTML.
+  // <script> con una llave de cierre sin cerrar no lo ve la gramatica de HTML.
   const incrustados =
     typeof this.extraerCodigoIncrustado === "function"
       ? this.extraerCodigoIncrustado(codigo, lang)
@@ -21503,7 +21504,7 @@ MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
  * abrirlo no pasa nada).
  *
  * Medido el 02/12/2026 en los ficheros descargados por la QA: 2 de 16
- * tenian llaves descuadradas (faltaba un "}"). Los dos los entrego el
+ * tenian llaves descuadradas (faltaba una llave de cierre). Los dos los entrego el
  * modelo (el fichero descargado era IDENTICO byte a byte a lo que
  * escribio), asi que no era la app: era el modelo. Pero la app puede
  * avisar y ofrecer "Continuar" para pedirle el resto.
@@ -21561,8 +21562,8 @@ MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
 
 /**
  * E57: cuenta llaves, parentesis y corchetes de un trozo de codigo,
- * ignorando lo que va dentro de cadenas y comentarios (un "{'" en un
- * texto no cuenta).
+ * ignorando lo que va dentro de cadenas y comentarios (una llave de
+ * apertura en un texto no cuenta).
  *
  * @param {string} codigo - El codigo
  * @returns {object} { llaves, parentesis, corchetes }
@@ -21627,7 +21628,8 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
       i++;
       continue;
     }
-    // E57: una REGEX puede contener llaves sin cerrar ("/\\{notClosed/").
+    // E57: una REGEX puede contener llaves sin cerrar (una llave escapada
+    // dentro de una expresion regular).
     // Sin esto, el detector marcaba como incompleto un codigo que es
     // correcto. Una "/" es el inicio de una regex cuando lo anterior es
     // un operador o un corchete de apertura (si no, es una division).
@@ -21753,8 +21755,8 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
   if (veredicto.error) {
     const detalle = this.detalleErrorSintaxis(veredicto.error);
     // El aviso se construye con la clave del idioma del usuario: el
-    // detalle tecnico ("falta }") va traducido tambien (si no, un usuario
-    // que no habla espanol ve el aviso a medias).
+    // detalle tecnico ("falta la llave de cierre") va traducido tambien (si
+    // no, un usuario que no habla espanol ve el aviso a medias).
     const marca = {
       token: veredicto.error.tipo,
       line: veredicto.error.fila,

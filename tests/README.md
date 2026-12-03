@@ -90,6 +90,8 @@ tests/
                                   operativo que sale al arrancar
     test_qa_costura_continuacion_e60.js  la costura de la continuación y el
                                   código roto dentro de un bloque HTML
+    test_lint_extractores_e61.js  el control de los extractores de código
+    extraer_metodo.js           el extractor COMPARTIDO (el que hay que usar)
     verificar_dockerignore.py    comprueba qué entra (y qué no) en la imagen
   qa/                    el mapa de cobertura de la app
     cobertura.json          qué prueba cubre cada control (lo comprueba
@@ -254,6 +256,7 @@ tests/
 | `test_qa_auto_continuar_e58.js` | **La continuación automática**: una respuesta cortada por el presupuesto se continúa sola (hasta 3 veces, y solo mientras el modelo avanza), pero solo en la nube; si el corte fue porque el código está roto o el modelo es local, no se toca (decide el usuario) | 12 |
 | `test_qa_informe_entorno_e59.js` | **El informe del equipo**: que el script exista y sea ejecutable (macOS/Linux) y tenga su equivalente en Windows, que los tres lanzadores lo llamen al arrancar y que su fallo **no** pare el arranque, que el informe tenga las secciones de diagnóstico (sistema, CPU, memoria, GPU, disco, red, software) y que **los datos sean ciertos**: la RAM que informa es la real de la máquina y el tamaño de la app no incluye `tmp_msn/` | 63 |
 | `test_qa_costura_continuacion_e60.js` | **La costura de la continuación**: que al continuar una respuesta se quite el texto que el modelo repite del final (si no, la línea queda partida y el código descargado no compila), que el chat individual lo haga igual que la sala, que el parser vea el JavaScript **dentro** de un bloque HTML (una llave sin cerrar en un `<script>` no la veía) y que el registro de consola diga el motivo real del corte, y que el fragmento final en otro idioma se limpie | 43 |
+| `test_lint_extractores_e61.js` | **El control de los extractores**: que ningún comentario de `msn-ai.js` tenga llaves desequilibradas (rompen los extractores de los tests), que el extractor compartido saque bien todos los métodos y que ningún test con extractor débil extraiga un método frágil | 5 |
 | `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -262,8 +265,8 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **75 grupos** numerados (del `1/75`
-> al `75/75`). Por defecto se ejecutan **74**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **76 grupos** numerados (del `1/76`
+> al `76/76`). Por defecto se ejecutan **75**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
 > se cuentan aparte (43 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
@@ -790,6 +793,49 @@ ficheros la tienen (las pruebas E1-E6 lo verifican).
 Las mediciones (`tests/tools/medir_*.py`) documentan el comportamiento real
 de los modelos en esta máquina: sirven de referencia para decidir los valores
 por defecto (tiempo de espera, presupuesto de RAM, factor de RAM por disco).
+
+---
+
+## Cómo extraer código de msn-ai.js en una prueba (E61)
+
+Para comprobar el codigo de un metodo, la prueba saca su texto de
+`msn-ai.js`. **No se cuenta llaves a pelo**: ese contador ve las llaves de
+los COMENTARIOS, de las CADENAS y de las EXPRESIONES REGULARES, y se
+equivoca. Cuando se equivoca, el test comprueba OTRO codigo: falla sin que
+nadie haya tocado nada, o peor, pasa sin comprobar lo que debe.
+
+Pasos por los que ha pasado (03/12/2026):
+
+- Un comentario con una llave de cierre suelta (al explicar un error de
+  sintaxis) hizo que `sendToAI` terminara antes de tiempo: **cuatro** grupos
+  de pruebas (E33, E35, E40, E53) fallaron a la vez, sin que nada de lo que
+  comprobaban hubiera cambiado.
+- Un acento grave dentro de una expresion regular
+  (`/[{};=<>[\]()`|\x60]/`) es el **inicio** de una plantilla: el contador se
+  comia el resto del fichero.
+
+**Hay que usar el extractor compartido**, que salta comentarios, cadenas,
+plantillas y expresiones regulares:
+
+```js
+const { textoDe, textoDeClase, extraer } = require("./extraer_metodo");
+
+const bloque = textoDe(src, "continuarEnChat");   // metodo del prototipo
+const clase = textoDeClase(src, "sendToAI");       // metodo de la clase
+const fn = extraer(src, "continuarEnChat");        // el metodo como funcion
+```
+
+Y hay un **test que lo vigila** (`test_lint_extractores_e61.js`):
+
+1. Que **ningún comentario** de `msn-ai.js` tenga llaves desequilibradas.
+   Esto siempre se puede arreglar (reescribiendo el texto) y es la causa raiz
+   del fallo. Si aparece uno, el mensaje dice la linea exacta.
+2. Que el extractor compartido saque bien **todos** los metodos.
+3. Que ningun test con un extractor debil extraiga un metodo fragil (los que
+   tienen llaves sin cerrar dentro de una cadena, como las de LaTeX).
+
+**Regla practica para los comentarios**: escribe "la llave de cierre" en
+vez de la llave. Suena menos preciso, pero no engaña a nadie.
 
 ---
 

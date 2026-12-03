@@ -13,6 +13,21 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Un extractor de código COMPARTIDO para las pruebas (E61)** y un test que
+  lo vigila. La suite sacaba el texto de los métodos de `msn-ai.js` contando
+  llaves a pelo, y ese contador ve las llaves de los comentarios, de las
+  cadenas y de las expresiones regulares: cuando se equivoca, el test
+  comprueba otro código (falla sin que nadie haya tocado nada, o peor,
+  pasa sin comprobar lo que debe). Pasó dos veces el 03/12/2026: un
+  comentario con una llave suelta hizo fallar **cuatro** grupos de pruebas a
+  la vez, y un acento grave dentro de una expresión regular se comió el
+  resto del fichero. Ahora hay `tests/unit/extraer_metodo.js` (que salta
+  comentarios, cadenas, plantillas y regexes) y un test que comprueba que
+  ningún comentario tiene llaves desequilibradas, que el extractor
+  compartido funciona con todos los métodos y que ningún test débil extraiga
+  un método frágil. Las 10 minas que había en el código ya están
+  arregladas.
+
 - **El fragmento final en otro idioma se limpia** (E60). A veces el modelo
   suelta al final una frase en otro idioma que se le ha escapado del
   razonamiento: en la sala de expertos, la respuesta de minimax terminaba con

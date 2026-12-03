@@ -35,6 +35,21 @@ const REPO = path.join(__dirname, "..", "..");
 const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
 const src = read("msn-ai.js");
 
+// E61: el extractor COMPARTIDO (tests/unit/extraer_metodo.js) salta los
+// comentarios, las cadenas, las plantillas y las expresiones regulares al
+// contar las llaves. Es el que hay que usar: contar llaves a pelo se
+// equivoca con un "}" en un comentario y el test comprueba otro codigo.
+const {
+  extraer: extraerCompartido,
+  textoDe: textoDeCompartido,
+  textoDeClase: textoDeClaseCompartido,
+} = require("./extraer_metodo");
+
+// El helper compartido recibe el fuente; aqui se le pasa el de msn-ai.js.
+const extraer = (nombre) => extraerCompartido(src, nombre);
+const textoDe = (nombre) => textoDeCompartido(src, nombre);
+const textoDeClase = (nombre) => textoDeClaseCompartido(src, nombre);
+
 let passed = 0,
   failed = 0;
 function check(name, cond, detail = "") {
@@ -45,168 +60,6 @@ function check(name, cond, detail = "") {
     failed++;
     console.log(`  ❌ ${name}${detail ? ` — ${detail}` : ""}`);
   }
-}
-
-/**
- * Extrae un metodo "MSNAI.prototype.x = function (...) {...}".
- *
- * El contador de llaves salta los COMENTARIOS y las CADENAS: si no, una
- * llave dentro de un comentario (por ejemplo, al explicar un error de
- * sintaxis) parte el metodo por la mitad y la extraccion falla.
- */
-function extraer(nombre) {
-  const re = new RegExp(
-    "MSNAI\\.prototype\\." + nombre + "\\s*=\\s*(?:async\\s+)?function",
-  );
-  const m = re.exec(src);
-  if (!m) return null;
-
-  const ini = src.indexOf("{", m.index);
-  let depth = 0;
-  let fin = ini;
-  let i = ini;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === "/" && src[i + 1] === "/") {
-      while (i < src.length && src[i] !== "\n") i++;
-      continue;
-    }
-    if (c === "/" && src[i + 1] === "*") {
-      i += 2;
-      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++;
-      i += 2;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      const comilla = c;
-      i++;
-      while (i < src.length) {
-        if (src[i] === "\\") {
-          i += 2;
-          continue;
-        }
-        if (src[i] === comilla) {
-          i++;
-          break;
-        }
-        i++;
-      }
-      continue;
-    }
-    if (c === "{") depth++;
-    else if (c === "}") {
-      depth--;
-      if (depth === 0) {
-        fin = i;
-        break;
-      }
-    }
-    i++;
-  }
-
-  const cuerpo = src.slice(m.index, fin + 1);
-  return new Function(
-    "return (" +
-      cuerpo.replace(
-        new RegExp("^MSNAI\\.prototype\\." + nombre + "\\s*=\\s*"),
-        "",
-      ) +
-      ")",
-  )();
-}
-
-/** Devuelve el TEXTO de un metodo (para buscar cosas dentro de el). */
-function textoDe(nombre) {
-  const re = new RegExp(
-    "MSNAI\\.prototype\\." + nombre + "\\s*=\\s*(?:async\\s+)?function",
-  );
-  const m = re.exec(src);
-  if (!m) return "";
-  const ini = src.indexOf("{", m.index);
-  let depth = 0;
-  let i = ini;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === "/" && src[i + 1] === "/") {
-      while (i < src.length && src[i] !== "\n") i++;
-      continue;
-    }
-    if (c === "/" && src[i + 1] === "*") {
-      i += 2;
-      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++;
-      i += 2;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      const comilla = c;
-      i++;
-      while (i < src.length) {
-        if (src[i] === "\\") {
-          i += 2;
-          continue;
-        }
-        if (src[i] === comilla) {
-          i++;
-          break;
-        }
-        i++;
-      }
-      continue;
-    }
-    if (c === "{") depth++;
-    else if (c === "}") {
-      depth--;
-      if (depth === 0) return src.slice(m.index, i + 1);
-    }
-    i++;
-  }
-  return src.slice(m.index);
-}
-
-/** Devuelve el TEXTO de un metodo DECLARADO dentro de la clase (sin prefijo). */
-function textoDeClase(nombre) {
-  const re = new RegExp(`\\n  (?:async\\s+)?${nombre}\\s*\\(([^)]*)\\)\\s*\\{`);
-  const m = re.exec(src);
-  if (!m) return "";
-  const ini = src.indexOf("{", m.index);
-  let depth = 0;
-  let i = ini;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === "/" && src[i + 1] === "/") {
-      while (i < src.length && src[i] !== "\n") i++;
-      continue;
-    }
-    if (c === "/" && src[i + 1] === "*") {
-      i += 2;
-      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++;
-      i += 2;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      const comilla = c;
-      i++;
-      while (i < src.length) {
-        if (src[i] === "\\") {
-          i += 2;
-          continue;
-        }
-        if (src[i] === comilla) {
-          i++;
-          break;
-        }
-        i++;
-      }
-      continue;
-    }
-    if (c === "{") depth++;
-    else if (c === "}") {
-      depth--;
-      if (depth === 0) return src.slice(m.index, i + 1);
-    }
-    i++;
-  }
-  return src.slice(m.index);
 }
 
 /** Monta un objeto "app" con los metodos que hacen falta. */

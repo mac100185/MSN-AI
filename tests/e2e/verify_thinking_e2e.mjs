@@ -191,7 +191,7 @@ try {
     "bloque de razonamiento",
   );
   console.log(`   (llegó en ${(waited / 1000).toFixed(1)} s)`);
-} catch {
+} catch (error) {
   console.log("   NO llegó el bloque. Estado:");
   console.log(
     JSON.stringify(
@@ -204,10 +204,17 @@ try {
       2,
     ),
   );
+  // E61: el PORQUE del fallo. Antes se imprimia "EXCEPCIONES (ninguna)" y
+  // "CONSOLA (vacio)" y se salia con codigo 1: nadie podia saber por que
+  // habia fallado (tardo 300 s en descubrirlo). Ahora se dice.
+  console.log("\n=== POR QUE FALLO ===");
+  console.log(
+    String(error && error.message ? error.message : error),
+  );
   console.log("\n=== EXCEPCIONES ===");
   console.log(cdp.excepciones.join("\n---\n") || "(ninguna)");
   console.log("\n=== CONSOLA (ultimas 30) ===");
-  console.log(cdp.consola.slice(-30).join("\n"));
+  console.log(cdp.consola.slice(-30).join("\n") || "(vacia)");
   cdp.close();
   chrome.kill("SIGKILL");
   process.exit(1);

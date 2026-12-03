@@ -73,16 +73,17 @@ function matchBrace(openIdx) {
   return src.length - 1;
 }
 
+// E61: el extractor COMPARTIDO (tests/unit/extraer_metodo.js) salta los
+// comentarios, las cadenas, las plantillas y las expresiones regulares al
+// contar las llaves. Antes se contaba a pelo, y con "latexToHtml" (que
+// tiene llaves sin cerrar dentro de las cadenas de LaTeX) se extraia el
+// metodo equivocado: el test comprobaba otro codigo.
+const { textoDe: extraerMetodoCompartido } = require("./extraer_metodo");
+
 function extractMethod(name) {
-  const re = new RegExp(
-    `MSNAI\\.prototype\\.${name} = (?:async )?function \\(`,
-  );
-  const m = src.match(re);
-  if (!m) throw new Error(`No se encontro ${name}`);
-  const i = m.index;
-  const j = src.indexOf("{", i);
-  const k = matchBrace(j);
-  return src.slice(i, k + 1);
+  const cuerpo = extraerMetodoCompartido(src, name);
+  if (!cuerpo) throw new Error(`No se encontro ${name}`);
+  return cuerpo;
 }
 
 function extractPrototypeConst(name) {

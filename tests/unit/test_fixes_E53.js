@@ -86,58 +86,16 @@ function extraerCuerpo(nombre) {
 }
 
 /**
- * E60: extrae un metodo entero (con "async" o sin el), saltando los
- * COMENTARIOS y las CADENAS al contar las llaves.
- *
- * Antes se usaba una ventana de 9000 caracteres: el metodo ha seguido
- * creciendo y la ventana dejaba de encontrar lo que se busca.
+ * E61: el extractor COMPARTIDO (tests/unit/extraer_metodo.js) salta los
+ * comentarios, las cadenas, las plantillas y las expresiones regulares al
+ * contar las llaves. Antes se usaba una ventana de 9000 caracteres: el
+ * metodo ha seguido creciendo (la costura de la continuacion, E60) y la
+ * ventana dejaba de encontrar lo que se busca.
  */
-function extraerMetodo(nombre) {
-  const re = new RegExp(
-    "MSNAI\\.prototype\\." + nombre + "\\s*=\\s*(?:async\\s+)?function",
-  );
-  const m = re.exec(src);
-  if (!m) return "";
-  const desde = src.indexOf("{", m.index);
-  let prof = 0;
-  let k = desde;
-  while (k < src.length) {
-    const c = src[k];
-    if (c === "/" && src[k + 1] === "/") {
-      while (k < src.length && src[k] !== "\n") k++;
-      continue;
-    }
-    if (c === "/" && src[k + 1] === "*") {
-      k += 2;
-      while (k < src.length && !(src[k] === "*" && src[k + 1] === "/")) k++;
-      k += 2;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      const comilla = c;
-      k++;
-      while (k < src.length) {
-        if (src[k] === "\\") {
-          k += 2;
-          continue;
-        }
-        if (src[k] === comilla) {
-          k++;
-          break;
-        }
-        k++;
-      }
-      continue;
-    }
-    if (c === "{") prof++;
-    else if (c === "}") {
-      prof--;
-      if (prof === 0) return src.slice(m.index, k + 1);
-    }
-    k++;
-  }
-  return src.slice(m.index);
-}
+const { textoDe: textoDeCompartido } = require("./extraer_metodo");
+
+// El helper compartido recibe el fuente; aqui se le pasa el de msn-ai.js.
+const extraerMetodo = (nombre) => textoDeCompartido(src, nombre);
 
 // ===================================================================
 console.log("\n=== E53.1: el prefill es el texto EXACTO del modelo ===\n");
