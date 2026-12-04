@@ -25835,6 +25835,14 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
  * 4096, que Ollama rechazaba con HTTP 400 ("the prompt is longer than the
  * context length") y el modelo no respondia nunca.
  *
+ * E66: en la NUBE el techo NO se recorta por `maxTokens` (es un limite de
+ * HARDWARE: pedir 32 000 tokens a un local lento son 2 200 s de espera). Ahi
+ * manda el proveedor: el techo es un margen holgado sobre lo que el usuario
+ * espera generar, acotado por el contexto que declara. Los locales siguen
+ * con su recorte (el techo del usuario) y las salas con algun local
+ * tambien, porque el historial compartido tiene que caber en el mas
+ * pequeno.
+ *
  * @param {string} model - Modelo
  * @param {number} [promptTokens] - Tokens estimados del prompt
  * @param {string[]} [siblings] - Otros modelos que comparten el contexto
@@ -25897,8 +25905,29 @@ const ctx =
   // espera (que se AJUSTA al presupuesto y se avisa al usuario).
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
   const factorSuelo = cloud ? 3 : 1.5;
+
+  // E66: en la NUBE el techo NO se recorta por el ajuste global del
+  // usuario (`maxTokens`): ese ajuste es un limite de HARDWARE (en un local
+  // lento, 32 000 tokens son 2 200 s de espera). En la nube no hay ni RAM
+  // local que pagar ni cuello de botella de CPU: manda el proveedor.
+  //
+  // Antes el tope cloud era `maxTokens` x 2 (8 000 por defecto): el mismo
+  // recorte de hardware local aplicado a un modelo que no corre en esta
+  // maquina. Con un modelo de nube que declara 131 072 de contexto, la
+  // respuesta se cortaba a los 8 000 tokens y el usuario tenia que pulsar
+  // "Continuar" una y otra vez (lo que reporto la QA el 04/12/2026).
+  //
+  // En la nube se pide un margen holgado sobre lo que el usuario espera
+  // generar (x 8). Es un tope, no una reserva: si la respuesta es corta,
+  // el modelo para igual. El usuario que quiera menos puede BAJAR
+  // `maxTokens` en Ajustes (el tope cloud baja con el).
+  const maximoNube = cloud
+    ? Math.max(4096, (parseInt(this.settings.maxTokens) || 4000) * 8)
+    : 0;
+
   const necesario = Math.max(
     base,
+    maximoNube,
     observado * 1.6,
     Math.ceil(suelo * factorSuelo),
   );
@@ -25922,6 +25951,15 @@ const ctx =
     Math.min(disponible, Math.max(minimoUtil, Math.ceil(necesario))),
   );
 
+  // E66: el tope cloud es el margen holgado de arriba. El suelo sigue
+  // sirviendo para SUBIR el techo (de 8 000 a 24 000, por ejemplo), pero no
+  // para salirse del tope: con un suelo de 32 768, el margen x 3 serian
+  // 98 304 y la espera se iria a 45 minutos.
+  if (cloud && maximoNube > 0) {
+    techo = Math.max(256, Math.min(techo, maximoNube));
+  }
+
+  // E25: tampoco se pide mas tokens de los que el modelo puede generar
   // E25: el techo tampoco puede pedir mas tokens de los que el modelo puede
   // generar dentro del tiempo de espera. Sin este tope, un modelo local en
   // CPU (4 tok/s) recibia 8000 tokens -> 2000 s de espera y la APP seemed
@@ -27223,7 +27261,32 @@ MSNAI.prototype.getExpectedTimeMs = function (
   const tokensPrompt = Number(promptTokens) || 0;
   const tiempoPrefill =
     tokensPrompt > 0 ? (tokensPrompt / (velocidad * 1.5)) * 1000 * 1.25 : 0;
-  return (numPredict / velocidad) * 1000 * 1.25 + tiempoPrefill;
+
+  // E66: el tiempo esperado se calcula con lo que el modelo REALMENTE
+  // genera, no con el techo pedido.
+  //
+  // `num_predict` es un MAXIMO, no una reserva: el modelo para en cuanto
+  // acaba. Pedir 32 000 tokens no hace que tarde 32 000 tokens: si entrega
+  // 2 000, tarda lo que tardan 2 000. Por eso el aviso tiene que mirar las
+  // MEDIDAS del modelo (getModelObservedTokens) y no el techo.
+  //
+  // Sin esto, en la nube (donde el techo es holgado) el aviso deia "esto
+  // puede tardar 9 minutos" y la respuesta llegaba en 20 segundos: el
+  // usuario se asusta por nada (lo que reporto la QA el 03/12/2026 y el
+  // 04/12/2026 con el aviso de los 12/13 minutos).
+  //
+  // Sin mediciones (el primer turno de un modelo) no se inventa un tiempo:
+  // se usa el techo, que es la verdad.
+  const observado =
+    typeof this.getModelObservedTokens === "function"
+      ? this.getModelObservedTokens(model)
+      : 0;
+  const tokensEsperados =
+    observado > 0
+      ? Math.min(Math.ceil(observado * 1.3), numPredict)
+      : numPredict;
+
+  return (tokensEsperados / velocidad) * 1000 * 1.25 + tiempoPrefill;
 };
 
 /**
