@@ -33,10 +33,11 @@ def har_mas_reciente(carpeta):
     return candidatos[0] if candidatos else None
 
 
-if len(sys.argv) > 1:
-    HAR = sys.argv[1]
-else:
-    HAR = har_mas_reciente(CARPETA)
+HAR = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else har_mas_reciente(CARPETA)
+)
 
 if not HAR or not os.path.exists(HAR):
     print(f"❌ No se encuentra ningun HAR en {CARPETA}")

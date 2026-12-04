@@ -37,10 +37,11 @@ def export_mas_reciente(carpeta):
     return candidatos[0] if candidatos else None
 
 
-if len(sys.argv) > 1:
-    RUTA = sys.argv[1]
-else:
-    RUTA = export_mas_reciente(CARPETA)
+RUTA = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else export_mas_reciente(CARPETA)
+)
 
 if not RUTA or not os.path.exists(RUTA):
     print(f"❌ No se encuentra el export JSON en {CARPETA}")
