@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Níveis suportados pelos seus modelos: {levels}",
     "reasoning_effort_scope_none": "Nenhum dos seus modelos suporta níveis: o raciocínio só pode ser ligado ou desligado.",
     "reasoning_effort_reset": "O nível «{level}» já não é suportado por nenhum modelo: voltou a «sem nível».",
-    "model_thinking_disabled_budget": "{model}: o raciocínio foi desativado porque consome o orçamento de geração e a resposta saía cortada. Use «Sempre» se o quiser na mesma, ou «Baixo» para raciocinar um pouco."
+    "model_thinking_disabled_budget": "{model}: o raciocínio foi desativado porque consome o orçamento de geração e a resposta saía cortada. Use «Sempre» se o quiser na mesma, ou «Baixo» para raciocinar um pouco.",
+    "reasoning_effort_minimal": "Mínimo (quase não pensa, muito rápido)",
+    "reasoning_effort_minimal_short": "Mínimo",
+    "reasoning_effort_xhigh": "Muito alto (pensa mais que o normal, mais lento)",
+    "reasoning_effort_xhigh_short": "Muito alto",
+    "reasoning_effort_ultra": "Extremo (o máximo que puder)",
+    "reasoning_effort_ultra_short": "Extremo"
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -430,7 +436,8 @@
     "long_wait_max": "Com este modelo, pode levar até {minutes} minutos. Pode parar com o botão vermelho.",
     "continue_instruction_fix_code": "IMPORTANTE: neste turno NÃO estás a responder a uma pergunta nova. O código que entregaste tem um erro de sintaxe, por isso não pode funcionar. O teu trabalho é CORRIGI-LO, não continuar a escrever. Devolve APENAS o bloco de código corrigido e completo, começando pelas marcas da linguagem e terminando nas marcas de fecho. Não escrevas prosa, não expliques, não repitas o bloco anterior: só o bloco já corrigido.",
     "continue_fix_failed": "O modelo não conseguiu corrigir o código. Copia o bloco e corrige-o tu, ou pede uma versão nova.",
-    "continue_fix_still_broken": "O código continua com um erro de sintaxe depois da correção. Copia o bloco e corrige-o tu, ou pede uma versão nova."
+    "continue_fix_still_broken": "O código continua com um erro de sintaxe depois da correção. Copia o bloco e corrige-o tu, ou pede uma versão nova.",
+    "clear_confirm": "Queres limpar todas as mensagens desta conversa? Não é possível desfazer."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

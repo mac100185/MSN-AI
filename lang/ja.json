@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "モデルが対応しているレベル: {levels}",
     "reasoning_effort_scope_none": "どのモデルもレベルに対応していません: 推論は有効／無効のみ切り替えられます。",
     "reasoning_effort_reset": "レベル「{level}」はどのモデルも対応しなくなりました: 「レベルなし」に戻しました。",
-    "model_thinking_disabled_budget": "{model}: 推論が生成予算を使い切り、回答が途中で切れていたため、推論を無効にしました。必要なら「常に」、少し 생각하려면「低」を選んでください。"
+    "model_thinking_disabled_budget": "{model}: 推論が生成予算を使い切り、回答が途中で切れていたため、推論を無効にしました。必要なら「常に」、少し 생각하려면「低」を選んでください。",
+    "reasoning_effort_minimal": "最小 (ほとんど考えず、超高速)",
+    "reasoning_effort_minimal_short": "最小",
+    "reasoning_effort_xhigh": "非常に高い (通常より多く考え、遅くなる)",
+    "reasoning_effort_xhigh_short": "非常に高い",
+    "reasoning_effort_ultra": "ウルトラ (可能な限り)",
+    "reasoning_effort_ultra_short": "ウルトラ"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -346,7 +352,8 @@
     "long_wait_max": "このモデルでは最大 {minutes} 分かかることがあります。赤いボタンで停止できます。",
     "continue_instruction_fix_code": "重要：このターンでは新しい質問には答えないでください。あなたが渡したコードには構文エラーがあり、そのままでは動きません。あなたの仕事は書き続けることではなく、このコードを直すことです。言語のフェンスで始まり閉じフェンスで終わる、修正済みのコードブロックだけを返してください。説明文は不要です。前のブロックを繰り返さないでください。直したブロックだけです。",
     "continue_fix_failed": "モデルはコードを直せませんでした。ブロックをコピーして自分で直すか、新しいバージョンを依頼してください。",
-    "continue_fix_still_broken": "修正した後もコードには構文エラーが残っています。ブロックをコピーして自分で直すか、新しいバージョンを依頼してください。"
+    "continue_fix_still_broken": "修正した後もコードには構文エラーが残っています。ブロックをコピーして自分で直すか、新しいバージョンを依頼してください。",
+    "clear_confirm": "このチャットのすべてのメッセージを消去しますか？元に戻せません。"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

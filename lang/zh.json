@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "你的模型支持的级别：{levels}",
     "reasoning_effort_scope_none": "你的模型都不支持级别：只能开启或关闭推理。",
     "reasoning_effort_reset": "已没有模型支持「{level}」级别：已重置为「无级别」。",
-    "model_thinking_disabled_budget": "{model}: 推理占满了生成预算，导致回答被截断，因此已关闭推理。如果仍需要推理，请选择「始终」；想少量推理请选择「低」。"
+    "model_thinking_disabled_budget": "{model}: 推理占满了生成预算，导致回答被截断，因此已关闭推理。如果仍需要推理，请选择「始终」；想少量推理请选择「低」。",
+    "reasoning_effort_minimal": "最小（几乎不思考，非常快）",
+    "reasoning_effort_minimal_short": "最小",
+    "reasoning_effort_xhigh": "极高（比平常思考更多，更慢）",
+    "reasoning_effort_xhigh_short": "极高",
+    "reasoning_effort_ultra": "超强（尽可能多）",
+    "reasoning_effort_ultra_short": "超强"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -430,7 +436,8 @@
     "long_wait_max": "这个模型最多需要 {minutes} 分钟。你可以按红色按钮停止。",
     "continue_instruction_fix_code": "重要：这一轮你不是在回答新问题。你给出的代码有语法错误，所以无法运行。你的任务是修正它，而不是继续往下写。请只交付修正后的完整代码块：用语言的围栏开头，用闭合的围栏结尾。不要写说明，不要解释，不要重复之前的代码块：只给修正后的那一块。",
     "continue_fix_failed": "模型没能修正这段代码。请复制该代码块自行修正，或索取一个新版本。",
-    "continue_fix_still_broken": "修正之后代码仍然有语法错误。请复制该代码块自行修正，或索取一个新版本。"
+    "continue_fix_still_broken": "修正之后代码仍然有语法错误。请复制该代码块自行修正，或索取一个新版本。",
+    "clear_confirm": "要清除此聊天中的所有消息吗？此操作无法撤销。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

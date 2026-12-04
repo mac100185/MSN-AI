@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Level yang didukung model Anda: {levels}",
     "reasoning_effort_scope_none": "Tidak ada model Anda yang mendukung level: penalaran hanya bisa dinyalakan atau dimatikan.",
     "reasoning_effort_reset": "Level «{level}» tidak lagi didukung model mana pun: sudah disetel ulang ke «tanpa level».",
-    "model_thinking_disabled_budget": "{model}: penal_reasonan dimatikan karena menghabiskan anggaran generasi dan jawaban terpotong. Gunakan \"Selalu\" jika tetap menginginkannya, atau \"Rendah\" untuk berpikir sedikit."
+    "model_thinking_disabled_budget": "{model}: penal_reasonan dimatikan karena menghabiskan anggaran generasi dan jawaban terpotong. Gunakan \"Selalu\" jika tetap menginginkannya, atau \"Rendah\" untuk berpikir sedikit.",
+    "reasoning_effort_minimal": "Minimal (hampir tidak berpikir, sangat cepat)",
+    "reasoning_effort_minimal_short": "Minimal",
+    "reasoning_effort_xhigh": "Sangat tinggi (berpikir lebih dari biasa, lebih lambat)",
+    "reasoning_effort_xhigh_short": "Sangat tinggi",
+    "reasoning_effort_ultra": "Ultra (sebanyak mungkin)",
+    "reasoning_effort_ultra_short": "Ultra"
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -346,7 +352,8 @@
     "long_wait_max": "Dengan model ini mungkin memerlukan paling lama {minutes} menit. Anda bisa menghentikannya dengan tombol merah.",
     "continue_instruction_fix_code": "PENTING: pada giliran ini kamu TIDAK menjawab pertanyaan baru. Kode yang kamu berikan punya galat sintaks, jadi tidak bisa jalan. Tugasmu adalah MEMPERBAIKINYA, bukan terus menulis. Kirim HANYA blok kode yang sudah diperbaiki dan lengkap, dimulai dari penanda bahasa dan diakhiri penanda penutup. Tanpa prosa, tanpa penjelasan, jangan ulangi blok sebelumnya: hanya blok yang sudah diperbaiki.",
     "continue_fix_failed": "Model tidak bisa memperbaiki kodenya. Salin bloknya dan perbaiki sendiri, atau minta versi yang baru.",
-    "continue_fix_still_broken": "Kodenya masih punya galat sintaks setelah diperbaiki. Salin bloknya dan perbaiki sendiri, atau minta versi yang baru."
+    "continue_fix_still_broken": "Kodenya masih punya galat sintaks setelah diperbaiki. Salin bloknya dan perbaiki sendiri, atau minta versi yang baru.",
+    "clear_confirm": "Apakah Anda ingin menghapus semua pesan di obrolan ini? Tindakan ini tidak dapat dibatalkan."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

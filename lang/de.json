@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Von deinen Modellen unterstützte Stufen: {levels}",
     "reasoning_effort_scope_none": "Keines deiner Modelle unterstützt Stufen: Das Reasoning kann nur ein- oder ausgeschaltet werden.",
     "reasoning_effort_reset": "Die Stufe «{level}» wird von keinem Modell mehr unterstützt: zurückgesetzt auf «keine Stufe».",
-    "model_thinking_disabled_budget": "{model}: Das Reasoning wurde deaktiviert, weil es das Generierungsbudget verbraucht und die Antwort abgeschnitten wurde. Verwende „Immer“, wenn du es trotzdem willst, oder „Niedrig“, um etwas zu reasonen."
+    "model_thinking_disabled_budget": "{model}: Das Reasoning wurde deaktiviert, weil es das Generierungsbudget verbraucht und die Antwort abgeschnitten wurde. Verwende „Immer“, wenn du es trotzdem willst, oder „Niedrig“, um etwas zu reasonen.",
+    "reasoning_effort_minimal": "Minimal (denkt fast gar nicht nach, sehr schnell)",
+    "reasoning_effort_minimal_short": "Minimal",
+    "reasoning_effort_xhigh": "Sehr hoch (denkt mehr als üblich, langsamer)",
+    "reasoning_effort_xhigh_short": "Sehr hoch",
+    "reasoning_effort_ultra": "Ultra (so viel wie möglich)",
+    "reasoning_effort_ultra_short": "Ultra"
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -430,7 +436,8 @@
     "long_wait_max": "Mit diesem Modell kann es BIS ZU {minutes} Minuten dauern. Du kannst es mit dem roten Knopf stoppen.",
     "continue_instruction_fix_code": "WICHTIG: In diesem Zug beantwortest du KEINE neue Frage. Der Code, den du geliefert hast, hat einen Syntaxfehler und kann deshalb nicht funktionieren. Deine Aufgabe ist es, ihn zu KORRIGIEREN, nicht weiterzuschreiben. Liefere NUR den korrigierten, vollständigen Codeblock, beginnend mit den Sprach-Markierungen und endend mit den schließenden Markierungen. Kein Prosa, keine Erklärung, wiederhole nicht den vorherigen Block: nur den korrigierten Block.",
     "continue_fix_failed": "Das Modell hat den Code nicht korrigieren können. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version.",
-    "continue_fix_still_broken": "Der Code hat auch nach der Korrektur noch einen Syntaxfehler. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version."
+    "continue_fix_still_broken": "Der Code hat auch nach der Korrektur noch einen Syntaxfehler. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version.",
+    "clear_confirm": "Möchtest du alle Nachrichten in diesem Chat löschen? Das lässt sich nicht rückgängig machen."
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Niveaux pris en charge par vos modèles : {levels}",
     "reasoning_effort_scope_none": "Aucun de vos modèles ne prend en charge les niveaux : le raisonnement ne peut être qu'activé ou désactivé.",
     "reasoning_effort_reset": "Le niveau « {level} » n'est plus pris en charge par aucun modèle : retour à « aucun niveau ».",
-    "model_thinking_disabled_budget": "{model} : le raisonnement a été désactivé car il consomme le budget de génération et la réponse était coupée. Utilisez « Toujours » si vous le voulez quand même, ou « Bas » pour raisonner un peu."
+    "model_thinking_disabled_budget": "{model} : le raisonnement a été désactivé car il consomme le budget de génération et la réponse était coupée. Utilisez « Toujours » si vous le voulez quand même, ou « Bas » pour raisonner un peu.",
+    "reasoning_effort_minimal": "Minimal (ne pense presque pas, très rapide)",
+    "reasoning_effort_minimal_short": "Minimal",
+    "reasoning_effort_xhigh": "Très élevé (pense plus que d'habitude, plus lent)",
+    "reasoning_effort_xhigh_short": "Très élevé",
+    "reasoning_effort_ultra": "Ultra (autant que possible)",
+    "reasoning_effort_ultra_short": "Ultra"
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -430,7 +436,8 @@
     "long_wait_max": "Avec ce modèle, cela peut prendre JUSQU'À {minutes} minutes. Tu peux l'arrêter avec le bouton rouge.",
     "continue_instruction_fix_code": "IMPORTANT : dans ce tour, tu ne réponds PAS à une nouvelle question. Le code que tu as livré contient une erreur de syntaxe, il ne peut donc pas fonctionner. Ton travail est de le CORRIGER, pas de continuer à écrire. Livre UNIQUEMENT le bloc de code corrigé et complet, en commençant par les marqueurs du langage et en les terminant par les marqueurs de fermeture. Pas de prose, pas d'explication, ne répète pas le bloc précédent : seulement le bloc corrigé.",
     "continue_fix_failed": "Le modèle n'a pas réussi à corriger le code. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
-    "continue_fix_still_broken": "Le code a toujours une erreur de syntaxe après la correction. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version."
+    "continue_fix_still_broken": "Le code a toujours une erreur de syntaxe après la correction. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
+    "clear_confirm": "Voulez-vous effacer tous les messages de cette discussion ? C'est irréversible."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

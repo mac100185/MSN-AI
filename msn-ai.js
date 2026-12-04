@@ -8822,6 +8822,30 @@ class MSNAI {
    * Un modelo que no razona no puede tener nivel: el control se oculta (o
    * se deshabilita) y se explica por que.
    */
+  /**
+   * E65: la etiqueta de un nivel de razonamiento.
+   *
+   * El servidor puede informar de niveles que la app no conoce todavia
+   * ("xhigh", "minimal", "ultra"): si se pide la traduccion a pelo y no
+   * existe, `t()` devuelve la CLAVE cruda y el usuario ve
+   * "settings.reasoning_effort_xhigh_short" en el desplegable (medido el
+   * 04/12/2026 en los registros de la QA).
+   *
+   * Aqui se usa la traduccion si la hay y, si no, el NOMBRE del nivel
+   * (legible y en el idioma del usuario no, pero al menos no es una clave).
+   *
+   * @param {string} nivel - El nivel ("low", "xhigh"...)
+   * @param {string} [sufijo] - "_short" (por defecto) o ""
+   * @returns {string} La etiqueta
+   */
+  etiquetaNivelRazonamiento(nivel, sufijo = "_short") {
+    const n = String(nivel || "default");
+    const clave = `settings.reasoning_effort_${n}${sufijo}`;
+    const texto = this.t(clave);
+    if (texto && texto !== clave) return texto;
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+
   updateReasoningEffortUI() {
     const chat = this.chats.find((c) => c.id === this.currentChatId);
     const select = document.getElementById("reasoning-effort-chat-select");
@@ -8993,9 +9017,7 @@ class MSNAI {
     const hereda = op(
       "inherit",
       this.t("chat.reasoning_effort_inherit", {
-        value: this.t(
-          `settings.reasoning_effort_${general || "default"}_short`,
-        ),
+        value: this.etiquetaNivelRazonamiento(general || "default"),
       }),
     );
 
@@ -9017,7 +9039,7 @@ class MSNAI {
         // efecto. Antes el selector entero quedaba bloqueado y no se podia
         // ni encender ni apagar el razonamiento.
         const ignorado = this.ignoraNivel(model, n);
-        const etiqueta = this.t(`settings.reasoning_effort_${n}_short`) || n;
+        const etiqueta = this.etiquetaNivelRazonamiento(n);
         select.appendChild(
           op(
             n,
@@ -9055,9 +9077,7 @@ class MSNAI {
     const opHeredar = select.querySelector('option[value="inherit"]');
     if (opHeredar) {
       opHeredar.textContent = this.t("chat.reasoning_effort_inherit", {
-        value: this.t(
-          `settings.reasoning_effort_${general || "default"}_short`,
-        ),
+        value: this.etiquetaNivelRazonamiento(general || "default"),
       });
       const marcadoHeredar =
         typeof this.isReasoningBudgetEater === "function" &&
@@ -9091,7 +9111,7 @@ class MSNAI {
     } else if (nivelGeneral && !general && contratoConocido) {
       select.title = this.t("chat.reasoning_effort_general_not_admitted", {
         model,
-        level: this.t(`settings.reasoning_effort_${nivelGeneral}_short`),
+        level: this.etiquetaNivelRazonamiento(nivelGeneral),
       });
     } else if (contratoConocido && niveles.length === 0) {
       select.title = this.t("chat.reasoning_effort_only_on_off", { model });
@@ -9118,7 +9138,7 @@ class MSNAI {
     if (!op) return;
     const nivel = this.getReasoningEffort();
     const etiqueta = this.t(
-      `settings.reasoning_effort_${nivel || "default"}_short`,
+      this.etiquetaNivelRazonamiento(nivel || "default"),
     );
     op.textContent = this.t("chat.reasoning_effort_inherit", {
       value: etiqueta && !etiqueta.includes("settings.")
@@ -9202,9 +9222,7 @@ class MSNAI {
             marcadoSala
               ? this.t("chat.reasoning_effort_inherit_auto_off_budget")
               : this.t("chat.reasoning_effort_inherit", {
-                  value: this.t(
-                    `settings.reasoning_effort_${general || "default"}_short`,
-                  ),
+                  value: this.etiquetaNivelRazonamiento(general || "default"),
                 }),
           ],
           // E34: "sin nivel" (decide el modelo) tambien por participante.
@@ -9214,7 +9232,7 @@ class MSNAI {
           for (const n of niveles) {
             // E34: el nivel que este modelo ignora se marca en la lista.
             const ignorado = this.ignoraNivel(modelo, n);
-            const etiqueta = this.t(`settings.reasoning_effort_${n}_short`) || n;
+            const etiqueta = this.etiquetaNivelRazonamiento(n);
             opciones.push([
               n,
               ignorado
@@ -11497,6 +11515,15 @@ class MSNAI {
     // firmaDeMensaje): si cambio algo, se rehace.
     if (!this._cacheNodos) this._cacheNodos = new WeakMap();
 
+    // E65: los mensajes se montan en un FRAGMENTO y se insertan de una vez.
+    //
+    // Antes cada mensaje se colgaba del DOM por separado (con 14 mensajes,
+    // el navegador hacia 14 layouts: "Renderizado de mensajes LENTO: 261 ms"
+    // y "RENDER TOTAL MUY LENTO: 509 ms - ESTE ES EL PROBLEMA", medido el
+    // 04/12/2026 en los registros de la QA: el hilo principal se quedaba
+    // bloqueado 696 ms y la app se congela al cambiar de chat).
+    const fragmento = document.createDocumentFragment();
+
     chat.messages.forEach((message, index) => {
       const firma = this.firmaDeMensaje(message, index);
       const cacheado = this._cacheNodos.get(message);
@@ -11507,7 +11534,7 @@ class MSNAI {
         typeof cacheado.nodo.appendChild === "function"
       ) {
         // El nodo ya esta construido: solo se vuelve a colgar.
-        messagesArea.appendChild(cacheado.nodo);
+        fragmento.appendChild(cacheado.nodo);
         return;
       }
 
@@ -11540,7 +11567,7 @@ class MSNAI {
           messageElement.classList.add("message-compaction");
           messageElement.appendChild(marcador);
           this._cacheNodos.set(message, { firma, nodo: messageElement });
-          messagesArea.appendChild(messageElement);
+          fragmento.appendChild(messageElement);
           return;
         }
       }
@@ -11614,8 +11641,15 @@ class MSNAI {
       // E60: el nodo queda cacheado para poder reutilizarlo.
       this._cacheNodos.set(message, { firma, nodo: messageElement });
 
-      messagesArea.appendChild(messageElement);
+      fragmento.appendChild(messageElement);
     });
+
+    // E65: el fragmento se inserta de UNA vez: el navegador hace un solo
+    // layout en vez de uno por mensaje (medido el 04/12/2026: el render
+    // completo de un chat con 14 mensajes tardaba 509 ms y bloqueaba el
+    // hilo principal 696 ms; el diagnostico de la propia app decia
+    // "RENDER TOTAL MUY LENTO: 509.70ms - ESTE ES EL PROBLEMA").
+    messagesArea.appendChild(fragmento);
 
     // E53 (Fase 3): los bloques de codigo vuelven a donde estaban.
     this.restaurarScrollBloques(messagesArea, scrollsBloques);
@@ -14054,11 +14088,26 @@ class MSNAI {
       .getElementById("clear-current-chat-btn")
       .addEventListener("click", () => {
         const chat = this.chats.find((c) => c.id === this.currentChatId);
-        if (chat) {
-          chat.messages = [];
-          this.renderMessages(chat);
-          this.saveChats();
+        if (!chat) return;
+        // E65: vaciar la conversacion es DESTRUCTIVO y no se puede
+        // deshacer. Antes se hacia con un solo clic, sin preguntar: el
+        // usuario pulso el boton en tres chats de la ronda del 04/12/2026 y
+        // perdio el contenido (los tres chats aparecieron vacios en la
+        // exportacion).
+        //
+        // Se pregunta antes, como en el resto de acciones destructivas de la
+        // app (borrar un chat, borrar los adjuntos...).
+        if (
+          !confirm(
+            this.t("chat.clear_confirm") ||
+              "¿Quieres borrar todos los mensajes de este chat? No se puede deshacer.",
+          )
+        ) {
+          return;
         }
+        chat.messages = [];
+        this.renderMessages(chat);
+        this.saveChats();
       });
     document
       .getElementById("increase-font-size-btn")
@@ -17423,9 +17472,17 @@ MSNAI.prototype.autoContinuarSiProcede = async function (chat, mensaje) {
     if (mensaje.truncated !== true || mensaje.truncatedReason !== "length") {
       return false;
     }
+    // E65: el modelo que decide es el del MENSAJE, no el del chat.
+    //
+    // En una sala de expertos, `chat.model` es el PRIMER participante (se
+    // guarda "por compatibilidad"), no el que escribio este mensaje. En una
+    // sala mixta (un local y un cloud) eso decidia con el modelo
+    // equivocado: el cloud no se continuaba solo (y el local si, que es lo
+    // que masminutes cuesta).
+    const modelo = mensaje.model || chat.model;
     // Solo en la nube.
     const esNube =
-      typeof this.isCloudModel === "function" && this.isCloudModel(chat.model);
+      typeof this.isCloudModel === "function" && this.isCloudModel(modelo);
     if (!esNube) return false;
 
     // Como mucho 3 continuaciones automaticas por mensaje.
@@ -17445,7 +17502,7 @@ MSNAI.prototype.autoContinuarSiProcede = async function (chat, mensaje) {
       estado.ultimoCrecimiento < 500
     ) {
       console.log(
-        `🔄 [Auto-continuar] ${chat.model}: la continuación solo añadió ` +
+        `🔄 [Auto-continuar] ${modelo}: la continuación solo añadió ` +
           `${estado.ultimoCrecimiento} caracteres: no se sigue (el modelo no ` +
           `avanza).`,
       );
@@ -17460,11 +17517,14 @@ MSNAI.prototype.autoContinuarSiProcede = async function (chat, mensaje) {
       ultimoCrecimiento: null,
     });
     console.log(
-      `🔄 [Auto-continuar] ${chat.model}: la respuesta se cortó por el ` +
+      `🔄 [Auto-continuar] ${modelo}: la respuesta se cortó por el ` +
         `presupuesto y el modelo es de nube: se continúa sola ` +
         `(${veces + 1} de 3).`,
     );
-    await this.continuarRespuesta(chat.id, indice);
+    // E65: la llamada es INTERNA: el control de "ocupado" se salta (si no,
+    // la continuacion no podria encadenarse: el chat esta "ocupado" por la
+    // continuacion anterior).
+    await this.continuarRespuesta(chat.id, indice, { interno: true });
     const crecimiento = String(mensaje.content || "").length - largoAntes;
     this._autoContinuado.set(mensaje, {
       veces: veces + 1,
@@ -19958,6 +20018,12 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         void indiceFinal;
       }
 
+      // E65: la continuacion automatica de un participante se hace AL FINAL
+      // de la ronda (ver `continuarRespuestasCortadasDeLaSala`), no aqui:
+      // en una sala sin modo debate los participantes se consultan en
+      // PARALELO y dos continuaciones simultaneas sobre el mismo chat se
+      // pisan (el estado de "ocupado" es por chat, no por mensaje).
+
       // E57: el PARSER de verdad (tree-sitter) revisa el codigo que ha
       // entregado el participante. En la sala NO habia revision: un
       // participante podia entregar un fichero que no compila y el usuario
@@ -20222,6 +20288,27 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
 
   // Marcar sala como NO respondiendo y agregar a no leídos si no es el chat actual
   this.respondingChats.delete(chat.id);
+
+  // E65: los participantes que entregaron la respuesta CORTA se continuan
+  // solos (hasta 3 veces cada uno), igual que en el chat individual.
+  //
+  // Por que: medido el 04/12/2026 (registros de la QA), en una sala de
+  // expertos cloud los TRES participantes se cortaron y el usuario tuvo que
+  // pulsar "Continuar" a mano en cada uno (3 clics para una sola ronda). El
+  // auto-continuar existia (E58) pero solo se llamaba desde el chat
+  // individual: en la sala no se llamaba NUNCA (0 apariciones de
+  // "🔄 [Auto-continuar]" en el registro de 847 lineas).
+  //
+  // Se hace aqui, DESPUES de cerrar la ronda, y de uno en uno:
+  //   - Despues: durante la ronda el chat esta "ocupado" y el estado de
+  //     "ocupado" es por CHAT (no por mensaje): dos participantes en
+  //     paralelo se pisarian.
+  //   - De uno en uno: las continuaciones se encadenan (cada una puede
+  //     seguir cortada) y el usuario ve como avanza.
+  //
+  // Solo afecta a los modelos de nube: en un local la continuacion puede
+  // tardar minutos y decide el usuario.
+  await this.continuarRespuestasCortadasDeLaSala(chat);
 
   // Limpiar controladores de abort
   delete this.expertRoomAbortControllers[chat.id];
@@ -21733,14 +21820,27 @@ MSNAI.prototype.attachErrorNotice = function (messageElement, message) {
  *
  * @param {string} chatId - Id del chat
  * @param {number} index - Indice del mensaje a continuar
+ * @param {object} [opciones] - { interno: true } si la llamada la hace la
+ *   propia app (auto-continuar). El control de "ocupado" se salta SOLO en ese
+ *   caso: si no, la continuacion automatica nunca podria encadenarse (el
+ *   chat esta "ocupado" por la propia continuacion anterior).
  */
-MSNAI.prototype.continuarRespuesta = async function (chatId, index) {
+MSNAI.prototype.continuarRespuesta = async function (
+  chatId,
+  index,
+  opciones,
+) {
   const chat = this.chats.find((c) => c.id === chatId);
   if (!chat) return;
   const mensaje = chat.messages[index];
   if (!mensaje || !mensaje.truncated) return;
 
-  if (this.isChatBusy(chatId)) {
+  // E65: `opciones` se normaliza SIN llaves en la firma: los extractores por
+  // llaves de la suite de pruebas son ingenuos y una llave en la firma les
+  // corta el metodo por lo wrong (fallaban 8 comprobaciones de E40).
+  const interno = !!(opciones && opciones.interno);
+
+  if (!interno && this.isChatBusy(chatId)) {
     if (typeof this.showNotification === "function") {
       this.showNotification(this.t("chat.continue_busy") || "", "warning");
     }
@@ -23807,6 +23907,67 @@ MSNAI.prototype.continuarEnChat = async function (
 };
 
 /**
+ * E65: continua sola las respuestas de la sala que se cortaron por el
+ * presupuesto.
+ *
+ * Se recorre la ronda recien terminada y, para cada mensaje de IA que quedo
+ * marcado como incompleto POR EL PRESUPUESTO, se pide su continuacion (hasta
+ * 3 veces, mientras el modelo siga avanzando: es el mismo limite del chat
+ * individual, E58).
+ *
+ * Solo se continua lo que se corto en ESTA ronda: los mensajes de rondas
+ * anteriores que el usuario dejo sin continuar se respetan (puede que
+ * quiera leerlos asi).
+ *
+ * @param {object} chat - Sala de expertos
+ * @returns {Promise<number>} Cuantas respuestas se continuaron
+ */
+MSNAI.prototype.continuarRespuestasCortadasDeLaSala = async function (chat) {
+  if (!chat || !Array.isArray(chat.messages)) return 0;
+  if (typeof this.autoContinuarSiProcede !== "function") return 0;
+
+  // La ronda acaba en el ultimo mensaje del usuario: lo que hay detras es
+  // lo que se acaba de responder.
+  let inicioRonda = -1;
+  for (let i = chat.messages.length - 1; i >= 0; i--) {
+    const m = chat.messages[i];
+    if (m && m.type === "user" && !m.isError) {
+      inicioRonda = i;
+      break;
+    }
+  }
+  if (inicioRonda < 0) return 0;
+
+  const candidatos = chat.messages
+    .slice(inicioRonda + 1)
+    .filter(
+      (m) =>
+        m &&
+        m.type === "ai" &&
+        !m.isError &&
+        m.truncated === true &&
+        m.truncatedReason === "length",
+    );
+  if (!candidatos.length) return 0;
+
+  let continuadas = 0;
+  for (const mensaje of candidatos) {
+    // El mensaje puede haber sido continuado ya (por el usuario o por una
+    // ronda anterior): `autoContinuarSiProcede` lo comprueba.
+    try {
+      const hecha = await this.autoContinuarSiProcede(chat, mensaje);
+      if (hecha) continuadas++;
+    } catch (error) {
+      console.warn(
+        `⚠️ [ExpertRoom] la continuacion automatica de ${mensaje.model} fallo:`,
+        error,
+      );
+    }
+  }
+  return continuadas;
+};
+
+/**
  * E35: continuar la respuesta de un participante de una sala de expertos.
  *
  * @param {object} chat - Sala
@@ -24110,6 +24271,15 @@ MSNAI.prototype.continuarEnSala = async function (
   // pierde (medido el 28/11/2026: el mensaje tenia el texto en memoria pero
   // no en el almacenamiento).
   this.saveChats();
+
+  // E65: si la continuacion tambien se corto por el presupuesto, se continua
+  // sola otra vez (hasta 3). Sin esto, en la sala la continuacion era de UN
+  // solo paso: el usuario tenia que pulsar "Continuar" a mano en cada
+  // iteracion (medido el 04/12/2026: tres pulsaciones en una sola ronda de
+  // una sala de expertos cloud).
+  if (typeof this.autoContinuarSiProcede === "function") {
+    await this.autoContinuarSiProcede(chat, mensaje);
+  }
 
   // E57: el PARSER de verdad (tree-sitter) revisa el codigo que ha dejado
   // el participante. En la sala el codigo NO se revisaba (el detector de
@@ -25021,7 +25191,7 @@ MSNAI.prototype.actualizarSelectorNivelGlobal = function () {
         `modelo disponible. Se vuelve a "sin nivel".`,
     );
     const texto = this.t("settings.reasoning_effort_reset", {
-      level: this.t(`settings.reasoning_effort_${actual}_short`),
+      level: this.etiquetaNivelRazonamiento(actual),
     });
     if (texto && !texto.includes("reasoning_effort")) {
       this.showNotification(texto, "warning");
@@ -25033,7 +25203,7 @@ MSNAI.prototype.actualizarSelectorNivelGlobal = function () {
       nota.textContent = this.t("settings.reasoning_effort_scope_none");
     } else if (algunoDesactivado) {
       const etiquetas = admitidos.map(
-        (n) => this.t(`settings.reasoning_effort_${n}_short`) || n,
+        (n) => this.etiquetaNivelRazonamiento(n),
       );
       nota.textContent = this.t("settings.reasoning_effort_scope_some", {
         levels: etiquetas.join(", "),
@@ -25848,27 +26018,50 @@ MSNAI.prototype.getDimensionedNumPredict = function (model, ceiling) {
     return ceiling;
   }
 
-  // E29: si el modelo ya se ha CORTADO alguna vez, se pide el techo
-  // completo en el PRIMER intento, no el dimensionado optimista.
+  // E29: en los modelos CLOUD el primer intento pide SIEMPRE el techo.
   //
-  // El dimensionado reparte el presupuesto entre razonamiento y respuesta
-  // segun lo medido, pero cuando el modelo se ha cortado significa que
-  // necesita MAS de lo que se le dio. Medido en la sesion del 24/11/2026 con
-  // minimax-m3.1-flash:cloud: se corto con 8385 tokens, se corto otra vez con
-  // 12578 y completo con 16000. Con el dimensionado optimista la sala
-  // pagaba 3 peticiones por turno; con el techo completo, UNA.
+  // Por que (medido el 04/12/2026 en los registros de la QA): con el
+  // dimensionado optimista, el primer turno de una sala pidio 512 tokens
+  // (medido: 74 de razonamiento + 69 de respuesta de una ronda anterior
+  // MUY corta) y los TRES participantes se cortaron:
   //
-  // Esto solo aplica a los modelos CLOUD: en los locales pedir mas es pedir
-  // mas minutos de espera en la CPU.
+  //   📐 [Presupuesto] gpt-oss:120b-cloud: primer intento con 512 tokens
+  //   ⚠️ [ExpertRoom] la respuesta sigue cortada por el limite de generacion
+  //
+  // El usuario tuvo que pulsar "Continuar" a mano en cada participante
+  // (3 veces en una sola ronda), que es la queja que se repite ronda tras
+  // ronda ("se tuvo que pedir al LLM que continuara varias veces").
+  //
+  // En la nube, el dimensionado optimista NO ahorra nada:
+  //
+  //   - `num_predict` es un MAXIMO, no un minimo: el modelo genera lo que
+  //     necesita y para. Pedir mas no alarga la respuesta.
+  //   - No hay RAM local ni cuello de botella de CPU: el tiempo de espera se
+  //     AJUSTA al presupuesto (ver getTimeoutMsForModel).
+  //   - Pedir de mas es gratis y pedir de menos obliga a repetir la peticion
+  //     (y la repeticion es la que cuesta tiempo y dinero). Esto ya lo decia
+  //     el comentario de `isCloudModel`.
+  //
+  // O sea: el dimensionado optimista en la nube solo produce CORTES
+  // innecesarios. El techo ya es adaptativo (getBudgetCeiling): crece con lo
+  // observado (x1.6) y con el suelo del ultimo corte (x3), y nunca supera
+  // lo que cabe en el contexto.
+  //
+  // En los LOCALES se conserva el dimensionado optimista: ahi pedir 8000
+  // tokens son 2000 s de espera en la CPU, y el dimensionado hace que los
+  // turnos normales sean rapidos.
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
   const sueloPrevio =
     typeof this.getModelBudgetFloor === "function"
       ? this.getModelBudgetFloor(model)
       : 0;
-  if (cloud && sueloPrevio > 0) {
+  if (cloud) {
     console.log(
-      `📐 [Presupuesto] ${model}: se pide el techo completo (${ceiling} tokens) ` +
-        `en el primer intento: el modelo ya se habia cortado con ${sueloPrevio}.`,
+      `📐 [Presupuesto] ${model}: se pide el techo completo (${ceiling} ` +
+        `tokens) en el primer intento (modelo en la nube: no hay coste por ` +
+        `pedir de mas y el dimensionado optimista solo producia cortes` +
+        (sueloPrevio > 0 ? `; el ultimo corte fue con ${sueloPrevio}` : "") +
+        `).`,
     );
     return ceiling;
   }
@@ -30263,12 +30456,45 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       ),
       Math.max(512, effectiveCtx - promptTokens),
     );
+    // E65: si el usuario ha PARADO mientras tanto, NO se reintenta.
+    //
+    // Medido el 04/12/2026 (registros de la QA): el modelo se comio todo el
+    // presupuesto razonando y la app decidio reintentar sin razonamiento;
+    // el usuario pulso el boton rojo EN ese momento. La app mando otra
+    // peticion (que tambien se abortaba) y acabo mostrando un error al
+    // usuario ("HTTP 200: empty response"), cuando lo que habia pedido era
+    // parar.
+    if (
+      this.respondingChats &&
+      !this.respondingChats.has(chat.id)
+    ) {
+      console.log(
+        `🛑 [ExpertRoom] ${model}: el usuario ha parado. No se reintenta sin ` +
+          `razonamiento.`,
+      );
+      throw new DOMException("Request aborted by user", "AbortError");
+    }
     try {
       data = await requestOnce(techoSinRazonamiento, false);
       thinking = data.message?.thinking || "";
       rawContent = data.message?.content || data.response || "";
       if (data.done_reason === "length") huboCorteReal = true;
     } catch (retryError) {
+      // E65: si el reintento se aborta (el usuario paro), se propaga como
+      // cancelacion: el sala lo trata como "el usuario paro" (sin aviso de
+      // error y limpiando el hueco). Antes se continuaba con un texto vacio y
+      // el usuario veia un error.
+      const mensajeRetry = String(retryError?.message || "");
+      if (
+        retryError?.name === "AbortError" ||
+        mensajeRetry.includes("aborted")
+      ) {
+        console.log(
+          `🛑 [ExpertRoom] ${model}: el reintento sin razonamiento se ` +
+            `abortó (el usuario paró).`,
+        );
+        throw new DOMException("Request aborted by user", "AbortError");
+      }
       console.warn(
         `⚠️ [ExpertRoom] El reintento sin razonamiento de ${model} falló: ${retryError.message}`,
       );

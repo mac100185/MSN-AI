@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Các mức được mô hình của bạn hỗ trợ: {levels}",
     "reasoning_effort_scope_none": "Không mô hình nào của bạn hỗ trợ mức: suy luận chỉ có thể bật hoặc tắt.",
     "reasoning_effort_reset": "Mức «{level}» không còn mô hình nào hỗ trợ: đã đặt lại thành «không mức».",
-    "model_thinking_disabled_budget": "{model}: đã tắt suy luận vì nó dùng hết ngân sách sinh và câu trả lời bị cắt. Dùng «Luôn» nếu vẫn muốn, hoặc «Thấp» để suy luận một ít."
+    "model_thinking_disabled_budget": "{model}: đã tắt suy luận vì nó dùng hết ngân sách sinh và câu trả lời bị cắt. Dùng «Luôn» nếu vẫn muốn, hoặc «Thấp» để suy luận một ít.",
+    "reasoning_effort_minimal": "Tối thiểu (gần như không suy nghĩ, rất nhanh)",
+    "reasoning_effort_minimal_short": "Tối thiểu",
+    "reasoning_effort_xhigh": "Rất cao (suy nghĩ nhiều hơn bình thường, chậm hơn)",
+    "reasoning_effort_xhigh_short": "Rất cao",
+    "reasoning_effort_ultra": "Cực đại (nhiều nhất có thể)",
+    "reasoning_effort_ultra_short": "Cực đại"
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -346,7 +352,8 @@
     "long_wait_max": "Với mô hình này có thể mất tối đa {minutes} phút. Bạn có thể dừng bằng nút đỏ.",
     "continue_instruction_fix_code": "QUAN TRỌNG: ở lượt này bạn KHÔNG trả lời một câu hỏi mới. Đoạn mã bạn đưa có lỗi cú pháp nên không chạy được. Việc của bạn là SỬA NÓ, không phải viết tiếp. Hãy gửi DUY NHẤT khối mã đã sửa, đầy đủ, bắt đầu bằng dấu ngôn ngữ và kết thúc bằng dấu đóng. Không viết văn xuôi, không giải thích, không lặp lại khối trước: chỉ khối đã sửa.",
     "continue_fix_failed": "Mô hình không thể sửa mã. Hãy sao chép khối mã và tự sửa, hoặc yêu cầu một phiên bản mới.",
-    "continue_fix_still_broken": "Mã vẫn còn lỗi cú pháp trong mã sau khi sửa. Hãy sao chép khối mã và tự sửa, hoặc yêu cầu một phiên bản mới."
+    "continue_fix_still_broken": "Mã vẫn còn lỗi cú pháp trong mã sau khi sửa. Hãy sao chép khối mã và tự sửa, hoặc yêu cầu một phiên bản mới.",
+    "clear_confirm": "Bạn có muốn xóa tất cả tin nhắn trong cuộc trò chuyện này không? Không thể hoàn tác."
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

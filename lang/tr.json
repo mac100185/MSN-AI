@@ -167,7 +167,13 @@
     "reasoning_effort_scope_some": "Modellerinizin desteklediği seviyeler: {levels}",
     "reasoning_effort_scope_none": "Modellerinizin hiçbiri seviyeleri desteklemiyor: akıl yürütme yalnızca açılıp kapatılabilir.",
     "reasoning_effort_reset": "«{level}» seviyesini artık hiçbir model desteklemiyor: «seviyesiz» durumuna sıfırlandı.",
-    "model_thinking_disabled_budget": "{model}: akıl yürütme kapatıldı, çünkü üretim bütçesini tüketiyor ve yanıt kesiliyordu. Yine de istiyorsanız «Her zaman»ı, biraz düşünmek için «Düşük»ü seçin."
+    "model_thinking_disabled_budget": "{model}: akıl yürütme kapatıldı, çünkü üretim bütçesini tüketiyor ve yanıt kesiliyordu. Yine de istiyorsanız «Her zaman»ı, biraz düşünmek için «Düşük»ü seçin.",
+    "reasoning_effort_minimal": "En az (neredeyse hi düşünmez, çok hızlı)",
+    "reasoning_effort_minimal_short": "En az",
+    "reasoning_effort_xhigh": "Çok yüksek (normalden fazla düşünür, daha yavaş)",
+    "reasoning_effort_xhigh_short": "Çok yüksek",
+    "reasoning_effort_ultra": "Ultra ( mümkün olan en fazla)",
+    "reasoning_effort_ultra_short": "Ultra"
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -346,7 +352,8 @@
     "long_wait_max": "Bu model en fazla {minutes} dakika sürebilir. Kırmızı düğmeyle durdurabilirsiniz.",
     "continue_instruction_fix_code": "ÖNEMLİ: bu turda yeni bir soruya yanıt vermiyorsun. Teslim ettiğin kodda sözdizimi hatası var, bu yüzden çalışmayacak. İşin onu DÜZELTMEK, yazmaya devam etmek değil. Yalnızca düzeltilmiş ve eksiksiz kod bloğunu, dil işaretleriyle başlayıp kapanış işaretleriyle bitirerek teslim et. Açıklama yazma, tekrar etme, önceki bloğu tekrarlama: sadece düzeltilmiş blok.",
     "continue_fix_failed": "Model kod düzeltemedi. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
-    "continue_fix_still_broken": "Düzeltmeden sonra da kodda sözdizimi hatası var. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste."
+    "continue_fix_still_broken": "Düzeltmeden sonra da kodda sözdizimi hatası var. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
+    "clear_confirm": "Bu sohbetteki tüm mesajları temizlemek istiyor musun? Bu geri alınamaz."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",
