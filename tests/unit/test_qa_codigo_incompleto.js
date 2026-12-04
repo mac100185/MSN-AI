@@ -20,7 +20,7 @@ const {
   crearApp,
   crearDom,
   crearTraductor,
-  montar,
+  montarConDependencias,
 } = require("./qa_helpers.js");
 
 const { check, seccion, resumen } = crearInformador("E57 codigo");
@@ -36,9 +36,13 @@ const app = crearApp({
   dom: crearDom(),
   stubs: { settings: {}, chats: [], t: crearTraductor() },
 });
-for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"]) {
-  montar(app, m);
-}
+// E63/E64: se montan los metodos CON SUS DEPENDENCIAS (el detector llama a
+// balancearCodigoEnBloque, que a su vez llama a balancearCodigo).
+montarConDependencias(
+  app,
+  ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"],
+  require("fs").readFileSync(path.join(REPO, "msn-ai.js"), "utf8"),
+);
 
 // ===================================================================
 seccion("E57.1: el detector con los ficheros REALES de la QA");
@@ -191,6 +195,62 @@ seccion("E57.2: casos de laboratorio");
     {
       nombre: "una division (no es una regex)",
       codigo: "const x = total / 2;\nconst y = a / b;\n",
+      incompleto: false,
+    },
+    // E64: una plantilla dentro de la interpolacion de otra (el caso real
+    // de "juego-2.html" de la QA del 04/12/2026: el detector decia "2
+    // llaves sin cerrar" de un fichero que COMPILA).
+    {
+      nombre: "una plantilla dentro de la interpolacion de otra",
+      codigo:
+        "labels.map((l) => `\n" +
+        "  ${ROSTER.map((c) => `\n" +
+        "    <b>${c.name}</b>\n" +
+        "  `).join(\"\")}\n" +
+        "`)\n",
+      incompleto: false,
+    },
+    {
+      nombre: "una interpolacion con un objeto dentro",
+      codigo:
+        "const t = `hola ${{ a: 1, b: 2 }.a} mundo`;\n" +
+        "function e() { return 1; }\n",
+      incompleto: false,
+    },
+    {
+      nombre: "una interpolacion con una funcion dentro",
+      codigo:
+        "const t = `hola ${(() => { return 1; })()} mundo`;\n" +
+        "function f() { return 1; }\n",
+      incompleto: false,
+    },
+    // E64: el caso REAL de la QA del 04/12/2026. Un documento HTML con su
+    // JavaScript dentro: los "</div>" del HTML parecian el inicio de una
+    // expresion regular y el detector contaba mal las llaves del JavaScript
+    // (acusaba de "2 llaves de mas" un juego que COMPILABA).
+    {
+      nombre: "un HTML con su JavaScript dentro (las llaves cuadran)",
+      codigo:
+        '<!DOCTYPE html>\n<html>\n<body>\n<div class="x">hola</div>\n' +
+        "<script>\n" +
+        "function f() { if (a) { return 1; } return 2; }\n" +
+        "</script>\n</body>\n</html>\n",
+      incompleto: false,
+    },
+    {
+      nombre: "un HTML con su JavaScript ROTO dentro (se acusa)",
+      codigo:
+        "<html>\n<body>\n<script>\n" +
+        "function f() { if (a) { return 1; }\n" +
+        "</script>\n</body>\n</html>\n",
+      incompleto: true,
+    },
+    {
+      nombre: "un HTML con CSS (llaves de estilo, no de codigo)",
+      codigo:
+        "<html>\n<head>\n<style>\n" +
+        ".c { color: red; }\n@media (max-width: 600px) { .c { color: blue; } }\n" +
+        "</style>\n</head>\n<body>hola</body>\n</html>\n",
       incompleto: false,
     },
   ];

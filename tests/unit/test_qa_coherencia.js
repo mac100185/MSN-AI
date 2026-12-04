@@ -26,7 +26,7 @@ const {
   crearApp,
   crearDom,
   crearTraductor,
-  montar,
+  montarConDependencias,
 } = require("./qa_helpers.js");
 const { evidenciaQA } = require("./evidencia_qa.js");
 
@@ -48,9 +48,13 @@ const app = crearApp({
   dom: crearDom(),
   stubs: { settings: {}, chats: [], t: crearTraductor() },
 });
-for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"]) {
-  montar(app, m);
-}
+// E63/E64: se montan los metodos CON SUS DEPENDENCIAS (el detector llama a
+// balancearCodigoEnBloque, que a su vez llama a balancearCodigo).
+montarConDependencias(
+  app,
+  ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex"],
+  fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8"),
+);
 
 // ===================================================================
 seccion("E57.1: la coherencia de las conversaciones exportadas");

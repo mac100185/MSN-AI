@@ -268,6 +268,27 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+- **El corte de la repetición degenerada ya no borra lo que ya estaba
+  escrito** (E64). Al continuar una respuesta, el modelo se metió en un
+  bucle («ctx Aura: undefined;» 11 veces seguidas, en el registro de la
+  consola de la QA del 04/12/2026). El detector lo vio y cortó la racha
+  (bien hecho)… pero metió el recorte en el **buffer del turno**, que en
+  una continuación es el **mensaje entero**: el mensaje se quedó con los
+  1 860 caracteres nuevos y **perdió los 25 102** que ya estaban
+  escritos. El mensaje empezó a mitad de código (sin la valla de
+  apertura) y el fichero descargado no compilaba; el usuario se quejó de
+  ello: «¿por qué respondes con tu código desordenado?». Ahora el corte se
+  hace sobre el **texto completo** del turno: solo se quita la racha.
+- **La app ya no acusa de «código roto» un HTML que compila** (E64). El
+  detector de llaves contaba el bloque entero (el HTML con su JavaScript
+  dentro) y los «</div>» del HTML parecían el inicio de una expresión
+  regular: el detector se metía en modo «regex» y contaba mal las llaves
+  del JavaScript. En la ronda del 04/12/2026 acusaba de «2 llaves de más,
+  1 paréntesis de más» **ocho respuestas cuyo JavaScript compilaba**
+  (los juegos que el usuario recibió): el botón «Continuar» salía sin
+  motivo. Ahora, en un bloque HTML se mira **el JavaScript de dentro de
+  los `<script>`**, y el «<» ya no se toma como el inicio de una regex.
+
 - **Los nombres de descarga ya no se repiten** (E63). Este era el fallo que
   reportaba la QA («la descarga de las porciones de código tienen un
   comportamiento de usar el mismo nombre para cada descarga»). La causa no

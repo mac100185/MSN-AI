@@ -7669,36 +7669,50 @@ class MSNAI {
                   // para la peticion (el modelo seguiria quemando tokens) y el
                   // mensaje se marca como incompleto para ofrecer
                   // "Continuar".
+                  //
+                  // E64: el corte se hace sobre el texto COMPLETO. En una
+                  // CONTINUACION, `fullResponse` son SOLO los tokens NUEVOS
+                  // (lo ya escrito esta en `turno.buffer`): si se cortara
+                  // sobre `fullResponse` y se metiera el resultado en el
+                  // buffer, el mensaje se quedaria SOLO con la parte nueva y
+                  // se perderian los 25 102 caracteres que ya estaban
+                  // escritos (medido el 04/12/2026 con los registros de la
+                  // QA: el modelo se metio en un bucle ("ctx Aura: undefined;"
+                  // 11 veces) al continuar un juego, y el mensaje se quedo
+                  // empezada a mitad de codigo: el usuario vio "tu codigo
+                  // desordenado" y el fichero no compilaba).
                   if (tokenCount % 4 === 0) {
-                    const racha = this.detectarRepeticionEnCola(fullResponse);
+                    const textoParaCorte = this.textoCompletoDelTurno(
+                      turno,
+                      fullResponse,
+                    );
+                    const racha = this.detectarRepeticionEnCola(textoParaCorte);
                     if (racha) {
-                      const limpio = fullResponse
-                        .slice(0, racha.inicio)
-                        .replace(/[\s,;:.-]+$/, "")
-                        .trimEnd();
+                      const corte = this.aplicarCorteDeRepeticion(
+                        turno,
+                        fullResponse,
+                        racha,
+                      );
+                      const limpio = corte.texto;
+                      fullResponse = corte.fullResponse;
                       console.warn(
                         `⚠️ [Stream] ${chat.model} repitió "${racha.palabra}" ` +
                           `${racha.repeticiones} veces seguidas: se corta la ` +
                           `respuesta AHORA (${limpio.length} caracteres utiles ` +
-                          `de ${fullResponse.length}).`,
+                          `de ${textoParaCorte.length}).`,
                       );
-                      fullResponse = limpio;
-                      if (turno) {
-                        turno.buffer = limpio;
-                        if (turno.aiMessage) turno.aiMessage.content = limpio;
-                        if (turno.aiMessage) {
-                          turno.aiMessage.truncated = true;
-                          turno.aiMessage.truncatedReason = "repetition";
-                          turno.aiMessage.truncatedNotice =
-                            this.t("chat.response_repetition") ||
-                            `El modelo repitió "${racha.palabra}" ` +
-                              `${racha.repeticiones} veces seguidas: ` +
-                              `la respuesta se cortó en ese punto.`;
-                          // E51: el aviso de la cabecera (el mensaje ya
-                          // estaba pintado).
-                          if (typeof this.actualizarAvisoIncompletas === "function") {
-                            this.actualizarAvisoIncompletas();
-                          }
+                      if (turno.aiMessage) {
+                        turno.aiMessage.truncated = true;
+                        turno.aiMessage.truncatedReason = "repetition";
+                        turno.aiMessage.truncatedNotice =
+                          this.t("chat.response_repetition") ||
+                          `El modelo repitió "${racha.palabra}" ` +
+                            `${racha.repeticiones} veces seguidas: ` +
+                            `la respuesta se cortó en ese punto.`;
+                        // E51: el aviso de la cabecera (el mensaje ya
+                        // estaba pintado).
+                        if (typeof this.actualizarAvisoIncompletas === "function") {
+                          this.actualizarAvisoIncompletas();
                         }
                       }
                       respuestaDegenerada = racha;
@@ -7792,17 +7806,27 @@ class MSNAI {
                 // es basura que ademas se reenvia en las continuaciones.
                 // Medido el 26/11/2026: 3 343 apariciones seguidas de
                 // "ethical" en una respuesta de 158 530 caracteres.
-                const recorte = this.recortarRepeticionDegenerada(fullResponse);
+                //
+                // E64: el corte se hace sobre el texto COMPLETO (en una
+                // continuacion, `fullResponse` son solo los tokens nuevos):
+                // si no, el mensaje se queda con la parte nueva y se pierde
+                // lo que ya estaba escrito.
+                const textoParaRecorte = this.textoCompletoDelTurno(
+                  turno,
+                  fullResponse,
+                );
+                const recorte = this.recortarRepeticionDegenerada(textoParaRecorte);
                 if (recorte.degenerada) {
-                  fullResponse = recorte.texto;
                   respuestaDegenerada = recorte.degenerada;
                   // El texto degenerado YA estaba pintado en pantalla (llego
                   // por streaming): hay que corregirlo aqui, o el usuario
                   // seguira viendo la racha.
-                  if (turno) {
-                    turno.buffer = recorte.texto;
-                    if (turno.aiMessage) turno.aiMessage.content = recorte.texto;
-                  }
+                  const corte = this.aplicarCorteDeRepeticion(
+                    turno,
+                    fullResponse,
+                    recorte.degenerada,
+                  );
+                  fullResponse = corte.fullResponse;
                 }
 
                 // Mostrar métricas si está habilitado
@@ -20844,6 +20868,66 @@ MSNAI.prototype.evaluarCortePorRazonamiento = function (estado) {
 };
 
 /**
+ * E64: el texto COMPLETO de un turno.
+ *
+ * En un turno normal, lo generado esta en `fullResponse`. En una
+ * CONTINUACION, `fullResponse` son SOLO los tokens NUEVOS: lo ya escrito
+ * esta en `turno.buffer` (que es el texto completo).
+ *
+ * Por que hace falta: al cortar una repeticion degenerada hay que mirar (y
+ * recortar) el texto COMPLETO. Si se mirara solo `fullResponse` en una
+ * continuacion, el buffer (el mensaje entero) se sustituiria por la parte
+ * nueva y se perderian los miles de caracteres que ya estaban escritos
+ * (medido el 04/12/2026 con los registros de la QA).
+ *
+ * @param {object|null} turno - El turno en curso
+ * @param {string} fullResponse - Lo generado en ESTA peticion
+ * @returns {string} El texto completo del turno
+ */
+MSNAI.prototype.textoCompletoDelTurno = function (turno, fullResponse) {
+  if (turno && turno.conservarBuffer && typeof turno.buffer === "string") {
+    return turno.buffer;
+  }
+  return String(fullResponse || "");
+};
+
+/**
+ * E64: aplica el CORTE de una repeticion degenerada.
+ *
+ * El corte se hace sobre el texto COMPLETO del turno (en una continuacion,
+ * `fullResponse` son solo los tokens nuevos: lo ya escrito esta en
+ * `turno.buffer`).
+ *
+ * POR QUE (medido el 04/12/2026 con los registros de la QA): al continuar
+ * un juego, el modelo se metio en un bucle ("ctx Aura: undefined;" 11
+ * veces). El detector lo vio y corto la respuesta... pero metio el recorte
+ * en el BUFFER, que es el mensaje ENTERO: el mensaje se quedo con los 1 860
+ * caracteres nuevos y perdio los 25 102 que ya estaban escritos. El usuario
+ * vio el codigo empezado a mitad ("tu codigo desordenado") y el fichero no
+ * compilaba.
+ *
+ * @param {object|null} turno - El turno en curso
+ * @param {string} fullResponse - Lo generado en ESTA peticion
+ * @param {object} racha - La repeticion detectada ({inicio, palabra, ...})
+ * @returns {{texto: string, fullResponse: string}} El texto recortado
+ */
+MSNAI.prototype.aplicarCorteDeRepeticion = function (turno, fullResponse, racha) {
+  const completo = this.textoCompletoDelTurno(turno, fullResponse);
+  const limpio = completo
+    .slice(0, racha.inicio)
+    .replace(/[\s,;:.-]+$/, "")
+    .trimEnd();
+  if (turno) {
+    turno.buffer = limpio;
+    if (turno.aiMessage) turno.aiMessage.content = limpio;
+  }
+  // En una continuacion, `fullResponse` sigue siendo SOLO lo nuevo: el
+  // texto completo esta en el buffer.
+  const esContinuacion = !!(turno && turno.conservarBuffer);
+  return { texto: limpio, fullResponse: esContinuacion ? fullResponse : limpio };
+};
+
+/**
  * E40: detecta una repeticion degenerada en la COLA del texto.
  *
  * La racha siempre esta al final (el modelo la esta escribiendo ahora), asi
@@ -21760,7 +21844,8 @@ MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
   let numero = 0;
   while ((m = patron.exec(s)) !== null) {
     numero++;
-    const balance = this.balancearCodigo(m[2]);
+    const lenguaje = (m[1] || "").toLowerCase();
+    const balance = this.balancearCodigoEnBloque(m[2], lenguaje);
     if (balance.llaves !== 0 || balance.parentesis !== 0 || balance.corchetes !== 0) {
       const partes = [];
       if (balance.llaves !== 0) {
@@ -21798,9 +21883,69 @@ MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
 };
 
 /**
+ * E64: el balance de un bloque de codigo, segun su LENGUAJE.
+ *
+ * En un bloque HTML (o XML, o Vue), el codigo que hay que contar son las
+ * llaves del JAVASCRIPT de dentro de los `<script>`: el HTML de alrededor
+ * (sus etiquetas, sus atributos, sus estilos) no es JavaScript, y sus "/"
+ * ("</div>") parecian el inicio de una expresion regular, lo que hacia que
+ * el detector contara mal las llaves de todo el bloque.
+ *
+ * Medido el 04/12/2026 con los ficheros de la QA: la app acusaba de "2
+ * llaves de mas, 1 parentesis de mas" ocho respuestas cuyo JavaScript
+ * COMPILABA (los juegos que el usuario recibio). El boton "Continuar" salia
+ * sin motivo y el usuario lo pulsaba.
+ *
+ * @param {string} codigo - El codigo del bloque
+ * @param {string} lenguaje - El lenguaje del bloque (html, js, ...)
+ * @returns {object} { llaves, parentesis, corchetes }
+ */
+MSNAI.prototype.balancearCodigoEnBloque = function (codigo, lenguajeBloque) {
+  const langBloque = String(lenguajeBloque || "").toLowerCase();
+  if (!/^(html?|xhtml|xml|svg|vue|svelte|astro)$/.test(langBloque)) {
+    return this.balancearCodigo(codigo);
+  }
+  const texto = String(codigo || "");
+  const scripts = [
+    ...texto.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi),
+  ].map((m) => m[1]);
+  if (!scripts.length) {
+    // Sin <script> no hay JavaScript que mirar: se mira el bloque entero
+    // (puede ser un fragmento de codigo sin la etiqueta).
+    return this.balancearCodigo(codigo);
+  }
+  let llaves = 0;
+  let parentesis = 0;
+  let corchetes = 0;
+  for (const s of scripts) {
+    const b = this.balancearCodigo(s);
+    llaves += b.llaves;
+    parentesis += b.parentesis;
+    corchetes += b.corchetes;
+  }
+  return { llaves, parentesis, corchetes };
+};
+
+/**
  * E57: cuenta llaves, parentesis y corchetes de un trozo de codigo,
  * ignorando lo que va dentro de cadenas y comentarios (una llave de
  * apertura en un texto no cuenta).
+ *
+ * E64: se usa una PILA de contextos, porque una plantilla puede meter
+ * codigo dentro de su interpolacion (el signo de dollar seguido de una
+ * llave de apertura), y dentro de esa interpolacion puede haber OTRA
+ * plantilla:
+ *
+ *   labels.map((l) => `
+ *     ... ROSTER.map((c) => ` ... `).join("") ...
+ *   `)
+ *
+ * Antes la plantilla era tratada como una cadena simple (se acababa en el
+ * primer acento grave), asi que la plantilla de dentro se comia el codigo
+ * de alrededor: el detector contaba de mas y de menos y acusaba un codigo
+ * PERFECTO de estar roto (medido el 04/12/2026 con los ficheros de la QA:
+ * "juego-2.html" compila y el detector decia "2 llaves sin cerrar, 2
+ * parentesis sin cerrar").
  *
  * @param {string} codigo - El codigo
  * @returns {object} { llaves, parentesis, corchetes }
@@ -21810,17 +21955,36 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
   let llaves = 0;
   let parentesis = 0;
   let corchetes = 0;
-  let modo = null; // null | "linea" | "bloque" | "regex" | cadena
   let escapado = false;
   let ultimoSignificativo = ""; // para saber si una "/" es regex o division
+
+  // La pila de contextos. Cada uno es:
+  //   { tipo: "codigo",        nivel, interpolacion }
+  //   { tipo: "linea" }
+  //   { tipo: "bloque" }
+  //   { tipo: "regex" }
+  //   { tipo: "clase" }         (la clase de caracteres de una regex)
+  //   { tipo: "cadena", del }   (del = " o ')
+  //   { tipo: "plantilla" }     (del = `)
+  const pila = [{ tipo: "codigo", nivel: 0, interpolacion: false }];
+
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     const siguiente = i + 1 < s.length ? s[i + 1] : "";
-    if (modo === "linea") {
-      if (ch === "\n") modo = null;
+    const ctx = pila[pila.length - 1];
+
+    if (ctx.tipo === "linea") {
+      if (ch === "\n") pila.pop();
       continue;
     }
-    if (modo === "regex") {
+    if (ctx.tipo === "bloque") {
+      if (ch === "*" && siguiente === "/") {
+        pila.pop();
+        i++;
+      }
+      continue;
+    }
+    if (ctx.tipo === "regex") {
       // Una regex termina en la "/" que no este escapada (y no dentro de
       // una clase de caracteres "[...]").
       if (escapado) {
@@ -21828,40 +21992,66 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
       } else if (ch === "\\") {
         escapado = true;
       } else if (ch === "[") {
-        modo = "regex-clase";
+        ctx.tipo = "clase";
       } else if (ch === "/") {
-        modo = null;
+        pila.pop();
       }
       continue;
     }
-    if (modo === "regex-clase") {
-      if (ch === "]") modo = "regex";
+    if (ctx.tipo === "clase") {
+      if (ch === "]") ctx.tipo = "regex";
       continue;
     }
-    if (modo === "bloque") {
-      if (ch === "*" && siguiente === "/") {
-        modo = null;
-        i++;
-      }
-      continue;
-    }
-    if (modo === '"' || modo === "'" || modo === "`") {
+    if (ctx.tipo === "cadena") {
       if (escapado) {
         escapado = false;
       } else if (ch === "\\") {
         escapado = true;
-      } else if (ch === modo) {
-        modo = null;
+      } else if (ch === ctx.del) {
+        pila.pop();
       }
       continue;
     }
+    if (ctx.tipo === "plantilla") {
+      // E64: dentro de una plantilla, el signo de dollar seguido de una
+      // llave de apertura abre una interpolacion (que es codigo de verdad)
+      // y el acento grave la cierra. Una plantilla puede ir dentro de la
+      // interpolacion de otra.
+      if (escapado) {
+        escapado = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escapado = true;
+        continue;
+      }
+      if (ch === "`") {
+        pila.pop();
+        continue;
+      }
+      if (ch === "$" && siguiente === "{") {
+        pila.push({ tipo: "codigo", nivel: 0, interpolacion: true });
+        i++;
+      }
+      continue;
+    }
+
+    // --- Contexto de codigo (el normal y el de una interpolacion) ---------
+    if (ch === '"' || ch === "'") {
+      pila.push({ tipo: "cadena", del: ch });
+      continue;
+    }
+    if (ch === "`") {
+      pila.push({ tipo: "plantilla" });
+      continue;
+    }
     if (ch === "/" && siguiente === "/") {
-      modo = "linea";
+      pila.push({ tipo: "linea" });
       i++;
       continue;
     }
     if (ch === "/" && siguiente === "*") {
-      modo = "bloque";
+      pila.push({ tipo: "bloque" });
       i++;
       continue;
     }
@@ -21871,19 +22061,30 @@ MSNAI.prototype.balancearCodigo = function (codigo) {
     // correcto. Una "/" es el inicio de una regex cuando lo anterior es
     // un operador o un corchete de apertura (si no, es una division).
     if (ch === "/" && this.esInicioDeRegex(ultimoSignificativo)) {
-      modo = "regex";
+      pila.push({ tipo: "regex" });
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      modo = ch;
-      continue;
+    if (ch === "{") {
+      llaves++;
+      ctx.nivel++;
+    } else if (ch === "}") {
+      // E64: la llave de cierre que cierra una interpolacion NO cuenta (no
+      // es una llave de codigo): vuelve a la plantilla.
+      if (ctx.interpolacion && ctx.nivel === 0) {
+        pila.pop();
+        continue;
+      }
+      ctx.nivel = Math.max(0, ctx.nivel - 1);
+      llaves--;
+    } else if (ch === "(") {
+      parentesis++;
+    } else if (ch === ")") {
+      parentesis--;
+    } else if (ch === "[") {
+      corchetes++;
+    } else if (ch === "]") {
+      corchetes--;
     }
-    if (ch === "{") llaves++;
-    else if (ch === "}") llaves--;
-    else if (ch === "(") parentesis++;
-    else if (ch === ")") parentesis--;
-    else if (ch === "[") corchetes++;
-    else if (ch === "]") corchetes--;
     if (!/\s/.test(ch)) ultimoSignificativo = ch;
   }
   return { llaves, parentesis, corchetes };
@@ -22086,7 +22287,13 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
  */
 MSNAI.prototype.esInicioDeRegex = function (anterior) {
   if (!anterior) return true;
-  return "(,=:[!&|?{};+-*%<>~^".includes(anterior);
+  // E64: "<" NO puede preceder a una regex en la practica: lo que sigue a
+  // "<" en un documento es una ETIQUETA ("</div>", "<span"), no una
+  // expresion regular. Y "/</div>" hacia que el detector se metiera en modo
+  // "regex" y contara mal las llaves de todo el bloque (medido el
+  // 04/12/2026 con los ficheros de la QA: la app acusaba de "2 llaves de
+  // mas" un juego que compilaba).
+  return "(,=:[!&|?{};+-*%>~^".includes(anterior);
 };
 
 MSNAI.prototype.getContinuationInstruction = function (continuation) {

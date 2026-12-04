@@ -30,7 +30,7 @@ CODIGOS = [
 CLAVES = {
     "chat.continue_instruction_fix_code": {
         "ar": "مهم: في هذا الدور لا تجيب عن سؤال جديد. الشيفرة التي سلّمتها بها خطأ نحوي، لذا لا يمكن أن تعمل. مهمتك هي إصلاحها، لا أن تستمر في الكتابة. سلّم كتلة الشيفرة المصححة كاملة فقط، بدءًا من علامات اللغة وانتهاءً بعلامات الإغلاق. بلا نثر وبلا شرح ولا تكرار للكتلة السابقة: الكتلة المصححة فقط.",
-        "ay": "Wipa: man’a sutinchiyita, kay sumaq ruw qillata. Jaquñ ukham qillta. Bloke q’illta, ama kullkitaykit, uta有新 versiona utqay.",
+        "ay": "Wipa: man’a sutinchiyita, kay sumaq ruw qillata. Jaquñ ukham qillta. Bloke q’illta, ama kullkitaykit, uta musuq versiona utqay.",
         "bn": "গুরুত্বপূর্ণ: এই টার্নে আপনি নতুন প্রশ্নের উত্তর দিচ্ছেন না। আপনার দেওয়া কোডে সিনট্যাক্স ত্রুটি আছে, তাই সেটি কাজ করবে না। আপনার কাজ হলো সেটি ঠিক করা, লেখা চালিয়ে যাওয়া নয়। শুধু সংশোধিত ও সম্পূর্ণ কোড ব্লক দিন: ভাষার চিহ্ন দিয়ে শুরু করে সমাপ্তি চিহ্নে শেষ করুন। কোনো বর্ণনা নয়, ব্যাখ্যা নয়, আগের ব্লক পুনরাবৃত্তি নয়: শুধু সংশোধিত ব্লক।",
         "de": "WICHTIG: In diesem Zug beantwortest du KEINE neue Frage. Der Code, den du geliefert hast, hat einen Syntaxfehler und kann deshalb nicht funktionieren. Deine Aufgabe ist es, ihn zu KORRIGIEREN, nicht weiterzuschreiben. Liefere NUR den korrigierten, vollständigen Codeblock, beginnend mit den Sprach-Markierungen und endend mit den schließenden Markierungen. Kein Prosa, keine Erklärung, wiederhole nicht den vorherigen Block: nur den korrigierten Block.",
         "en": "IMPORTANT: in this turn you are NOT answering a new question. The code you delivered has a syntax error, so it cannot work. Your job is to FIX IT, not to keep writing. Deliver ONLY the corrected and complete code block, starting with the language fences and ending with the closing fences. Do not write prose, do not explain, do not repeat the previous block: just the corrected block.",
@@ -54,7 +54,7 @@ CLAVES = {
     },
     "chat.continue_fix_failed": {
         "ar": "لم يتمكن النموذج من إصلاح الشيفرة. انسخ الكتلة وأصلحها بنفسك، أو اطلب نسخة جديدة.",
-        "ay": "Wapas modelu man’a hunt’uchata. Bloke q’illta, kullkitaykit, uta有新 versiona utqay.",
+        "ay": "Wapas modelu man’a hunt’uchata. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
         "bn": "মডেল কোডটি সংশোধন করতে পারেনি। ব্লকটি কপি করে নিজে ঠিক করুন, অথবা নতুন সংস্করণ চান।",
         "de": "Das Modell hat den Code nicht korrigieren können. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version.",
         "en": "The model could not fix the code. Copy the block and fix it yourself, or ask for a new version.",
@@ -78,7 +78,7 @@ CLAVES = {
     },
     "chat.continue_fix_still_broken": {
         "ar": "الشيفرة ما زالت بها خطأ نحوي بعد التصحيح. انسخ الكتلة وأصلحها بنفسك، أو اطلب نسخة جديدة.",
-        "ay": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta有新 versiona utqay.",
+        "ay": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
         "bn": "সংশোধনের পরেও কোডে সিনট্যাক্স ত্রুটি রয়ে গেছে। ব্লকটি কপি করে নিজে ঠিক করুন, অথবা নতুন সংস্করণ চান।",
         "de": "Der Code hat auch nach der Korrektur noch einen Syntaxfehler. Kopiere den Block und korrigiere ihn selbst, oder bitte um eine neue Version.",
         "en": "The code still has a syntax error after the correction. Copy the block and fix it yourself, or ask for a new version.",

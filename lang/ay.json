@@ -344,9 +344,9 @@
     "long_wait_minutes": "Con este modelo esto puede tardar unos {minutes} minutos. Puedes detenerlo con el botón rojo.",
     "long_wait_seconds": "Con este modelo esto puede tardar unos {seconds} segundos. Puedes detenerlo con el botón rojo.",
     "long_wait_max": "Con este modelo esto puede tardar HASTA {minutes} minutos. Puedes detenerlo con el botón rojo.",
-    "continue_instruction_fix_code": "Wipa: man’a sutinchiyita, kay sumaq ruw qillata. Jaquñ ukham qillta. Bloke q’illta, ama kullkitaykit, uta有新 versiona utqay.",
-    "continue_fix_failed": "Wapas modelu man’a hunt’uchata. Bloke q’illta, kullkitaykit, uta有新 versiona utqay.",
-    "continue_fix_still_broken": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta有新 versiona utqay."
+    "continue_instruction_fix_code": "Wipa: man’a sutinchiyita, kay sumaq ruw qillata. Jaquñ ukham qillta. Bloke q’illta, ama kullkitaykit, uta musuq versiona utqay.",
+    "continue_fix_failed": "Wapas modelu man’a hunt’uchata. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
+    "continue_fix_still_broken": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta musuq versiona utqay."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

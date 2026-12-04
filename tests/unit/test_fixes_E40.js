@@ -201,11 +201,22 @@ console.log(
   const fuente = extractMethodSource("sendToAI");
   check(
     "sendToAI comprueba la racha durante el streaming",
-    fuente.includes("this.detectarRepeticionEnCola(fullResponse)"),
+    // E64: la racha se mira sobre el texto COMPLETO del turno (en una
+    // continuacion, `fullResponse` son solo los tokens nuevos).
+    /this\.detectarRepeticionEnCola\(textoParaCorte\)/.test(fuente) &&
+      /textoCompletoDelTurno\(\s*turno,\s*fullResponse,?\s*\)/.test(fuente),
+  );
+  check(
+    "y el corte se hace sobre el texto completo (no se pierde lo ya escrito)",
+    /aplicarCorteDeRepeticion\(\s*turno,\s*fullResponse,\s*racha,?\s*\)/.test(
+      fuente,
+    ) &&
+      /textoCompletoDelTurno\(\s*turno,\s*fullResponse,?\s*\)/.test(fuente),
   );
   check(
     "y corta el texto en el momento",
-    /slice\(0, racha\.inicio\)/.test(fuente),
+    /slice\(0, racha\.inicio\)/.test(fuente) ||
+      /aplicarCorteDeRepeticion/.test(fuente),
   );
   check(
     "la peticion se aborta (el modelo deja de generar)",
