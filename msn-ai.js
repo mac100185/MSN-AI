@@ -7682,24 +7682,28 @@ class MSNAI {
                   // empezada a mitad de codigo: el usuario vio "tu codigo
                   // desordenado" y el fichero no compilaba).
                   if (tokenCount % 4 === 0) {
-                    const textoParaCorte = this.textoCompletoDelTurno(
-                      turno,
-                      fullResponse,
-                    );
-                    const racha = this.detectarRepeticionEnCola(textoParaCorte);
+                    // E64: la repeticion esta SIEMPRE al final de lo que el
+                    // modelo esta escribiendo ahora (`fullResponse`). El
+                    // texto completo del turno va por detras (el solape se
+                    // decide despues), asi que se detecta en lo nuevo y el
+                    // corte se aplica sobre el final.
+                    const racha = this.detectarRepeticionEnCola(fullResponse);
                     if (racha) {
                       const corte = this.aplicarCorteDeRepeticion(
                         turno,
                         fullResponse,
                         racha,
                       );
-                      const limpio = corte.texto;
+                      const limpio =
+                        corte.texto !== null
+                          ? corte.texto
+                          : `${fullResponse.length - corte.cola}`;
                       fullResponse = corte.fullResponse;
                       console.warn(
                         `⚠️ [Stream] ${chat.model} repitió "${racha.palabra}" ` +
                           `${racha.repeticiones} veces seguidas: se corta la ` +
                           `respuesta AHORA (${limpio.length} caracteres utiles ` +
-                          `de ${textoParaCorte.length}).`,
+                          `de ${fullResponse.length}).`,
                       );
                       if (turno.aiMessage) {
                         turno.aiMessage.truncated = true;
@@ -7807,10 +7811,27 @@ class MSNAI {
                 // Medido el 26/11/2026: 3 343 apariciones seguidas de
                 // "ethical" en una respuesta de 158 530 caracteres.
                 //
-                // E64: el corte se hace sobre el texto COMPLETO (en una
-                // continuacion, `fullResponse` son solo los tokens nuevos):
-                // si no, el mensaje se queda con la parte nueva y se pierde
-                // lo que ya estaba escrito.
+                // E64: el corte se hace sobre el texto COMPLETO del turno. En
+                // una continuacion, `fullResponse` son solo los tokens
+                // NUEVOS: si se cortara sobre `fullResponse` y se metiera el
+                // resultado en el buffer, el mensaje se quedaria SOLO con la
+                // parte nueva y se perderian los miles de caracteres que ya
+                // estaban escritos (medido el 04/12/2026 con los registros de
+                // la QA: el modelo se metio en un bucle ("ctx Aura: undefined;"
+                // 11 veces) al continuar un juego, y el mensaje se quedo
+                // empezada a mitad de codigo: el usuario vio "tu codigo
+                // desordenado" y el fichero no compilaba).
+                //
+                // Antes de mirar el texto, se VUELCA el que el llamante
+                // tiene pendiente por publicar (el solape se decide despues):
+                // si no, el buffer va por detras y la racha no se ve.
+                if (turno && typeof turno.volcarTexto === "function") {
+                  try {
+                    turno.volcarTexto();
+                  } catch (e) {
+                    /* si no se puede volcar, se sigue con lo que haya */
+                  }
+                }
                 const textoParaRecorte = this.textoCompletoDelTurno(
                   turno,
                   fullResponse,
@@ -7821,12 +7842,19 @@ class MSNAI {
                   // El texto degenerado YA estaba pintado en pantalla (llego
                   // por streaming): hay que corregirlo aqui, o el usuario
                   // seguira viendo la racha.
-                  const corte = this.aplicarCorteDeRepeticion(
-                    turno,
-                    fullResponse,
-                    recorte.degenerada,
-                  );
-                  fullResponse = corte.fullResponse;
+                  if (turno && turno.conservarBuffer) {
+                    // El buffer ya esta completo (el texto pendiente se ha
+                    // volcado): se puede cortar directamente.
+                    turno.buffer = recorte.texto;
+                    if (turno.aiMessage) turno.aiMessage.content = recorte.texto;
+                  } else {
+                    const corte = this.aplicarCorteDeRepeticion(
+                      turno,
+                      fullResponse,
+                      recorte.degenerada,
+                    );
+                    fullResponse = corte.fullResponse;
+                  }
                 }
 
                 // Mostrar métricas si está habilitado
@@ -20911,7 +20939,29 @@ MSNAI.prototype.textoCompletoDelTurno = function (turno, fullResponse) {
  * @param {object} racha - La repeticion detectada ({inicio, palabra, ...})
  * @returns {{texto: string, fullResponse: string}} El texto recortado
  */
-MSNAI.prototype.aplicarCorteDeRepeticion = function (turno, fullResponse, racha) {
+MSNAI.prototype.aplicarCorteDeRepeticion = function (
+  turno,
+  fullResponse,
+  racha,
+  colaForzada,
+) {
+  const esContinuacion = !!(turno && turno.conservarBuffer);
+  if (esContinuacion) {
+    // E64: en una CONTINUACION el buffer va por detras del texto nuevo (el
+    // solape se decide despues), asi que no se puede quitar la cola todavia:
+    // se anota cuantos caracteres sobran y los quita quien continua.
+    const cola =
+      colaForzada !== undefined && colaForzada !== null
+        ? Number(colaForzada)
+        : Math.max(
+            0,
+            String(fullResponse || "").length - Number(racha.inicio || 0),
+          );
+    if (turno) {
+      turno.colaDegenerada = Math.max(Number(turno.colaDegenerada) || 0, cola);
+    }
+    return { texto: null, fullResponse, cola };
+  }
   const completo = this.textoCompletoDelTurno(turno, fullResponse);
   const limpio = completo
     .slice(0, racha.inicio)
@@ -20921,10 +20971,27 @@ MSNAI.prototype.aplicarCorteDeRepeticion = function (turno, fullResponse, racha)
     turno.buffer = limpio;
     if (turno.aiMessage) turno.aiMessage.content = limpio;
   }
-  // En una continuacion, `fullResponse` sigue siendo SOLO lo nuevo: el
-  // texto completo esta en el buffer.
-  const esContinuacion = !!(turno && turno.conservarBuffer);
-  return { texto: limpio, fullResponse: esContinuacion ? fullResponse : limpio };
+  return { texto: limpio, fullResponse: limpio, cola: 0 };
+};
+
+/**
+ * E64: quita la cola degenerada que quedo pendiente.
+ *
+ * La deja el que continua (el buffer del turno va por detras del texto
+ * nuevo mientras se decide el solape, asi que el corte se aplaza).
+ *
+ * @param {object} turno - El turno en curso
+ * @returns {number} Los caracteres que se han quitado
+ */
+MSNAI.prototype.quitarColaDegenerada = function (turno) {
+  if (!turno) return 0;
+  const cola = Number(turno.colaDegenerada) || 0;
+  if (!cola) return 0;
+  const base = String(turno.buffer || "");
+  turno.buffer = base.slice(0, Math.max(0, base.length - cola));
+  if (turno.aiMessage) turno.aiMessage.content = turno.buffer;
+  turno.colaDegenerada = 0;
+  return cola;
 };
 
 /**
@@ -23345,6 +23412,11 @@ MSNAI.prototype.continuarEnChat = async function (
     ),
     aiMessage: mensaje,
     conservarBuffer: true,
+    // E64: el texto que aun no se ha publicado (el solape se decide cuando
+    // hay suficientes caracteres). `sendToAI` lo volca antes de sus
+    // comprobaciones finales: si no, el buffer va por detrás del texto
+    // nuevo y el corte de la repeticion degenerada no lo ve.
+    volcarTexto: () => decidirSolape(),
   };
 
   // E62: el contenido ORIGINAL (antes de la correccion), para poder
@@ -23454,6 +23526,17 @@ MSNAI.prototype.continuarEnChat = async function (
   // decision, se decide ahora (con el texto que haya): si no, ese texto se
   // perderia y el mensaje quedaria truncado sin avisar.
   decidirSolape();
+
+  // E64: si durante el streaming se detecto una repeticion degenerada, la
+  // cola que sobra se quita AHORA (el texto pendiente ya esta publicado).
+  // Sin esto, el mensaje se queda con la racha del modelo.
+  if (turno.colaDegenerada) {
+    const quitada = this.quitarColaDegenerada(turno);
+    console.warn(
+      `⚠️ [Continuar] ${modelo}: se quitan ${quitada} caracteres de la ` +
+        `cola degenerada del modelo.`,
+    );
+  }
 
   // E62: si lo que se ha pedido era una CORRECCION, lo que ha devuelto el
   // modelo es el bloque corregido: se sustituye por el que estaba roto.

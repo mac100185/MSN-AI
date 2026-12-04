@@ -277,8 +277,14 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   1 860 caracteres nuevos y **perdió los 25 102** que ya estaban
   escritos. El mensaje empezó a mitad de código (sin la valla de
   apertura) y el fichero descargado no compilaba; el usuario se quejó de
-  ello: «¿por qué respondes con tu código desordenado?». Ahora el corte se
-  hace sobre el **texto completo** del turno: solo se quita la racha.
+  ello: «¿por qué respondes con tu código desordenado?». Ahora:
+  - la racha se detecta en el texto **nuevo** (que es donde está), y el
+    corte se aplica sobre el **final** del texto completo del turno;
+  - en una continuación, el corte se **aplaza** (el buffer va por detrás
+    del texto pendiente: el solape se decide después) y lo aplica quien
+    continúa;
+  - antes de las comprobaciones finales, el texto pendiente se **vuelca**
+    (si no, la racha finale se quedaba en el mensaje).
 - **La app ya no acusa de «código roto» un HTML que compila** (E64). El
   detector de llaves contaba el bloque entero (el HTML con su JavaScript
   dentro) y los «</div>» del HTML parecían el inicio de una expresión

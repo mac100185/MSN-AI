@@ -55,6 +55,7 @@ montarConDependencias(
   [
     "textoCompletoDelTurno",
     "aplicarCorteDeRepeticion",
+    "quitarColaDegenerada",
     "detectarRepeticionEnCola",
     "detectarRepeticionDegenerada",
     "recortarRepeticionDegenerada",
@@ -78,7 +79,10 @@ seccion("E64.1: el caso REAL de la QA (continuacion con racha)");
   // Lo que traia el modelo: util y luego la racha ("ctx Aura: undefined;" x 11
   // en lineas distintas, como en el log de la QA).
   const rachaTexto = "ctx Aura: undefined;\n".repeat(11);
-  const nuevo = "ctx.stroke();\n" + rachaTexto;
+  const nuevo =
+    Array.from({ length: 30 }, (_, i) => `  ctx.fillRect(${i}, ${i});`).join("\n") +
+    "\n" +
+    rachaTexto;
 
   const turno = {
     // En el flujo real, los tokens nuevos se PUBLICAN en el buffer (onToken
@@ -97,7 +101,9 @@ seccion("E64.1: el caso REAL de la QA (continuacion con racha)");
     `${completo.length} caracteres`,
   );
 
-  const racha = app.detectarRepeticionEnCola(completo);
+  // La racha esta en el texto NUEVO (es lo que el modelo esta escribiendo
+  // ahora): se detecta ahi.
+  const racha = app.detectarRepeticionEnCola(nuevo);
   check("la racha se detecta", !!racha, racha ? racha.palabra : "no se ve");
   check(
     "y es la de la QA (11 repeticiones de 'ctx Aura: undefined;')",
@@ -106,6 +112,15 @@ seccion("E64.1: el caso REAL de la QA (continuacion con racha)");
   );
 
   const corte = app.aplicarCorteDeRepeticion(turno, fullResponse, racha);
+  check(
+    "el corte se APLAZA (el buffer va por detras del texto nuevo)",
+    corte.texto === null,
+    "",
+  );
+  // Al publicar el texto pendiente, la cola se quita.
+  turno.buffer = escrito + nuevo;
+  app.quitarColaDegenerada(turno);
+
   check(
     "el buffer conserva lo que ya estaba escrito",
     turno.buffer.startsWith(escrito.slice(0, 500)),
@@ -134,6 +149,56 @@ seccion("E64.1: el caso REAL de la QA (continuacion con racha)");
     turno.buffer.length > escrito.length &&
       turno.buffer.length < escrito.length + nuevo.length,
     `${turno.buffer.length} (escrito ${escrito.length} + nuevo ${nuevo.length})`,
+  );
+}
+
+// ===================================================================
+seccion("E64.1b: la cola degenerada se aplaza (el buffer va por detras)");
+
+{
+  // En una continuacion, el buffer NO lleva todavia el texto pendiente (el
+  // solape se decide despues): el corte se APLAZA y lo aplica quien
+  // continua. Sin esto, la racha se quedaba en el mensaje.
+  const escrito = "const a = 1;\n";
+  const racha = "ctx Aura: undefined;\n".repeat(11);
+  const nuevo =
+    Array.from({ length: 30 }, (_, i) => `  ctx.fillRect(${i}, ${i});`).join("\n") +
+    "\n" +
+    racha;
+
+  const turno = {
+    buffer: escrito,
+    aiMessage: { content: escrito },
+    conservarBuffer: true,
+  };
+  const rachaDetectada = app.detectarRepeticionEnCola(nuevo);
+  check("la racha se detecta en el texto NUEVO", !!rachaDetectada);
+
+  const corte = app.aplicarCorteDeRepeticion(turno, nuevo, rachaDetectada);
+  check(
+    "el corte se APLAZA (no toca el buffer todavia)",
+    corte.texto === null && turno.buffer === escrito,
+    `buffer=${turno.buffer.length} caracteres`,
+  );
+  check(
+    "y se anota cuantos caracteres sobran",
+    Number(turno.colaDegenerada) === nuevo.length - rachaDetectada.inicio,
+    `${turno.colaDegenerada} caracteres`,
+  );
+
+  // Cuando el texto pendiente se publica, la cola se quita.
+  turno.buffer = escrito + nuevo;
+  const quitada = app.quitarColaDegenerada(turno);
+  check(
+    "al publicar el texto pendiente se quita la cola degenerada",
+    quitada === nuevo.length - rachaDetectada.inicio &&
+      !turno.buffer.includes("ctx Aura: undefined;"),
+    `quitados ${quitada} caracteres, quedan ${turno.buffer.length}`,
+  );
+  check(
+    "y lo que ya estaba escrito sigue ahi",
+    turno.buffer.startsWith(escrito) && turno.buffer.includes("ctx.fillRect(0, 0);"),
+    turno.buffer.slice(0, 60),
   );
 }
 
@@ -182,11 +247,19 @@ seccion("E64.3: el codigo lo usa donde tiene que usarlo");
   check(
     "el corte final (E38) tambien usa el texto completo",
     (fuente.match(/this\.textoCompletoDelTurno\(\s*turno,\s*fullResponse,?\s*\)/g) || [])
-      .length >= 2,
+      .length >= 1,
   );
   check(
-    "y el helper existe como metodo",
+    "y antes de mirar el texto, se vuelca el que tiene pendiente el llamante",
+    /turno\.volcarTexto/.test(fuente),
+  );
+  check(
+    "el helper del corte existe como metodo",
     /MSNAI\.prototype\.aplicarCorteDeRepeticion = function/.test(src),
+  );
+  check(
+    "y el de quitar la cola degenerada tambien",
+    /MSNAI\.prototype\.quitarColaDegenerada = function/.test(src),
   );
 }
 
