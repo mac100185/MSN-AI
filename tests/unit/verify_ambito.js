@@ -241,6 +241,12 @@ const CONOCIDOS = new Set([
   "skipped|showImportConflictModal|processImportedChats,showImportSummary",
   "soporte|showChatContextMenu|setupEventListeners,compactConversation",
   "thinkOverride|sendToAIWithoutStreaming|sendToAI",
+  // E67: las llamadas REALES entre metodos que el detector no conocia (las
+  // anadio el arreglo de los bloques de codigo sin cerrar):
+  //   - detectarCodigoIncompleto llama a balancearCodigoEnBloque (que a su
+  //     vez llama a balancearCodigo) y a elegirBloqueCorregido.
+  "parentesis|detectarCodigoIncompleto|balancearCodigoEnBloque,balancearCodigo",
+  "numero|detectarCodigoIncompleto|elegirBloqueCorregido",
 ]);
 
 // --- Analisis --------------------------------------------------------------

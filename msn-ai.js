@@ -45,7 +45,6 @@ const DEFAULT_GROUP_PROMPT_HASHES = [
 ];
 
 /**
- * Hash determinista de una cadena (FNV-1a de 64 bits, dos mitades de 32).
  *
  * Se usa para reconocer los prompts por defecto publicados sin depender de
  * comparaciones frágiles de texto.
@@ -1622,7 +1621,7 @@ class MSNAI {
 
       toolbar.appendChild(downloadBtn);
 
-      // E43: en el PRIMER bloque del mensaje, un boton extra que baja TODO
+      // E43: en el PRIMER bloque del MENSAJE, un boton extra que baja TODO
       // el codigo del mensaje de una vez.
       //
       // Por que (medido el 28/11/2026): un modelo entrego 70.000 caracteres
@@ -1700,15 +1699,18 @@ class MSNAI {
    * @returns {{file: string, extension: string, contenido: string, nota: string}}
    */
   construirArchivoCodigo(bloques) {
-    const lista = Array.isArray(bloques) ? bloques : [];
+    const listaFinal = (Array.isArray(bloques) ? bloques : []).filter(Boolean);
+
     const esHTML = (b) => /^(html|htm)$/i.test(b.lang);
     const esCSS = (b) => /^css$/i.test(b.lang);
     const esJS = (b) => /^(js|javascript)$/i.test(b.lang);
 
-    const htmls = lista.filter(esHTML);
-    const csses = lista.filter(esCSS);
-    const jses = lista.filter(esJS);
-    const otros = lista.filter((b) => !esHTML(b) && !esCSS(b) && !esJS(b));
+    const htmls = listaFinal.filter(esHTML);
+    const csses = listaFinal.filter(esCSS);
+    const jses = listaFinal.filter(esJS);
+    const otros = listaFinal.filter(
+      (b) => !esHTML(b) && !esCSS(b) && !esJS(b),
+    );
 
     const soloWeb = htmls.length === 1 && otros.length === 0;
 
@@ -1724,7 +1726,7 @@ class MSNAI {
     // y el sistema ponia "index (1).html" (que es justo lo que el usuario
     // se quejaba: numeros correlativos). Se añade un sufijo.
     const nombresBloques = new Set(
-      lista.map((b) => (b.nombre || "").toLowerCase()).filter(Boolean),
+      listaFinal.map((b) => (b.nombre || "").toLowerCase()).filter(Boolean),
     );
 
     if (soloWeb) {
@@ -1805,7 +1807,7 @@ class MSNAI {
 
     // Sin HTML, o con lenguajes que no son de una pagina web: un .txt con
     // todos los bloques y su lenguaje.
-    const contenido = lista
+    const contenido = listaFinal
       .map((b) => `/* ===== ${b.lang.toUpperCase() || "CODE"} ===== */\n${b.code}`)
       .join("\n\n");
     // E45: si algun bloque se llama ya "code.txt", el fichero ensamblado
@@ -7894,12 +7896,36 @@ class MSNAI {
                         ).toFixed(1)
                       : null,
                   };
+
+                  // E66: las estadisticas son informacion de la APP, no texto
+                  // del modelo. Antes se concatenaban al final del mensaje
+                  // ("...codigo\n\n📊 Estadísticas de generación: ..."), y
+                  // eso acababa DENTRO del texto que el usuario ve, descarga y
+                  // exporta (medido el 04/12/2026 en los chats de la QA: 6 de
+                  // 30 mensajes de IA con las estadisticas pegadas al final,
+                  // y en el mensaje de 336 310 chars las estadisticas quedaron
+                  // dentro del bloque de codigo sin cerrar).
+                  //
+                  // Ademas rompia el bloque de codigo: las estadisticas se
+                  // anadian al final, pero si la valla de apertura estaba al
+                  // principio y la de cierre nunca llego (respuesta cortada),
+                  // el pie acababa DENTRO del <pre>.
+                  //
+                  // Ahora van a un campo APARTE (`stats`), que la interfaz
+                  // pinta en su sitio, y el texto del modelo se queda limpio.
+                  if (turno && turno.aiMessage) {
+                    turno.aiMessage.stats = stats;
+                  }
+                  if (turno) {
+                    turno.estadisticas = stats;
+                  }
                   const metricsHtml =
                     `\n\n📊 Estadísticas de generación: Tiempo total: ${stats.totalTime.toFixed(2)}s, ` +
                     `Tokens de entrada: ${stats.promptTokens}, Tokens de salida: ${stats.evalTokens}, ` +
                     `Tiempo de evaluación: ${stats.evalTime === null ? "-" : stats.evalTime.toFixed(2) + "s"}, ` +
                     `Velocidad: ${stats.speed === null ? "-" : stats.speed + " tokens/segundo"}`;
-                  fullResponse += metricsHtml;
+                  // El texto se sigue pintando (el usuario ve las cifras en el
+                  // chat), pero NO se mete en el contenido del mensaje.
                   onToken(metricsHtml);
                 }
 
@@ -8452,7 +8478,16 @@ class MSNAI {
       // vez, el segundo turno se llevaba el texto del primero.
       if (turno) {
         if (turno.aiMessage && turno.buffer) {
-          turno.aiMessage.content = turno.buffer;
+          // E66: el texto que se guarda es el del MODELO: las estadisticas
+          // que la app añade al final ("📊 Estadísticas de generación: ...")
+          // van en el campo `stats` del mensaje, no dentro del texto.
+          //
+          // Antes se guardaban pegadas al final del contenido: el usuario las
+          // veia dentro de su respuesta, aparecian en la descarga y en el
+          // export, y si la valla de codigo no habia cerrado (respuesta
+          // cortada) el pie acababa DENTRO del bloque (medido el 04/12/2026 en
+          // los chats de la QA: 6 de 30 mensajes con las estadisticas dentro).
+          turno.aiMessage.content = this.textoDelModelo(turno.buffer);
         }
         this.accumulatedResponses[chatId] = turno.buffer || "";
       } else {
@@ -8463,7 +8498,10 @@ class MSNAI {
             lastMessage.type === "ai" &&
             this.accumulatedResponses[chatId]
           ) {
-            lastMessage.content = this.accumulatedResponses[chatId];
+            // E66: sin las estadisticas de la app (van en `stats`).
+            lastMessage.content = this.textoDelModelo(
+              this.accumulatedResponses[chatId],
+            );
           }
         }
       }
@@ -11710,6 +11748,39 @@ class MSNAI {
       <span class="message-timestamp">${time}</span>
       <div class="message-content">${formattedContent}</div>
     `;
+
+      // E66: las estadisticas de generacion se pintan COMO ELEMENTO PROPIO
+      // (bajo el mensaje), no pegadas al final del texto.
+      //
+      // Antes iban dentro del contenido ("...codigo\n\n📊 Estadísticas de
+      // generacion: ..."), asi que el usuario las leia como parte de la
+      // respuesta, estaban en el fichero descargado y en el export, y si la
+      // valla de codigo no habia cerrado el pie acababa DENTRO del bloque
+      // (medido el 04/12/2026 en los chats de la QA: 6 de 30 mensajes con las
+      // estadisticas dentro del texto).
+      if (message.stats && this.settings.showMetrics) {
+        const s = message.stats;
+        const statsHtml = this.escapeHtml(
+          `📊 Estadísticas de generación: Tiempo total: ${Number(
+            s.totalTime || 0,
+          ).toFixed(2)}s, Tokens de entrada: ${Number(s.promptTokens || 0)}, ` +
+            `Tokens de salida: ${Number(s.evalTokens || 0)}, ` +
+            `Tiempo de evaluación: ${
+              s.evalTime === null || s.evalTime === undefined
+                ? "-"
+                : `${Number(s.evalTime).toFixed(2)}s`
+            }, ` +
+            `Velocidad: ${
+              s.speed === null || s.speed === undefined
+                ? "-"
+                : `${s.speed} tokens/segundo`
+            }`,
+        );
+        const statsEl = document.createElement("div");
+        statsEl.className = "message-stats";
+        statsEl.textContent = statsHtml;
+        messageElement.appendChild(statsEl);
+      }
 
       // E53 (Fase 3): si el mensaje es un hueco reservado (aun pensando), se
       // marca con su id para que el pintado en vivo lo encuentre.
@@ -15880,6 +15951,13 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
         ? offsets[i + 1] + lineasCabecera.join("\n").length
         : offsets[i];
 
+    // E67: los bloques de codigo NO se parten. El coste que congelaba la
+    // app no era el tamano del bloque, sino la BUSQUEDA de nombres de
+    // fichero (una regex O(n^2) con una linea de 300 000 chars: 105
+    // segundos). Corregida esa, el render de un bloque grande es de unos
+    // milisegundos (medido: 6 ms para el resaltado y 13 ms para el layout),
+    // y partir el bloque aqui partia el HTML en varios <pre> (que es lo que
+    // rompia la equivalencia entre el render entero y el troceado).
     bloques.push({
       token,
       lang: this.getBlockLanguage(lineas[i]),
@@ -16060,8 +16138,23 @@ MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
     .filter((r) => typeof r.desde === "number" && typeof r.hasta === "number");
 
   // 2. Nombres de fichero que menciona el modelo, con su posicion.
+  //
+  // E67: la base del nombre esta LIMITADA (a 64 caracteres). Sin ese limite
+  // la regex es O(n^2) con una linea larga: el `[A-Za-z0-9_.\-]*` greedy se
+  // come toda la linea y luego retrocede POSICION a POSICION buscando el
+  // punto que no esta.
+  //
+  // Medido el 04/12/2026 en los chats de la QA: un mensaje con un audio en
+  // base64 de 300 000 chars en una sola linea tardaba 105 SEGUNDOS en
+  // buscar los nombres (y 218 s en pintarse): la app se quedo CONGELADA
+  // (el usuario tuvo que detener el servidor y no se recupero). Con el
+  // limite, el tiempo es lineal.
+  //
+  // Y no se pierde nada: un nombre de fichero de mas de 64 caracteres no
+  // existe (el limite del sistema de ficheros es de 255, y con la extension
+  // 64 es de sobra).
   const menciones = [];
-  const re = /([A-Za-z0-9_][A-Za-z0-9_.\-]*\.[A-Za-z0-9]{1,6})\b/g;
+  const re = /([A-Za-z0-9_][A-Za-z0-9_.\-]{0,63}\.[A-Za-z0-9]{1,6})\b/g;
   let m;
   while ((m = re.exec(contenido)) !== null) {
     const nombre = m[1];
@@ -22121,6 +22214,63 @@ MSNAI.prototype.continuarRespuesta = async function (
 MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
   const s = String(texto || "");
   if (!s.includes("```")) return { incompleto: false, detalle: "", bloque: -1 };
+
+  // E66: una valla que ABRE y nunca cierra es codigo incompleto.
+  //
+  // El recorrido de abajo solo ve los bloques CERRADOS (el regex exige la
+  // valla de cierre), asi que un bloque abierto se escapaba: el usuario no
+  // recibia el aviso de "Continuar" y el bloque entero se renderizaba como
+  // texto (medido el 04/12/2026 en los chats de la QA: el mensaje de
+  // gpt-oss:120b-cloud con 336 310 chars, con el ```html abierto, no estaba
+  // marcado como incompleto y su fichero descargado no funcionaba).
+  //
+  // Se cuentan las vallas por LINEA (una valla de apertura lleva su
+  // "```lenguaje" y la de cierre es la valla sola). Si hay mas aperturas que
+  // cierres, hay un bloque sin cerrar.
+  const lineasVallas = s.split("\n");
+  let aperturas = 0;
+  let cierres = 0;
+  let dentroDeValla = false;
+  for (const linea of lineasVallas) {
+    const m = linea.match(/^\s*(`{3,})(.*)$/);
+    if (!m) continue;
+    const tieneCodigoAntes = linea.slice(0, linea.indexOf(m[1])).trim() !== "";
+    if (!tieneCodigoAntes && m[2].trim() !== "") {
+      // Una valla CON info string ("```js") abre un bloque.
+      if (!dentroDeValla) {
+        aperturas++;
+        dentroDeValla = true;
+      }
+    } else if (!tieneCodigoAntes) {
+      // Una valla sola: cierra el bloque si habia uno.
+      if (dentroDeValla) {
+        cierres++;
+        dentroDeValla = false;
+      } else {
+        // Una valla suelta que no abre nada (un cierre de mas).
+        cierres++;
+      }
+    } else {
+      // Valla pegada al final de una linea con codigo delante: en markdown
+      // CIERRA el bloque.
+      if (dentroDeValla) {
+        cierres++;
+        dentroDeValla = false;
+      }
+    }
+  }
+  if (aperturas > cierres) {
+    const ultimo = s.lastIndexOf("```");
+    const lenguaje = (s.slice(ultimo + 3).match(/^\s*(\w*)/) || ["", ""])[1] || "";
+    return {
+      incompleto: true,
+      detalle: "el bloque de codigo no se cierra",
+      bloque: aperturas,
+      lenguaje,
+      codigo: s.slice(ultimo + 3),
+      vallaSinCerrar: true,
+    };
+  }
 
   // Se recorren los bloques de codigo (cerrados) del texto.
   const patron = /```(\w*)\n([\s\S]*?)```/g;

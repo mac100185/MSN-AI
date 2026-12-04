@@ -621,6 +621,20 @@ a {
     line-height: 1.5;
 }
 
+/* E66: las estadisticas de generacion se pintan como elemento PROPIO del
+   mensaje (bajo el texto), no pegadas al final del contenido. Antes acababan
+   dentro del texto que el usuario ve, descarga y exporta (y si la valla de
+   codigo no habia cerrado, el pie quedaba DENTRO del bloque de codigo). */
+.message-stats {
+    margin-left: 10px;
+    margin-top: 4px;
+    font-size: 7.5pt;
+    color: #999;
+    opacity: 0.85;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
 /* E56: cada trozo del mensaje va en su propio div, para poder repintar
    SOLO el que cambia (el ultimo, que es el que escribe el modelo) en vez
    de rehacer el DOM entero en cada frame.

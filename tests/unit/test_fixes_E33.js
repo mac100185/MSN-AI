@@ -145,8 +145,14 @@ console.log("\n=== E33.2: las respuestas no se sobreescriben ===\n");
   );
   check(
     "el contenido se escribe en el mensaje DEL TURNO",
+    // E67: el contenido que se guarda es el texto del MODELO (sin las
+    // estadisticas que la app anade al final), asi que la asignacion pasa
+    // por textoDelModelo. Lo importante es que se escriba en el mensaje del
+    // turno (no en el ultimo del chat).
     /turno\.aiMessage && turno\.buffer/.test(sendToAI) &&
-      /turno\.aiMessage\.content = turno\.buffer/.test(sendToAI),
+      /turno\.aiMessage\.content = (this\.textoDelModelo\()?turno\.buffer/.test(
+        sendToAI,
+      ),
   );
 
   const sendMessage = extractMethod("sendMessage");

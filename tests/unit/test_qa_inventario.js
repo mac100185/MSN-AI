@@ -248,6 +248,9 @@ check(
 // prueba se queda con un null y da un falso "verde" sobre algo que se borro).
 // La referencia son TODOS los ids del HTML, no solo los interactivos.
 const idsHtml = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+// E67: `idsConocidos` se declara ANTES de usarlo (antes estaba despues y
+// el grupo fallaba con "Cannot access 'idsConocidos' before initialization").
+const idsConocidos = new Set(controles.map((c) => c.id));
 const reId = /\b(?:getElementById|querySelector)\(\s*["'](#?)([A-Za-z][\w-]*)["']\s*\)/g;
 const citadosDesconocidos = new Set();
 let mId;
@@ -266,7 +269,7 @@ console.log("\n=== QA.1.4: la superficie de la app esta cubierta ===\n");
 
 // Zonas de la app que tienen que existir. Cada una con su control o su
 // funcion: es el mapa de la app en forma de prueba.
-const idsConocidos = new Set(controles.map((c) => c.id));
+// (`idsConocidos` ya esta declarado arriba: se usa antes de esa linea)
 const zonas = [
   ["la lista de chats (nuevo, buscar, ordenar, exportar, importar)", ["new-chat-btn", "chat-search-input", "export-btn", "import-btn"]],
   ["la cabecera del chat (atras, buscar, razonamiento, limpiar, cerrar)", ["search-current-chat-btn", "reasoning-effort-room-btn", "clear-current-chat-btn", "close-current-chat-btn"]],

@@ -13,6 +13,41 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **La app ya no se congela con una respuesta larga (E67)**. La ronda de QA
+  del 04/12/2026 (todo con modelos LLM **en la nube**) reporto que «la APP se
+  congeló en 2 oportunidades, se tuvo que detener el servidor, y aún así no se
+  recuperó el APP» (colgaba cuando el `gpt-oss:120b-cloud` respondía).
+  - **La causa** (medida en el navegador real, fase por fase) NO era el
+    render: era la **búsqueda de nombres de fichero**. La regex
+    `/([A-Za-z0-9_][A-Za-z0-9_.\-]*\.[A-Za-z0-9]{1,6})\b/g` es **O(n²)**
+    con una linea larga: el `[A-Za-z0-9_.\-]*` greedy se come la linea
+    entera y luego retrocede **posición a posición** buscando el punto que no
+    está. Con una linea de 280 000 chars (un audio en base64) tardaba **105
+    segundos**:
+    - 10 000 chars → 137 ms
+    - 40 000 chars → 2 219 ms
+    - 80 000 chars → 8 875 ms
+    - 280 000 chars → **105 000 ms**
+    - Con el nombre limitado a 64 caracteres (un nombre de fichero no pasa
+      de 64): **94 ms**
+    - El mensaje completo tardaba **218 451 ms** en formatearse (lo que dice
+      el log de la QA: «Formato lento en mensaje 5: 218451.20ms para 336310
+      caracteres»). Ahora tarda **196 ms**: **1 100 veces más rápido**.
+  - **Las estadísticas de generación ya no van dentro del texto.** 6 de los 30
+    mensajes de IA del export de la QA tenían el pie «📊 Estadísticas de
+    generación: ...» pegado al final del **contenido**: el usuario lo veía
+    dentro de su respuesta, estaba en el fichero descargado y en el export, y
+    en el mensaje grande acababa **dentro** del bloque de codigo sin cerrar.
+    Ahora van a un campo aparte (`stats`), que la interfaz pinta en su sitio.
+  - **Un bloque de codigo SIN CERRAR ahora se detecta.** El detector solo
+    miraba los bloques **cerrados** (el regex exigia la valla de cierre), asi
+    que un bloque abierto se escapaba: el mensaje **no** estaba marcado como
+    incompleto, el usuario no recibia el aviso de «Continuar» y el fichero
+    descargado no funcionaba. Ahora se detecta (sin falsos positivos).
+  - Además, el **botón «Descargar todo»** llevaba los bloques del *trozo* y
+    no los del *mensaje* (con el troceo, un mensaje con 2 bloques de codigo
+    perdia el segundo en la descarga).
+
 - **La sala de expertos continúa sola las respuestas cortadas** (E65).
   La continuación automática (E58) solo se llamaba desde el chat individual:
   en la sala **no se llamaba nunca** (0 apariciones de «🔄 [Auto-continuar]»

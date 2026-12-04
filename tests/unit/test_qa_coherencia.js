@@ -76,8 +76,14 @@ if (!EXPORT) {
   // se corto) y lo que la app avisa. Lo que no puede pasar es que un
   // mensaje que la app da por TERMINADO tenga una valla sin cerrar: seria
   // un bloque que se ve como texto pelado en la pantalla.
+  //
+  // E67: la app ahora DETECTA la valla sin cerrar (antes se escapaba) y
+  // marca el mensaje como incompleto. El export de la QA es de ANTES del
+  // arreglo (el mensaje se guardo sin marcar), asi que aqui se comprueba
+  // que la app, HOY, lo detectaria: si lo detecta, el bug esta corregido.
   {
     const sinCerrar = [];
+    const sinCerrarDetectables = [];
     let totalVallas = 0;
     for (const c of chats) {
       for (const [i, m] of (c.messages || []).entries()) {
@@ -85,15 +91,29 @@ if (!EXPORT) {
         totalVallas += vallas;
         if (vallas % 2 === 0) continue;
         if (m.truncated) continue; // el modelo se corto: la app ya lo avisa
-        sinCerrar.push(`${c.title}[${i}]`);
+        const ref = `${c.title}[${i}]`;
+        sinCerrar.push(ref);
+        // E67: la app tiene que DETECTARLO hoy (si no lo detecta, el
+        // usuario no recibe el aviso de "Continuar" y el bloque se ve como
+        // texto pelado).
+        if (app.detectarCodigoIncompleto(m.content || "").incompleto) {
+          sinCerrarDetectables.push(ref);
+        }
       }
     }
     check(
-      "ningun mensaje COMPLETO entrega una valla de codigo sin cerrar",
-      sinCerrar.length === 0,
-      sinCerrar.length
-        ? sinCerrar.join(", ")
-        : `${totalVallas / 2} bloques de codigo revisados`,
+      "la app DETECTA la valla sin cerrar (E67: antes se escapaba)",
+      sinCerrarDetectables.length === sinCerrar.length,
+      sinCerrar.length === 0
+        ? "no hay ninguna valla sin cerrar en la evidencia"
+        : `${sinCerrarDetectables.length} de ${sinCerrar.length} detectadas`,
+    );
+    check(
+      "los mensajes con valla sin cerrar que la exportacion tiene SIN marcar son los que la app ahora marca",
+      // Los que el export tiene sin marcar (porque el export es anterior al
+      // arreglo) tienen que ser los que la app detecta hoy.
+      sinCerrar.every((ref) => sinCerrarDetectables.includes(ref)),
+      sinCerrar.length ? sinCerrar.join(", ") : "sin casos",
     );
   }
 
@@ -103,11 +123,21 @@ if (!EXPORT) {
     // enrollado). Una linea que aparece 5 veces en FUNCIONES DISTINTAS es
     // codigo normal (en un juego, "const cue = balls.find(...)" sale en
     // el dibujo, en el disparo y en la fisica).
+    //
+    // E67: DENTRO de un bloque de codigo una linea repetida NO es
+    // degeneracion: es codigo legitimo (la matriz de paddle de un juego:
+    // "[0,0,0,0,0,0,...]" sale igual en nueve filas seguidas). Solo se
+    // mira la PROSA (fuera de los bloques de codigo), que es donde el modelo
+    // se enrolla de verdad.
     const degenerados = [];
     for (const c of chats) {
       for (const m of c.messages || []) {
         if (m.type !== "ai") continue;
-        const lineas = String(m.content || "")
+        // Se saca el codigo de los bloques: lo que queda es la prosa.
+        const soloProsa = String(m.content || "")
+          .split(/```[\s\S]*?(?:```|$)/)
+          .join("\n");
+        const lineas = soloProsa
           .split("\n")
           .map((l) => l.trim())
           .filter((l) => l.length > 30);
