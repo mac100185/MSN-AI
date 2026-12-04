@@ -152,7 +152,7 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   INACTIVIDAD (E66).** Tres cosas, todas por el mismo motivo: **un modelo en
   la nube no corre en esta maquina**, asi que los limites de hardware local
   (RAM, CPU) no se le pueden aplicar.
-  - **Sin recorte.** El tope cloud era `maxTokens` × 2 (8 000 con el valor por
+  - **Sin recorte.** El techo cloud era `maxTokens` × 2 (8 000 con el valor por
     defecto). Ese ajuste es un limite de HARDWARE (en un local lento, 32 000
     tokens son 2 200 s de espera) y se estaba aplicando a modelos que **no
     corrian aqui**: con un modelo de nube que declara 131 072 de contexto, la
@@ -160,16 +160,24 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
     «Continuar» una y otra vez (medido el 04/12/2026 en la sala de expertos
     cloud: los tres participantes se cortaron y hubo tres pulsaciones en una
     sola ronda). Ahora, en la nube, el techo es **el contexto que declara el
-    proveedor** y el `num_predict` que se manda es **131 072** (su maximo de
-    SALIDA), que es un **tope, no una reserva**: si la respuesta es corta, el
-    modelo para igual y solo se cobra lo generado. Aplica igual al chat
-    individual y a la sala, **tambien en los reintentos**.
+    proveedor** y el `num_predict` **NO SE MANDA**: lo pone el API de Ollama
+    (`DefaultOptions()` lo deja en `-1`) y es el **proveedor** el que impone
+    su limite real, que es **POR MODELO**. Aplica igual al chat individual y
+    a la sala, **también en los reintentos**.
     - Medido el 04/12/2026 contra el proxy de Ollama Cloud: `num_predict: -1`
       responde HTTP 400 («max_tokens must be positive, got: -1»), y `0` igual.
       Con el contexto declarado del minimax (1 000 000) responde HTTP 400
-      («exceeds model's maximum output tokens (524288)»). Los maximos reales
-      de salida son: gpt-oss 131 072, gemma4 262 144, minimax 524 288 —
-      **131 072 es el valor que aceptan todos**.
+      («exceeds model's maximum output tokens (131072) for model
+      gpt-oss:120b»): el limite lo impone el proveedor y es por modelo (en el
+      codigo de Ollama, `MaxOutputTokens`, en cmd/launch/models.go:
+      kimi-k2.6 262 144, qwen3.5 32 768, glm-5.1 131 072, minimax-m2.7
+      128 000). Los tres modelos que se probaron en la QA coinciden en
+      131 072 **por casualidad**: ese numero no era una norma y la app no
+      puede inventarlo.
+    - Omitir la opción es además **mejor** que mandarle un tope grande: el
+      proxy NO desplaza el contexto y la respuesta conserva el principio del
+      prompt (medido: con `num_predict: 1024` el modelo se quedaba corto y
+      no llegaba; omitiendo, la respuesta llegó completa).
   - **El tiempo de espera es de INACTIVIDAD, no un tope total.** Un modelo en
     la nube **siempre** responde: primero con su razonamiento y luego con su
     respuesta. Lo que hay que detectar es que **no llegue NADA**. Con un tope
@@ -179,15 +187,31 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
     respuesta **nunca** se corta. Es el mismo patron que usa Open WebUI
     (`sock_read` en `backend/open_webui/utils/session_pool.py`). En los
     locales se mantiene el calculo por velocidad (ahi el limite es fisico).
-  - **El aviso de espera en la nube es GENERICO** (sin minutos). El calculo de
-    minutos no se cumple: el proveedor responde mucho antes de lo que dice el
-    calculo (la QA vio avisos de 12 minutos con respuestas en 20 segundos).
-    En los **locales** el aviso **si** lleva la cantidad, porque ahi el calculo
-    es fiable (la velocidad se mide de verdad).
+  - **El aviso de espera es CALCULADO en los dos casos.** El calculo de
+    minutos no se cumplia porque usaba el **tope** (131 072 tokens) y de ahi
+    salian los «12 minutos» que la QA vio con respuestas de 20 segundos. Sin
+    el tope en la ecuacion, y con la velocidad **medida** del modelo (la app
+    mide la de los de nube tambien), el calculo vuelve a ser cierto: el aviso
+    vuelve a **llevar cantidad**. Y cuando **no** hay mediciones (el primer
+    turno de un modelo), no se inventa ninguna: se dice el maximo real de
+    espera o el aviso generico.
   - Los **locales** conservan su recorte (ahi el tiempo de espera en CPU es el
     cuello de botella) y las **salas mixtas** tambien: el historial es
     compartido y tiene que caber en el mas pequeno. Las **salas solo-nube**
     tampoco tienen recorte.
+  - **La app sabe en que escenario esta** (E66). Las decisiones (presupuesto,
+    contexto, tiempo de espera, reparto de RAM, modo debate) estaban
+    repartidas por el codigo, cada una con su propio criterio, y por eso una
+    sala **mixta** se podia llegar a tratar como local en un sitio y como nube
+    en otro. Ahora hay **una sola clasificacion** (`getRoomScenario`, con tres
+    estados: `cloud`, `mixed`, `local`) que decide en un solo sitio, y el
+    **modal de crear la sala le dice al usuario en que escenario esta** (con
+    las 5 claves nuevas en los 22 idiomas), para que entienda por que su
+    sala recorta el contexto (y por que una sala con los mismos modelos en la
+    nube no lo hace).
+    - La sala **mixta** es la que antes se confundia: ahora el cloud de una
+      sala mixta **si** se recorta (el historial compartido lo manda el local
+      mas pequeno: si no, los participantes no verian lo mismo).
   - De paso, el razonamiento ya no se desactiva solo en la nube: se compara el
     **trabajo real** del modelo (lo medido, o su ajuste de Ajustes) y no el
     tope del proveedor (comparar el tope hacia que «131 072 tokens son

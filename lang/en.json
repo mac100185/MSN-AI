@@ -599,7 +599,12 @@
     "recommended_ram": "Recommended RAM for the room's full context: <b>{ram}</b>.",
     "machine_ram": "This machine has <b>{total}</b> of RAM; the app can use {budget}.",
     "recommended_ram_short": "⚠️ The room's full context would need <b>{needed}</b> and the budget is {available}: the participants' context will be reduced.",
-    "estimated_wait_first_load": "ℹ️ First load into RAM: {models}. If the model is not loaded, the machine can take much longer than estimated (longer still if it is swapping pages)."
+    "estimated_wait_first_load": "ℹ️ First load into RAM: {models}. If the model is not loaded, the machine can take much longer than estimated (longer still if it is swapping pages).",
+    "scenario_title": "This room's scenario:",
+    "scenario_cloud": "All participants are in the cloud. No physical limit: neither the budget nor the context is cut.",
+    "scenario_mixed": "A mix of cloud and local models. The local models on this machine limit the context and the budget (according to RAM).",
+    "scenario_local": "All participants are local. Everything is limited by this machine's RAM and CPU.",
+    "scenario_limit_local": "Even for the cloud participants, the context and the budget are limited by this machine's local models (according to available RAM)."
   },
   "chat_header": {
     "model": "Model",

@@ -599,7 +599,12 @@
     "machine_ram": "Dieser Rechner hat <b>{total}</b> RAM; die App kann {budget} nutzen.",
     "recommended_ram_short": "⚠️ Der volle Kontext des Raums bräuchte <b>{needed}</b> und das Budget ist {available}: der Kontext der Teilnehmer wird reduziert.",
     "estimated_wait_first_load": "ℹ️ Erster Ladevorgang in den RAM: {models}. Ist das Modell nicht geladen, kann der Rechner deutlich länger brauchen als geschätzt (länger noch, wenn er Seiten tauscht).",
-    "error_http_410_chat": "🗑️ {model}: Dieses Modell wurde vom Server stillgelegt und ist nicht mehr verfügbar. Es wurde aus der Modellliste entfernt."
+    "error_http_410_chat": "🗑️ {model}: Dieses Modell wurde vom Server stillgelegt und ist nicht mehr verfügbar. Es wurde aus der Modellliste entfernt.",
+    "scenario_title": "Szenario dieses Raums:",
+    "scenario_cloud": "Alle Teilnehmer in der Cloud. Keine physische Grenze: Budget und Kontext werden nicht gekürzt.",
+    "scenario_mixed": "Eine Mischung aus Cloud und lokalen Modellen. Die lokalen Modelle auf diesem Rechner begrenzen Kontext und Budget (nach RAM).",
+    "scenario_local": "Alle Teilnehmer sind lokal. Alles wird durch RAM und CPU dieses Rechners begrenzt.",
+    "scenario_limit_local": "Auch für die Teilnehmer in der Cloud begrenzen Kontext und Budget die lokalen Modelle dieses Rechners (nach verfügbarem RAM)."
   },
   "chat_header": {
     "model": "Modell",

@@ -209,9 +209,10 @@ console.log("\n=== E20: el dimensionado es el PRIMER intento, no una reduccion =
     src.includes("getNumPredictParaEnviar(model, firstAttemptNumPredict)"),
   );
   check(
-    "E66: en la nube el num_predict no se recorta (es el maximo que acepta el proveedor)",
+    "E66: en la nube el num_predict SE OMITE (lo pone el API de Ollama)",
     src.includes("MSNAI.prototype.getNumPredictParaEnviar") &&
-      /BASE_NUBE = 131072/.test(src),
+      /if \(cloud\) return undefined;/.test(src) &&
+      !/BASE_NUBE/.test(src),
   );
   check(
     "el techo (safeNumPredict) se sigue usando en los reintentos",

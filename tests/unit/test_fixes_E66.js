@@ -100,6 +100,8 @@ function crearAppPresupuesto(ajustes = {}) {
     "getContextoNube",
     "isCloudOnlyRoom",
     "getRoomDebateContextSize",
+    // La clasificacion del escenario (E66): decide el recorte.
+    "getEscenarioDeSala",
     // Las del reparto de RAM (para el recorte de los locales).
     "getLocalContextCap",
     "getLocalRamBudgetBytes",
@@ -131,7 +133,10 @@ seccion("E66.1: en la nube el techo NO se recorta por maxTokens");
 {
   const app = crearAppPresupuesto();
   const ctx = app.getContextoNube(CLOUD);
-  const techo = app.getBudgetCeiling(CLOUD, 2000, null, ctx);
+  // E66: el techo sin recorte es el de una sala SOLO nube, asi que se pasan
+  // los HERMANOS (los demas participantes). Sin hermanos no se puede saber si
+  // la sala es mixta, y entonces el recorte es el prudente (ver E66.8).
+  const techo = app.getBudgetCeiling(CLOUD, 2000, [CLOUD], ctx);
 
   check(
     "el contexto de la nube es el que declara el proveedor",
@@ -162,7 +167,7 @@ seccion("E66.2: el usuario sigue mandando con Ajustes");
   const techo = app.getBudgetCeiling(
     CLOUD,
     2000,
-    null,
+    [CLOUD],
     app.getContextoNube(CLOUD),
   );
   check(
@@ -234,6 +239,21 @@ seccion("E66.4: las salas (solo nube, mixta y solo local)");
     `${techoMixto} tokens`,
   );
 
+  // E66: en una sala MIXTA, el cloud NO puede usar el contexto del
+  // proveedor: el historial es compartido y tiene que caber en el local mas
+  // pequeno (si no, los participantes no verian lo mismo).
+  const techoMixtoCloud = app.getBudgetCeiling(
+    CLOUD,
+    2000,
+    salaMixta.models,
+    ctxMixta,
+  );
+  check(
+    "sala MIXTA: el cloud TAMBien se recorta (manda el local mas pequeno)",
+    techoMixtoCloud < 16000,
+    `${techoMixtoCloud} tokens (el cloud solo llegaria a ${techoNube})`,
+  );
+
   // Sala SOLO LOCAL: igual que un local suelto.
   const salaLocal = { models: [LOCAL] };
   const ctxLocalSala = app.getRoomDebateContextSize(salaLocal, LOCAL);
@@ -247,6 +267,58 @@ seccion("E66.4: las salas (solo nube, mixta y solo local)");
     "sala SOLO LOCAL: el techo es el del usuario",
     techoLocalSala === 2304,
     `${techoLocalSala} tokens`,
+  );
+}
+
+// ===================================================================
+seccion("E66.4b: la app sabe en que escenario esta");
+// ===================================================================
+{
+  const app = crearAppPresupuesto();
+  montar(app, "getRoomScenario");
+  montar(app, "getEscenarioDeSala");
+  montar(app, "roomHasLocalLimit");
+
+  check(
+    "sala SOLO NUBE -> escenario 'cloud'",
+    app.getRoomScenario({ models: [CLOUD, CLOUD_MINI] }) === "cloud",
+  );
+  check(
+    "sala MIXTA -> escenario 'mixed'",
+    app.getRoomScenario({ models: [LOCAL, CLOUD] }) === "mixed",
+  );
+  check(
+    "sala SOLO LOCAL -> escenario 'local'",
+    app.getRoomScenario({ models: [LOCAL] }) === "local",
+  );
+  check(
+    "chat individual de nube -> 'cloud'",
+    app.getRoomScenario({ model: CLOUD }) === "cloud",
+  );
+  check(
+    "chat individual local -> 'local'",
+    app.getRoomScenario({ model: LOCAL }) === "local",
+  );
+
+  check(
+    "el limite fisico solo existe si hay algun local",
+    app.roomHasLocalLimit({ models: [CLOUD] }) === false &&
+      app.roomHasLocalLimit({ models: [LOCAL, CLOUD] }) === true &&
+      app.roomHasLocalLimit({ models: [LOCAL] }) === true,
+  );
+  check(
+    "y la version por lista de modelos dice lo mismo",
+    app.getEscenarioDeSala([CLOUD, CLOUD_MINI]) === "cloud" &&
+      app.getEscenarioDeSala([LOCAL, CLOUD]) === "mixed" &&
+      app.getEscenarioDeSala([LOCAL]) === "local",
+  );
+
+  // El escenario MIXTA es el que no se puede tratar ni como nube ni como
+  // local: el cloud se recorta (el historial lo manda el local) pero la
+  // espera no es la de la CPU.
+  check(
+    "el escenario MIXTA no se confunde con el cloud",
+    app.getEscenarioDeSala([LOCAL, CLOUD]) !== "cloud",
   );
 }
 
@@ -289,15 +361,19 @@ seccion("E66.6: el codigo lo dice (para que no se deshaga sin querer)");
 // ===================================================================
 {
   check(
-    "el num_predict de la nube no se recorta (es el maximo que acepta el proveedor)",
+    "el num_predict de la nube se OMITE (lo pone el API de Ollama)",
     /getNumPredictParaEnviar/.test(SRC) &&
-      /BASE_NUBE = 131072/.test(SRC) &&
-      /Math\.min\(BASE_NUBE, contexto\)/.test(SRC),
+      /if \(cloud\) return undefined;/.test(SRC),
   );
   check(
     "no se manda -1 ni 0 (el proxy de la nube los rechaza)",
     !/getNumPredictParaEnviar[\s\S]{0,600}return -1;/.test(SRC) &&
       !/getNumPredictParaEnviar[\s\S]{0,600}return 0;/.test(SRC),
+  );
+  check(
+    "no se inventa un numero de contexto para la nube",
+    !/BASE_NUBE/.test(SRC),
+    "el limite lo impone el proveedor y es por modelo",
   );
   check(
     "el num_predict se aplica en el chat individual y en la sala",
@@ -318,8 +394,13 @@ seccion("E66.6: el codigo lo dice (para que no se deshaga sin querer)");
       /relojInactividad\.tocar\(\)/.test(SRC),
   );
   check(
-    "el aviso de espera de la nube es generico (sin cantidad)",
-    /chat\.long_wait_generic/.test(SRC),
+    "el aviso de espera es CALCULADO (lleva la cantidad en los dos casos)",
+    /getAvisoDeEspera = function/.test(SRC) &&
+      /getExpectedTimeMs/.test(SRC.slice(SRC.indexOf("getAvisoDeEspera = function"), SRC.indexOf("getAvisoDeEspera = function") + 2000)),
+  );
+  check(
+    "y si no hay mediciones, no inventa: dice el maximo o el aviso generico",
+    /chat\.long_wait_generic/.test(SRC) && /chat\.long_wait_max/.test(SRC),
   );
 
   const iAviso = SRC.indexOf("getExpectedTimeMs = function");
@@ -390,23 +471,29 @@ seccion("E66.7: el reloj de inactividad y el aviso generico");
     }
   }
 
-  // El aviso de la nube es generico: sin minutos ni segundos.
-  montar(app, "getAvisoDeEsperaLocal");
-  const avisoLocal = app.getAvisoDeEsperaLocal(
-    LOCAL,
-    2304,
-    1000,
-    600000,
-  );
+  // El aviso lleva la CANTIDAD calculada (con la velocidad medida), tanto
+  // en la nube como en los locales: el calculo es fiable en los dos.
+  montar(app, "getAvisoDeEspera");
+  const avisoLocal = app.getAvisoDeEspera(LOCAL, 2304, 1000, 600000);
   check(
-    "el aviso LOCAL lleva la cantidad (el calculo ahi si es fiable)",
+    "el aviso lleva la cantidad (el calculo usa la velocidad medida)",
     /\d/.test(avisoLocal),
     avisoLocal.slice(0, 60),
   );
   check(
-    "y el de la nube es generico (no dice minutos)",
-    /chat\.long_wait_generic/.test(SRC) &&
+    "el aviso no es generico: usa el calculo, no una cifra inventada",
+    /getAvisoDeEspera/.test(SRC) &&
+      /getExpectedTimeMs/.test(SRC) &&
       !/long_wait_minutes[\s\S]{0,400}esNube/.test(SRC),
+  );
+  // Sin mediciones, no se inventa una cifra: se dice el maximo real.
+  const appSinMedir = crearAppPresupuesto();
+  montar(appSinMedir, "getAvisoDeEspera");
+  const avisoSinMedir = appSinMedir.getAvisoDeEspera(CLOUD, 2304, 1000, 600000);
+  check(
+    "sin mediciones, dice el MAXIMO (no inventa una cifra)",
+    /HASTA/.test(avisoSinMedir),
+    avisoSinMedir.slice(0, 60),
   );
 }
 

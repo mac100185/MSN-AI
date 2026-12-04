@@ -345,7 +345,8 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
   );
   check(
     "E66: en la nube el techo NO se recorta por el ajuste global del usuario",
-    /baseEfectivo = cloud \? disponible : base/.test(techo),
+    /recortadoPorLaSala \? disponible : base/.test(techo) &&
+      /baseEfectivo = recortadoPorLaSala \? disponible : base/.test(techo),
   );
 }
 

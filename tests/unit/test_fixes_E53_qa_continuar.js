@@ -59,7 +59,11 @@ console.log("\n=== E53.17.1: el aviso de espera no queda pegado ===\n");
   );
   check(
     "el aviso se pone con la espera estimada",
-    /chat\.long_wait/.test(enviar),
+    // E66: el texto del aviso lo compone el helper `getAvisoDeEspera` (que
+    // calcula el tiempo con lo que el modelo REALMENTE entrega). Lo que se
+    // comprueba aqui es que sendToAI lo llama y lo pone en el mensaje.
+    /getAvisoDeEspera\(/.test(enviar) &&
+      /setStatusNotice\(chat, turno\.aiMessage, texto\)/.test(enviar),
   );
 }
 

@@ -599,7 +599,12 @@
     "machine_ram": "Bu makinede <b>{total}</b> RAM var; uygulama {budget} kullanabilir.",
     "recommended_ram_short": "⚠️ Odanın tam bağlamı <b>{needed}</b> isterdi, bütçe ise {available}: katılımcıların bağlamı küçültülecek.",
     "estimated_wait_first_load": "ℹ️ RAM'e ilk yükleme: {models}. Model yüklü değilse makine tahmin edilenden çok daha uzun sürebilir (sayfa değiştiriyorsa daha da uzun).",
-    "error_http_410_chat": "🗑️ {model}: Bu model sunucu tarafından kaldırıldı ve artık mevcut değil. Model listesinden çıkarıldı."
+    "error_http_410_chat": "🗑️ {model}: Bu model sunucu tarafından kaldırıldı ve artık mevcut değil. Model listesinden çıkarıldı.",
+    "scenario_title": "Bu odanın senaryosu:",
+    "scenario_cloud": "Tüm katılımcılar bulutta. Fiziksel bir sınır yok: bütçe de bağlam da kırpılmaz.",
+    "scenario_mixed": "Bulut ve yerel modellerin karışımı. Bu makinedeki yerel modeller bağlamı ve bütçeyi sınırlar (RAM'e göre).",
+    "scenario_local": "Tüm katılımcılar yerel. Her şey bu makinenin RAM'i ve CPU'su ile sınırlıdır.",
+    "scenario_limit_local": "Bulut katılımcıları için bile bağlam ve bütçe bu makinenin yerel modelleriyle sınırlıdır (kullanılabilir RAM'e göre)."
   },
   "chat_header": {
     "model": "Model",

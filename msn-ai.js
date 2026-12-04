@@ -7205,12 +7205,17 @@ class MSNAI {
       // think=false. El dimensionado optimista era justo lo que habia
       // demostrado que no daba: con el techo, el mismo turno entra.
       if (thinkOption === false && budgetCeiling > firstAttemptNumPredict) {
-        requestBody.options.num_predict = budgetCeiling;
-        console.log(
-          `📐 [SendMessage] ${chat.model}: peticion sin razonamiento, se ` +
-            `pide el techo completo (${firstAttemptNumPredict} -> ` +
-            `${budgetCeiling} tokens) para que la respuesta no se corte.`,
-        );
+        // E66: en la nube el `num_predict` NO se manda (lo pone el API de
+        // Ollama segun el limite real del modelo). Reintroducirlo aqui
+        // reintroducia el recorte que esta correccion acaba de quitar.
+        if (requestBody.options.num_predict !== undefined) {
+          requestBody.options.num_predict = budgetCeiling;
+          console.log(
+            `📐 [SendMessage] ${chat.model}: peticion sin razonamiento, se ` +
+              `pide el techo completo (${firstAttemptNumPredict} -> ` +
+              `${budgetCeiling} tokens) para que la respuesta no se corte.`,
+          );
+        }
         // El contexto se vuelve a ajustar al uso real (prompt + techo).
         if (
           typeof this.ajustarContextoAlUso === "function" &&
@@ -7277,23 +7282,19 @@ class MSNAI {
             // tiro de la consulta a mano a los 577 s, pensando que la app
             // se habia colgado.
             //
-            // E66: en la NUBE el aviso es GENERICO (sin cantidad). El
-            // calculo de minutos no se cumple: el proveedor responde mucho
-            // antes (se avisaba de 12 minutos y la respuesta llegaba en 20
-            // segundos, lo que reporto la QA el 03/12/2026 y el 04/12/2026).
-            // En los locales el calculo si es fiable (la velocidad se mide),
-            // asi que ahi se mantiene la cantidad.
+            // E66: el aviso es CALCULADO en los dos casos (la app mide la
+            // velocidad de los modelos de nube tambien). Antes, en la nube,
+            // era generico porque el calculo usaba el TOPE (131 072 tokens)
+            // y de ahi salian los "12 minutos" que la QA vio con respuestas
+            // de 20 segundos. Sin el tope en la ecuacion, el calculo vuelve
+            // a ser cierto y el aviso puede LLEVAR CANTIDAD.
             if (esperaMs > 90000 && turno && turno.aiMessage) {
-              const texto = esNube
-                ? this.t("chat.long_wait_generic") ||
-                  "Este modelo puede tardar un poco en responder. " +
-                    "Puedes detenerlo con el botón rojo."
-                : this.getAvisoDeEsperaLocal(
-                    chat.model,
-                    firstAttemptNumPredict,
-                    this.estimateTokens(prompt),
-                    esperaMs,
-                  );
+              const texto = this.getAvisoDeEspera(
+                chat.model,
+                firstAttemptNumPredict,
+                this.estimateTokens(prompt),
+                esperaMs,
+              );
               this.setStatusNotice(chat, turno.aiMessage, texto);
             }
             const combinedSignal = AbortSignal.any([
@@ -8877,7 +8878,16 @@ class MSNAI {
       botonDebate.style.display = esSala ? "inline-block" : "none";
       if (esSala && chat) {
         const activo = this.isDebateMode(chat);
-        const soloNube = this.isCloudOnlyRoom(chat);
+        // E66: el ESCENARIO de la sala (cloud / mixed / local). Es lo que
+        // decide el contexto, el presupuesto y el reparto de RAM, asi que
+        // se deja escrito en el DOM: el CSS y las pruebas pueden saber en
+        // que escenario esta la sala sin recalcularlo.
+        const escenario =
+          typeof this.getRoomScenario === "function"
+            ? this.getRoomScenario(chat)
+            : soloNube
+              ? "cloud"
+              : "local";
         botonDebate.title = this.t("chat.debate_mode_hint");
         // Se marca visualmente el estado (activo / inactivo).
         botonDebate.classList.toggle("active", activo);
@@ -8885,10 +8895,9 @@ class MSNAI {
           "aria-pressed",
           activo ? "true" : "false",
         );
-        botonDebate.dataset.debateState = activo
-          ? "on"
-          : "off";
-        botonDebate.dataset.debateCloud = soloNube ? "cloud" : "local";
+        botonDebate.dataset.debateState = activo ? "on" : "off";
+        botonDebate.dataset.debateCloud = escenario;
+        botonDebate.dataset.roomScenario = escenario;
       }
     }
 
@@ -10830,6 +10839,86 @@ class MSNAI {
   }
 
   /**
+   * E66: el ESCENARIO de una sala de expertos, en una sola clasificacion.
+   *
+   * La app toma decisiones MUY distintas segun donde corran los modelos
+   * (el presupuesto, el contexto, el tiempo de espera, el reparto de RAM,
+   * el modo debate). Esas decisiones estaban repartidas por el codigo, cada
+   * una con su propio criterio, y eso es exactamente lo que hace que sea
+   * facil equivocarse: una sala mixta se puede llegar a tratar como local
+   * en un sitio y como nube en otro.
+   *
+   * Esta funcion es el UNICO sitio que decide. Hay TRES escenarios:
+   *
+   *   - "cloud":   todos los participantes son de nube. No hay limite fisico
+   *                (la cache KV la paga el proveedor), asi que NO se recorta
+   *                el presupuesto ni el contexto, y el tiempo de espera es
+   *                de inactividad (el proveedor siempre responde).
+   *   - "mixed":   hay locales Y de nube. El historial es compartido, asi
+   *                que tiene que caber en el mas pequeno: lo acota la RAM.
+   *                El presupuesto se recorta por el local mas pequeno.
+   *   - "local":   todos son locales. Todo lo acota la RAM y la CPU.
+   *
+   * La clave de por que existe: una sala MIXTA no se puede tratar como una
+   * de nube (el local impose su limite) ni como una de locales (el cloud no
+   * necesita recorte). Y el usuario tiene que poder VER en que escenario
+   * esta su sala.
+   *
+   * @param {object} chat - Sala de expertos (o chat individual)
+   * @returns {string} "cloud" | "mixed" | "local"
+   */
+  getRoomScenario(chat) {
+    const models =
+      chat && Array.isArray(chat.models) && chat.models.length > 0
+        ? chat.models
+        : chat && chat.model
+          ? [chat.model]
+          : [];
+    if (models.length === 0) return "local";
+    const esNube = (m) =>
+      typeof this.isCloudModel === "function" ? this.isCloudModel(m) : false;
+    const locales = models.filter((m) => !esNube(m));
+    const nubes = models.length - locales.length;
+    if (locales.length === 0) return "cloud";
+    if (nubes === 0) return "local";
+    return "mixed";
+  }
+
+  /**
+   * E66: ¿este escenario tiene un limite fisico (la RAM/CPU de este equipo)?
+   *
+   * Es la pregunta que decide si se recorta el presupuesto y el contexto.
+   * En "cloud" no hay limite fisico; en "mixed" y "local" si.
+   *
+   * @param {object} chat - Sala de expertos (o chat individual)
+   * @returns {boolean} true si hay algun local (y el limite es local)
+   */
+  roomHasLocalLimit(chat) {
+    return this.getRoomScenario(chat) !== "cloud";
+  }
+
+  /**
+   * E66: el escenario de una LISTA de modelos (sin objeto de sala).
+   *
+   * Es la misma clasificacion que getRoomScenario, pero para los sitios que
+   * solo tienen los nombres de los participantes (por ejemplo, el calculo del
+   * presupuesto, que recibe `siblings`).
+   *
+   * @param {string[]} models - Modelos
+   * @returns {string} "cloud" | "mixed" | "local"
+   */
+  getEscenarioDeSala(models) {
+    const lista = Array.isArray(models) ? models : [];
+    if (lista.length === 0) return "local";
+    const esNube = (m) =>
+      typeof this.isCloudModel === "function" ? this.isCloudModel(m) : false;
+    const locales = lista.filter((m) => !esNube(m)).length;
+    if (locales === 0) return "cloud";
+    if (locales === lista.length) return "local";
+    return "mixed";
+  }
+
+  /**
    * E53 (Fase 2): el contexto de la sala, segun donde corran los modelos.
    *
    * En una sala SOLO NUBE no hay limite fisico (la cache KV no la paga
@@ -10842,25 +10931,29 @@ class MSNAI {
    * @returns {number} Tokens de contexto
    */
   getRoomDebateContextSize(chat, model) {
-    // E54: en una sala con ALGUN modelo local (mixta o solo local) el
-    // contexto lo manda la RAM, y eso vale para TODOS los participantes: el
-    // historial que se comparte tiene que caber en el mas pequeno, o los
-    // participantes no verian lo mismo (el debate se romperia).
+    // E66: el escenario lo decide UNA sola funcion (getRoomScenario).
     //
-    // En una sala SOLO nube no hay limite fisico: cada proveedor da la
+    // En una sala SOLO NUBE no hay limite fisico: cada proveedor da la
     // ventana que quiere.
+    //
+    // En una sala MIXTA o SOLO LOCAL, el contexto lo manda la RAM, y eso vale
+    // para TODOS los participantes: el historial que se comparte tiene que
+    // caber en el mas pequeno, o los participantes no verian lo mismo (el
+    // debate se romperia). En una mixta, el local impone su limite al cloud.
+    if (typeof this.roomHasLocalLimit === "function") {
+      if (!this.roomHasLocalLimit(chat)) {
+        if (typeof this.getContextoNube === "function") {
+          return this.getContextoNube(model);
+        }
+        return this.getEffectiveContextSize(model, chat?.models);
+      }
+      return this.getEffectiveContextSize(model, chat?.models, true);
+    }
+    // La llamada es defensiva porque este metodo tambien se extrae aislado
+    // en las pruebas unitarias.
     if (!this.isCloudOnlyRoom(chat)) {
       return this.getEffectiveContextSize(model, chat?.models, true);
     }
-    // Sala solo nube: se puede usar el contexto que declara el proveedor,
-    // con un tope generoso (para no enviar 1 000 000 tokens de contexto por
-    // una peticion de 30 000).
-    //
-    // E53 (Fase 3): el mismo criterio que el chat individual (ver
-    // getContextoNube), para que los dos se comporten igual.
-    //
-    // La llamada es defensiva porque este metodo tambien se extrae aislado
-    // en las pruebas unitarias.
     if (typeof this.getContextoNube === "function") {
       return this.getContextoNube(model);
     }
@@ -25845,12 +25938,24 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
 /**
  * E66: el `num_predict` que se MANDA al servidor.
 /**
- * E66: el aviso de espera de un modelo LOCAL (con la cantidad).
+ * E66: el aviso de espera, CALCULADO (no inventado).
  *
- * En los locales el calculo SI es fiable: la velocidad se mide y el
- * presupuesto es un tope real (la CPU es el cuello de botella). En la nube
- * no: el proveedor responde mucho antes y el aviso va generico (ver
- * `chat.long_wait_generic`).
+ * El aviso tiene que decir lo que el modelo va a tardar DE VERDAD, y eso se
+ * calcula con la velocidad MEDIDA del modelo (getExpectedTimeMs). La app
+ * mide la velocidad de todos los modelos, los de la nube tambien (el
+ * `eval_count` y el `eval_duration` los devuelve el proveedor igual), asi que
+ * el calculo es fiable en los dos escenarios.
+ *
+ * Antes (E58) el aviso de la nube era GENERICO (sin cantidad) porque el
+ * calculo usaba el TOPE (131 072 tokens) y de ahi salian los "12 minutos"
+ * que la QA vio (la respuesta llegaba en 20 segundos). Con el tope fuera de
+ * la ecuacion (el `num_predict` ya no se manda en la nube) y la velocidad
+ * medida, el calculo vuelve a ser cierto: asi que el aviso vuelve a LLEVAR
+ * CANTIDAD en los dos casos.
+ *
+ * Y cuando NO hay mediciones (el primer turno de un modelo), no se inventa
+ * ninguna: se dice el MAXIMO real de espera (que es un tope, no una
+ * estimacion) o, si tampoco se puede saber, el aviso generico.
  *
  * @param {string} model - Modelo
  * @param {number} presupuesto - Tokens que se van a pedir
@@ -25858,7 +25963,7 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
  * @param {number} esperaMs - Tiempo de espera total calculado
  * @returns {string} El texto del aviso
  */
-MSNAI.prototype.getAvisoDeEsperaLocal = function (
+MSNAI.prototype.getAvisoDeEspera = function (
   model,
   presupuesto,
   tokensPrompt,
@@ -25871,6 +25976,15 @@ MSNAI.prototype.getAvisoDeEsperaLocal = function (
   );
   const minutos = Math.max(1, Math.round(esperaMs / 60000));
   if (!(tiempoEsperadoMs > 0)) {
+    // Sin mediciones no hay estimacion: se dice el MAXIMO (que es verdad:
+    // es el tope de espera real) o, si tampoco se conoce, nada.
+    if (!(esperaMs > 0)) {
+      return (
+        this.t("chat.long_wait_generic") ||
+        "Este modelo puede tardar un poco en responder. " +
+          "Puedes detenerlo con el botón rojo."
+      );
+    }
     return (
       this.t("chat.long_wait_max", { minutes: minutos }) ||
       `Con este modelo esto puede tardar HASTA ${minutos} minutos. ` +
@@ -25967,43 +26081,46 @@ MSNAI.prototype.crearRelojDeInactividad = function (msInactividad) {
  * `MaxOutputTokens` en cmd/launch/models.go, y `max_output_tokens` en
  * api/types.go). Medido el 04/12/2026 contra el proxy de Ollama Cloud:
  *
- *   - gpt-oss:120b-cloud      -> maximo de salida 131 072
- *   - gemma4:31b-cloud        -> maximo de salida 262 144
- *   - minimax-m3.1-flash:cloud -> maximo de salida 524 288 (su contexto es
- *     1 000 000: si se mandara ese, el proxy responderia HTTP 400
- *     "max_tokens (1000000) exceeds model's maximum output tokens
- *     (524288)").
+ *   - num_predict: -1  -> HTTP 400 "max_tokens must be positive, got: -1"
+ *   - num_predict: 0   -> HTTP 400 "max_tokens must be positive, got: 0"
+ *   - num_predict: 1 000 000 -> HTTP 400 "max_tokens (1000000) exceeds
+ *     model's maximum output tokens (131072) for model gpt-oss:120b"
  *
- * Ese maximo no lo expone el API local, asi que se usa una base que TODOS
- * los modelos de la nube aceptan (131 072) y se limita por el contexto
- * declarado de cada uno. Es un tope, no una reserva: el modelo genera lo
- * que necesita y para (solo se cobra lo generado), asi que un tope alto no
- * alarga la respuesta ni cuesta mas.
+ * El ultimo error es la clave: el LIMITE lo impone el PROVEEDOR y es POR
+ * MODELO (el codigo de Ollama lo tiene en `MaxOutputTokens`, en
+ * cmd/launch/models.go: kimi-k2.6 262 144, qwen3.5 32 768, glm-5.1 131 072,
+ * minimax-m2.7 128 000). No es un numero unico, asi que la app NO debe
+ * inventarlo: los tres modelos que se probaron en la QA coinciden en 131 072
+ * por casualidad, y ese numero no vale para el resto.
+ *
+ * Que se mande el `-1` es el DEFAULT del API de Ollama: en
+ * api/types.go, `DefaultOptions()` pone `NumPredict: -1` ("generate until a
+ * stop condition", en llm/llama_server.go) y `modelOptions` (server/routes.go)
+ * solo lo sustituye si el cliente manda la opcion. O sea: si la app OMITE
+ * `num_predict`, el API lo pone por su cuenta y es el PROVEEDOR el que decide
+ * cuanto puede generar de su modelo.
+ *
+ * Y eso es justo lo que hay que hacer: se OMITE la opcion y el API de Ollama
+ * la resuelve. Medido el 04/12/2026 con gpt-oss:120b-cloud y
+ * minimax-m3.1-flash:cloud: omitiendo `num_predict` las dos delivered la
+ * respuesta COMPLETA (17 780 y 62 967 caracteres, `done_reason: stop`), y el
+ * proxy NO desplaza el contexto (la respuesta conservo el principio del
+ * prompt: al mandarlo, si, el modelo se quedaba corto y no llegaba).
  *
  * En los LOCALES se sigue mandando el presupuesto calculado: ahi el limite
  * es fisico (la CPU) y un tope generoso son minutos de espera.
  *
  * @param {string} model - Modelo
  * @param {number} presupuesto - Presupuesto calculado
- * @returns {number} El num_predict a mandar
+ * @returns {number|undefined} El num_predict a mandar, o `undefined` para
+ *   OMITIRLO (que es lo que hace la nube: lo decide el API de Ollama)
  */
 MSNAI.prototype.getNumPredictParaEnviar = function (model, presupuesto) {
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
-  if (!cloud) return Math.max(1, Math.floor(presupuesto) || 0);
-
-  // La base que aceptan todos los modelos de la nube (medido el 04/12/2026:
-  // gpt-oss 131 072, gemma4 262 144, minimax 524 288).
-  const BASE_NUBE = 131072;
-
-  // Si el modelo declara menos contexto que la base, se respeta su limite.
-  const info = (this.availableModels || []).find(
-    (m) => m.name === model || m.model === model,
-  );
-  const contexto = Number(info?.details?.context_length) || 0;
-  if (contexto > 0) return Math.min(BASE_NUBE, contexto);
-
-  // Sin datos del modelo: la base (el proxy la acepta siempre).
-  return BASE_NUBE;
+  // En la nube se OMITE: lo pone el API de Ollama (`DefaultOptions`), que es
+  // quien conoce el limite real del modelo (y el proveedor lo impone).
+  if (cloud) return undefined;
+  return Math.max(1, Math.floor(presupuesto) || 0);
 };
 
 /**
@@ -26093,7 +26210,7 @@ const ctx =
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
   const factorSuelo = cloud ? 3 : 1.5;
 
-  // E66: en la NUBE el presupuesto NO recorta.
+  // E66: en la NUBE (puro) el presupuesto NO recorta.
   //
   // `maxTokens` es un limite de HARDWARE (en un local lento, 32 000 tokens
   // son 2 200 s de espera). En la nube no hay ni RAM local que pagar ni
@@ -26105,14 +26222,28 @@ const ctx =
   // modelo que no corre en esta maquina. Con un modelo de nube que declara
   // 131 072 de contexto, la respuesta se cortaba a los 8 000 tokens y el
   // usuario tenia que pulsar "Continuar" una y otra vez (lo que reporto la
-  // QA el 04/12/2026 en la sala de expertos cloud: los tres participantes
-  // se cortaron y hubo tres pulsaciones en una sola ronda).
+  // QA el 04/12/2026 en la sala de expertos cloud: los tres participantes se
+  // cortaron y hubo tres pulsaciones en una sola ronda).
+  //
+  // E66: el criterio es el ESCENARIO, no el modelo. En una sala MIXTA el
+  // cloud NO puede usar el contexto del proveedor: el historial es
+  // compartido y tiene que caber en el local mas pequeno (si no, los
+  // participantes no verian lo mismo). Por eso el recorte se aplica cuando
+  // la sala tiene ALGUN local, y no solo cuando el modelo que responde es
+  // local.
   //
   // En la nube el "presupuesto" es el CONTEXTO que declara el proveedor: no
-  // hay recorte artificial. El `num_predict` que se manda es el maximo de
-  // SALIDA que aceptan los modelos de la nube (131 072, medido el
-  // 04/12/2026: gpt-oss 131 072, gemma4 262 144, minimax 524 288).
-  const baseEfectivo = cloud ? disponible : base;
+  // hay recorte artificial. Y el `num_predict` NO se manda: lo pone el API
+  // de Ollama (`DefaultOptions`) y es el proveedor el que impone su limite
+  // real, que es POR MODELO (ver getNumPredictParaEnviar).
+  const escenario =
+    siblings && siblings.length > 0 &&
+    typeof this.getEscenarioDeSala === "function"
+      ? this.getEscenarioDeSala(siblings)
+      : null;
+  const hayLocalEnLaSala = escenario ? escenario !== "cloud" : true;
+  const recortadoPorLaSala = cloud && !hayLocalEnLaSala;
+  const baseEfectivo = recortadoPorLaSala ? disponible : base;
 
   const necesario = Math.max(
     baseEfectivo,
@@ -27499,6 +27630,14 @@ MSNAI.prototype.getExpectedTimeMs = function (
   // usuario se asusta por nada (lo que reporto la QA el 03/12/2026 y el
   // 04/12/2026 con el aviso de los 12/13 minutos).
   //
+  // E66: cuando hay mediciones, se usa el TRABAJO REAL del modelo (con su
+  // margen), y el techo solo sirve de COTA por si el modelo delivers mas de
+  // lo habitual. Antes se acotaba por el techo (`Math.min(observado*1.3,
+  // numPredict)`), asi que con un techo holgado (nube) el numero que salia
+  // era el del techo y no el de la respuesta real: con un modelo que va a
+  // 40 tok/s y entrega 2 000 tokens, el aviso deia "2 minutos" cuando la
+  // respuesta llegaba en 83 segundos.
+  //
   // Sin mediciones (el primer turno de un modelo) no se inventa un tiempo:
   // se usa el techo, que es la verdad.
   const observado =
@@ -27507,7 +27646,7 @@ MSNAI.prototype.getExpectedTimeMs = function (
       : 0;
   const tokensEsperados =
     observado > 0
-      ? Math.min(Math.ceil(observado * 1.3), numPredict)
+      ? Math.min(Math.ceil(observado * 1.3), Math.max(numPredict, observado))
       : numPredict;
 
   return (tokensEsperados / velocidad) * 1000 * 1.25 + tiempoPrefill;
@@ -29165,6 +29304,36 @@ MSNAI.prototype.updateExpertRoomMemorySummary = function () {
     );
   }
 
+  // E66: el ESCENARIO de la sala, para que el usuario sepa en que situacion
+  // esta (y por que la app recorta lo que recorta).
+  //
+  //   - cloud: todos los participantes son de nube. No hay limite fisico: el
+  //     presupuesto y el contexto NO se recortan, y el tiempo de espera es de
+  //     inactividad (el proveedor siempre responde).
+  //   - mixed: hay locales y de nube. El historial es compartido, asi que lo
+  //     acota el local mas pequeno (la RAM).
+  //   - local: todos son locales. Todo lo acotan la RAM y la CPU.
+  //
+  // Sin esto, el usuario no tiene forma de saber por que su sala recorta el
+  // contexto (y por que una sala con los mismos modelos en la nube no lo
+  // hace): las reglas son distintas y no se veian.
+  const escenario = this.getEscenarioDeSala(selected);
+  lines.push("");
+  lines.push(this.t("expert_room.scenario_title"));
+  // La clave se escribe ENTERA (no con concatenacion): el inventario de la
+  // suite comprueba que toda clave que aparece en un `t("...")` existe en los
+  // 22 idiomas, y con el prefijo solo no se podria comprobar.
+  if (escenario === "cloud") {
+    lines.push(`  ${this.t("expert_room.scenario_cloud")}`);
+  } else if (escenario === "mixed") {
+    lines.push(`  ${this.t("expert_room.scenario_mixed")}`);
+  } else {
+    lines.push(`  ${this.t("expert_room.scenario_local")}`);
+  }
+  if (escenario !== "cloud") {
+    lines.push(`  ${this.t("expert_room.scenario_limit_local")}`);
+  }
+
   // E26 (Capa 1): el contexto que le toca a cada participante y si le llega.
   //
   // Este es el dato que decide si el debate va a funcionar: con un modelo
@@ -30123,10 +30292,11 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       temperature: parseFloat(this.settings.temperature) || 0.7,
       top_k: parseInt(this.settings.topK) || 40,
       top_p: parseFloat(this.settings.topP) || 0.9,
-      // E66: en la nube no se recorta: el `num_predict` es el MAXIMO DE
-      // SALIDA que acepta el proveedor (131 072, medido el 04/12/2026).
-      // En los locales, el presupuesto calculado (el limite es fisico: la
-      // CPU). Ver getNumPredictParaEnviar.
+      // E66: en la nube el `num_predict` NO se manda: lo pone el API de
+      // Ollama (`DefaultOptions` lo deja en -1) y es el PROVEEDOR el que
+      // impone su limite real, que es POR MODELO. En los locales, el
+      // presupuesto calculado (el limite es fisico: la CPU).
+      // Ver getNumPredictParaEnviar.
       num_predict:
         typeof this.getNumPredictParaEnviar === "function"
           ? this.getNumPredictParaEnviar(model, firstAttemptNumPredict)

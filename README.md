@@ -1096,7 +1096,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 566 claves de traducción por idioma
+- ✅ 571 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1230,7 +1230,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.279 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (32.920 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (33.090 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1383,9 +1383,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **36.694 líneas totales** de código frontend
+- **36.864 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 32.920 líneas
+  - JavaScript: 33.090 líneas
   - CSS: 2.495 líneas
 
 ### Scripts
@@ -1397,7 +1397,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **566 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **571 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 

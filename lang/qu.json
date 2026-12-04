@@ -599,7 +599,12 @@
     "machine_ram": "Kay makinapi <b>{total}</b> RAM kaq kan; aplicasyon <b>{budget}</b> llamk'achina.",
     "recommended_ram_short": "⚠️ Wasi hunt'a willay <b>{needed}</b> munasqa, presupuesto {available}: utaqkuna wataqkunapa willaypi pisiyachkan.",
     "estimated_wait_first_load": "ℹ️ Qayna qichaytam RAM-man: {models}. Modelo mana kichaykusqanman, mashiqan takyaskhaq rimaytaq atiñam (rimaytaq qichayqan), yachaytaq.",
-    "error_http_410_chat": "🗑️ {model}: Kayta mana kachkan, manaraq kay. Modelo listamanta lluqsichisqa."
+    "error_http_410_chat": "🗑️ {model}: Kayta mana kachkan, manaraq kay. Modelo listamanta lluqsichisqa.",
+    "scenario_title": "Kay ima ukyana scenario:",
+    "scenario_cloud": "Llapan paraticipuna kama pi. Mana kan chiqap utaq kay limaychu.",
+    "scenario_mixed": "Kama pi, kama local. Local kay kaqta limitan jachʼu q'illta: uyariy mana RAM mana.",
+    "scenario_local": "Llapan paraticipuna local. Llapan liman RAM y CPU kay pi.",
+    "scenario_limit_local": "Kama pi paraticipunapas, k'ay liman local kay kaqta jaych'a: uyariy mana RAM mana."
   },
   "chat_header": {
     "model": "Modelo",

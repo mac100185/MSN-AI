@@ -155,9 +155,13 @@ await cdp.evaluate(`(() => {
     `num_ctx=${r.num_ctx}`,
   );
   check(
-    "el presupuesto de generacion NO esta recortado",
-    r.num_predict > 32768 || r.num_predict >= 4000,
-    `num_predict=${r.num_predict}`,
+    "el presupuesto de generacion NO esta recortado (se OMITE)",
+    // E66: en la nube el `num_predict` no se manda: lo pone el API de Ollama
+    // (`DefaultOptions` lo deja en -1) y es el PROVEEDOR el que impone su
+    // limite real, que es POR MODELO (no un numero unico). La app no puede
+    // inventarlo, asi que lo omite.
+    r.num_predict === 0,
+    `num_predict=${r.num_predict} (0 = omitido: lo decide el proveedor)`,
   );
 }
 
@@ -196,6 +200,13 @@ await cdp.evaluate(`(() => {
     "el chat individual con un modelo local SI respeta el tope",
     r.num_ctx > 0 && r.num_ctx <= 32768,
     `num_ctx=${r.num_ctx}`,
+  );
+  check(
+    "y el local SI manda su presupuesto de generacion (el limite es la CPU)",
+    // En el local el recorte es real (la CPU es el cuello de botella), asi
+    // que la opcion se manda. En la nube se omite (la decide el proveedor).
+    r.num_predict > 0,
+    `num_predict=${r.num_predict}`,
   );
 }
 

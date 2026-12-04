@@ -599,7 +599,12 @@
     "machine_ram": "Máy này có <b>{total}</b> RAM; ứng dụng có thể dùng {budget}.",
     "recommended_ram_short": "⚠️ Ngữ cảnh đầy đủ của phòng sẽ cần <b>{needed}</b> trong khi ngân sách là {available}: ngữ cảnh của các bên sẽ bị giảm.",
     "estimated_wait_first_load": "ℹ️ Tải vào RAM lần đầu: {models}. Nếu mô hình chưa được tải, máy có thể mất nhiều lâu hơn dự kiến (lâu hơn nữa nếu đang hoán đổi trang).",
-    "error_http_410_chat": "🗑️ {model}: Mô hình này đã bị máy chủ ngừng cung cấp và không còn khả dụng. Nó đã được gỡ khỏi danh sách mô hình."
+    "error_http_410_chat": "🗑️ {model}: Mô hình này đã bị máy chủ ngừng cung cấp và không còn khả dụng. Nó đã được gỡ khỏi danh sách mô hình.",
+    "scenario_title": "Kịch bản của phòng này:",
+    "scenario_cloud": "Tất cả người tham gia đều ở trên đám mây. Không có giới hạn vật lý: ngân sách và ngữ cảnh đều không bị cắt.",
+    "scenario_mixed": "Hỗn hợp mô hình đám mây và cục bộ. Các mô hình cục bộ trên máy này giới hạn ngữ cảnh và ngân sách (theo RAM).",
+    "scenario_local": "Tất cả người tham gia đều cục bộ. Mọi thứ đều bị giới hạn bởi RAM và CPU của máy này.",
+    "scenario_limit_local": "Ngay cả với người tham gia trên đám mây, ngữ cảnh và ngân sách vẫn bị giới hạn bởi các mô hình cục bộ của máy này (theo RAM khả dụng)."
   },
   "chat_header": {
     "model": "Mô hình",

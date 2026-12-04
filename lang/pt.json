@@ -599,7 +599,12 @@
     "machine_ram": "Esta máquina tem <b>{total}</b> de RAM; a app pode usar {budget}.",
     "recommended_ram_short": "⚠️ O contexto completo da sala pediria <b>{needed}</b> e o orçamento é {available}: o contexto dos participantes será reduzido.",
     "estimated_wait_first_load": "ℹ️ Primeira carga em RAM: {models}. Se o modelo não estiver carregado, a máquina pode demorar muito mais do que o estimado (e mais ainda se estiver a trocar páginas).",
-    "error_http_410_chat": "🗑️ {model}: Este modelo foi retirado pelo servidor e já não está disponível. Foi removido da lista de modelos."
+    "error_http_410_chat": "🗑️ {model}: Este modelo foi retirado pelo servidor e já não está disponível. Foi removido da lista de modelos.",
+    "scenario_title": "Cenário desta sala:",
+    "scenario_cloud": "Todos os participantes estão na nuvem. Não há limite físico: nem o orçamento nem o contexto são cortados.",
+    "scenario_mixed": "Uma mistura de nuvem e modelos locais. Os modelos locais desta máquina limitam o contexto e o orçamento (conforme a RAM).",
+    "scenario_local": "Todos os participantes são locais. Tudo é limitado pela RAM e pela CPU desta máquina.",
+    "scenario_limit_local": "Mesmo para os participantes na nuvem, o contexto e o orçamento são limitados pelos modelos locais desta máquina (conforme a RAM disponível)."
   },
   "chat_header": {
     "model": "Modelo",

@@ -599,7 +599,12 @@
     "machine_ram": "本机共有 <b>{total}</b> 内存；应用可使用 {budget}。",
     "recommended_ram_short": "⚠️ 房间的完整上下文需要 <b>{needed}</b>，而预算为 {available}：参与者的上下文将被压缩。",
     "estimated_wait_first_load": "ℹ️ 首次加载到内存：{models}。如果模型尚未加载，机器耗时会远高于预估（若正在换页则更久）。",
-    "error_http_410_chat": "🗑️ {model}：该模型已被服务器下线，不再可用，已从模型列表中移除。"
+    "error_http_410_chat": "🗑️ {model}：该模型已被服务器下线，不再可用，已从模型列表中移除。",
+    "scenario_title": "此房间的场景：",
+    "scenario_cloud": "所有参与者都在云端。没有物理限制：预算和上下文都不会被裁剪。",
+    "scenario_mixed": "云端与本地模型的混合。本机的本地模型会限制上下文和预算（依据内存）。",
+    "scenario_local": "所有参与者均为本地模型。所有一切都受本机的内存和 CPU 限制。",
+    "scenario_limit_local": "即使是云端参与者，上下文和预算也受本机的本地模型限制（依据可用内存）。"
   },
   "chat_header": {
     "model": "模型",

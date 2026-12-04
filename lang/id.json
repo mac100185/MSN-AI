@@ -599,7 +599,12 @@
     "machine_ram": "Mesin ini punya <b>{total}</b> RAM; aplikasi dapat memakai {budget}.",
     "recommended_ram_short": "⚠️ Konteks penuh ruang ini akan butuh <b>{needed}</b> sedangkan anggaran adalah {available}: konteks peserta akan dipangkas.",
     "estimated_wait_first_load": "ℹ️ Muat pertama ke RAM: {models}. Jika model belum dimuat, mesin bisa jauh lebih lama dari perkiraan (lebih lama lagi jika sedang menukar halaman).",
-    "error_http_410_chat": "🗑️ {model}: Model ini telah dihentikan oleh server dan tidak lagi tersedia. Model ini telah dihapus dari daftar model."
+    "error_http_410_chat": "🗑️ {model}: Model ini telah dihentikan oleh server dan tidak lagi tersedia. Model ini telah dihapus dari daftar model.",
+    "scenario_title": "Skenario ruangan ini:",
+    "scenario_cloud": "Semua peserta berada di cloud. Tidak ada batas fisik: anggaran maupun konteks tidak dipotong.",
+    "scenario_mixed": "Campuran model cloud dan lokal. Model lokal di mesin ini membatasi konteks dan anggaran (sesuai RAM).",
+    "scenario_local": "Semua peserta lokal. Semuanya dibatasi oleh RAM dan CPU mesin ini.",
+    "scenario_limit_local": "Ancient participant cloud pun, konteks dan anggaran dibatasi oleh model lokal mesin ini (sesuai RAM yang tersedia)."
   },
   "chat_header": {
     "model": "Model",
