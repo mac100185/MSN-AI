@@ -148,6 +148,32 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   entregando un fichero de 37 000 caracteres: 8 000 -> 24 000 -> 72 000
   tokens), el usuario no pulsa nada.
 
+- **El recorte de presupuesto SOLO aplica a los modelos locales (E66)**.
+  El tope de generacion cloud era `maxTokens` × 2 (8 000 con el valor por
+  defecto). Ese ajuste es un limite de HARDWARE (en un local lento, 32 000
+  tokens son 2 200 s de espera) y se estaba aplicando a modelos que **no
+  corrian en esta maquina**: con un modelo de nube que declara 131 072 de
+  contexto, la respuesta se cortaba a los 8 000 tokens y el usuario tenia
+  que pulsar «Continuar» una y otra vez (medido el 04/12/2026 en la sala de
+  expertos cloud: los tres participantes se cortaron y hubo tres pulsaciones
+  en una sola ronda).
+  - El **contexto** ya estaba bien desde E53/E54 (en la nube se usa el que
+    declara el proveedor). Lo que faltaba era el **presupuesto de
+    generacion**.
+  - Ahora, en la nube, el techo es un margen holgado sobre lo que el usuario
+    espera generar (8 × su ajuste de Ajustes): 32 000 tokens con el valor
+    por defecto. Es un **tope, no una reserva**: si la respuesta es corta,
+    el modelo para igual. Y sigue acotado por el contexto que declara el
+    proveedor, que es el limite real.
+  - El usuario sigue mandando: si baja `maxTokens` en Ajustes, el tope
+    cloud baja con el (8 × su valor).
+  - Los **locales** conservan su recorte (ahi el tiempo de espera en CPU es
+    el cuello de botella), y las **salas mixtas** tambien: el historial es
+    compartido y tiene que caber en el mas pequeno.
+  - De paso, el aviso de espera («esto puede tardar unos N minutos») ya no
+    se infla: dice lo que el modelo **realmente** tarda (con lo medido), no
+    lo que tardaria si llenara el tope entero.
+
 - **Ronda de QA sobre los registros del 04/12/2026 (E65).** Cuatro fallos
   en la app y uno de fondo, encontrados leyendo la consola del navegador
   (847 líneas), el HAR (208 entradas) y el export de la sala:

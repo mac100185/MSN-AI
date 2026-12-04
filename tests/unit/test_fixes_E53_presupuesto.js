@@ -501,8 +501,11 @@ console.log("\n=== E53.8: el presupuesto NO se infla cuando se come el razonamie
 
   // Y el techo del cloud multiplica el suelo: por eso el efecto era tan
   // grande (x3).
+  //
+  // E66: la funcion ha crecido (el tope holgado de la nube), asi que la
+  // ventana se amplia: lo que se comprueba es la REGLA, no su posicion.
   const iTecho = src.indexOf("getBudgetCeiling = function");
-  const bloqueTecho = src.slice(iTecho, iTecho + 2500);
+  const bloqueTecho = src.slice(iTecho, iTecho + 6000);
   check(
     "el techo multiplica el suelo (por eso el efecto era x3 en cloud)",
     /factorSuelo = cloud \? 3 : 1\.5/.test(bloqueTecho),

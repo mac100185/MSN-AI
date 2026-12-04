@@ -327,9 +327,13 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
   //
   // E53 (Fase 2): la funcion ha crecido (el contexto efectivo es un
   // parametro mas), asi que la ventana se amplia.
+  //
+  // E66: la funcion ha crecido otra vez (el tope cloud holgado), asi que la
+  // ventana se amplia otra vez. La ventana es una proteccion, no un fin:
+  // lo que se comprueba es que la REGLA este en la funcion.
   const techo = src.slice(
     src.indexOf("getBudgetCeiling = function"),
-    src.indexOf("getBudgetCeiling = function") + 4000,
+    src.indexOf("getBudgetCeiling = function") + 6000,
   );
   check(
     "el margen del suelo es mayor en la nube",
@@ -338,6 +342,11 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
   check(
     "el techo sigue limitado por el contexto disponible",
     /Math\.min\(disponible/.test(techo),
+  );
+  check(
+    "E66: en la nube el techo NO se recorta por el ajuste global del usuario",
+    /maximoNube/.test(techo) &&
+      /settings\.maxTokens[\s\S]{0,40}\*\s*8/.test(techo),
   );
 }
 
