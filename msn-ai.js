@@ -22969,7 +22969,13 @@ MSNAI.prototype.continuarEnChat = async function (
     // escribiendo (eso es una continuacion normal), no corregir. Si esta
     // CERRADO, el error esta en medio y continuar no lo arregla: hay que
     // pedir la correccion.
-    if (codigoRoto && !info.abierto) {
+    //
+    // E62: si ya se ha intentado corregir este bloque DOS veces y el codigo
+    // sigue roto, no se vuelve a pedir: el usuario tendria que pulsar
+    // "Continuar" una y otra vez sin resultado (lo hizo ocho veces el
+    // 03/12/2026). Se le avisa y se para.
+    const intentos = Number(mensaje.correccionesIntentadas) || 0;
+    if (codigoRoto && !info.abierto && intentos < 2) {
       errorCodigo = {
         bloque: Number(info.bloque) || 1,
         lenguaje: String(info.lenguaje || ""),
@@ -22978,6 +22984,30 @@ MSNAI.prototype.continuarEnChat = async function (
         columna: Number(info.columna) || 0,
         detalle: String(info.detalle || ""),
       };
+    } else if (codigoRoto && !info.abierto) {
+      console.warn(
+        `⚠️ [Continuar] ${modelo}: el bloque ya se ha intentado corregir ` +
+          `${intentos} veces. No se pide otra vez.`,
+      );
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+      delete mensaje.truncatedCodigo;
+      mensaje.errorNotice =
+        this.t("chat.continue_fix_still_broken") ||
+        "El codigo sigue teniendo un error de sintaxis despues de la " +
+          "correccion. Copia el bloque y corrigelo, o pide una version nueva.";
+      // Los recursos del streaming se limpian ANTES de repintar (si no, el
+      // chat se queda marcado como "respondiendo").
+      this.cleanupStreamResources(chat.id);
+      if (this.currentChatId === chat.id) {
+        this.actualizarMensajeEnDOM(chat, mensaje);
+      }
+      if (typeof this.saveChats === "function") this.saveChats();
+      if (typeof this.actualizarAvisoIncompletas === "function") {
+        this.actualizarAvisoIncompletas();
+      }
+      return;
     }
   }
 
@@ -23428,7 +23458,11 @@ MSNAI.prototype.continuarEnSala = async function (
   if (esCorreccion) {
     const info = mensaje.truncatedCodigo || {};
     const codigoRoto = String(info.codigo || "");
-    if (codigoRoto && !info.abierto) {
+    // E62: si ya se ha intentado corregir este bloque DOS veces y el codigo
+    // sigue roto, no se vuelve a pedir (el usuario tendria que pulsar
+    // "Continuar" una y otra vez sin resultado).
+    const intentos = Number(mensaje.correccionesIntentadas) || 0;
+    if (codigoRoto && !info.abierto && intentos < 2) {
       errorCodigo = {
         bloque: Number(info.bloque) || 1,
         lenguaje: String(info.lenguaje || ""),
@@ -23437,6 +23471,25 @@ MSNAI.prototype.continuarEnSala = async function (
         columna: Number(info.columna) || 0,
         detalle: String(info.detalle || ""),
       };
+    } else if (codigoRoto && !info.abierto) {
+      console.warn(
+        `⚠️ [Continuar] ${modelo}: el bloque ya se ha intentado corregir ` +
+          `${intentos} veces. No se pide otra vez.`,
+      );
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+      delete mensaje.truncatedCodigo;
+      mensaje.errorNotice =
+        this.t("chat.continue_fix_still_broken") ||
+        "El codigo sigue teniendo un error de sintaxis despues de la " +
+          "correccion. Copia el bloque y corrigelo, o pide una version nueva.";
+      this.actualizarMensajeEnDOM(chat, mensaje);
+      if (typeof this.actualizarAvisoIncompletas === "function") {
+        this.actualizarAvisoIncompletas();
+      }
+      this.saveChats();
+      return;
     }
   }
 

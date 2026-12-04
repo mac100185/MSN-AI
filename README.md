@@ -1229,7 +1229,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.284 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (31.920 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (31.973 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.495 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1382,9 +1382,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **35.694 líneas totales** de código frontend
+- **35.747 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 31.920 líneas
+  - JavaScript: 31.973 líneas
   - CSS: 2.495 líneas
 
 ### Scripts

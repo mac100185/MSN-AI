@@ -283,6 +283,9 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   ya no se encontraba en el mensaje), el mensaje se quedaba marcado como
   incompleto para siempre: el botón «Continuar» no se iba nunca. Ahora el
   mensaje se desmarca, se avisa al usuario y el botón desaparece.
+- **Un límite de correcciones** (E62). Si el mismo bloque se ha pedido
+  corregir **dos veces** y sigue roto, la app deja de pedirlo: avisa y para.
+  Así el bucle de pulsaciones es imposible, no improbable.
 - **El chat individual no se quedaba «respondiendo» al corregir el código**
   (E62). La rama de corrección limpiaba los recursos del streaming *después*
   de un `return`, así que nunca se ejecutaba: el chat se quedaba con el

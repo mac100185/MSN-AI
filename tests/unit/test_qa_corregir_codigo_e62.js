@@ -367,6 +367,16 @@ console.log("\n=== E62.5: no hay bucle de pulsaciones ===\n");
     "y la valla abierta no vuelve a marcarlo tampoco",
     /if \(!errorCodigo\)[\s\S]{0,200}analizarVallas/.test(sala),
   );
+  // E62: el limite de intentos. Sin el, el usuario tendria que pulsar
+  // "Continuar" una y otra vez sin resultado.
+  check(
+    "el chat no pide una correccion mas de dos veces",
+    /correccionesIntentadas[\s\S]{0,80}?intentos < 2/.test(chat),
+  );
+  check(
+    "y la sala tampoco",
+    /correccionesIntentadas[\s\S]{0,80}?intentos < 2/.test(sala),
+  );
 }
 
 // ===================================================================
