@@ -353,7 +353,8 @@
     "continue_instruction_fix_code": "Wipa: man’a sutinchiyita, kay sumaq ruw qillata. Jaquñ ukham qillta. Bloke q’illta, ama kullkitaykit, uta musuq versiona utqay.",
     "continue_fix_failed": "Wapas modelu man’a hunt’uchata. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
     "continue_fix_still_broken": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
-    "clear_confirm": "¿Qallarin q'illta chata? Mana q'ayllayku ati."
+    "clear_confirm": "¿Qallarin q'illta chata? Mana q'ayllayku ati.",
+    "long_wait_generic": "Kay 模型uta maki achka maki unakuyta. Q'illu p'itachkana ch'ink'ata chirqi."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

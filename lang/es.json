@@ -437,7 +437,8 @@
     "continue_instruction_fix_code": "IMPORTANTE: en este turno NO estás respondiendo a una pregunta nueva. El código que entregaste tiene un error de sintaxis, así que no puede funcionar. Tu trabajo es CORREGIRLO, no seguir escribiendo. Vuelve a entregar ÚNICAMENTE el bloque de código corregido y completo, empezando por las vallas del lenguaje y terminando en las vallas de cierre. No escribas prosa, no expliques, no repitas el bloque anterior: solo el bloque ya corregido.",
     "continue_fix_failed": "El modelo no ha conseguido corregir el código. Copia el bloque y corrígelo, o pide una versión nueva.",
     "continue_fix_still_broken": "El código sigue teniendo un error de sintaxis después de la corrección. Copia el bloque y corrígelo, o pide una versión nueva.",
-    "clear_confirm": "¿Quieres borrar todos los mensajes de este chat? No se puede deshacer."
+    "clear_confirm": "¿Quieres borrar todos los mensajes de este chat? No se puede deshacer.",
+    "long_wait_generic": "Este modelo puede tardar un poco en responder. Puedes detenerlo con el botón rojo."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

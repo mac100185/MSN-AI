@@ -148,31 +148,50 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   entregando un fichero de 37 000 caracteres: 8 000 -> 24 000 -> 72 000
   tokens), el usuario no pulsa nada.
 
-- **El recorte de presupuesto SOLO aplica a los modelos locales (E66)**.
-  El tope de generacion cloud era `maxTokens` × 2 (8 000 con el valor por
-  defecto). Ese ajuste es un limite de HARDWARE (en un local lento, 32 000
-  tokens son 2 200 s de espera) y se estaba aplicando a modelos que **no
-  corrian en esta maquina**: con un modelo de nube que declara 131 072 de
-  contexto, la respuesta se cortaba a los 8 000 tokens y el usuario tenia
-  que pulsar «Continuar» una y otra vez (medido el 04/12/2026 en la sala de
-  expertos cloud: los tres participantes se cortaron y hubo tres pulsaciones
-  en una sola ronda).
-  - El **contexto** ya estaba bien desde E53/E54 (en la nube se usa el que
-    declara el proveedor). Lo que faltaba era el **presupuesto de
-    generacion**.
-  - Ahora, en la nube, el techo es un margen holgado sobre lo que el usuario
-    espera generar (8 × su ajuste de Ajustes): 32 000 tokens con el valor
-    por defecto. Es un **tope, no una reserva**: si la respuesta es corta,
-    el modelo para igual. Y sigue acotado por el contexto que declara el
-    proveedor, que es el limite real.
-  - El usuario sigue mandando: si baja `maxTokens` en Ajustes, el tope
-    cloud baja con el (8 × su valor).
-  - Los **locales** conservan su recorte (ahi el tiempo de espera en CPU es
-    el cuello de botella), y las **salas mixtas** tambien: el historial es
-    compartido y tiene que caber en el mas pequeno.
-  - De paso, el aviso de espera («esto puede tardar unos N minutos») ya no
-    se infla: dice lo que el modelo **realmente** tarda (con lo medido), no
-    lo que tardaria si llenara el tope entero.
+- **En la nube NO se recorta el presupuesto, y el tiempo de espera es de
+  INACTIVIDAD (E66).** Tres cosas, todas por el mismo motivo: **un modelo en
+  la nube no corre en esta maquina**, asi que los limites de hardware local
+  (RAM, CPU) no se le pueden aplicar.
+  - **Sin recorte.** El tope cloud era `maxTokens` × 2 (8 000 con el valor por
+    defecto). Ese ajuste es un limite de HARDWARE (en un local lento, 32 000
+    tokens son 2 200 s de espera) y se estaba aplicando a modelos que **no
+    corrian aqui**: con un modelo de nube que declara 131 072 de contexto, la
+    respuesta se cortaba a los 8 000 tokens y el usuario tenia que pulsar
+    «Continuar» una y otra vez (medido el 04/12/2026 en la sala de expertos
+    cloud: los tres participantes se cortaron y hubo tres pulsaciones en una
+    sola ronda). Ahora, en la nube, el techo es **el contexto que declara el
+    proveedor** y el `num_predict` que se manda es **131 072** (su maximo de
+    SALIDA), que es un **tope, no una reserva**: si la respuesta es corta, el
+    modelo para igual y solo se cobra lo generado. Aplica igual al chat
+    individual y a la sala, **tambien en los reintentos**.
+    - Medido el 04/12/2026 contra el proxy de Ollama Cloud: `num_predict: -1`
+      responde HTTP 400 («max_tokens must be positive, got: -1»), y `0` igual.
+      Con el contexto declarado del minimax (1 000 000) responde HTTP 400
+      («exceeds model's maximum output tokens (524288)»). Los maximos reales
+      de salida son: gpt-oss 131 072, gemma4 262 144, minimax 524 288 —
+      **131 072 es el valor que aceptan todos**.
+  - **El tiempo de espera es de INACTIVIDAD, no un tope total.** Un modelo en
+    la nube **siempre** responde: primero con su razonamiento y luego con su
+    respuesta. Lo que hay que detectar es que **no llegue NADA**. Con un tope
+    total, una respuesta larga se cortaba a mitad y el usuario la perdia.
+    Ahora hay un **reloj de inactividad** (10 min sin que llegue ni una letra)
+    que se reinicia con cada trozo recibido: si el modelo esta escribiendo, la
+    respuesta **nunca** se corta. Es el mismo patron que usa Open WebUI
+    (`sock_read` en `backend/open_webui/utils/session_pool.py`). En los
+    locales se mantiene el calculo por velocidad (ahi el limite es fisico).
+  - **El aviso de espera en la nube es GENERICO** (sin minutos). El calculo de
+    minutos no se cumple: el proveedor responde mucho antes de lo que dice el
+    calculo (la QA vio avisos de 12 minutos con respuestas en 20 segundos).
+    En los **locales** el aviso **si** lleva la cantidad, porque ahi el calculo
+    es fiable (la velocidad se mide de verdad).
+  - Los **locales** conservan su recorte (ahi el tiempo de espera en CPU es el
+    cuello de botella) y las **salas mixtas** tambien: el historial es
+    compartido y tiene que caber en el mas pequeno. Las **salas solo-nube**
+    tampoco tienen recorte.
+  - De paso, el razonamiento ya no se desactiva solo en la nube: se compara el
+    **trabajo real** del modelo (lo medido, o su ajuste de Ajustes) y no el
+    tope del proveedor (comparar el tope hacia que «131 072 tokens son
+    3277 s y no cabe» apagase el razonamiento en modelos que responden en 50 s).
 
 - **Ronda de QA sobre los registros del 04/12/2026 (E65).** Cuatro fallos
   en la app y uno de fondo, encontrados leyendo la consola del navegador

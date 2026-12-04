@@ -139,14 +139,9 @@ seccion("E66.1: en la nube el techo NO se recorta por maxTokens");
     `${ctx}`,
   );
   check(
-    "el techo de generacion en la nube es holgado (no 8 000)",
-    techo > 16000,
-    `${techo} tokens`,
-  );
-  check(
-    "y sale del margen cloud sobre el ajuste del usuario (8 x 4 000)",
-    techo === 32000,
-    `${techo} tokens`,
+    "el techo de generacion en la nube es el contexto disponible (sin recorte)",
+    techo === 129072,
+    `${techo} tokens (contexto 131 072 menos 2 000 del prompt)`,
   );
   check(
     "el primer intento pide el techo (no un dimensionado a la baja)",
@@ -159,6 +154,10 @@ seccion("E66.1: en la nube el techo NO se recorta por maxTokens");
 seccion("E66.2: el usuario sigue mandando con Ajustes");
 // ===================================================================
 {
+  // E66: en la nube el ajuste `maxTokens` NO recorta (es un limite de
+  // hardware local): el techo es el del proveedor. El usuario sigue
+  // mandando en lo que SI es suyo: el contexto, el razonamiento y el
+  // boton rojo.
   const app = crearAppPresupuesto({ maxTokens: 1024 });
   const techo = app.getBudgetCeiling(
     CLOUD,
@@ -167,22 +166,9 @@ seccion("E66.2: el usuario sigue mandando con Ajustes");
     app.getContextoNube(CLOUD),
   );
   check(
-    "si el usuario BAJA maxTokens, el tope cloud baja con el",
-    techo === 8192,
+    "el ajuste maxTokens NO recorta el tope de la nube",
+    techo === 129072,
     `${techo} tokens (maxTokens=1024)`,
-  );
-
-  const app2 = crearAppPresupuesto({ maxTokens: 8192 });
-  const techo2 = app2.getBudgetCeiling(
-    CLOUD,
-    2000,
-    null,
-    app2.getContextoNube(CLOUD),
-  );
-  check(
-    "y si lo SUBE, el tope cloud sube",
-    techo2 === 65536,
-    `${techo2} tokens (maxTokens=8192)`,
   );
 }
 
@@ -302,19 +288,38 @@ seccion("E66.5: el aviso de espera no miente");
 seccion("E66.6: el codigo lo dice (para que no se deshaga sin querer)");
 // ===================================================================
 {
-  const iTecho = SRC.indexOf("getBudgetCeiling = function");
-  const bloque = SRC.slice(iTecho, iTecho + 6000);
   check(
-    "la nube tiene su propio tope (maximoNube)",
-    /maximoNube/.test(bloque),
+    "el num_predict de la nube no se recorta (es el maximo que acepta el proveedor)",
+    /getNumPredictParaEnviar/.test(SRC) &&
+      /BASE_NUBE = 131072/.test(SRC) &&
+      /Math\.min\(BASE_NUBE, contexto\)/.test(SRC),
   );
   check(
-    "que sale del ajuste del usuario por un margen holgado",
-    /settings\.maxTokens[\s\S]{0,60}\*\s*8/.test(bloque),
+    "no se manda -1 ni 0 (el proxy de la nube los rechaza)",
+    !/getNumPredictParaEnviar[\s\S]{0,600}return -1;/.test(SRC) &&
+      !/getNumPredictParaEnviar[\s\S]{0,600}return 0;/.test(SRC),
   );
   check(
-    "y el techo sigue acotado por el contexto disponible",
-    /Math\.min\(disponible/.test(bloque),
+    "el num_predict se aplica en el chat individual y en la sala",
+    /getNumPredictParaEnviar\(chat\.model, firstAttemptNumPredict\)/.test(SRC) &&
+      /getNumPredictParaEnviar\(model, firstAttemptNumPredict\)/.test(SRC),
+  );
+  check(
+    "y tambien en los reintentos de la sala",
+    /getNumPredictParaEnviar\(model, numPredict\)/.test(SRC),
+  );
+  check(
+    "el techo sigue acotado por el contexto disponible",
+    /Math\.min\(disponible/.test(SRC),
+  );
+  check(
+    "el tiempo de espera de la nube es de INACTIVIDAD (no un tope total)",
+    /crearRelojDeInactividad/.test(SRC) &&
+      /relojInactividad\.tocar\(\)/.test(SRC),
+  );
+  check(
+    "el aviso de espera de la nube es generico (sin cantidad)",
+    /chat\.long_wait_generic/.test(SRC),
   );
 
   const iAviso = SRC.indexOf("getExpectedTimeMs = function");
@@ -322,6 +327,86 @@ seccion("E66.6: el codigo lo dice (para que no se deshaga sin querer)");
   check(
     "el aviso de espera usa lo que el modelo REALMENTE entrega",
     /getModelObservedTokens/.test(bloqueAviso),
+  );
+}
+
+// ===================================================================
+seccion("E66.7: el reloj de inactividad y el aviso generico");
+// ===================================================================
+{
+  const app = crearAppPresupuesto();
+  montar(app, "crearRelojDeInactividad");
+
+  // El reloj se rearma con cada trozo: una respuesta larga NO se corta.
+  const reloj = app.crearRelojDeInactividad(10000);
+  check("el reloj tiene una senal de aborto", !!reloj.signal);
+  check("y se puede tocar (reiniciarlo) y cancelar", typeof reloj.tocar === "function" && typeof reloj.cancelar === "function");
+
+  let abortion = false;
+  reloj.signal.addEventListener("abort", () => {
+    abortion = true;
+  });
+  reloj.cancelar();
+  check("cancelado, no aborta", abortion === false);
+
+  // E66: el reloj TIENE que abortar cuando se cumple la inactividad. Sin
+  // esta comprobacion, un reloj que nunca abortara pasaria la suite igual
+  // (solo se comprobaba que se podia cancelar).
+  //
+  // No se espera el tiempo real (el suelo del reloj son 10 s): se sustituye
+  // el `setTimeout` global por uno que guarda el callback, y se dispara a
+  // mano. El reloj usa el global (no `window.setTimeout`), asi que el
+  // sustituto lo ve.
+  {
+    const realSetTimeout = global.setTimeout;
+    const realClearTimeout = global.clearTimeout;
+    let armado = null;
+    global.setTimeout = (fn, ms) => {
+      if (ms >= 10000 && !armado) {
+        armado = { fn, ms };
+        return 1;
+      }
+      return realSetTimeout(fn, ms);
+    };
+    global.clearTimeout = () => {};
+    try {
+      const r = app.crearRelojDeInactividad(600000);
+      let abortado = false;
+      r.signal.addEventListener("abort", () => {
+        abortado = true;
+      });
+      check("el reloj arma su temporizador", !!armado, armado ? `${armado.ms} ms` : "no");
+      if (armado) armado.fn();
+      check("y ABORTA cuando se cumple la inactividad", abortado === true);
+
+      // Tocarlo lo rearma: el temporizador viejo se cancela y se vuelve a armar.
+      armado = null;
+      const r2 = app.crearRelojDeInactividad(600000);
+      r2.tocar();
+      check("tocarlo lo rearma", !!armado);
+    } finally {
+      global.setTimeout = realSetTimeout;
+      global.clearTimeout = realClearTimeout;
+    }
+  }
+
+  // El aviso de la nube es generico: sin minutos ni segundos.
+  montar(app, "getAvisoDeEsperaLocal");
+  const avisoLocal = app.getAvisoDeEsperaLocal(
+    LOCAL,
+    2304,
+    1000,
+    600000,
+  );
+  check(
+    "el aviso LOCAL lleva la cantidad (el calculo ahi si es fiable)",
+    /\d/.test(avisoLocal),
+    avisoLocal.slice(0, 60),
+  );
+  check(
+    "y el de la nube es generico (no dice minutos)",
+    /chat\.long_wait_generic/.test(SRC) &&
+      !/long_wait_minutes[\s\S]{0,400}esNube/.test(SRC),
   );
 }
 

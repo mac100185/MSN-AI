@@ -353,7 +353,8 @@
     "continue_instruction_fix_code": "YUYANI: kayta mana sutinchiyita, mana achka rikuchkanakuyta. Chaskasqa kodenpi hatun qillqasqapas, mana rurichkanakuyta. Rurichina qayna pay, mana qillaypaq. Llapanmi rikuchisqan qillay: chaylla kanchisqapas rikuchisqapas, wataq qillaymanta qallarin.",
     "continue_fix_failed": "Mana modelu mana kunanchan. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay.",
     "continue_fix_still_broken": "Rurichiyusqaraqpas, man'a hatun qillqasqapas. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay.",
-    "clear_confirm": "¿Qallarin q'illta chataqpas? Mana q'ayllayku ati."
+    "clear_confirm": "¿Qallarin q'illta chataqpas? Mana q'ayllayku ati.",
+    "long_wait_generic": "Kay modeloqa achka maki rikuyta. Q'illu p'itachkana ch'ink'ata chirqi."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

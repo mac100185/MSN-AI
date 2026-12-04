@@ -202,11 +202,16 @@ console.log("\n=== E20: el dimensionado es el PRIMER intento, no una reduccion =
 {
   check(
     "el streaming pide el presupuesto ajustado en el primer intento",
-    src.includes("num_predict: firstAttemptNumPredict,"),
+    src.includes("getNumPredictParaEnviar(chat.model, firstAttemptNumPredict)"),
   );
   check(
     "y la sala de expertos tambien",
-    (src.match(/num_predict: firstAttemptNumPredict,/g) || []).length >= 2,
+    src.includes("getNumPredictParaEnviar(model, firstAttemptNumPredict)"),
+  );
+  check(
+    "E66: en la nube el num_predict no se recorta (es el maximo que acepta el proveedor)",
+    src.includes("MSNAI.prototype.getNumPredictParaEnviar") &&
+      /BASE_NUBE = 131072/.test(src),
   );
   check(
     "el techo (safeNumPredict) se sigue usando en los reintentos",

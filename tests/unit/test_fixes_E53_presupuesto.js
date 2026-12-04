@@ -383,9 +383,13 @@ console.log("\n=== E53.6: lo medido, para que no se pierda ===\n");
 
   // La app NO debexes pedir dos presupuestos distintos (razonamiento y
   // respuesta): en Ollama solo hay uno.
+  //
+  // E66: la ventana se amplia (el bloque del payload tiene el comentario
+  // de por que en la nube no se recorta) y se cuentan solo las ASIGNACIONES
+  // (el nombre de la opcion aparece tambien en el comentario).
   const iPayload = src.indexOf("const requestBody = {");
-  const payload = src.slice(iPayload, iPayload + 1200);
-  const numPredicts = (payload.match(/num_predict/g) || []).length;
+  const payload = src.slice(iPayload, iPayload + 2200);
+  const numPredicts = (payload.match(/num_predict\s*:/g) || []).length;
   check(
     "la peticion del chat individual pide UN solo num_predict",
     numPredicts === 1,

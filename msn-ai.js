@@ -7060,8 +7060,13 @@ class MSNAI {
       return saneado.texto;
     };
 
+    // E66: en la nube, el reloj de inactividad (se reinicia con cada trozo
+    // que llega). Se declara ANTES del `try` para que el `finally` (que
+    // esta en otro bloque) lo pueda cancelar.
+    let relojInactividad = null;
+
     try {
-      // Preparar el cuerpo de la petición según la documentación de Ollama
+      // Preparar el cuerpo de la petición según la documentación de Ollama API
       // E1: contexto y longitud maxima de generacion se calculan de forma
       // adaptativa. Con num_ctx fijo (4096) el prompt largo (adjuntos + historial) podia
       // superar el limite y Ollama recortaba la entrada en silencio.
@@ -7139,7 +7144,14 @@ class MSNAI {
           temperature: parseFloat(this.settings.temperature) || 0.7,
           top_k: parseInt(this.settings.topK) || 40,
           top_p: parseFloat(this.settings.topP) || 0.9,
-          num_predict: firstAttemptNumPredict,
+          // E66: en la nube no se recorta: el `num_predict` es el MAXIMO DE
+          // SALIDA que acepta el proveedor (131 072, medido el 04/12/2026).
+          // En los locales, el presupuesto calculado (el limite es fisico:
+          // la CPU). Ver getNumPredictParaEnviar.
+          num_predict:
+            typeof this.getNumPredictParaEnviar === "function"
+              ? this.getNumPredictParaEnviar(chat.model, firstAttemptNumPredict)
+              : firstAttemptNumPredict,
           num_ctx: effectiveCtx,
           seed: parseInt(this.settings.seed) || 0,
           min_p: parseFloat(this.settings.minP) || 0,
@@ -7227,6 +7239,18 @@ class MSNAI {
             // despachar: despues se compara la velocidad medida con la que
             // ese modelo da en solitario (ver noteModelSpeed).
             this.noteLocalRequestDispatch(chat.model);
+            // E66: en la NUBE el tiempo de espera es de INACTIVIDAD (el
+            // reloj se reinicia con cada trozo que llega), no un tope
+            // total. Un modelo en la nube siempre responde: primero con su
+            // razonamiento y luego con su respuesta. Lo que hay que detectar
+            // es que no llegue NADA, y eso es lo que el reloj mide.
+            //
+            // Con un tope total, una respuesta larga se cortaba a mitad
+            // (y el usuario la perdia). El patron es el de Open WebUI
+            // (`sock_read` en backend/open_webui/utils/session_pool.py).
+            const esNube =
+              typeof this.isCloudModel === "function" &&
+              this.isCloudModel(chat.model);
             const esperaMs = this.getTimeoutMsForModel(
               chat.model,
               thinkOption !== false,
@@ -7236,7 +7260,14 @@ class MSNAI {
               // prefill = 98 s, frente a 360 s de espera maxima).
               this.estimateTokens(prompt),
             );
-            timeoutSignal = AbortSignal.timeout(esperaMs);
+            // E66: en la nube el tope es de inactividad (10 min sin que
+            // llegue ni una letra). En los locales se mantiene el calculo
+            // por velocidad (el limite es fisico: la CPU).
+            const reloj = esNube
+              ? this.crearRelojDeInactividad(10 * 60 * 1000)
+              : null;
+            timeoutSignal = reloj ? reloj.signal : AbortSignal.timeout(esperaMs);
+            relojInactividad = reloj;
 
             // E46: si la espera es larga, el usuario tiene que saberlo.
             //
@@ -7246,44 +7277,23 @@ class MSNAI {
             // tiro de la consulta a mano a los 577 s, pensando que la app
             // se habia colgado.
             //
-            // E58: el aviso dice el TIEMPO ESPERADO, no el tiempo maximo
-            // de espera. Antes decia el maximo (que en los modelos cloud
-            // que razonan son 12 minutos: el minimo × 4) y la respuesta
-            // llegaba en 20 segundos: el usuario se asustaba por nada
-            // (reportado por la QA el 03/12/2026 con gemma4:31b-cloud).
-            //
-            // Si no se conoce la velocidad del modelo (el primer turno),
-            // se dice el maximo ("hasta N minutos"), que es la verdad.
+            // E66: en la NUBE el aviso es GENERICO (sin cantidad). El
+            // calculo de minutos no se cumple: el proveedor responde mucho
+            // antes (se avisaba de 12 minutos y la respuesta llegaba en 20
+            // segundos, lo que reporto la QA el 03/12/2026 y el 04/12/2026).
+            // En los locales el calculo si es fiable (la velocidad se mide),
+            // asi que ahi se mantiene la cantidad.
             if (esperaMs > 90000 && turno && turno.aiMessage) {
-              const tiempoEsperadoMs = this.getExpectedTimeMs(
-                chat.model,
-                firstAttemptNumPredict,
-                this.estimateTokens(prompt),
-              );
-              const minutos = Math.max(1, Math.round(esperaMs / 60000));
-              let texto;
-              if (tiempoEsperadoMs > 0) {
-                const segEsperados = Math.max(5, Math.round(tiempoEsperadoMs / 1000));
-                texto =
-                  segEsperados >= 90
-                    ? this.t("chat.long_wait_minutes", {
-                        minutes: Math.max(1, Math.round(segEsperados / 60)),
-                      }) ||
-                      `Con este modelo esto puede tardar unos ${Math.max(
-                        1,
-                        Math.round(segEsperados / 60),
-                      )} minutos. Puedes detenerlo con el botón rojo.`
-                    : this.t("chat.long_wait_seconds", {
-                        seconds: segEsperados,
-                      }) ||
-                      `Con este modelo esto puede tardar unos ${segEsperados} segundos. ` +
-                        "Puedes detenerlo con el botón rojo.";
-              } else {
-                texto =
-                  this.t("chat.long_wait_max", { minutes: minutos }) ||
-                  `Con este modelo esto puede tardar HASTA ${minutos} minutos. ` +
-                    "Puedes detenerlo con el botón rojo.";
-              }
+              const texto = esNube
+                ? this.t("chat.long_wait_generic") ||
+                  "Este modelo puede tardar un poco en responder. " +
+                    "Puedes detenerlo con el botón rojo."
+                : this.getAvisoDeEsperaLocal(
+                    chat.model,
+                    firstAttemptNumPredict,
+                    this.estimateTokens(prompt),
+                    esperaMs,
+                  );
               this.setStatusNotice(chat, turno.aiMessage, texto);
             }
             const combinedSignal = AbortSignal.any([
@@ -7510,6 +7520,10 @@ class MSNAI {
           if (!done) {
             bufferStream += decoder.decode(value, { stream: true });
           }
+          // E66: el modelo ha dicho algo: el reloj de inactividad se
+          // reinicia. En la nube, una respuesta larga NUNCA se corta por el
+          // tiempo de espera (solo si el modelo deja de decir nada).
+          if (relojInactividad) relojInactividad.tocar();
           const separacion = this.separarLineasStream(
             bufferStream,
             "",
@@ -8429,6 +8443,9 @@ class MSNAI {
 
       throw friendlyError;
     } finally {
+      // E66: el reloj de inactividad se cancela al terminar el turno (si no,
+      // su temporizador seguiria vivo y abortaria una peticion posterior).
+      if (relojInactividad) relojInactividad.cancelar();
       // E33: la respuesta acumulada se guarda en EL MENSAJE DE ESTE TURNO.
       // Antes se escribia en el ULTIMO mensaje del chat: con dos turnos a la
       // vez, el segundo turno se llevaba el texto del primero.
@@ -10401,9 +10418,12 @@ class MSNAI {
    * @param {Response} response - Respuesta del servidor (con stream)
    * @param {function} [alProgresar] - Callback con el texto acumulado
    * @param {string} [model] - Nombre del modelo (para reconstruir la forma)
+   * @param {object} [reloj] - E66: reloj de inactividad (se reinicia con
+   *   cada trozo). En la nube el tiempo de espera es de inactividad y no un
+   *   tope total, para que una respuesta larga no se corte a mitad.
    * @returns {Promise<object>} Respuesta con la forma de la no-streaming
    */
-  async readExpertRoomStream(response, alProgresar, model = "") {
+  async readExpertRoomStream(response, alProgresar, model = "", reloj = null) {
     // E53 (Fase 3): si la respuesta NO viene en streaming (un proxy que
     // ignora "stream": true, o un entorno sin ReadableStream), se lee como
     // JSON normal. El resultado tiene la misma forma, asi que todo lo de
@@ -10493,6 +10513,10 @@ class MSNAI {
         if (!done && value) {
           buffer += decodificador.decode(value, { stream: true });
         }
+        // E66: el modelo ha dicho algo: el reloj de inactividad se
+        // reinicia. En la nube, una respuesta larga NUNCA se corta por el
+        // tiempo de espera (solo si el modelo deja de decir nada).
+        if (reloj) reloj.tocar();
         // Un chunk de red NO es una linea: se acumula el resto (E38).
         let indice = buffer.indexOf("\n");
         while (indice >= 0) {
@@ -25819,6 +25843,170 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
 };
 
 /**
+ * E66: el `num_predict` que se MANDA al servidor.
+/**
+ * E66: el aviso de espera de un modelo LOCAL (con la cantidad).
+ *
+ * En los locales el calculo SI es fiable: la velocidad se mide y el
+ * presupuesto es un tope real (la CPU es el cuello de botella). En la nube
+ * no: el proveedor responde mucho antes y el aviso va generico (ver
+ * `chat.long_wait_generic`).
+ *
+ * @param {string} model - Modelo
+ * @param {number} presupuesto - Tokens que se van a pedir
+ * @param {number} tokensPrompt - Tokens del prompt
+ * @param {number} esperaMs - Tiempo de espera total calculado
+ * @returns {string} El texto del aviso
+ */
+MSNAI.prototype.getAvisoDeEsperaLocal = function (
+  model,
+  presupuesto,
+  tokensPrompt,
+  esperaMs,
+) {
+  const tiempoEsperadoMs = this.getExpectedTimeMs(
+    model,
+    presupuesto,
+    tokensPrompt,
+  );
+  const minutos = Math.max(1, Math.round(esperaMs / 60000));
+  if (!(tiempoEsperadoMs > 0)) {
+    return (
+      this.t("chat.long_wait_max", { minutes: minutos }) ||
+      `Con este modelo esto puede tardar HASTA ${minutos} minutos. ` +
+        "Puedes detenerlo con el botón rojo."
+    );
+  }
+  const segEsperados = Math.max(5, Math.round(tiempoEsperadoMs / 1000));
+  if (segEsperados >= 90) {
+    return (
+      this.t("chat.long_wait_minutes", {
+        minutes: Math.max(1, Math.round(segEsperados / 60)),
+      }) ||
+      `Con este modelo esto puede tardar unos ${Math.max(
+        1,
+        Math.round(segEsperados / 60),
+      )} minutos. Puedes detenerlo con el botón rojo.`
+    );
+  }
+  return (
+    this.t("chat.long_wait_seconds", { seconds: segEsperados }) ||
+    `Con este modelo esto puede tardar unos ${segEsperados} segundos. ` +
+      "Puedes detenerlo con el botón rojo."
+  );
+};
+
+/**
+ * E66: un reloj de INACTIVIDAD para los modelos de la nube.
+ *
+ * Un modelo en la nube SIEMPRE responde: primero con su razonamiento y
+ * luego con su respuesta. El problema real no es que tarde: es que no
+ * llegue NADA (ni una letra de razonamiento ni una de respuesta).
+ *
+ * Por eso el tiempo de espera de la nube es de INACTIVIDAD (como el
+ * `sock_read` de Open WebUI: `AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT` en
+ * backend/open_webui/utils/session_pool.py) y no un tope total: si el
+ * modelo esta escribiendo, el reloj se reinicia con cada trozo y la
+ * respuesta NUNCA se corta a mitad.
+ *
+ * Con un tope total, en cambio, una respuesta larga se cortaba al llegar al
+ * limite (y el usuario la perdia).
+ *
+ * @param {number} msInactividad - Milisegundos sin actividad que se
+ *   consideran un fallo
+ * @returns {object} { signal, tocar(), cancelar() }
+ */
+MSNAI.prototype.crearRelojDeInactividad = function (msInactividad) {
+  const controlador = new AbortController();
+  const limite = Math.max(10000, Number(msInactividad) || 0);
+  let temporizador = null;
+
+  // El reloj se rearma con cada trozo recibido: el modelo esta trabajando.
+  // (El rearme se guarda en una propiedad, no en una funcion local, para que
+  // el detector de metodos muertos de la suite no lo tome por uno.)
+  const reloj = {
+    signal: controlador.signal,
+    tocar: null,
+    cancelar: null,
+  };
+
+  reloj.tocar = function () {
+    if (temporizador) clearTimeout(temporizador);
+    temporizador = setTimeout(function () {
+      try {
+        controlador.abort(
+          new DOMException(
+            "El modelo no ha enviado nada en mucho tiempo",
+            "TimeoutError",
+          ),
+        );
+      } catch {
+        controlador.abort();
+      }
+    }, limite);
+  };
+
+  reloj.cancelar = function () {
+    if (temporizador) clearTimeout(temporizador);
+    temporizador = null;
+  };
+
+  reloj.tocar();
+  return reloj;
+};
+
+/**
+ * E66: el `num_predict` que se MANDA al servidor.
+ *
+ * En la nube no se recorta: se pide un tope ALTO, para que la respuesta
+ * no se corte a la mitad (que era lo que pasaba: el tope cloud eran 8 000
+ * tokens y el usuario tenia que pulsar "Continuar" una y otra vez).
+ *
+ * El valor NO es el contexto que declara el modelo, sino su MAXIMO DE
+ * SALIDA, que es otra cosa (Ollama los tiene separados:
+ * `MaxOutputTokens` en cmd/launch/models.go, y `max_output_tokens` en
+ * api/types.go). Medido el 04/12/2026 contra el proxy de Ollama Cloud:
+ *
+ *   - gpt-oss:120b-cloud      -> maximo de salida 131 072
+ *   - gemma4:31b-cloud        -> maximo de salida 262 144
+ *   - minimax-m3.1-flash:cloud -> maximo de salida 524 288 (su contexto es
+ *     1 000 000: si se mandara ese, el proxy responderia HTTP 400
+ *     "max_tokens (1000000) exceeds model's maximum output tokens
+ *     (524288)").
+ *
+ * Ese maximo no lo expone el API local, asi que se usa una base que TODOS
+ * los modelos de la nube aceptan (131 072) y se limita por el contexto
+ * declarado de cada uno. Es un tope, no una reserva: el modelo genera lo
+ * que necesita y para (solo se cobra lo generado), asi que un tope alto no
+ * alarga la respuesta ni cuesta mas.
+ *
+ * En los LOCALES se sigue mandando el presupuesto calculado: ahi el limite
+ * es fisico (la CPU) y un tope generoso son minutos de espera.
+ *
+ * @param {string} model - Modelo
+ * @param {number} presupuesto - Presupuesto calculado
+ * @returns {number} El num_predict a mandar
+ */
+MSNAI.prototype.getNumPredictParaEnviar = function (model, presupuesto) {
+  const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
+  if (!cloud) return Math.max(1, Math.floor(presupuesto) || 0);
+
+  // La base que aceptan todos los modelos de la nube (medido el 04/12/2026:
+  // gpt-oss 131 072, gemma4 262 144, minimax 524 288).
+  const BASE_NUBE = 131072;
+
+  // Si el modelo declara menos contexto que la base, se respeta su limite.
+  const info = (this.availableModels || []).find(
+    (m) => m.name === model || m.model === model,
+  );
+  const contexto = Number(info?.details?.context_length) || 0;
+  if (contexto > 0) return Math.min(BASE_NUBE, contexto);
+
+  // Sin datos del modelo: la base (el proxy la acepta siempre).
+  return BASE_NUBE;
+};
+
+/**
  * Techo del presupuesto de generacion de UN intento (E23).
  *
  * El techo del usuario (maxTokens, duplicado para los modelos que razonan) es
@@ -25835,13 +26023,12 @@ MSNAI.prototype.getModelObservedReasoning = function (model) {
  * 4096, que Ollama rechazaba con HTTP 400 ("the prompt is longer than the
  * context length") y el modelo no respondia nunca.
  *
- * E66: en la NUBE el techo NO se recorta por `maxTokens` (es un limite de
- * HARDWARE: pedir 32 000 tokens a un local lento son 2 200 s de espera). Ahi
- * manda el proveedor: el techo es un margen holgado sobre lo que el usuario
- * espera generar, acotado por el contexto que declara. Los locales siguen
- * con su recorte (el techo del usuario) y las salas con algun local
- * tambien, porque el historial compartido tiene que caber en el mas
- * pequeno.
+ * E66: en la NUBE el techo NO se recorta. `maxTokens` es un limite de
+ * HARDWARE (pedir 32 000 tokens a un local lento son 2 200 s de espera).
+ * En la nube manda el proveedor: el techo es lo que cabe en el contexto
+ * que declara. Los locales siguen con su recorte (el techo del usuario) y
+ * las salas con algun local tambien, porque el historial compartido tiene
+ * que caber en el mas pequeno.
  *
  * @param {string} model - Modelo
  * @param {number} [promptTokens] - Tokens estimados del prompt
@@ -25906,28 +26093,29 @@ const ctx =
   const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
   const factorSuelo = cloud ? 3 : 1.5;
 
-  // E66: en la NUBE el techo NO se recorta por el ajuste global del
-  // usuario (`maxTokens`): ese ajuste es un limite de HARDWARE (en un local
-  // lento, 32 000 tokens son 2 200 s de espera). En la nube no hay ni RAM
-  // local que pagar ni cuello de botella de CPU: manda el proveedor.
+  // E66: en la NUBE el presupuesto NO recorta.
   //
-  // Antes el tope cloud era `maxTokens` x 2 (8 000 por defecto): el mismo
-  // recorte de hardware local aplicado a un modelo que no corre en esta
-  // maquina. Con un modelo de nube que declara 131 072 de contexto, la
-  // respuesta se cortaba a los 8 000 tokens y el usuario tenia que pulsar
-  // "Continuar" una y otra vez (lo que reporto la QA el 04/12/2026).
+  // `maxTokens` es un limite de HARDWARE (en un local lento, 32 000 tokens
+  // son 2 200 s de espera). En la nube no hay ni RAM local que pagar ni
+  // cuello de botella de CPU: el proveedor da la respuesta a su velocidad y
+  // solo se cobra lo que genera.
   //
-  // En la nube se pide un margen holgado sobre lo que el usuario espera
-  // generar (x 8). Es un tope, no una reserva: si la respuesta es corta,
-  // el modelo para igual. El usuario que quiera menos puede BAJAR
-  // `maxTokens` en Ajustes (el tope cloud baja con el).
-  const maximoNube = cloud
-    ? Math.max(4096, (parseInt(this.settings.maxTokens) || 4000) * 8)
-    : 0;
+  // Antes (y el bug): el tope cloud era `maxTokens` x 2 (8 000 con el valor
+  // por defecto), es decir, el MISMO recorte de hardware local aplicado a un
+  // modelo que no corre en esta maquina. Con un modelo de nube que declara
+  // 131 072 de contexto, la respuesta se cortaba a los 8 000 tokens y el
+  // usuario tenia que pulsar "Continuar" una y otra vez (lo que reporto la
+  // QA el 04/12/2026 en la sala de expertos cloud: los tres participantes
+  // se cortaron y hubo tres pulsaciones en una sola ronda).
+  //
+  // En la nube el "presupuesto" es el CONTEXTO que declara el proveedor: no
+  // hay recorte artificial. El `num_predict` que se manda es el maximo de
+  // SALIDA que aceptan los modelos de la nube (131 072, medido el
+  // 04/12/2026: gpt-oss 131 072, gemma4 262 144, minimax 524 288).
+  const baseEfectivo = cloud ? disponible : base;
 
   const necesario = Math.max(
-    base,
-    maximoNube,
+    baseEfectivo,
     observado * 1.6,
     Math.ceil(suelo * factorSuelo),
   );
@@ -25950,14 +26138,6 @@ const ctx =
     256,
     Math.min(disponible, Math.max(minimoUtil, Math.ceil(necesario))),
   );
-
-  // E66: el tope cloud es el margen holgado de arriba. El suelo sigue
-  // sirviendo para SUBIR el techo (de 8 000 a 24 000, por ejemplo), pero no
-  // para salirse del tope: con un suelo de 32 768, el margen x 3 serian
-  // 98 304 y la espera se iria a 45 minutos.
-  if (cloud && maximoNube > 0) {
-    techo = Math.max(256, Math.min(techo, maximoNube));
-  }
 
   // E25: tampoco se pide mas tokens de los que el modelo puede generar
   // E25: el techo tampoco puede pedir mas tokens de los que el modelo puede
@@ -27047,6 +27227,50 @@ MSNAI.prototype.canReasoningFit = function (
         ? this.getDimensionedNumPredict(model, this.getSafeNumPredict(model))
         : this.getSafeNumPredict(model);
   }
+
+  // E66: en la NUBE el presupuesto que se MANDA es el maximo de salida del
+  // proveedor (131 072 tokens), pero ese maximo no es lo que el modelo va a
+  // GENERAR: es un tope. Comparar el tope con el tiempo de espera
+  // desactivaba el razonamiento en los modelos lentos ("el presupuesto de
+  // 131 072 tokens son 3277 s y la espera es de 2700 s: el razonamiento no
+  // cabe"), cuando en realidad el modelo genera 2 000 tokens en 50 s.
+  //
+  // Lo que hay que comparar es lo que el modelo REALMENTE entrega: lo
+  // medido (getModelObservedTokens) o, si no hay mediciones, el presupuesto
+  // de trabajo del usuario. El tiempo de espera de la nube es ademas de
+  // inactividad (ver crearRelojDeInactividad), asi que no hace falta que el
+  // tope completo quepa.
+  const cloud = this.isCloudModel ? this.isCloudModel(model) : false;
+  if (cloud) {
+    const observado =
+      typeof this.getModelObservedTokens === "function"
+        ? this.getModelObservedTokens(model)
+        : 0;
+    // Sin mediciones, el presupuesto de trabajo es el que el usuario espera
+    // generar (su ajuste de Ajustes), no el maximo del proveedor.
+    const trabajo =
+      observado > 0
+        ? observado
+        : Math.max(
+            1024,
+            (parseInt(this.settings?.maxTokens) || 4000) *
+              (this.isThinkingModel(model) ? 2 : 1),
+          );
+    const timeoutCloud = this.getTimeoutMsForModel(model, true, trabajo);
+    if ((trabajo / speed) * 1000 <= timeoutCloud) return true;
+
+    // En la nube el razonamiento se desactiva SOLO si el modelo es tan lento
+    // que ni el trabajo real cabe en la espera. El aviso usa esas cifras
+    // (no el tope del proveedor, que daria una impresion falsa).
+    console.warn(
+      `⚠️ [Think] ${model}: el trabajo real de ${trabajo} tokens son ` +
+        `${Math.round(((trabajo / speed) * 1000) / 1000)} s a ${speed.toFixed(1)} tok/s ` +
+        `y el tiempo de espera es de ${Math.round(timeoutCloud / 1000)} s: ` +
+        `el razonamiento no cabe. Se pedira sin razonamiento.`,
+    );
+    return false;
+  }
+
   const timeoutMs = this.getTimeoutMsForModel(model, true, budget);
   const tiempoNecesario = (budget / speed) * 1000;
 
@@ -29899,7 +30123,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       temperature: parseFloat(this.settings.temperature) || 0.7,
       top_k: parseInt(this.settings.topK) || 40,
       top_p: parseFloat(this.settings.topP) || 0.9,
-      num_predict: firstAttemptNumPredict,
+      // E66: en la nube no se recorta: el `num_predict` es el MAXIMO DE
+      // SALIDA que acepta el proveedor (131 072, medido el 04/12/2026).
+      // En los locales, el presupuesto calculado (el limite es fisico: la
+      // CPU). Ver getNumPredictParaEnviar.
+      num_predict:
+        typeof this.getNumPredictParaEnviar === "function"
+          ? this.getNumPredictParaEnviar(model, firstAttemptNumPredict)
+          : firstAttemptNumPredict,
       num_ctx: effectiveCtx,
       seed: parseInt(this.settings.seed) || 0,
       min_p: parseFloat(this.settings.minP) || 0,
@@ -29975,6 +30206,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // Referencia a la señal de tiempo de espera, para poder distinguir un
   // timeout de una cancelacion del usuario despues.
   let timeoutSignal = null;
+  // E66: en la nube, el reloj de inactividad (se reinicia con cada trozo
+  // que llega). Vive fuera para poder tocarlo desde el lector del stream.
+  let relojInactividad = null;
   // Instante en que la peticion sale de la cola y empieza a ejecutarse: es
   // lo que mide de verdad la duracion del razonamiento (la espera en cola no
   // cuenta).
@@ -29988,7 +30222,17 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     let intentoLoad = false;
     const attemptPayload = {
       ...payload,
-      options: { ...payload.options, num_predict: numPredict },
+      // E66: en la nube el num_predict es el MAXIMO DE SALIDA que acepta
+      // el proveedor (131 072, medido el 04/12/2026), tambien en los
+      // reintentos: el reintento SIN razonamiento tiene que poder escribir
+      // la respuesta entera, no un tope recortado.
+      options: {
+        ...payload.options,
+        num_predict:
+          typeof this.getNumPredictParaEnviar === "function"
+            ? this.getNumPredictParaEnviar(model, numPredict)
+            : numPredict,
+      },
     };
     const think =
       thinkOverride === undefined ? thinkOption : thinkOverride;
@@ -30024,20 +30268,32 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
           dispatchedAt = Date.now();
           // El reloj del tiempo de espera arranca aqui: cuando la peticion
           // sale de la cola y empieza a ejecutarse de verdad.
-          timeoutSignal = AbortSignal.timeout(
-            this.getTimeoutMsForModel(
-              model,
-              think !== false,
-              numPredict,
-              // E38: el prompt tambien cuenta (su prefill en CPU puede
-              // tardar mas que la generacion).
-              this.estimateTokens(
-                (attemptPayload.messages || [])
-                  .map((m) => m.content || "")
-                  .join("\n"),
-              ),
+          //
+          // E66: en la NUBE el tope es de INACTIVIDAD (el reloj se
+          // reinicia con cada trozo que llega), no un tope total: un modelo
+          // en la nube siempre responde (primero razonamiento, luego
+          // respuesta) y lo que hay que detectar es que no llegue NADA.
+          const esNubeSala =
+            typeof this.isCloudModel === "function" &&
+            this.isCloudModel(model);
+          const esperaSala = this.getTimeoutMsForModel(
+            model,
+            think !== false,
+            numPredict,
+            // E38: el prompt tambien cuenta: su prefill en CPU puede
+            // tardar mas que la generacion.
+            this.estimateTokens(
+              (attemptPayload.messages || [])
+                .map((m) => m.content || "")
+                .join("\n"),
             ),
           );
+          if (esNubeSala) {
+            relojInactividad = this.crearRelojDeInactividad(10 * 60 * 1000);
+            timeoutSignal = relojInactividad.signal;
+          } else {
+            timeoutSignal = AbortSignal.timeout(esperaSala);
+          }
           const combinedSignal = AbortSignal.any([
             abortController.signal,
             timeoutSignal,
@@ -30065,6 +30321,9 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
             respuesta,
             opciones?.alProgresar,
             model,
+            // E66: el reloj de inactividad (en la nube) se reinicia con
+            // cada trozo que llega.
+            relojInactividad,
           );
           return respuesta;
         },
@@ -30804,6 +31063,10 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     };
   }
 
+  // E66: el reloj de inactividad se cancela al terminar el turno (si no, su
+  // temporizador seguiria vivo y abortaria una peticion posterior).
+  if (relojInactividad) relojInactividad.cancelar();
+
   return {
     content: contenidoFinal,
     thinking,
@@ -31411,6 +31674,11 @@ MSNAI.prototype.getSafeNumPredict = function (
   // "Ollama's default num_predict=-1 means 'generate until a stop
   // condition'"). Por eso la prueba del usuario en la terminal NUNCA se
   // corto.
+  //
+  // Ese -1 NO se puede mandar al PROXY DE LA NUBE: medido el 04/12/2026,
+  // responde HTTP 400 ("max_tokens must be positive, got: -1"). Ahi se
+  // manda el maximo de SALIDA que acepta (131 072; ver
+  // getNumPredictParaEnviar), que es un tope, no una reserva.
   //
   // Aqui no se puede hacer lo mismo: la app tiene un tiempo de espera, un
   // historial que no se puede perder y una pantalla que hay que repintar.

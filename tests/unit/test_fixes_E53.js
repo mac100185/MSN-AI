@@ -345,8 +345,7 @@ console.log("\n=== E53.6: el presupuesto de la continuacion ===\n");
   );
   check(
     "E66: en la nube el techo NO se recorta por el ajuste global del usuario",
-    /maximoNube/.test(techo) &&
-      /settings\.maxTokens[\s\S]{0,40}\*\s*8/.test(techo),
+    /baseEfectivo = cloud \? disponible : base/.test(techo),
   );
 }
 

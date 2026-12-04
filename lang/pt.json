@@ -437,7 +437,8 @@
     "continue_instruction_fix_code": "IMPORTANTE: neste turno NÃO estás a responder a uma pergunta nova. O código que entregaste tem um erro de sintaxe, por isso não pode funcionar. O teu trabalho é CORRIGI-LO, não continuar a escrever. Devolve APENAS o bloco de código corrigido e completo, começando pelas marcas da linguagem e terminando nas marcas de fecho. Não escrevas prosa, não expliques, não repitas o bloco anterior: só o bloco já corrigido.",
     "continue_fix_failed": "O modelo não conseguiu corrigir o código. Copia o bloco e corrige-o tu, ou pede uma versão nova.",
     "continue_fix_still_broken": "O código continua com um erro de sintaxe depois da correção. Copia o bloco e corrige-o tu, ou pede uma versão nova.",
-    "clear_confirm": "Queres limpar todas as mensagens desta conversa? Não é possível desfazer."
+    "clear_confirm": "Queres limpar todas as mensagens desta conversa? Não é possível desfazer.",
+    "long_wait_generic": "Este modelo pode demorar um pouco a responder. Pode interrompê-lo com o botão vermelho."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

@@ -353,7 +353,8 @@
     "continue_instruction_fix_code": "ÖNEMLİ: bu turda yeni bir soruya yanıt vermiyorsun. Teslim ettiğin kodda sözdizimi hatası var, bu yüzden çalışmayacak. İşin onu DÜZELTMEK, yazmaya devam etmek değil. Yalnızca düzeltilmiş ve eksiksiz kod bloğunu, dil işaretleriyle başlayıp kapanış işaretleriyle bitirerek teslim et. Açıklama yazma, tekrar etme, önceki bloğu tekrarlama: sadece düzeltilmiş blok.",
     "continue_fix_failed": "Model kod düzeltemedi. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
     "continue_fix_still_broken": "Düzeltmeden sonra da kodda sözdizimi hatası var. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
-    "clear_confirm": "Bu sohbetteki tüm mesajları temizlemek istiyor musun? Bu geri alınamaz."
+    "clear_confirm": "Bu sohbetteki tüm mesajları temizlemek istiyor musun? Bu geri alınamaz.",
+    "long_wait_generic": "Bu model yanıtlamak için biraz zaman alabilir. Kırmızı düğmeyle durdurabilirsiniz."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

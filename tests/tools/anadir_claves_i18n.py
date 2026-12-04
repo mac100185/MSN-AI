@@ -274,6 +274,34 @@ CLAVES = {
         "vi": "Bạn có muốn xóa tất cả tin nhắn trong cuộc trò chuyện này không? Không thể hoàn tác.",
         "zh": "要清除此聊天中的所有消息吗？此操作无法撤销。",
     },
+    # E66: el aviso de espera de un modelo en la NUBE es generico (sin
+    # cantidad). El calculo de minutos no se cumple: el proveedor responde
+    # mucho antes (se avisaba de 12 minutos y la respuesta llegaba en 20
+    # segundos).
+    "chat.long_wait_generic": {
+        "ar": "قد يستغرق هذا النموذج بعض الوقت للرد. يمكنك إيقافه بالزر الأحمر.",
+        "ay": "Kay 模型uta maki achka maki unakuyta. Q'illu p'itachkana ch'ink'ata chirqi.",
+        "bn": "এই মডেলটি উত্তর দিতে কিছুক্ষণ সময় নিতে পারে। আপনি লাল বোতাম দিয়ে এটি থামাতে পারেন।",
+        "de": "Dieses Modell braucht möglicherweise etwas Zeit. Du kannst es mit dem roten Knopf stoppen.",
+        "en": "This model may take a little while to answer. You can stop it with the red button.",
+        "es": "Este modelo puede tardar un poco en responder. Puedes detenerlo con el botón rojo.",
+        "fr": "Ce modèle peut mettre un peu de temps à répondre. Vous pouvez l'arrêter avec le bouton rouge.",
+        "hi": "यह मॉडल जवाब देने में कुछ समय ले सकता है। आप इसे लाल बटन से रोक सकते हैं।",
+        "id": "Model ini mungkin memerlukan waktu untuk menjawab. Anda bisa menghentikannya dengan tombol merah.",
+        "ja": "このモデルの応答には少し時間がかかるかもしれません。赤いボタンで停止できます。",
+        "ko": "이 모델은 응답하는 데 시간이 좀 걸릴 수 있습니다. 빨간 버튼으로 중단할 수 있습니다.",
+        "mr": "हे मॉडेल उत्तर देण्यासाठी थोडा वेळ घेऊ शकतो. तुम्ही लाल बटणने थांबवू शकता.",
+        "pa": "ਇਹ ਮਾਡਲ ਨੂੰ ਜਵਾਬ ਦੇਣ ਵਿੱਚ ਥੋੜ ਸਮਾਂ ਲੱਗ ਸਕਦਾ ਹੈ। ਤੁਸੀਂ ਲਾਲ ਬਟਨ ਨਾਲ ਇਸਤੇ ਰੋਕ ਸਕਦੇ ਹੋ।",
+        "pt": "Este modelo pode demorar um pouco a responder. Pode interrompê-lo com o botão vermelho.",
+        "qu": "Kay modeloqa achka maki rikuyta. Q'illu p'itachkana ch'ink'ata chirqi.",
+        "ru": "Этой модели может потребоваться время для ответа. Остановить её можно красной кнопкой.",
+        "ta": "இந்த மாடலுக்கு பதிலளிக்க சிறிது நேரம் ஆகலாம். சிவப்புப் பொத்தானால் நிறுத்தலாம்.",
+        "te": "ఈ మోడల్ సమాధానం ఇవ్వడానికి కొంచెం సమయం తీసుకోవచ్చు. ఎరుపు బటన్‌తో ఆపగలరు.",
+        "tr": "Bu model yanıtlamak için biraz zaman alabilir. Kırmızı düğmeyle durdurabilirsiniz.",
+        "ur": "یہ ماڈل جواب دینے میں کچھ وقت لے سکتا ہے۔ آپ اسے سرخ بٹن سے روک سکتے ہیں۔",
+        "vi": "Mô hình này có thể mất một lúc để trả lời. Bạn có thể dừng nó bằng nút đỏ.",
+        "zh": "该模型回答可能需要一点时间。您可以用红色按钮停止。",
+    },
 }
 
 

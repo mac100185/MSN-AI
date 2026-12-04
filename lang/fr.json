@@ -437,7 +437,8 @@
     "continue_instruction_fix_code": "IMPORTANT : dans ce tour, tu ne réponds PAS à une nouvelle question. Le code que tu as livré contient une erreur de syntaxe, il ne peut donc pas fonctionner. Ton travail est de le CORRIGER, pas de continuer à écrire. Livre UNIQUEMENT le bloc de code corrigé et complet, en commençant par les marqueurs du langage et en les terminant par les marqueurs de fermeture. Pas de prose, pas d'explication, ne répète pas le bloc précédent : seulement le bloc corrigé.",
     "continue_fix_failed": "Le modèle n'a pas réussi à corriger le code. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
     "continue_fix_still_broken": "Le code a toujours une erreur de syntaxe après la correction. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
-    "clear_confirm": "Voulez-vous effacer tous les messages de cette discussion ? C'est irréversible."
+    "clear_confirm": "Voulez-vous effacer tous les messages de cette discussion ? C'est irréversible.",
+    "long_wait_generic": "Ce modèle peut mettre un peu de temps à répondre. Vous pouvez l'arrêter avec le bouton rouge."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

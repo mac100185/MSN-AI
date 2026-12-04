@@ -437,7 +437,8 @@
     "continue_instruction_fix_code": "IMPORTANT: in this turn you are NOT answering a new question. The code you delivered has a syntax error, so it cannot work. Your job is to FIX IT, not to keep writing. Deliver ONLY the corrected and complete code block, starting with the language fences and ending with the closing fences. Do not write prose, do not explain, do not repeat the previous block: just the corrected block.",
     "continue_fix_failed": "The model could not fix the code. Copy the block and fix it yourself, or ask for a new version.",
     "continue_fix_still_broken": "The code still has a syntax error after the correction. Copy the block and fix it yourself, or ask for a new version.",
-    "clear_confirm": "Do you want to clear all the messages in this chat? This cannot be undone."
+    "clear_confirm": "Do you want to clear all the messages in this chat? This cannot be undone.",
+    "long_wait_generic": "This model may take a little while to answer. You can stop it with the red button."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

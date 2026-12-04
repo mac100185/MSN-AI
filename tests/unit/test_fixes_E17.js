@@ -433,8 +433,10 @@ console.log("\n=== E17: no se recorta el presupuesto de generacion ===\n");
   check(
     "el presupuesto que se envia sale del techo del usuario, no de un recorte",
     src.includes("const safeNumPredict = this.getSafeNumPredict(") &&
-      src.includes("num_predict: firstAttemptNumPredict,"),
-    "E20: el primer intento se ajusta, el reintento usa el techo",
+      // E66: en la nube el num_predict va a -1 ("genera hasta que el modelo
+      // pare"); en los locales, el presupuesto ajustado.
+      src.includes("getNumPredictParaEnviar("),
+    "E66: cloud sin recorte (-1), local con el presupuesto ajustado",
   );
 }
 
