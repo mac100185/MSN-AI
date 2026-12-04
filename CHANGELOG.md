@@ -13,6 +13,20 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **Las pruebas se adaptan a la evidencia de cada ronda de QA** (E63).
+  `tmp_msn/` es una carpeta **temporal**: no se versiona y sus ficheros se
+  borran y se sustituyen en cada ronda de pruebas del equipo de QA. Varias
+  pruebas apuntaban a ficheros concretos (`msn-ai-chats-2026-12-02.json`,
+  `mario-2.html`, `har.har`) y dos E2E tenían incluso una **ruta absoluta** a la
+  carpeta de un usuario. En cuanto la QA cambiaba sus ficheros, esas pruebas
+  dejaban de comprobar nada (en silencio) o fallaban sin motivo.
+  Ahora hay un **descubridor** (`tests/unit/evidencia_qa.js`) que encuentra en
+  cada ronda el export de chats más reciente, el HAR más reciente y los
+  ficheros de código que se descargó el usuario; y las comprobaciones se
+  hicieron **invariantes** (valen para cualquier ronda) en vez de cifras
+  fijas. Si no hay evidencia, la comprobación **se salta con un aviso**: no
+  falla. Lo vigila el grupo E63.
+
 - **El botón «Continuar» sabe si lo que falta es texto o un ARREGLO**
   (E62). El botón pedía siempre «continúa tu respuesta donde se cortó», pero
   cuando lo que faltaba no era texto sino una **corrección** (un bloque de
@@ -254,6 +268,37 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🛠 Arreglado
 
+- **Los nombres de descarga ya no se repiten** (E63). Este era el fallo que
+  reportaba la QA («la descarga de las porciones de código tienen un
+  comportamiento de usar el mismo nombre para cada descarga»). La causa no
+  era el nombre en sí, sino la **cache de render**: se indexaba solo por el
+  TEXTO del trozo, así que cuando el modelo repetía un trozo (el mismo
+  fragmento dos veces), el segundo trozo reutilizaba el HTML del primero y
+  sus bloques se quedaban con los nombres del primero. Con la evidencia de
+  la ronda del 03/12/2026, **16 de 66 nombres salían repetidos**. Ahora la
+  clave incluye la posición del trozo, y el nombre del bloque se empareja
+  con su bloque del texto completo **por posición** (no por código: dos
+  bloques pueden tener el mismo código).
+- **El render en vivo es 2,3 veces más rápido** (E63). El sufijo de la clave
+  de cache (los nombres de los bloques del mensaje) se rehacía **en cada
+  trozo**: con 219 trozos y 66 bloques eran 14 454 concatenaciones de
+  cadenas por frame. Ahora se calcula una vez por mensaje. Con el mensaje
+  real de la QA, el render en vivo bajó de **41 ms a 18 ms** (y de 38 ms a
+  21 ms mientras el modelo escribe).
+- **La coherencia de las conversaciones ya no depende de la ronda**
+  (E63). El export de la QA traía 40 bloques de más de 200 caracteres y solo
+  9 estaban descargados: la comprobación «el código que se descarga es
+  idéntico al que entregó el modelo» iba en el sentido equivocado (exigía
+  que el usuario se descargara todo) y fallaba con la evidencia nueva. Ahora
+  va en el sentido que importa: **cada fichero descargado tiene que ser
+  idéntico a un bloque de la respuesta**, y si es una versión *parcial* de un
+  bloque, eso sí se acusa (es código corrompido). Un fichero que no se parece
+  a nada del export solo se informa.
+- **Un mensaje con la valla sin cerrar ya no es un fallo si la app lo ha
+  marcado** (E63). Un mensaje `truncated` puede (y debe) tener el bloque de
+  código a medias: eso es lo que entregó el modelo y lo que la app avisa. Lo
+  que no puede pasar es que un mensaje que la app da por **terminado** tenga
+  una valla sin cerrar.
 - **La consola ya no enseña un 404 en el primer arranque** (E62). La app
   pide al servidor los chats que tiene guardados; en una maquina nueva (o
   con el fichero borrado) no hay ninguno y el servidor contestaba **404**, así

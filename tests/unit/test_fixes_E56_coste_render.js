@@ -75,12 +75,16 @@ function extractMethod(name) {
 }
 
 const dividir = extractMethod("dividirTextoEnTrozos");
+// E63: dividirTextoEnTrozos delega en trocearTexto (que ademas devuelve la
+// POSICION de cada trozo). Se monta tambien.
+const trocear = extractMethod("trocearTexto");
 const clave = extractMethod("claveRenderCache");
 const guardar = extractMethod("guardarEnCacheRender");
 const tamano = extractMethod("tamanoValorCache");
 
 const app = {
   dividirTextoEnTrozos: dividir,
+  trocearTexto: trocear,
   claveRenderCache: clave,
   guardarEnCacheRender: guardar,
   tamanoValorCache: tamano,
@@ -99,7 +103,7 @@ console.log("\n=== E56.1: el troceado parte por bloques, no por lineas ===\n");
   const prosa = "Parrafo de prueba con texto suficiente. ".repeat(60);
   const texto = `${prosa}\n\n\`\`\`html\n<p>hola</p>\n\`\`\`\n\n${prosa}`;
 
-  const trozos = dividir(texto);
+  const trozos = app.dividirTextoEnTrozos(texto);
   check(
     "un texto largo se divide en varios trozos",
     trozos.length > 1,
@@ -119,12 +123,12 @@ console.log("\n=== E56.1: el troceado parte por bloques, no por lineas ===\n");
   // Un texto corto NO se trocea (no compensaria).
   check(
     "un texto corto NO se trocea",
-    dividir("hola").length === 1,
+    app.dividirTextoEnTrozos("hola").length === 1,
   );
 
   // Un bloque con una valla PEGADA (al final de una linea con codigo).
   const pegada = `${prosa}\nconst a = 1;\`\`\`\n${prosa}`;
-  const trozosPegada = dividir(pegada);
+  const trozosPegada = app.dividirTextoEnTrozos(pegada);
   check(
     "una valla pegada al final de una linea no parte el bloque",
     trozosPegada.join("") === pegada,
@@ -133,7 +137,7 @@ console.log("\n=== E56.1: el troceado parte por bloques, no por lineas ===\n");
   // Una lista "suelta" (con lineas en blanco entre los elementos) NO se
   // parte: si se partiera, se verian dos listas en vez de una.
   const lista = `${prosa}\n\n- uno\n\n- dos\n\n${prosa}`;
-  const trozosLista = dividir(lista);
+  const trozosLista = app.dividirTextoEnTrozos(lista);
   check(
     "una lista con lineas en blanco NO se parte (serian dos listas)",
     !trozosLista.some((t) => t.trim().startsWith("- dos")),

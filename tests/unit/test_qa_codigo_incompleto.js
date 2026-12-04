@@ -26,7 +26,11 @@ const {
 const { check, seccion, resumen } = crearInformador("E57 codigo");
 
 const REPO = path.join(__dirname, "..", "..");
-const LOGS = path.join(REPO, "tmp_msn", "logs_pruebas");
+// E63: la evidencia de la QA se DESCUBRE (los ficheros de tmp_msn/ se
+// sustituyen en cada ronda de pruebas).
+const { evidenciaQA } = require("./evidencia_qa.js");
+const ev = evidenciaQA(REPO);
+const LOGS = ev.carpeta;
 
 const app = crearApp({
   dom: crearDom(),
@@ -40,12 +44,12 @@ for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex
 seccion("E57.1: el detector con los ficheros REALES de la QA");
 
 {
-  const hayLogs = fs.existsSync(LOGS);
+  const hayLogs = ev.hayEvidencia;
   if (!hayLogs) {
     check(
       "hay logs de la QA para comprobar (se omite si no estan)",
       true,
-      "no hay carpeta de logs: se comprueba con casos de laboratorio",
+      ev.aviso,
     );
   } else {
     // Se leen los HTML descargados por la QA y se extrae su JS.
@@ -66,18 +70,25 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
     // Lo que se comprueba ahora es lo que de verdad importa: el detector
     // tiene que marcar los ROTOS (para ofrecer "Continuar") y NO marcar
     // ninguno de los que funcionan (falsos positivos).
-    const ficheros = fs
-      .readdirSync(LOGS)
-      .filter((f) => f.endsWith(".html"));
+    // E63: los ficheros se DESCUBREN (tests/unit/evidencia_qa.js): tmp_msn/
+    // es una carpeta temporal y sus ficheros se sustituyen en cada ronda de
+    // QA. Ademas se mira CUALQUIER fichero de codigo que se haya descargado
+    // (no solo los .html: la QA tambien puede descargar un .js suelto).
+    const ficheros = ev.descargados.filter((f) =>
+      /\.(html?|js|mjs|cjs|ts)$/i.test(f),
+    );
     let conJs = 0;
     const falsosPositivos = [];
     const rotosNoDetectados = [];
     let rotos = 0;
     for (const f of ficheros) {
-      const html = fs.readFileSync(path.join(LOGS, f), "utf8");
-      const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
-        .map((m) => m[1])
-        .join("\n");
+      const contenido = fs.readFileSync(path.join(LOGS, f), "utf8");
+      const esHtml = /\.html?$/i.test(f);
+      const js = esHtml
+        ? [...contenido.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+            .map((m) => m[1])
+            .join("\n")
+        : contenido;
       if (!js.trim()) continue;
       conJs++;
 

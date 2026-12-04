@@ -271,8 +271,8 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **77 grupos** numerados (del `1/77`
-> al `77/77`). Por defecto se ejecutan **76**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **78 grupos** numerados (del `1/78`
+> al `78/78`). Por defecto se ejecutan **77**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
 > se cuentan aparte (44 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
@@ -418,6 +418,47 @@ El runner (`tests/run.sh --e2e`) ya lo hace bien: levanta
 E2E **en secuencia** (comparten el puerto del Chrome DevTools Protocol, así que
 en paralelo se pisan). Al terminar, cierra el servidor él mismo (incluido si
 se interrumpe con Ctrl+C).
+
+### La evidencia de la QA se DESCUBRE, no se apunta a un nombre fijo
+
+`tmp_msn/` es una carpeta **temporal**: no se versiona (está en el `.gitignore`) y
+los ficheros de cada ronda de pruebas se **borran y se sustituyen** por los de la
+ronda siguiente. Por eso **ninguna prueba puede apuntar a un fichero concreto**
+(`msn-ai-chats-2026-12-03.json`, `mario-2.html`, `har.har`…): en cuanto la QA
+cambia sus ficheros, esas pruebas dejarían de comprobar nada (o fallarían sin
+motivo).
+
+Para eso está **`tests/unit/evidencia_qa.js`**, que *descubre* lo que hay en cada
+ronda:
+
+```js
+const { evidenciaQA } = require("./evidencia_qa.js");
+const ev = evidenciaQA(REPO);
+// ev.exportChats  → el export de chats MÁS RECIENTE (o null)
+// ev.har          → el HAR MÁS RECIENTE (o null)
+// ev.descargados  → los ficheros de código que descargó el usuario
+// ev.hayEvidencia → si hay algo que mirar
+// ev.aviso        → por qué no hay evidencia (para el mensaje de la prueba)
+```
+
+Y la regla que se aplica en **todas** las pruebas que la usan:
+
+- **Si hay evidencia**, se comprueba contra ella (y el resultado depende solo de
+  invariantes, no de cifras de una ronda: «el detector no acusa código que
+  funciona», «el código descargado es idéntico al que entregó el modelo»…).
+- **Si no hay evidencia** (la carpeta no existe, o la QA aún no ha enviado sus
+  registros), la comprobación **se salta con un aviso**: no falla. La evidencia
+  de la QA es una *entrada externa* que llega por rondas; una prueba no puede
+  exigir que esté siempre a mano.
+
+Lo vigila el grupo **E63** (`test_qa_evidencia_adaptativa_e63.js`): comprueba que
+el descubridor existe y funciona, que **ninguna** prueba usa el nombre de un
+fichero de una ronda concreta ni una ruta absoluta de la carpeta de pruebas, y que
+las que usan la evidencia se saltan cuando no la hay.
+
+> Cuando la QA envíe una ronda nueva, **no hay que tocar ninguna prueba**: se
+> sustituyen los ficheros de `tmp_msn/logs_pruebas/` y la batería sigue
+> comprobando lo mismo sobre la evidencia nueva.
 
 ### Las pruebas NO deben dejar basura en tu equipo
 

@@ -22,6 +22,7 @@
  * Ejecutar con: node tests/e2e/verify_coste_render_e56.mjs
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import {
   APP_URL,
   connect,
@@ -31,25 +32,39 @@ import {
   waitFor,
 } from "./helper_cdp.mjs";
 
-// Si existen los chats exportados de la QA, se usan como texto real.
-const CHATS =
-  "/Users/quanium/Proyectos/MSN-AI/tmp_msn/logs_pruebas/msn-ai-chats-2026-12-02.json";
+// E63: la evidencia de la QA se DESCUBRE. Antes apuntaba a una ruta
+// ABSOLUTA (con el nombre de un fichero y de una carpeta de otra ronda):
+// en cuanto la QA cambia sus ficheros, la prueba se quedaba sin el texto
+// real (y sin avisar de ello). Ahora se busca el export mas reciente que
+// haya en tmp_msn/logs_pruebas/.
+const require = createRequire(import.meta.url);
+const { evidenciaQA } = require("../unit/evidencia_qa.js");
+const EVIDENCIA = evidenciaQA(
+  new URL("../..", import.meta.url).pathname,
+);
 let textoReal = null;
-try {
-  const datos = JSON.parse(fs.readFileSync(CHATS, "utf8"));
-  const chats = Array.isArray(datos) ? datos : datos.chats;
-  for (const c of chats) {
-    for (const m of c.messages || []) {
-      const t = String(m.content || "");
-      if (t.length > 40000 && t.includes("```")) {
-        textoReal = t;
-        break;
+if (EVIDENCIA.exportChats) {
+  try {
+    const datos = JSON.parse(fs.readFileSync(EVIDENCIA.exportChats, "utf8"));
+    const chats = Array.isArray(datos) ? datos : datos.chats;
+    for (const c of chats) {
+      for (const m of c.messages || []) {
+        const t = String(m.content || "");
+        if (t.length > 40000 && t.includes("```")) {
+          textoReal = t;
+          break;
+        }
       }
+      if (textoReal) break;
     }
-    if (textoReal) break;
+  } catch (e) {
+    textoReal = null;
   }
-} catch (e) {
-  textoReal = null;
+}
+if (!textoReal) {
+  console.log(
+    `  ℹ️  No hay texto real de la QA (${EVIDENCIA.aviso}): se usa el caso local.`,
+  );
 }
 
 const chrome = launchChrome();

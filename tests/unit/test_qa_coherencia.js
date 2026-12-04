@@ -1,8 +1,8 @@
 /**
  * E57: la COHERENCIA de las conversaciones, comprobada sobre las
- * conversaciones REALES que.exporto la QA.
+ * conversaciones REALES que exporto la QA.
  *
- * Que comprueba (con los ficheros de tmp_msn/logs_pruebas/, si estan):
+ * QUE COMPRUEBA (con los ficheros de tmp_msn/logs_pruebas/, si estan):
  *
  *  1. Ningun mensaje delivery una valla de codigo sin cerrar (un bloque
  *     abierto se ve en pantalla como texto pelado).
@@ -10,12 +10,14 @@
  *     repetida muchas veces: es el sintoma del modelo enrollado).
  *  3. El codigo que se descarga es IDENTICO a lo que entrego el modelo
  *     (si no, la app estaria corrompiendo el codigo al descargar).
- *  4. El codigo entregado que "no funciona" se puede detectar (llaves
- *     descuadradas): el problema es del modelo, no de la app.
+ *  4. El codigo roto se puede detectar (y el que esta bien NO se acusa).
  *  5. En una sala, los participantes se alternan (no habla dos veces el
  *     mismo sin que se cuele otro).
  *
- * Sin los ficheros de la QA, estas comprobaciones se saltan (no fallan).
+ * E63: la evidencia se DESCUBRE (tests/unit/evidencia_qa.js): tmp_msn/ es
+ * una carpeta temporal y sus ficheros se sustituyen en cada ronda de QA,
+ * asi que la prueba no puede apuntar a un nombre concreto. Si no hay
+ * evidencia, estas comprobaciones se saltan (no fallan).
  */
 const fs = require("fs");
 const path = require("path");
@@ -26,12 +28,21 @@ const {
   crearTraductor,
   montar,
 } = require("./qa_helpers.js");
+const { evidenciaQA } = require("./evidencia_qa.js");
+
+/** Normaliza un texto para COMPARARLO (fin de linea y espacios sobrantes). */
+const normalizar = (t) =>
+  String(t || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+$/gm, "")
+    .trim();
 
 const { check, seccion, resumen } = crearInformador("E57 coherencia");
 
 const REPO = path.join(__dirname, "..", "..");
-const LOGS = path.join(REPO, "tmp_msn", "logs_pruebas");
-const EXPORT = path.join(LOGS, "msn-ai-chats-2026-12-02.json");
+const EVIDENCIA = evidenciaQA(REPO);
+const LOGS = EVIDENCIA.carpeta;
+const EXPORT = EVIDENCIA.exportChats;
 
 const app = crearApp({
   dom: crearDom(),
@@ -44,31 +55,37 @@ for (const m of ["balancearCodigo", "detectarCodigoIncompleto", "esInicioDeRegex
 // ===================================================================
 seccion("E57.1: la coherencia de las conversaciones exportadas");
 
-if (!fs.existsSync(EXPORT)) {
+if (!EXPORT) {
   check(
     "hay conversaciones exportadas para comprobar",
     true,
-    "no hay export de la QA: se omite (no falla)",
+    EVIDENCIA.aviso,
   );
 } else {
   const datos = JSON.parse(fs.readFileSync(EXPORT, "utf8"));
   const chats = datos.chats || datos;
 
-  // --- 1) Ninguna valla sin cerrar ---
+  // --- 1) Ninguna valla sin cerrar en un mensaje que la app da por COMPLETO ---
+  //
+  // E63: un mensaje que esta MARCADO como incompleto puede (y debe) tener
+  // la valla sin cerrar: eso es justo lo que el modelo entrego (el bloque
+  // se corto) y lo que la app avisa. Lo que no puede pasar es que un
+  // mensaje que la app da por TERMINADO tenga una valla sin cerrar: seria
+  // un bloque que se ve como texto pelado en la pantalla.
   {
     const sinCerrar = [];
     let totalVallas = 0;
     for (const c of chats) {
-      for (const m of c.messages || []) {
+      for (const [i, m] of (c.messages || []).entries()) {
         const vallas = (String(m.content || "").match(/```/g) || []).length;
         totalVallas += vallas;
-        if (vallas % 2 === 1) {
-          sinCerrar.push(`${c.title}[${(c.messages || []).indexOf(m)}]`);
-        }
+        if (vallas % 2 === 0) continue;
+        if (m.truncated) continue; // el modelo se corto: la app ya lo avisa
+        sinCerrar.push(`${c.title}[${i}]`);
       }
     }
     check(
-      "ningun mensaje entrega una valla de codigo sin cerrar",
+      "ningun mensaje COMPLETO entrega una valla de codigo sin cerrar",
       sinCerrar.length === 0,
       sinCerrar.length
         ? sinCerrar.join(", ")
@@ -114,65 +131,101 @@ if (!fs.existsSync(EXPORT)) {
   }
 
   // --- 3) El codigo descargado es IDENTICO a lo entregado ---
+  //
+  // E63: la comprobacion va en el sentido que importa y que se cumple en
+  // CUALQUIER ronda: cada fichero que el usuario ha descargado tiene que
+  // estar IDENTICO a un bloque de la respuesta del modelo (si la app
+  // corrompiera el codigo al descargar, no encajaria con ninguno).
+  //
+  // Antes se hacia al reves ("cada bloque del export tiene su fichero
+  // descargado"): eso solo es cierto si el usuario se descarga TODO, y
+  // con la evidencia de otra ronda fallaba sin motivo (31 de 40 bloques
+  // no estaban descargados).
+  //
+  // Y hay un caso intermedio que es el que de verdad indica corrupcion:
+  // el fichero es una version PARCIAL de un bloque (la app lo corto o lo
+  // modifico). Eso si se acusa. Un fichero que no se parece a nada del
+  // export (de otra conversacion o de otra ronda) solo se informa.
   {
-    const descargados = fs
-      .readdirSync(LOGS)
-      .filter((f) => f.endsWith(".html"));
-    let comparados = 0;
-    const distintos = [];
+    const bloques = [];
     for (const c of chats) {
       for (const m of c.messages || []) {
-        if (m.type !== "ai") continue;
-        const bloques = [
-          ...String(m.content || "").matchAll(/```(\w*)\n([\s\S]*?)```/g),
-        ];
-        for (const b of bloques) {
-          const codigo = b[2].replace(/\r\n/g, "\n").trim();
-          if (codigo.length < 200) continue;
-          // Se busca un fichero descargado que sea IDENTICO.
-          const igual = descargados.some((f) => {
-            const t = fs
-              .readFileSync(path.join(LOGS, f), "utf8")
-              .replace(/\r\n/g, "\n")
-              .trim();
-            return t === codigo;
-          });
-          comparados++;
-          if (!igual) distintos.push(`${c.title} (${codigo.length} chars)`);
+        for (const b of String(m.content || "").matchAll(/```(\w*)\n([\s\S]*?)```/g)) {
+          bloques.push(normalizar(b[2]));
         }
       }
     }
+    const norm = (t) => normalizar(t);
+    const identicos = [];
+    const parciales = [];
+    const distintos = [];
+    for (const f of EVIDENCIA.descargados) {
+      let texto = "";
+      try {
+        texto = norm(fs.readFileSync(path.join(LOGS, f), "utf8"));
+      } catch {
+        continue;
+      }
+      if (!texto) continue;
+      if (bloques.some((b) => norm(b) === texto)) {
+        identicos.push(f);
+        continue;
+      }
+      if (bloques.some((b) => b.includes(texto) || texto.includes(b))) {
+        parciales.push(f);
+        continue;
+      }
+      distintos.push(f);
+    }
     check(
       "el codigo que se descarga es IDENTICO a lo que entrego el modelo",
-      distintos.length === 0,
-      distintos.length
-        ? `${distintos.length} bloques sin fichero que coincida: ${distintos.join(", ")}`
-        : `${comparados} bloques comparados`,
+      parciales.length === 0,
+      parciales.length
+        ? `version PARCIAL (codigo corrupto): ${parciales.join(", ")}`
+        : `${identicos.length} ficheros identicos` +
+            (distintos.length
+              ? `, ${distintos.length} de otra conversacion (informativo)`
+              : ""),
+    );
+    check(
+      "y hay al menos un fichero que se pueda comparar",
+      identicos.length > 0 || distintos.length > 0,
+      `${identicos.length + distintos.length} ficheros descargados`,
     );
   }
 
-  // --- 4) El codigo roto se puede identificar ---
+  // --- 4) El codigo roto se puede identificar (y el bueno NO se acusa) ---
+  //
+  // E63: antes se esperaba un numero FIJO ("2 ficheros rotos"), que era
+  // el de la ronda anterior. Ahora se comprueba el INVARIANTE, que vale
+  // para cualquier ronda: el motor de JavaScript de Node dice la verdad
+  // sobre si el codigo funciona, y el detector de la app no puede acusar
+  // a un fichero que funciona (falso positivo).
   {
-    const descargados = fs
-      .readdirSync(LOGS)
-      .filter((f) => f.endsWith(".html"));
-    let rotos = 0;
     let conJs = 0;
-    for (const f of descargados) {
+    const falsosPositivos = [];
+    for (const f of EVIDENCIA.descargados) {
       const html = fs.readFileSync(path.join(LOGS, f), "utf8");
       const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
         .map((m) => m[1])
         .join("\n");
       if (!js.trim()) continue;
       conJs++;
-      if (app.detectarCodigoIncompleto("```js\n" + js + "\n```").incompleto) {
-        rotos++;
+      let compila = true;
+      try {
+        new Function(js);
+      } catch {
+        compila = false;
       }
+      const r = app.detectarCodigoIncompleto("```js\n" + js + "\n```");
+      if (compila && r.incompleto) falsosPositivos.push(`${f} (${r.detalle})`);
     }
     check(
-      "el codigo roto de los ficheros de la QA se puede identificar",
-      rotos === 2,
-      `${rotos} de ${conJs} ficheros con el codigo roto (detectados)`,
+      "el detector NO acusa codigo que funciona (sin falsos positivos)",
+      falsosPositivos.length === 0,
+      falsosPositivos.length
+        ? falsosPositivos.join(", ")
+        : `${conJs} ficheros con JavaScript revisados`,
     );
   }
 

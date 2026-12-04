@@ -10,17 +10,47 @@ Comprueba, para cada mensaje de IA:
   - metricas metidas en medio del texto;
   - mensajes vacios o solo con razonamiento.
 """
+import glob
 import json
 import os
 import re
 import sys
 from collections import Counter
 
-RUTA = sys.argv[1] if len(sys.argv) > 1 else "tmp_msn/logs_pruebas/msn-ai-chats-2026-11-27.json"
+CARPETA = "tmp_msn/logs_pruebas"
 
-if not os.path.exists(RUTA):
-    print(f"❌ No se encuentra el export JSON: {RUTA}")
-    print("   Uso: python3 tests/tools/auditar_export.py ruta/al/msn-ai-chats-AAAA-MM-DD.json")
+
+def export_mas_reciente(carpeta):
+    """El export de chats MAS RECIENTE de la carpeta.
+
+    E63: tmp_msn/ es una carpeta TEMPORAL: en cada ronda de pruebas de la
+    QA sus ficheros se BORRAN y se sustituyen por los nuevos. Apuntar a un
+    nombre concreto ("msn-ai-chats-2026-11-27.json") hacia que la
+    herramienta dejara de funcionar en cuanto la QA enviara su ronda
+    siguiente. Ahora se busca el que haya.
+    """
+    candidatos = sorted(
+        glob.glob(os.path.join(carpeta, "msn-ai-chats-*.json")),
+        key=lambda p: os.path.getmtime(p),
+        reverse=True,
+    )
+    return candidatos[0] if candidatos else None
+
+
+if len(sys.argv) > 1:
+    RUTA = sys.argv[1]
+else:
+    RUTA = export_mas_reciente(CARPETA)
+
+if not RUTA or not os.path.exists(RUTA):
+    print(f"❌ No se encuentra el export JSON en {CARPETA}")
+    print(
+        "   (la carpeta es temporal: la QA envia sus ficheros en cada ronda; "
+        "si no hay ninguno, espera a la ronda siguiente)"
+    )
+    print(
+        "   Uso: python3 tests/tools/auditar_export.py ruta/al/msn-ai-chats-AAAA-MM-DD.json"
+    )
     sys.exit(1)
 
 with open(RUTA, encoding="utf-8", errors="replace") as f:

@@ -19,7 +19,8 @@
  * (el servidor de pruebas lo arranca el runner: tests/e2e/servidor.mjs)
  */
 
-import { readFileSync } from "node:fs";
+import fs from "node:fs";
+import { createRequire } from "node:module";
 import {
   APP_URL,
   connect,
@@ -30,8 +31,12 @@ import {
   waitForAppReady,
 } from "./helper_cdp.mjs";
 
-const CHAT =
-  "/Users/quanium/Proyectos/MSN-AI/tmp_msn/logs_pruebas/msn-ai-chats-2026-11-28.json";
+// E63: la evidencia de la QA se DESCUBRE (antes apuntaba a una ruta
+// ABSOLUTA con el nombre de un fichero de otra ronda: en cuanto la QA
+// cambia sus ficheros, la prueba se quedaba sin el caso real y sin avisar).
+const require = createRequire(import.meta.url);
+const { evidenciaQA } = require("../unit/evidencia_qa.js");
+const EVIDENCIA = evidenciaQA(new URL("../..", import.meta.url).pathname);
 
 let fallos = 0;
 function check(nombre, cond, detalle = "") {
@@ -270,7 +275,9 @@ check(
 let contenidoReal = null;
 let sala = null;
 try {
-  const datos = JSON.parse(readFileSync(CHAT, "utf8"));
+  // El export mas reciente de la ronda (el que haya ahora en la carpeta).
+  if (!EVIDENCIA.exportChats) throw new Error(EVIDENCIA.aviso);
+  const datos = JSON.parse(fs.readFileSync(EVIDENCIA.exportChats, "utf8"));
   // El chat con los 100 ejemplos NO es necesariamente el primero: el
   // export puede traer primero los chats individuales.
   let mejor = null;

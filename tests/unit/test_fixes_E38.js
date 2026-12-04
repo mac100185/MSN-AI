@@ -113,22 +113,24 @@ console.log("\n=== E38.1: el stream NDJSON no se parte en los chunks ===\n");
 
   // Con el NDJSON real del HAR: el stream partido en trozos arbitrarios
   // tiene que devolver EXACTAMENTE las mismas lineas.
-  const harPath = path.join(
-    REPO,
-    "tmp_msn",
-    "logs_pruebas",
-    "har.har",
-  );
-  if (fs.existsSync(harPath)) {
+  //
+  // E63: el HAR se DESCUBRE (tests/unit/evidencia_qa.js). No se apunta a
+  // "har.har": tmp_msn/ es una carpeta temporal y el nombre del HAR puede
+  // cambiar en cada ronda de QA.
+  const { evidenciaQA } = require("./evidencia_qa.js");
+  const evidencia = evidenciaQA(REPO);
+  const harPath = evidencia.har;
+  if (harPath) {
     const har = JSON.parse(fs.readFileSync(harPath, "utf8"));
     const entradas = har.log.entries;
-    // La respuesta de qwen3.5:0.8b que la app no pudo parsear.
+    // La respuesta del modelo que la app no pudo parsear. Se busca la
+    // PRIMERA respuesta con razonamiento (el HAR cambia en cada ronda: no
+    // se puede apuntar a un modelo concreto).
     const buena = entradas.find(
       (e) =>
         e.request.url.includes("/api/generate") &&
         e.request.postData &&
         e.request.postData.text &&
-        e.request.postData.text.includes("qwen3.5:0.8b") &&
         e.response.content &&
         e.response.content.text &&
         e.response.content.text.includes('"thinking"'),
@@ -172,7 +174,7 @@ console.log("\n=== E38.1: el stream NDJSON no se parte en los chunks ===\n");
       }
     } else {
       console.log(
-        "  ⚠️  No se ha encontrado en el HAR la respuesta de qwen3.5:0.8b",
+        "  ⚠️  No se ha encontrado en el HAR una respuesta con razonamiento",
       );
     }
   } else {

@@ -858,6 +858,12 @@ class MSNAI {
     // si se detectaran por trozo, el bloque perderia el nombre (medido el
     // 02/12/2026 con los chats de la QA: 24 de 60 mensajes cambiaban de
     // nombre al descargarse).
+    //
+    // E63: el mapa se indexa por CODIGO, asi que dos bloques con el MISMO
+    // codigo (el modelo repite un fragmento) reciben el nombre del primero:
+    // dos descargas distintas se llamaban igual (medido el 03/12/2026 con
+    // el export de la QA: 16 de 66 nombres repetidos). Ahora el nombre se
+    // empareja por POSICION (ver renderMarkdownNucleo).
     const { bloques: bloquesGlobales } = this.protectCodeBlocks(markdown);
     const mapaNombres = new Map();
     for (const b of bloquesGlobales) {
@@ -883,13 +889,20 @@ class MSNAI {
     // margenes de los parrafos siguen colapsando igual), pero el DOM queda
     // troceado y se puede repintar SOLO el trozo que ha cambiado (el
     // ultimo, que es el que esta escribiendo el modelo).
-    const trozos = this.dividirTextoEnTrozos(markdown);
+    const trozos = this.trocearTexto(markdown);
+    const sufijoNombres = this.sufijoNombresBloques(bloquesGlobales);
     let html;
     if (trozos.length > 1) {
       const partes = [];
       for (const trozo of trozos) {
         partes.push(
-          this.renderizarTrozoSeguro(trozo, mapaNombres, bloquesGlobales),
+          this.renderizarTrozoSeguro(
+            trozo.texto,
+            mapaNombres,
+            bloquesGlobales,
+            trozo.inicio,
+            sufijoNombres,
+          ),
         );
       }
       html = partes
@@ -900,6 +913,8 @@ class MSNAI {
         markdown,
         mapaNombres,
         bloquesGlobales,
+        0,
+        sufijoNombres,
       );
     }
 
@@ -944,20 +959,64 @@ class MSNAI {
     for (const b of bloquesGlobales) {
       if (!mapaNombres.has(b.code)) mapaNombres.set(b.code, b.nombre);
     }
-    const trozos = this.dividirTextoEnTrozos(markdown);
+    const trozos = this.trocearTexto(markdown);
+    const sufijoNombres = this.sufijoNombresBloques(bloquesGlobales);
     return trozos.map((trozo) =>
-      this.renderizarTrozoSeguro(trozo, mapaNombres, bloquesGlobales),
+      this.renderizarTrozoSeguro(
+        trozo.texto,
+        mapaNombres,
+        bloquesGlobales,
+        trozo.inicio,
+        sufijoNombres,
+      ),
     );
   }
 
-  renderizarTrozoSeguro(texto, mapaNombres = null, bloquesGlobales = []) {
+  /**
+   * E63: el sufijo de la clave de cache (los nombres de los bloques del
+   * mensaje).
+   *
+   * Se calcula UNA VEZ por mensaje: con 219 trozos rehacerlo en cada uno
+   * son 14 454 concatenaciones por frame (medido el 03/12/2026).
+   *
+   * @param {Array} bloquesGlobales - Los bloques del texto completo
+   * @returns {string} El sufijo
+   */
+  sufijoNombresBloques(bloquesGlobales) {
+    return (bloquesGlobales || [])
+      .map((b) => `${b.nombre || ""}#${this.claveRenderCache(b.code, "c")}`)
+      .join(",");
+  }
+
+  renderizarTrozoSeguro(
+    texto,
+    mapaNombres = null,
+    bloquesGlobales = [],
+    offsetTrozo = 0,
+    sufijoNombres = null,
+  ) {
     // La clave incluye los NOMBRES de los bloques del MENSAJE: el boton de
     // "Descargar todo" se arma con ellos y el mismo texto puede aparecer
     // en dos mensajes con nombres distintos.
-    const sufijo = (bloquesGlobales || [])
-      .map((b) => `${b.nombre || ""}#${this.claveRenderCache(b.code, "c")}`)
-      .join(",");
-    const clave = this.claveRenderCache(`${texto}|${sufijo}`, "trozo");
+    //
+    // E63: el sufijo se CALCULA UNA VEZ por mensaje (lo recibe el
+    // llamante). Antes se rehacia en cada trozo: con 219 trozos y 66
+    // bloques son 14 454 concatenaciones de cadenas en cada frame (medido
+    // el 03/12/2026 con el export de la QA: 41 ms de render en vivo).
+    const sufijo =
+      sufijoNombres !== null
+        ? sufijoNombres
+        : this.sufijoNombresBloques(bloquesGlobales);
+    // E63: la clave incluye la POSICION del trozo. El modelo puede repetir
+    // un trozo (el mismo texto dos veces): con la clave por texto solo, el
+    // segundo trozo reutilizaba el HTML del primero (con los nombres de sus
+    // bloques) y dos bloques distintos acababan con el mismo nombre de
+    // descarga (medido el 03/12/2026 con el export de la QA: 16 de 66
+    // nombres repetidos).
+    const clave = this.claveRenderCache(
+      `${texto}|${sufijo}|${offsetTrozo}`,
+      "trozo",
+    );
     if (clave) {
       const guardado = this.cacheTrozos.get(clave);
       // E56: la clave es solo una pista: se COMPRUEBA que el texto guardado
@@ -974,6 +1033,7 @@ class MSNAI {
       texto,
       mapaNombres,
       bloquesGlobales,
+      offsetTrozo,
     );
 
     if (clave) {
@@ -1003,10 +1063,25 @@ class MSNAI {
    * @returns {string[]} Los trozos (siempre al menos uno)
    */
   dividirTextoEnTrozos(texto) {
+    return this.trocearTexto(texto).map((t) => t.texto);
+  }
+
+  /**
+   * E63: el texto dividido en trozos, cada uno con su POSICION de inicio.
+   *
+   * La posicion hace falta para emparejar cada bloque de codigo del trozo
+   * con su bloque del texto COMPLETO (ver renderMarkdownNucleo): si se
+   * emparejaran por codigo, dos bloques con el mismo codigo (el modelo
+   * repite un fragmento) recibirian el mismo nombre.
+   *
+   * @param {string} texto - Texto completo
+   * @returns {Array<{texto: string, inicio: number}>} Los trozos
+   */
+  trocearTexto(texto) {
     const t = String(texto || "");
     // Solo merece la pena si el texto es grande: con texto corto el troceo
     // no ahorra nada y anade trabajo.
-    if (t.length < 1200) return [t];
+    if (t.length < 1200) return [{ texto: t, inicio: 0 }];
 
     const lineas = t.split("\n");
     const trozos = [];
@@ -1050,7 +1125,7 @@ class MSNAI {
             const trozo = t.slice(inicioTrozo, fin);
             // E56: el trozo se guarda aunque sea solo espacios: si se
             // tirara, el texto original se perderia al juntarlos (E56.1).
-            if (trozo.length > 0) trozos.push(trozo);
+            if (trozo.length > 0) trozos.push({ texto: trozo, inicio: inicioTrozo });
             inicioTrozo = fin;
           }
         }
@@ -1070,7 +1145,7 @@ class MSNAI {
           largoValla = 0;
           const fin = posicion + linea.length + 1;
           const trozo = t.slice(inicioTrozo, fin);
-          if (trozo.length > 0) trozos.push(trozo);
+          if (trozo.length > 0) trozos.push({ texto: trozo, inicio: inicioTrozo });
           inicioTrozo = fin;
         } else {
           // Si no habia bloque abierto, esta valla lo ABRE (y llega hasta
@@ -1111,7 +1186,7 @@ class MSNAI {
           const trozo = t.slice(inicioTrozo, fin);
           // E56: el trozo se guarda aunque sea solo espacios (si se tirara,
           // el texto original se perderia al juntarlos).
-          if (trozo.length > 0) trozos.push(trozo);
+          if (trozo.length > 0) trozos.push({ texto: trozo, inicio: inicioTrozo });
           inicioTrozo = fin;
         }
       }
@@ -1120,8 +1195,8 @@ class MSNAI {
     }
 
     const resto = t.slice(inicioTrozo);
-    if (resto.length > 0) trozos.push(resto);
-    return trozos.length ? trozos : [t];
+    if (resto.length > 0) trozos.push({ texto: resto, inicio: inicioTrozo });
+    return trozos.length ? trozos : [{ texto: t, inicio: 0 }];
   }
 
   /**
@@ -1134,7 +1209,12 @@ class MSNAI {
    * @param {Array|null} bloquesMatematicas - Formulas ya detectadas
    * @returns {string} HTML
    */
-  renderMarkdownNucleo(markdown, mapaNombres = null, bloquesGlobales = null) {
+  renderMarkdownNucleo(
+    markdown,
+    mapaNombres = null,
+    bloquesGlobales = null,
+    offsetTrozo = 0,
+  ) {
     const renderStart = performance.now();
 
     try {
@@ -1156,10 +1236,30 @@ class MSNAI {
         bloques: bloquesLocales,
       } = this.protectCodeBlocks(markdown);
 
-      // E56: los nombres de fichero sedetectaron sobre el TEXTO COMPLETO
+      // E56: los nombres de fichero se detectaron sobre el TEXTO COMPLETO
       // (el modelo los menciona antes del bloque). Aqui se aplican al
       // bloque de este trozo.
-      if (mapaNombres) {
+      //
+      // E63: el emparejamiento es POR POSICION, no por codigo. El modelo
+      // puede repetir el MISMO fragmento (y lo repite: en el export de la
+      // QA del 03/12/2026, 16 de 66 nombres salian repetidos) y, si se
+      // emparejara por codigo, las dos apariciones recibirian el nombre de
+      // la primera: dos descargas distintas con el mismo nombre.
+      //
+      // La posicion del trozo (offsetTrozo) dice donde empieza: los
+      // bloques del texto COMPLETO que caen dentro son los de este trozo
+      // (el troceo nunca parte un bloque de codigo).
+      if (bloquesGlobales && bloquesGlobales.length) {
+        const finTrozo = offsetTrozo + String(markdown || "").length;
+        const dentro = bloquesGlobales.filter(
+          (g) => g.posInicio >= offsetTrozo && g.posInicio < finTrozo,
+        );
+        for (let i = 0; i < bloquesLocales.length && i < dentro.length; i++) {
+          if (dentro[i].nombre) bloquesLocales[i].nombre = dentro[i].nombre;
+        }
+      } else if (mapaNombres) {
+        // Sin bloques globales (el render de un texto suelto): se usa el
+        // mapa por codigo, que es lo unico que hay.
         for (const b of bloquesLocales) {
           const nombre = mapaNombres.get(b.code);
           if (nombre) b.nombre = nombre;

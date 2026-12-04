@@ -7,15 +7,43 @@ Preguntas que responde:
   - Alguna respuesta NDJSON tiene lineas que NO son JSON validas?
   - Cuantas veces salio el mensaje "No se pudo obtener respuesta"?
 """
+import glob
 import json
 import os
 import sys
 from collections import Counter
 
-HAR = sys.argv[1] if len(sys.argv) > 1 else "tmp_msn/logs_pruebas/har.har"
+CARPETA = "tmp_msn/logs_pruebas"
 
-if not os.path.exists(HAR):
-    print(f"❌ No se encuentra el HAR: {HAR}")
+
+def har_mas_reciente(carpeta):
+    """El HAR MAS RECIENTE de la carpeta.
+
+    E63: tmp_msn/ es una carpeta TEMPORAL: en cada ronda de pruebas de la
+    QA sus ficheros se BORRAN y se sustituyen por los nuevos. Apuntar a un
+    nombre concreto ("har.har") hacia que la herramienta dejara de
+    funcionar en cuanto la QA enviara su ronda siguiente. Ahora se busca el
+    que haya.
+    """
+    candidatos = sorted(
+        glob.glob(os.path.join(carpeta, "*.har")),
+        key=lambda p: os.path.getmtime(p),
+        reverse=True,
+    )
+    return candidatos[0] if candidatos else None
+
+
+if len(sys.argv) > 1:
+    HAR = sys.argv[1]
+else:
+    HAR = har_mas_reciente(CARPETA)
+
+if not HAR or not os.path.exists(HAR):
+    print(f"❌ No se encuentra ningun HAR en {CARPETA}")
+    print(
+        "   (la carpeta es temporal: la QA envia sus ficheros en cada ronda; "
+        "si no hay ninguno, espera a la ronda siguiente)"
+    )
     print("   Uso: python3 tests/tools/analizar_har.py ruta/al/har.har")
     sys.exit(1)
 

@@ -50,6 +50,10 @@ const extraer = (nombre) => extraerCompartido(src, nombre);
 const textoDe = (nombre) => textoDeCompartido(src, nombre);
 const textoDeClase = (nombre) => textoDeClaseCompartido(src, nombre);
 
+// E63: la evidencia de la QA se DESCUBRE (no se apunta a un nombre fijo:
+// tmp_msn/ es una carpeta temporal y sus ficheros cambian en cada ronda).
+const { evidenciaQA } = require("./evidencia_qa.js");
+
 let passed = 0,
   failed = 0;
 function check(name, cond, detail = "") {
@@ -330,67 +334,65 @@ console.log("\n=== E60.5: el registro de consola no miente ===\n");
 console.log("\n=== E60.6: los ficheros REALES de la QA ===\n");
 // ===================================================================
 {
-  // Si los ficheros que descargo la QA estan a mano, se comprueba con ellos:
-  // el codigo roto tiene que ser el de la costura.
+  // E63: los ficheros que descargo la QA se DESCUBREN (no se apuntan a un
+  // nombre concreto): tmp_msn/ es una carpeta temporal y sus ficheros se
+  // sustituyen en cada ronda. El caso concreto de la costura (el fichero
+  // "mario-2.html" de la ronda del 03/12/2026) ya esta comprobado arriba,
+  // con el caso real copiado en el propio test (E60.2): asi la comprobacion
+  // no depende de que la QA conserve aquel fichero.
   //
-  // OJO: esos ficheros NO estan en el repositorio (tmp_msn/ esta en el
-  // .gitignore). Si no estan, la comprobacion se SALTA: una prueba que
-  // depende de ficheros que no se versionan hace fallar la suite en una
-  // copia limpia del repositorio.
-  const dir = path.join(REPO, "tmp_msn", "logs_pruebas");
-  const hayDir = fs.existsSync(dir);
-  const ficherosQA = hayDir
-    ? fs
-        .readdirSync(dir)
-        .filter((f) => f.startsWith("mario") && f.endsWith(".html"))
-        .sort()
-    : [];
-  const hayFichero =
-    hayDir && ficherosQA.length >= 2 && fs.existsSync(path.join(dir, "mario-2.html"));
-
+  // Lo que se comprueba aqui, con los ficheros de la ronda de HOY, es el
+  // INVARIANTE que vale para cualquier ronda: los saneadores de la app
+  // (el que limpia el texto corrupto y el que arregla los reinicios de
+  // valla) NO tocan el codigo que el modelo entrego. Si los tocaran, el
+  // fichero descargado no seria identico a lo que escribio el modelo (que
+  // es justo lo que se comprueba en E57).
+  const ev = evidenciaQA(REPO);
   console.log(
-    hayFichero
-      ? "  ℹ️  Se comprueba con los ficheros reales que descargo la QA."
-      : "  ℹ️  Los ficheros reales de la QA no estan aqui: la comprobacion se salta.",
+    ev.hayEvidencia
+      ? `  ℹ️  Evidencia de la QA: ${ev.resumen()}.`
+      : `  ℹ️  ${ev.aviso}`,
   );
 
-  if (hayFichero) {
+  if (ev.hayEvidencia) {
     const app = montarApp([
       "detectarSolapeContinuacion",
       "appendWithOverlap",
       "detectarReinicioRespuesta",
       "quitarReemisiones",
       "normalizarParaComparar",
+      "sanearTextoCorrupto",
+      "limpiarReiniciosDeValla",
+      "recortarRepeticionDegenerada",
     ]);
 
-    // Se comprueba el fichero que mas se parecio al de la costura.
-    const texto = fs.readFileSync(path.join(dir, "mario-2.html"), "utf8");
-    const m = texto.match(
-      /([ \t]*)ctx\.fillRect\(x \+ 11, y \+\.fillRect\(x \+ 11, y \+ 9, 4, 5\);/,
-    );
-    check(
-      "el fichero descargado tiene la costura rota (el fallo real)",
-      !!m,
-      m ? m[0].trim() : "no se encuentra la costura en mario-2.html",
-    );
-
-    if (m) {
-      // El fichero descargado tiene la costura YA rota. Se separa en las dos
-      // mitades (lo que habia escrito el modelo y lo que devolvio al
-      // continuar) para comprobar que la app las uniria bien.
-      const cola = "ctx.fillRect(x + 11, y +";
-      const donde = m[0].indexOf(cola);
-      const previo = texto.slice(0, m.index) + m[0].slice(0, donde + cola.length);
-      const nuevo = m[0].slice(donde + cola.length);
-      const saltar = app.detectarSolapeContinuacion(previo, nuevo);
-      const arreglado = previo + nuevo.slice(saltar);
-      check(
-        "con el arreglo, la linea queda bien",
-        arreglado.includes("ctx.fillRect(x + 11, y + 9, 4, 5);") &&
-          !arreglado.includes("y +.fillRect"),
-        `quita ${saltar} caracteres`,
-      );
+    const alterados = [];
+    let revisados = 0;
+    for (const f of ev.descargados) {
+      let html = "";
+      try {
+        html = fs.readFileSync(path.join(ev.carpeta, f), "utf8");
+      } catch {
+        continue;
+      }
+      const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+        .map((m) => m[1])
+        .join("\n");
+      if (!js.trim()) continue;
+      revisados++;
+      const saneado = app.sanearTextoCorrupto(js).texto;
+      const sinReinicios = app.limpiarReiniciosDeValla(saneado);
+      if (saneado !== js || sinReinicios !== saneado) {
+        alterados.push(f);
+      }
     }
+    check(
+      "los saneadores de la app NO tocan el codigo de los ficheros de la QA",
+      alterados.length === 0,
+      alterados.length
+        ? `alterados: ${alterados.join(", ")}`
+        : `${revisados} ficheros con codigo revisados`,
+    );
   }
 }
 
