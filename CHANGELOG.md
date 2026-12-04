@@ -13,6 +13,19 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### ✨ Añadido
 
+- **La sala de expertos continúa sola las respuestas cortadas** (E65).
+  La continuación automática (E58) solo se llamaba desde el chat individual:
+  en la sala **no se llamaba nunca** (0 apariciones de «🔄 [Auto-continuar]»
+  en el registro de 847 líneas de la QA del 04/12/2026). Medido en esa
+  ronda: en una sala de expertos **cloud** los **tres** participantes se
+  cortaron por el presupuesto y el usuario tuvo que pulsar «Continuar» a
+  mano en cada uno (tres clics para una sola ronda). Ahora la sala
+  continúa sola las respuestas que se cortaron, **al final de la ronda** y
+  **de una en una** (durante la ronda el chat está «ocupado» y dos
+  participantes en paralelo se pisarían). Solo afecta a los modelos de
+  nube: en un local la continuación puede tardar minutos y decide el
+  usuario.
+
 - **Las pruebas se adaptan a la evidencia de cada ronda de QA** (E63).
   `tmp_msn/` es una carpeta **temporal**: no se versiona y sus ficheros se
   borran y se sustituyen en cada ronda de pruebas del equipo de QA. Varias
@@ -134,6 +147,53 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   "Continuar" queda disponible. Asi, en el caso real de la QA (el modelo
   entregando un fichero de 37 000 caracteres: 8 000 -> 24 000 -> 72 000
   tokens), el usuario no pulsa nada.
+
+- **Ronda de QA sobre los registros del 04/12/2026 (E65).** Cuatro fallos
+  en la app y uno de fondo, encontrados leyendo la consola del navegador
+  (847 líneas), el HAR (208 entradas) y el export de la sala:
+  - **El nivel de razonamiento desconocido se veía como una CLAVE CRUDA.**
+    El servidor puede informar niveles que la app no conocía (`xhigh`,
+    `minimal`, `ultra`) y el desplegable enseñaba
+    `settings.reasoning_effort_xhigh_short` en vez de un nombre. Ahora hay
+    un helper (`etiquetaNivelRazonamiento`) que usa la traducción si la hay
+    y, si no, el nombre del nivel; y las tres tradiciones nuevas están en
+    los **22 idiomas**.
+  - **Pulsar STOP en la sala acababa en un error.** El modelo se había
+    comido todo el presupuesto razonando, la app decidió reintentar sin
+    razonamiento, el usuario pulsó el botón rojo **en ese momento** y la
+    app mandó otra petición (que también se abortaba) mostrando «HTTP 200:
+    empty response». Ahora, antes de reintentar, se comprueba si el usuario
+    paró: si es así, se aborta como cancelación (sin error en el chat).
+  - **El render era lentísimo y congelaba la app.** «RENDER TOTAL MUY
+    LENTO: 509.70 ms - ESTE ES EL PROBLEMA» y el hilo principal bloqueado
+    696 ms con 14 mensajes: el navegador hacía un layout **por mensaje**.
+    Ahora los mensajes se montan en un fragmento y se insertan **de una
+    vez** (un solo layout).
+  - **«Limpiar chat» vaciaba la conversación sin preguntar.** Es un clic
+    destructivo y no se puede deshacer: el usuario lo pulsó en tres chats
+    de la ronda del 04/12/2026 y perdió el contenido (los tres chats
+    salieron vacíos en la exportación). Ahora **pide confirmación** (con su
+    clave en los 22 idiomas), como el resto de acciones destructivas.
+  - **En la nube el primer intento se pedía con 512 tokens y se cortaba**
+    (el fallo de fondo). El presupuesto se dimensionaba a la baja con la
+    medición de una ronda anterior MUY corta (74 de razonamiento + 69 de
+    respuesta), así que los tres participantes de la sala cloud se cortaron
+    y el usuario tuvo que pulsar «Continuar» tres veces. En la nube,
+    `num_predict` es un **máximo**: pedir de más no cuesta nada (no hay RAM
+    local ni cuello de botella de CPU) y pedir de menos obliga a repetir
+    (que es lo que cuesta tiempo y dinero). Ahora el primer intento en la
+    nube pide el **techo completo**; en los locales se conserva el
+    dimensionado optimista (ahí pedir más son más minutos de espera).
+  - **Cinco E2E median cosas que dependen del equipo donde se ejecutan.**
+    No era la app: los E2E usaban «el primer modelo disponible» (que en una
+    máquina con modelos cloud instalados es uno de nube) y esperaban «el
+    último mensaje tiene contenido» (que se cumple con el mensaje del
+    usuario, antes de que llegue la respuesta). Con la continuación
+    automática en la nube, esa espera medía antes de tiempo. Ahora los E2E
+    son **deterministas**: desactivan solo la continuación automática
+    cuando miden la ruta manual, esperan a la **respuesta del
+    participante** (no a un mensaje cualquiera) y fijan el contexto cuando
+    la comprobación es sobre el tamaño del prompt.
 
 - **Ronda de QA sobre los registros del 03/12/2026 (E58).** Dos E2E
   nuevas que reproducen lo que hicieron la QA y buscan problemas del mismo

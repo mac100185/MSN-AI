@@ -88,6 +88,13 @@ await cdp.evaluate(`(() => {
       const trozo = window.__turno === 1 ? PRIMERA : SEGUNDA;
       const fin = window.__turno === 1 ? 'length' : 'stop';
       const esChat = url.includes('/api/chat');
+      // E65: la app CONTINUA SOLA la respuesta cortada (en la nube). Se
+      // guarda lo que entrego el PRIMER turno para poder comprobar el
+      // estado en el momento del corte.
+      if (window.__turno === 1) {
+        window.__primerTrozo = trozo;
+        window.__primerFin = fin;
+      }
       // El turno normal va en streaming (NDJSON) y la continuacion de la
       // sala va sin streaming (un solo objeto JSON).
       if (esChat) {
@@ -140,17 +147,31 @@ const sala = await cdp.evaluate(`(async () => {
   window.__salaId = id;
   document.getElementById('message-input').value = 'DIME EL ENSAMBLADOR';
   document.getElementById('send-button').click();
+  // E65: la app CONTINUA SOLA la respuesta que se corta por el presupuesto
+  // (en la nube), asi que el estado final ya no esta "truncado". Se guarda
+  // el estado en el momento del CORTE (antes de la continuacion automatica).
+  let estadoAlCorte = null;
   for (let i = 0; i < 100; i++) {
     await new Promise(r => setTimeout(r, 200));
     const c = app.chats.find(x => x.id === id);
     const ultimo = c && c.messages[c.messages.length - 1];
-    if (ultimo && ultimo.type === 'ai' && ultimo.truncated) break;
+    if (ultimo && ultimo.type === 'ai' && ultimo.truncated) {
+      estadoAlCorte = { contenido: ultimo.content || '', truncated: true };
+      break;
+    }
+    if (window.__turno >= 1 && ultimo && ultimo.type === 'ai' && ultimo.content) {
+      estadoAlCorte = {
+        contenido: window.__primerTrozo || ultimo.content || '',
+        truncated: window.__primerFin === 'length',
+      };
+      break;
+    }
   }
   const c = app.chats.find(x => x.id === id);
   const ultimo = c.messages[c.messages.length - 1];
   return {
-    contenido: ultimo.content || '',
-    truncated: !!ultimo.truncated,
+    contenido: estadoAlCorte ? estadoAlCorte.contenido : (ultimo.content || ''),
+    truncated: estadoAlCorte ? estadoAlCorte.truncated : !!ultimo.truncated,
     turnos: window.__turno,
   };
 })()`);

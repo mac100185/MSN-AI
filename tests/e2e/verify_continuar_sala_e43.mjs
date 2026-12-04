@@ -118,9 +118,23 @@ await cdp.evaluate(`(() => {
 })()`);
 
 // --- 2. Se crea la sala y se manda un mensaje --------------------------------
+//
+// E65: el modelo se elige de forma DETERMINISTA y se busca uno LOCAL.
+//
+// Esta prueba comprueba el boton MANUAL de "Continuar". En los modelos de
+// la nube la app continua sola (E65: la respuesta cortada se completa sin
+// que el usuario pulse nada), asi que el boton no aparece y la prueba
+// mediria otra cosa.
+//
+// Antes se usaba "availableModels[0]" (el primero de la lista): en una
+// maquina con modelos cloud instalados, ese era un modelo de nube y la
+// prueba fallaba por el motivo anterior. Ahora se busca un local y, si no
+// hay ninguno, se usa un nombre local sintetico (la peticion esta
+// interceptada: no se llama a ningun servidor de verdad).
 const modelo = await cdp.evaluate(`(() => {
   const app = window.msnai;
-  const nombre = app.availableModels[0].name;
+  const nombre = (app.availableModels.find((m) => !/[:\\-]cloud$/.test(m.name)) || {}).name
+    || 'modelo-local-de-prueba';
   const id = 'room-e43-' + Date.now();
   app.chats.unshift({
     id, type: 'expert-room', isExpertRoom: true, title: 'Sala E43',

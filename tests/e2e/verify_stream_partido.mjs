@@ -288,7 +288,14 @@ await waitFor(
      const sala = app.chats.find(c => c.id === window.__salaId);
      if (!sala) return false;
      const ultimo = sala.messages[sala.messages.length - 1];
-     return !!(ultimo && ultimo.content);
+     // E65: hay que esperar a la RESPUESTA DEL PARTICIPANTE, no a un
+     // mensaje cualquiera. La sala reserva un hueco para el participante
+     // que todavia no ha contestado (con el contenido vacio) y el mensaje
+     // del USUARIO (que va delante) tiene contenido: esperar "el ultimo
+     // tiene contenido" se cumple al instante y la prueba media antes
+     // de que llegue la respuesta (0 tokens).
+     if (!ultimo || ultimo.type !== 'ai' || ultimo.isPendingSlot) return false;
+     return !!(ultimo.content);
    })()`,
   40000,
   "respuesta de la sala",

@@ -193,8 +193,11 @@ if (!EXPORT) {
     );
     check(
       "y hay al menos un fichero que se pueda comparar",
-      identicos.length > 0 || distintos.length > 0,
-      `${identicos.length + distintos.length} ficheros descargados`,
+      EVIDENCIA.descargados.length === 0 ||
+        identicos.length + distintos.length > 0,
+      EVIDENCIA.descargados.length === 0
+        ? "esta ronda no trae ficheros descargados: no hay nada que comparar"
+        : `${identicos.length + distintos.length} ficheros descargados`,
     );
   }
 

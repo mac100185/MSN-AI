@@ -276,6 +276,7 @@ tests/
 | `test_qa_corregir_codigo_e62.js` | **El botón «Continuar» que pide una corrección**: que cuando lo que falta es un ARREGLO (un bloque cerrado con un error de sintaxis) se le pida al modelo el bloque corregido y no «continúa donde lo cortaste», que el bloque corregido sustituya al roto, que el botón **desaparezca** (no se queda pegado) y que, si el modelo no corrige o el código sigue roto, **no se vuelva a ofrecer** (no hay bucle de pulsaciones). También que el parser siga en segundo plano (no bloquea el hilo principal) | 42 |
 | `test_qa_corte_repeticion_e64.js` | **El corte de la repetición degenerada no borra lo ya escrito**: el caso real de la QA (el modelo se metió en un bucle al continuar un juego y la app perdió 25 102 caracteres), que el buffer conserve lo escrito, que la racha sea lo único que se quite y que un turno normal no cambie | 12 |
 | `test_qa_coherencia.js` | **La coherencia de las conversaciones**, comprobado sobre las conversaciones REALES que exportó la QA: ninguna valla de codigo sin cerrar, ninguna repeticion degenerada, el codigo que se descarga es **IDENTICO** a lo que entrego el modelo, el codigo roto se puede identificar y en la sala los participantes se alternan | 8 |
+| `test_fixes_E65.js` | **La ronda de QA del 04/12/2026**: que un nivel de razonamiento que la app no conoce (xhigh, minimal, ultra) se muestre **legible** y no como la clave cruda, que al pulsar STOP en la sala **no** se reintente ni se muestre un error, que los mensajes se monten en un **fragmento** (un solo layout, no uno por mensaje: el render tardaba 509 ms), que «Limpiar chat» **pida confirmación** antes de vaciar, que en la **nube** el primer intento pida el techo (pedir de menos solo producia cortes y obligaba a pulsar «Continuar» tres veces) y que el auto-continuar **también funcione en la sala** (antes solo en el chat individual) | 26 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
@@ -283,8 +284,8 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **78 grupos** numerados (del `1/78`
-> al `78/78`). Por defecto se ejecutan **77**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **80 grupos** numerados (del `1/80`
+> al `80/80`). Por defecto se ejecutan **79**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
 > se cuentan aparte (46 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.

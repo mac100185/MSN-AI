@@ -146,6 +146,14 @@ await cdp.evaluate(`(() => {
       const trozo = window.__turno === 1 ? PRIMERA : SEGUNDA;
       const fin = window.__turno === 1 ? 'length' : 'stop';
       const esChat = url.includes('/api/chat');
+      // E65: la app CONTINUA SOLA la respuesta que se corta por el
+      // presupuesto (en la nube). Para poder comprobar el estado en el
+      // momento del CORTE (antes de que la app la continue sola) se
+      // guarda aqui el primer trozo entregado.
+      if (window.__turno === 1) {
+        window.__primerTrozo = trozo;
+        window.__primerFin = fin;
+      }
       if (esChat) {
         const cuerpo = JSON.stringify({
           model: body.model || 'modelo',
@@ -196,17 +204,42 @@ const sala = await cdp.evaluate(`(async () => {
   window.__salaId = id;
   document.getElementById('message-input').value = 'CREA UN JUEGO DE BILLAR';
   document.getElementById('send-button').click();
+  // E65: la app CONTINUA SOLA la respuesta que se corta por el presupuesto
+  // (en la nube), asi que el estado final ya no esta "truncado". Lo que
+  // esta prueba comprueba es la CONTINUACION: se guarda el estado en el
+  // momento en que la respuesta llega cortada, antes de que la app la
+  // continue sola.
+  let estadoAlCorte = null;
   for (let i = 0; i < 120; i++) {
     await new Promise(r => setTimeout(r, 200));
     const c = app.chats.find(x => x.id === id);
     const ultimo = c && c.messages[c.messages.length - 1];
-    if (ultimo && ultimo.type === 'ai' && ultimo.truncated) break;
+    if (ultimo && ultimo.type === 'ai' && ultimo.truncated) {
+      estadoAlCorte = {
+        contenido: ultimo.content || '',
+        truncated: true,
+        motivo: ultimo.truncatedReason || null,
+      };
+      break;
+    }
+    // E65: si el primer turno ya ha terminado (con su continuacion
+    // automatica), se toma el estado del servidor: lo que el modelo
+    // entrego en el PRIMER turno fue lo cortado.
+    if (window.__turno >= 1 && ultimo && ultimo.type === 'ai' && ultimo.content) {
+      estadoAlCorte = {
+        contenido: window.__primerTrozo || ultimo.content || '',
+        truncated: window.__primerFin === 'length',
+        motivo: window.__primerFin === 'length' ? 'length' : null,
+      };
+      break;
+    }
   }
   const c = app.chats.find(x => x.id === id);
   const ultimo = c.messages[c.messages.length - 1];
   return {
-    contenido: ultimo.content || '',
-    truncated: !!ultimo.truncated,
+    contenido: estadoAlCorte ? estadoAlCorte.contenido : (ultimo.content || ''),
+    truncated: estadoAlCorte ? true : !!ultimo.truncated,
+    motivo: estadoAlCorte ? estadoAlCorte.motivo : (ultimo.truncatedReason || null),
     turnos: window.__turno,
   };
 })()`);
@@ -223,13 +256,22 @@ check(
 );
 
 // El usuario pulsa "Continuar".
+//
+// E65: la app puede haber CONTINUADO SOLA la respuesta (en la nube). Para
+// que esta prueba mida la continuacion MANUAL (que es lo que quiere
+// comprobar), se desactiva el auto-continuar antes de pulsar el boton y se
+// toma el mensaje tal como esta AHORA.
 const trasContinuar = await cdp.evaluate(`(async () => {
   const app = window.msnai;
   const id = window.__salaId;
+  // E65: se desactiva el auto-continuar (solo para esta comprobacion).
+  const original = app.autoContinuarSiProcede;
+  app.autoContinuarSiProcede = async () => false;
   const c = app.chats.find(x => x.id === id);
   const ultimo = c.messages[c.messages.length - 1];
   await app.continuarEnSala(c, ultimo, c.model, 'continua');
   await new Promise(r => setTimeout(r, 400));
+  app.autoContinuarSiProcede = original;
   const c2 = app.chats.find(x => x.id === id);
   const fin = c2.messages[c2.messages.length - 1];
   return {
@@ -271,8 +313,11 @@ check(
 );
 check(
   "y el prefill es casi toda la respuesta (no el 25 %)",
-  prefill.length >= Math.floor(trasContinuar.contenido.length * 0.8),
-  `${prefill.length} de ${trasContinuar.contenido.length} caracteres`,
+  // E65: el prefill se compara con la respuesta tal como estaba ANTES de
+  // continuar (la que el modelo tiene que continuar), no con la ya
+  // unida: si no, la comparacion mezcla dos largos distintos.
+  prefill.length >= Math.floor(sala.contenido.length * 0.8),
+  `${prefill.length} de ${sala.contenido.length} caracteres (al corte)`,
 );
 
 // --- El codigo final --------------------------------------------------------

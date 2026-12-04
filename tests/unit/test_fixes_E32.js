@@ -129,12 +129,23 @@ console.log("\n=== E32.2: nombres cortos del nivel ===\n");
   const construir = extractMethod("construirOpcionesNivel");
   check(
     "el selector usa las etiquetas cortas",
-    construir.includes("settings.reasoning_effort_${n}_short"),
+    /etiquetaNivelRazonamiento\(/.test(construir) ||
+      construir.includes("settings.reasoning_effort_${n}_short"),
   );
   const fn = extractMethod("openReasoningEffortRoomPanel");
   check(
     "el panel de la sala tambien usa las etiquetas cortas",
-    fn.includes("settings.reasoning_effort_${n}_short"),
+    /etiquetaNivelRazonamiento\(/.test(fn) ||
+      fn.includes("settings.reasoning_effort_${n}_short"),
+  );
+  // E65: si el servidor informa de un nivel que la app no conoce ("xhigh"),
+  // el usuario NO debe ver la clave cruda de la traduccion.
+  const etiqueta = extractMethod("etiquetaNivelRazonamiento");
+  check(
+    "si el nivel no tiene traduccion, se muestra el nombre del nivel",
+    !!etiqueta &&
+      etiqueta.includes("texto !== clave") &&
+      etiqueta.includes("charAt(0).toUpperCase()"),
   );
 }
 

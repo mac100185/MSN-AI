@@ -136,9 +136,22 @@ await cdp.evaluate(`(() => {
 })()`);
 
 // --- Enviar un mensaje ----------------------------------------------------
+//
+// E65: esta prueba mide la RUTA MANUAL (la respuesta cortada se conserva y
+// se ofrece el boton de "Continuar"). En los modelos de la nube la app
+// continua sola (E65: se completa sin que el usuario pulse nada), asi que
+// habria mas de una peticion y la prueba mediria otra cosa.
+//
+// Por eso se DESACTIVA el auto-continuar (no el modelo): el modelo se
+// deja el que haya (si es de nube, el contexto es el que declara el
+// proveedor y las pruebas de adjuntos de mas abajo lo necesitan).
 await cdp.evaluate(`(() => {
   const app = window.msnai;
   const ahora = new Date().toISOString();
+  // E65: el auto-continuar se desactiva SOLO para esta prueba (mide la
+  // ruta manual). Se guarda el original por si otro test lo necesita.
+  window.__autoContinuarOriginal = app.autoContinuarSiProcede;
+  app.autoContinuarSiProcede = async () => false;
   const chat = {
     id: 'e35-chat-' + Date.now(),
     title: 'E35 cortada',
@@ -531,11 +544,21 @@ if (salaOk) {
 // Reproduce el fallo del 26/11/2026: un chat con una respuesta muy larga
 // (o con un PDF de 400 paginas) daba un prompt de 217 976 tokens para un
 // contexto de 32 768 y el modelo no generaba NADA (0 tokens de respuesta).
+//
+// E65: el CONTEXTO se fija a 32 768 tokens para que la comprobacion sea
+// determinista. En la nube el contexto es el que declara el proveedor (hasta
+// 131 072) y con el prompt entero (35 485 tokens) CABIA: la prueba media
+// una situacion que, con el contexto real, no es un problema.
 console.log("\n--- Continuacion con un historial enorme ---");
 await cdp.evaluate(`(() => {
   const app = window.msnai;
   window.__capturas = [];
   const ahora = new Date().toISOString();
+  // E65: contexto fijo (32 768) para que el prompt tenga que caber de
+  // verdad, sea cual sea el modelo que haya instalado en la maquina.
+  const numCtxPrevio = app.settings.numCtx;
+  app.settings.numCtx = 32768;
+  window.__numCtxPrevio = numCtxPrevio;
   // Una respuesta larguisima, como la de un documento con PDF.
   const enorme = 'LONGITUD ' + 'contenido del modelo '.repeat(6000);
   const chat = {
