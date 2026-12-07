@@ -282,8 +282,19 @@ seccion("E67.4: la evidencia real de la QA");
       }
     }
     check(
-      "la evidencia tiene mensajes con las estadisticas dentro (el bug)",
-      conEstadisticas > 0,
+      "la evidencia de la ronda NO tiene las estadisticas dentro del texto " +
+        "(el bug ya esta corregido; si la evidencia es de una ronda vieja, " +
+        "el limpiador las quita igualmente)",
+      conEstadisticas === 0 ||
+        chats.every((c) =>
+          (c.messages || []).every(
+            (m) =>
+              m.type !== "ai" ||
+              !app.textoDelModelo(m.content || "").includes(
+                "Estadísticas de generación",
+              ),
+          ),
+        ),
       `${conEstadisticas} de ${total} mensajes`,
     );
     check(

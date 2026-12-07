@@ -168,9 +168,20 @@ console.log("\n=== E51.1: el modelo ve su entrega entera (o sabe que es un recor
 
   check(
     "los limites del historial de la sala se han subido (el modelo ve mas)",
-    /MAX_FOREIGN_CHARS = 3000/.test(src) &&
-      /MAX_OWN_CHARS = 8000/.test(src) &&
-      /MAX_FOREIGN_TURNS = 2/.test(src),
+    /MAX_FOREIGN_CHARS = soloNube \? 200000 : 3000/.test(src) &&
+      /MAX_OWN_CHARS = soloNube \? 200000 : 8000/.test(src) &&
+      /MAX_FOREIGN_TURNS = soloNube \? 20 : 2/.test(src),
+  );
+  // E68: en una sala SOLO NUBE no se recorta el historial: el recorte por
+  // limite de contexto solo tiene sentido cuando hay un local (la RAM de
+  // este equipo es el limite fisico). Antes se recortaba tambien en la nube
+  // y el marcador interno "[la app recorta por el limite de contexto]" se
+  // colaba en las respuestas de los participantes (que lo citaban
+  // textualmente: "la plataforma esta recortando el codigo").
+  check(
+    "en una sala SOLO NUBE el historial NO se recorta",
+    /soloNube/.test(src) &&
+      /getRoomScenario\(chat\) === "cloud"/.test(src),
   );
 }
 

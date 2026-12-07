@@ -10764,11 +10764,28 @@ class MSNAI {
          top: pre.scrollTop,
          left: pre.scrollLeft,
        });
+       // E68: el respaldo por POSICION (como en el chat individual, E57).
+       //
+       // El bloque que esta CRECIENDO cambia su contenido en cada fragmento:
+       // su clave por contenido (hash + longitud) cambia, asi que el scroll
+       // que el usuario tenia dentro de el se perdia y el bloque volvia al
+       // principio. La posicion no cambia, asi que es el respaldo correcto.
+       //
+       // Sin esto, las barras de desplazamiento de los bloques de codigo
+       // "dejan de funcionar" mientras el modelo escribe (reportado por la
+       // QA el 04/12/2026 en la sala de expertos: con un bloque de 1.000
+       // lineas, el usuario no podia leerlo mientras se generaba).
+       scrollsBloques.set(
+         this.claveBloquePosicion(indice, indice),
+         { top: pre.scrollTop, left: pre.scrollLeft },
+       );
      });
      contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
      const bloquesNuevos = contenidoDiv.querySelectorAll("pre");
      bloquesNuevos.forEach((pre, indice) => {
-       const guardado = scrollsBloques.get(this.claveBloqueCodigo(pre, indice));
+       const guardado =
+         scrollsBloques.get(this.claveBloqueCodigo(pre, indice)) ||
+         scrollsBloques.get(this.claveBloquePosicion(indice, indice));
        if (!guardado) return;
        if (pre.scrollTop !== guardado.top) pre.scrollTop = guardado.top;
        if (pre.scrollLeft !== guardado.left) pre.scrollLeft = guardado.left;
@@ -16052,14 +16069,89 @@ MSNAI.prototype.separarVallaPegada = function (linea) {
 };
 
 /**
- * E44: el lenguaje de un bloque de codigo (lo que va tras la valla).
+ * E68: el lenguaje de un bloque de codigo (lo que va tras la valla).
+ *
+ * El "info string" de una valla, en CommonMark, es texto libre: el
+ * LENGUAJE es su primera palabra. Antes se capturaba el prefijo entero
+ * con `[A-Za-z0-9_+#.-]*`, y ese conjunto acepta "#", con lo que una linea
+ * como
+ *
+ *     ```## `juego.html` — entrega final integrada
+ *
+ * (el modelo abre un bloque y pega, sin querer, un encabezado markdown)
+ * se interpretaba como un bloque de lenguaje "##".
+ *
+ * Las consecuencias eran graves (medido el 04/12/2026 en los chats de la
+ * QA): el parser de sintaxis NO revisaba ese bloque (no hay gramatica
+ * "##"), el ```html de dentro quedaba tragado dentro del bloque "##" y
+ * la descarga salia como "code.txt" con el HTML dentro, en vez de
+ * "juego.html".
+ *
+ * Ahora el lenguaje es la PRIMERA PALABRA del info string (como hacen
+ * opencode y deepseek-harness) y solo se acepta si parece un
+ * identificador de lenguaje de verdad (letra al principio: "c#", "f#" y
+ * "c++" siguen valiendo; "##" no).
  *
  * @param {string} linea - La linea de apertura del bloque
  * @returns {string} Lenguaje en minusculas ("" si no lo tiene)
  */
 MSNAI.prototype.getBlockLanguage = function (linea) {
-  const m = String(linea || "").match(/^\s*`{3,}\s*([A-Za-z0-9_+#.-]*)/);
-  return m ? m[1].toLowerCase() : "";
+  const s = String(linea || "");
+  const m = s.match(/^\s*`{3,}\s*(\S*)/);
+  if (!m) return "";
+  const token = m[1];
+  // El lenguaje tiene que empezar por una letra: "##", "1", "-" o "..." no
+  // son lenguajes (pero "c#", "f#" y "c++" si).
+  if (!/^[A-Za-z]/.test(token)) return "";
+  return token.toLowerCase();
+};
+
+/**
+ * E68: una valla pegada a un ENCABEZADO markdown no es una valla de codigo.
+ *
+ * El modelo escribe a veces:
+ *
+ *     ```## `juego.html` — entrega final integrada
+ *
+ *     Archivo unico, sin dependencias...
+ *
+ *     ```html
+ *     <!DOCTYPE html>
+ *     ...
+ *     ```
+ *
+ * O sea: el "```" de la primera linea es un resto de la valla anterior (o
+ * un error del modelo) y lo que va detras es un ENCABEZADO markdown.
+ *
+ * Antes esa linea se tomaba como la apertura de un bloque de codigo: el
+ * ```html de dentro quedaba tragado dentro de el, el parser de sintaxis no
+ * lo revisaba (no hay gramatica "##") y la descarga salia como "code.txt"
+ * con el HTML dentro, en vez de "juego.html" (medido el 04/12/2026 en los
+ * chats de la QA: el fichero descargado no compilaba).
+ *
+ * Aqui la valla se quita y el encabezado se queda como texto: el bloque de
+ * codigo de verdad (el "```html" de despues) se detecta, se revisa, se
+ * resalta y se descarga con su nombre.
+ *
+ * Solo se aplica a los encabezados ("#".."######" seguidos de un espacio):
+ * un "#include" de C NO es un encabezado y su bloque se respeta.
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {string} El texto con las vallas pegadas a un encabezado quitadas
+ */
+MSNAI.prototype.normalizarVallasPegadas = function (texto) {
+  const s = String(texto || "");
+  if (!s.includes("```")) return s;
+  const lineas = s.split("\n");
+  let cambio = false;
+  const salida = lineas.map((linea) => {
+    const m = linea.match(/^(\s*)(`{3,})(#{1,6}\s.*)$/);
+    if (!m) return linea;
+    cambio = true;
+    // Se queda el encabezado tal cual (con su sangria) y se quita la valla.
+    return `${m[1]}${m[3]}`;
+  });
+  return cambio ? salida.join("\n") : s;
 };
 
 /**
@@ -20663,9 +20755,29 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   // Ahora cada entrega lleva un extracto legible y una NOTA que dice que
   // el recorte lo ha hecho la app por el limite de contexto (ver
   // truncateForContext y marcarCodigoParaContexto).
-  const MAX_FOREIGN_CHARS = 3000;
-  const MAX_OWN_CHARS = 8000;
-  const MAX_FOREIGN_TURNS = 2;
+  //
+  // E68: en una sala SOLO NUBE no hay limite fisico (el proveedor da la
+  // ventana que quiere), asi que NO se recorta: se manda el codigo entero.
+  //
+  // Antes se recortaba SIEMPRE, tambien en la nube. Las consecuencias
+  // (medidas el 04/12/2026 en los chats de la QA) fueron:
+  //   - el codigo ajeno llegaba truncado con la NOTA "[la app recorta por el
+  //     limite de contexto]", y DOS participantes la citaron TEXTUALMENTE en
+  //     su respuesta ("la plataforma esta recortando el codigo"), creyendo
+  //     que el fallo era de la plataforma;
+  //   - los tres participantes atribuyeron el problema al recorte de la app
+  //     en vez de al codigo roto que realmente habia (la linea 480).
+  //
+  // El recorte por limite de contexto SOLO tiene sentido cuando hay un local
+  // (la RAM de este equipo es el limite fisico). Es el mismo criterio que
+  // usa el presupuesto (getRoomScenario).
+  const soloNube =
+    typeof this.getRoomScenario === "function"
+      ? this.getRoomScenario(chat) === "cloud"
+      : false;
+  const MAX_FOREIGN_CHARS = soloNube ? 200000 : 3000;
+  const MAX_OWN_CHARS = soloNube ? 200000 : 8000;
+  const MAX_FOREIGN_TURNS = soloNube ? 20 : 2;
 
   if (!chat || !Array.isArray(chat.messages)) return [];
 
@@ -20933,9 +21045,39 @@ MSNAI.prototype.stripMetrics = function (texto) {
  * @returns {string} El texto tal cual lo escribio el modelo
  */
 MSNAI.prototype.textoDelModelo = function (texto) {
-  const s = String(texto || "");
-  if (!s.includes("Estadísticas de generación")) return s;
+  // E68: una valla pegada a un encabezado markdown ("```## `juego.html` —")
+  // se quita ANTES de nada: asi el bloque de codigo de verdad (el "```html"
+  // de despues) se detecta, se revisa con el parser, se resalta y se
+  // descarga con su nombre (antes salia "code.txt" con el HTML dentro y el
+  // parser no lo revisaba: medido el 04/12/2026 en los chats de la QA).
+  //
+  // La llamada es DEFENSIVA: este metodo se extrae aislado en las pruebas
+  // unitarias (donde el metodo nuevo puede no estar montado).
+  const bruto = String(texto || "");
+  let s =
+    typeof this.normalizarVallasPegadas === "function"
+      ? this.normalizarVallasPegadas(bruto)
+      : bruto;
 
+  // E68: el marcador INTERNO de la app ("[la app recorta por el limite de
+  // contexto]") no debe verse nunca como si fuera texto del modelo.
+  //
+  // Cuando la sala recortaba el historial (tambien en la nube), los
+  // participantes leian ese marcador en el contexto compartido y lo
+  // REPETIAN textualmente en su respuesta ("la plataforma esta recortando
+  // el codigo"), y el usuario lo leia como un fallo de la plataforma (medido
+  // el 04/12/2026 en los chats de la QA: dos participantes atribuyeron a
+  // la app un problema que era del codigo).
+  //
+  // Ahora el recorte de la nube no ocurre (ver buildExpertRoomHistory), asi
+  // que el marcador ya no se inyecta. Esta limpieza es la red de seguridad
+  // para lo que ya quedara guardado de rondas anteriores.
+  s = s.replace(
+    /\[\s*(?:\.\.\.\s*)?la app recorta por el limite de contexto[^[\]]*\]/gi,
+    "",
+  );
+  if (!s.includes("Estadísticas de generación")) return s;
+  
   const lineas = s.split("\n");
   const salida = [];
   for (const linea of lineas) {
@@ -22596,7 +22738,20 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
     return null;
   }
   const contenido = typeof texto === "string" ? texto : mensaje.content;
-  const s = typeof contenido === "string" ? contenido : "";
+  // E68: el texto se normaliza (vallas pegadas a un encabezado markdown) para
+  // que el parser revise el bloque de codigo DE VERDAD: antes, una linea
+  // "```## `juego.html`" se tomaba como apertura y el "```html" de dentro
+  // quedaba tragado (el parser lo veia como un bloque sin gramatica y no
+  // revisaba nada).
+  const normalizado =
+    typeof this.normalizarVallasPegadas === "function"
+      ? this.normalizarVallasPegadas(
+          typeof contenido === "string" ? contenido : "",
+        )
+      : typeof contenido === "string"
+        ? contenido
+        : "";
+  const s = normalizado;
   if (!s.includes("```")) return null;
   // No se analiza dos veces el MISMO texto: el streaming y la sala pueden
   // llamar a esta funcion por el mismo camino. Si el texto ha cambiado (una
@@ -24392,6 +24547,28 @@ MSNAI.prototype.continuarEnSala = async function (
 
   mensaje.content = this.appendWithOverlap(base, res.content);
 
+  // E68: si el modelo REESCRIBIO su respuesta, la marca de codigo roto de
+  // la version anterior queda obsoleta: apunta a un bloque que ya no esta en
+  // el mensaje (el usuario ve "error de sintaxis en la linea 480" sobre un
+  // codigo que ha cambiado, y el boton "Continuar" no se ofrece porque
+  // `truncated` esta a false mientras `truncatedCodigo` sigue puesto).
+  //
+  // Medido el 04/12/2026 en los chats de la QA: el mensaje 23 de la sala
+  // de expertos quedaba con `truncated: false` y `truncatedCodigo` con la
+  // v1 (47 874 chars) mientras su contenido era la v2: un estado que el
+  // resto del codigo nunca genera y que deja al usuario sin el aviso de
+  // "el codigo esta roto".
+  //
+  // Aqui se retira la marca: el codigo NUEVO se revisa despues (el parser
+  // vuelve a analizar el contenido), y si sigue roto se vuelve a marcar con
+  // los datos correctos.
+  if (reinicio !== -1) {
+    mensaje.truncated = false;
+    delete mensaje.truncatedReason;
+    delete mensaje.truncatedNotice;
+    delete mensaje.truncatedCodigo;
+  }
+
   // E62: si lo que se ha pedido era una CORRECCION, lo que ha devuelto el
   // modelo es el bloque corregido: se sustituye por el que estaba roto (si
   // no, el mensaje se queda con el bloque roto y el aviso sigue diciendo
@@ -26127,8 +26304,31 @@ MSNAI.prototype.getAvisoDeEspera = function (
   const minutos = Math.max(1, Math.round(esperaMs / 60000));
   if (!(tiempoEsperadoMs > 0)) {
     // Sin mediciones no hay estimacion: se dice el MAXIMO (que es verdad:
-    // es el tope de espera real) o, si tampoco se conoce, nada.
+    // es el tope de espera real) o, si tampoco se puede saber, nada.
     if (!(esperaMs > 0)) {
+      return (
+        this.t("chat.long_wait_generic") ||
+        "Este modelo puede tardar un poco en responder. " +
+          "Puedes detenerlo con el botón rojo."
+      );
+    }
+    // E68: en la NUBE el tope NO es un tope de espera: el reloj es de
+    // INACTIVIDAD (se reinicia con cada trozo que llega), asi que el modelo
+    // NUNCA se queda esperando 12 minutos: contesta en segundos y sigue
+    // mientras conteste.
+    //
+    // Decir "HASTA 12 minutos" ahi era un numero INVENTADO (la QA lo
+    // reporto el 04/12/2026: el aviso decia 12 minutos y la respuesta llego
+    // en 20 segundos). Ademas el aviso se quedaba pegado en el mensaje
+    // durante toda la generacion, que es lo que el usuario describe como
+    // "aparece fijo".
+    //
+    // En la nube, sin medicion previa, se usa el aviso GENERICO (sin
+    // cantidad inventada). Cuando ya hay mediciones, el calculo es real y
+    // se muestra.
+    const esNube =
+      typeof this.isCloudModel === "function" && this.isCloudModel(model);
+    if (esNube) {
       return (
         this.t("chat.long_wait_generic") ||
         "Este modelo puede tardar un poco en responder. " +

@@ -486,13 +486,26 @@ seccion("E66.7: el reloj de inactividad y el aviso generico");
       /getExpectedTimeMs/.test(SRC) &&
       !/long_wait_minutes[\s\S]{0,400}esNube/.test(SRC),
   );
-  // Sin mediciones, no se inventa una cifra: se dice el maximo real.
+  // Sin mediciones, no se inventa una cifra.
+  //
+  // E68: en la NUBE el tope de espera NO es un tope (el reloj es de
+  // INACTIVIDAD: se reinicia con cada trozo), asi que un "HASTA 12 minutos"
+  // era un numero INVENTADO: el modelo contestaba en 20 segundos (lo
+  // reporto la QA el 04/12/2026). Sin mediciones, en la nube se usa el aviso
+  // GENERICO (sin cantidad). En un local, el tope SI es real y se dice.
   const appSinMedir = crearAppPresupuesto();
   montar(appSinMedir, "getAvisoDeEspera");
+  montar(appSinMedir, "isCloudModel");
+  appSinMedir.isCloudModel = (m) => m === CLOUD;
   const avisoSinMedir = appSinMedir.getAvisoDeEspera(CLOUD, 2304, 1000, 600000);
   check(
-    "sin mediciones, dice el MAXIMO (no inventa una cifra)",
-    /HASTA/.test(avisoSinMedir),
+    "sin mediciones, en la nube NO se inventa una cifra (aviso generico)",
+    !/\d+\s*minuto/.test(avisoSinMedir) && !/HASTA/.test(avisoSinMedir),
+    avisoSinMedir.slice(0, 60),
+  );
+  check(
+    "y el generico dice que se puede detener con el boton rojo",
+    /bot[oó]n rojo/.test(avisoSinMedir),
     avisoSinMedir.slice(0, 60),
   );
 }

@@ -247,6 +247,10 @@ const CONOCIDOS = new Set([
   //     vez llama a balancearCodigo) y a elegirBloqueCorregido.
   "parentesis|detectarCodigoIncompleto|balancearCodigoEnBloque,balancearCodigo",
   "numero|detectarCodigoIncompleto|elegirBloqueCorregido",
+  // E68: la sala cloud NO recorta el historial (el recorte por limite de
+  // contexto solo tiene sentido con un local). La variable que lo decide la
+  // declara buildExpertRoomHistory y la consulta updateReasoningEffortUI.
+  "soloNube|updateReasoningEffortUI|buildExpertRoomHistory",
 ]);
 
 // --- Analisis --------------------------------------------------------------

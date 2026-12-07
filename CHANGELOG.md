@@ -429,8 +429,88 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
     incompleto, comprobado con los ficheros REALES que descargó la QA.
   - `tests/e2e/verify_continuar_scroll_e57.mjs`: en un navegador real, que
     la continuación no pierda el scroll ni congele la app.
+  - `tests/unit/test_fixes_E68.js`: la valla pegada al encabezado, el
+    recorte del historial en la nube, el aviso de espera sin cifra inventada
+    y el scroll de los bloques que crecen.
+  - `tests/e2e/verify_valla_encabezado_e68.mjs`: en un navegador real, que
+    el bloque de código que entrega el modelo se detecte, se revise con el
+    parser y se descargue con su nombre.
 
 ### 🛠 Arreglado
+
+- **La valla pegada a un encabezado ya no rompe el código que entrega el
+  modelo** (E68). La ronda de QA del 04/12/2026 (todo con modelos LLM **en
+  la nube**) descargó un fichero que no compilaba, y al pasárselo a los
+  propios modelos para que lo analizaran ellos detectaron los errores
+  «introducidos».
+  - **La causa**: el modelo escribio una linea que era un **encabezado
+    markdown con una valla pegada delante**:
+    ```
+    ```## `juego.html` — entrega final integrada
+    ```
+    Esa linea se tomaba como la **apertura de un bloque de codigo** (con el
+    lenguaje «##», que no existe). Las tres consecuencias:
+    - el ```` ```html ```` de dentro quedaba **tragado** dentro del bloque
+      «##»;
+    - el **parser de sintaxis no lo revisaba** (no hay gramatica «##»), así
+      que el error de sintaxis de la linea 480 **no se detectaba** y el
+      usuario no recibia el aviso de «Continuar»;
+    - la **descarga salia como `code.txt`** con el HTML dentro, en vez de
+      `juego.html`.
+  - **Ahora** la valla pegada a un encabezado se quita (el encabezado se
+    queda como texto), el bloque de codigo de verdad se detecta con su
+    lenguaje, **el parser lo revisa** (y encuentra el error), y **la
+    descarga usa el nombre del fichero** que menciona el modelo.
+  - El **lenguaje de un bloque** es ahora la **primera palabra** del info
+    string (como en opencode y deepseek-harness) y tiene que empezar por una
+    letra: «##», «1» o «-» no son lenguajes, pero «c#», «f#» y «c++» sí.
+  - Un «#include» de C **no** se toca (no es un encabezado).
+
+- **La marca de código roto ya no queda obsoleta cuando el modelo reescribe
+  su respuesta** (E68). Al reescribir, se guardaba la version anterior
+  (bien, para que el usuario pueda recuperarla) pero **la marca
+  `truncatedCodigo` se quedaba**: apuntaba a un bloque que ya no estaba en
+  el mensaje y dejaba el estado en «`truncated: false` con
+  `truncatedCodigo` presente», un estado que el resto del codigo nunca
+  genera. El efecto para el usuario: **el boton «Continuar» no se ofrecia**
+  aunque el codigo nuevo siguiera roto (y el aviso de error apuntaba a una
+  linea que ya no existia).
+
+- **En la nube, el historial de la sala ya no se recorta** (E68). El
+  recorte por limite de contexto solo tiene sentido cuando hay un **local**
+  (la RAM de este equipo es el limite fisico). La sala recortaba el
+  historial **siempre** (3 000/8 000 chars), tambien en la nube, donde no
+  hay ningun limite fisico.
+  - El efecto era grave: el recorte inyecta la NOTA «[la app recorta por el
+    limite de contexto]» en el contexto compartido, y **dos participantes la
+    citaron textualmente** en su respuesta («la plataforma está recortando
+    el código»), atribuyendo a la plataforma un problema que era del codigo
+    roto.
+  - Ahora, en una sala **solo nube**, el historial se manda entero (y el
+    limite de contexto lo pone el proveedor). El criterio es el mismo que
+    usa el presupuesto: `getRoomScenario` (cloud / mixed / local).
+
+- **El aviso de espera de la nube ya no inventa una cifra** (E68). Decía
+  «Con este modelo esto puede tardar HASTA 12 minutos…» mientras la
+  respuesta llegaba en **20 segundos**: en la nube el reloj es de
+  **inactividad** (se reinicia con cada trozo), así que el modelo nunca se
+  queda esperando 12 minutos. Sin mediciones previas, en la nube se usa
+  ahora el aviso **generico** («puede tardar un poco… puedes detenerlo con
+  el boton rojo»); con mediciones, la cifra es el **calculo** real. En un
+  **local** el maximo si se dice (allí es el tope real de espera).
+
+- **El scroll interno de los bloques de codigo ya no se pierde en la sala
+  de expertos** (E68). Se guardaba solo por contenido (hash), y el bloque
+  que **crece** cambia su hash en cada fragmento: su scroll se perdia y el
+  bloque volvia al principio mientras el modelo escribia («las barras de
+  desplazamiento fallan y no funcionan durante la generacion de la
+  respuesta»). Ahora hay tambien el **respaldo por posicion** (como ya
+  tenia el chat individual).
+
+- **El marcador interno de la app ya no se ve como texto del modelo**
+  (E68). Si un modelo lo habia repetido (de una ronda anterior), se
+  limpia al guardar: el usuario no debe leer «[la app recorta por el limite
+  de contexto]» como si fuera parte de la respuesta.
 
 - **El corte de la repetición degenerada ya no borra lo que ya estaba
   escrito** (E64). Al continuar una respuesta, el modelo se metió en un

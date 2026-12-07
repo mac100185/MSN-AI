@@ -279,6 +279,7 @@ tests/
 | `test_fixes_E65.js` | **La ronda de QA del 04/12/2026**: que un nivel de razonamiento que la app no conoce (xhigh, minimal, ultra) se muestre **legible** y no como la clave cruda, que al pulsar STOP en la sala **no** se reintente ni se muestre un error, que los mensajes se monten en un **fragmento** (un solo layout, no uno por mensaje: el render tardaba 509 ms), que «Limpiar chat» **pida confirmación** antes de vaciar, que en la **nube** el primer intento pida el techo (pedir de menos solo producia cortes y obligaba a pulsar «Continuar» tres veces) y que el auto-continuar **también funcione en la sala** (antes solo en el chat individual) | 26 |
 | `test_fixes_E66.js` | **En la nube no se recorta el presupuesto, y el tiempo de espera es de inactividad**: que el `num_predict` cloud **se omita** (lo pone el API de Ollama, y el limite real es del proveedor y por modelo: no se inventa un numero), que se aplique al chat individual, a la sala y a los reintentos, que el techo cloud siga acotado por el contexto declarado, que el **cloud de una sala MIXTA si se recorte** (manda el local mas pequeno), que la app **sepa en que escenario esta** (`cloud`/`mixed`/`local`), que el tiempo de espera cloud sea de INACTIVIDAD (un reloj que se reinicia con cada trozo, como el `sock_read` de Open WebUI) y que el aviso de espera sea **CALCULADO** (con la velocidad medida), sin inventar cifras cuando no hay mediciones | 41 |
 | `test_fixes_E67.js` | **La ronda de QA del 04/12/2026 (la app se congelaba)**: que la búsqueda de nombres de fichero **NO** sea O(n²) (la regex sin límite tardaba 105 s con una linea de 280 000 chars; ahora 94 ms), que las **estadisticas de generación NO se cuelen en el texto** del mensaje (6 de 30 los tenian), que un bloque de codigo **sin cerrar** se marque como incompleto (antes se escapaba: sin aviso de «Continuar» y con el fichero descargado roto) y que todo eso se compruebe tambien sobre la **evidencia real** de la QA (que se descubre, no se fija) | 17 |
+| `test_fixes_E68.js` | **La ronda de QA del 04/12/2026 (la valla pegada al encabezado y el recorte en la nube)**: que una valla pegada a un encabezado markdown («```## `juego.html`») **no** se tome por la apertura de un bloque de codigo (el «```html» de dentro quedaba tragado: el parser no lo revisaba y la descarga salia como `code.txt`), que el lenguaje sea la **primera palabra** del info string y tenga que empezar por una letra («##» no es un lenguaje; «c#» y «c++» si), que la marca de codigo roto **se retire** cuando el modelo reescribe su respuesta (dejaba el estado incoherente y el boton «Continuar» no se ofrecia), que en una sala **solo nube** el historial **NO** se recorte (el recorte inyectaba el marcador interno que dos participantes citaron textualmente), que el aviso de espera de la nube **no invente** un «HASTA 12 minutos» (su reloj es de inactividad) y que el scroll interno de un bloque que **crece** se conserve en la sala (respaldo por posicion) | 29 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
 | `ollama_live.test.js` | Comportamiento contra el servidor Ollama real | 10 |
@@ -286,10 +287,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **82 grupos** numerados (del `1/82`
-> al `82/82`). Por defecto se ejecutan **81**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **83 grupos** numerados (del `1/83`
+> al `83/83`). Por defecto se ejecutan **82**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (47 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (48 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

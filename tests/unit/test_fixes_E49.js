@@ -236,8 +236,8 @@ console.log("\n=== E49.3: el historial no se come el contexto ===\n");
   );
   check(
     "y el recorte por turno se ha mantenido acotado",
-    /MAX_FOREIGN_CHARS = \d+/.test(src) &&
-      /MAX_FOREIGN_CHARS = 3000/.test(src),
+    /MAX_FOREIGN_CHARS = soloNube \? \d+ : \d+/.test(src) &&
+      /MAX_FOREIGN_CHARS = soloNube \? 200000 : 3000/.test(src),
   );
 }
 
