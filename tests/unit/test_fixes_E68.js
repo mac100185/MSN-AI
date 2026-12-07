@@ -244,6 +244,53 @@ seccion("E68.2: la marca de codigo roto se retira al reescribir");
     "el mensaje deja de estar truncado (no queda truncado:false con marca)",
     /if \(reinicio !== -1\) \{[\s\S]{0,200}mensaje\.truncated = false/.test(SRC),
   );
+
+  // El caso REAL de la QA: el mensaje 23 de la sala de expertos cloud.
+  //
+  // La app dejo el estado INCOHERENTE: "truncated: false" (la respuesta se
+  // dio por terminada) con "truncatedCodigo" presente (la marca de la
+  // version anterior, que apuntaba a la linea 480 de un codigo que ya no
+  // estaba). El efecto: el boton "Continuar" NUNCA se ofrecia, aunque el
+  // codigo nuevo siguiera roto (el error real estaba en la linea 521).
+  const evidenciaQA = (() => {
+    try {
+      const { evidenciaQA: buscar } = require("./evidencia_qa.js");
+      const ev = buscar(REPO);
+      return ev && ev.exportChats && fs.existsSync(ev.exportChats)
+        ? JSON.parse(fs.readFileSync(ev.exportChats, "utf8"))
+        : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  if (!evidenciaQA) {
+    console.log(
+      "  ℹ️  No hay export de chats de la QA: se salta la comprobacion sobre la evidencia real.",
+    );
+  } else {
+    const chats = evidenciaQA.chats || evidenciaQA;
+    let incoherentes = 0;
+    let total = 0;
+    for (const c of chats) {
+      for (const m of c.messages || []) {
+        if (m.type !== "ai") continue;
+        total++;
+        if (m.truncatedCodigo && !m.truncated) incoherentes++;
+      }
+    }
+    check(
+      "la evidencia REAL tiene el estado incoherente (el bug de la QA)",
+      incoherentes > 0,
+      `${incoherentes} de ${total} mensajes`,
+    );
+    check(
+      "y el codigo lo evita al reescribir (la marca se retira)",
+      /if \(reinicio !== -1\) \{[\s\S]{0,400}delete mensaje\.truncatedCodigo/.test(
+        SRC,
+      ),
+    );
+  }
 }
 
 // ===================================================================
