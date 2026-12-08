@@ -361,6 +361,7 @@
     "system": "sistema",
     "response_stopped": "Respuesta detenida por el usuario",
     "response_stopped_before": "Respuesta detenida antes de comenzar",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "Buscar en chats...",
     "message_placeholder": "Escribe tu mensaje aquí...",
     "show_more": "Ver {count} más...",

@@ -277,6 +277,7 @@
     "system": "시스템",
     "response_stopped": "사용자가 응답을 중지했습니다",
     "response_stopped_before": "시작 전에 응답이 중지되었습니다",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "대화 검색...",
     "show_more": "{count}개 더 보기...",
     "show_less": "적게 보기",

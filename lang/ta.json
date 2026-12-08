@@ -277,6 +277,7 @@
     "system": "அமைப்பு",
     "response_stopped": "பயனரால் பதில் நிறுத்தப்பட்டது",
     "response_stopped_before": "தொடங்குவதற்கு முன் பதில் நிறுத்தப்பட்டது",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "அரட்டைகளில் தேடு...",
     "show_more": "மேலும் {count} காட்டு...",
     "show_less": "குறைவாகக் காட்டு",

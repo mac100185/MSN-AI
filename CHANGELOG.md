@@ -68,6 +68,22 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ### 🐛 Corregido
 
+- **Un byte NUL dentro de `msn-ai.js`**. El separador de la clave de cache del
+  markdown (para que el mismo texto con distinta peticion de nombre de
+  fichero de un HTML distinto) estaba escrito como un **NUL literal**
+  (`\0`) dentro del fichero, no como el escape `\u0000`. Con el byte
+  dentro, `grep` y `git diff` trataban `msn-ai.js` como un fichero
+  **binario**: no se podia buscar en el, ni ver el diff, ni revisarlo con
+  normalidad.
+
+- **`soloNube` se usaba sin estar declarado** (en `updateReasoningEffortUI`).
+  Era una variable de **otro** metodo: con `getRoomScenario` montado la rama
+  no se llegaba a ejecutar, pero en las pruebas que montan los metodos
+  **aislados** (sin el) saltaba un `ReferenceError`. Ahora el escenario se
+  calcula con la misma funcion que en el resto de la app, con su alternativa
+  (`getEscenarioDeSala`) por si el metodo principal no esta. Lo encontro el
+  analizador de ambito nuevo (ver mas abajo).
+
 - **La ronda de QA del 08/12/2026 (todo con modelos LLM en la nube)**. De los
   25 turnos del registro, la app fallaba en siete puntos:
 
@@ -115,6 +131,36 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
   conservando el resaltado y el texto exacto.
 
 ### ✨ Añadido
+
+- **El analizador de ambito con tree-sitter** (`tools/ambito_js.js`, E71). La
+  comprobacion que atrapa el bug de la ronda E69 («`index`» en vez de
+  «`messageIndex`», un `ReferenceError` que abortaba la ronda) se hacia con
+  **expresiones regulares** que limpiaban las cadenas y los comentarios a
+  mano. Eso daba **dos falsos positivos**:
+
+  - la `n` de una expresion regular (`/\r\n?/g`) parecia una variable sin
+    declarar;
+  - el `err` de un `.catch((err) => { ... })` parecia no estar declarado (los
+    parentesis anidados rompen el regex de los parametros de flecha).
+
+  Un revisor que avisa de errores que **no existen** deja de ser creible: es
+  la forma mas rapida de que nadie lo lea. Ahora el ambito se **PARSEA** con
+  tree-sitter (el mismo motor que usa el editor Zed, que ya estaba
+  versionado en `vendor/`): se sabe exactamente que es una cadena, un
+  comentario, una expresion regular o un identificador, y el ambito sale del
+  arbol y no de contar llaves.
+
+  Con el parser se han encontrado ademas **cero** identificadores sin
+  declarar en las 34 000+ lineas de `msn-ai.js`, y el **unico** que habia
+  (`soloNube`, que se usaba sin declarar en `updateReasoningEffortUI`) es un
+  **bug real** de la app que ya esta corregido.
+
+  Ademas, la comprobacion de las traducciones ya **no** prohibe tocar
+  `lang/` (eso rechazaba cambios legitimos: anadir una clave nueva en los 22
+  idiomas): ahora comprueba la invariante real, que los 22 idiomas tengan
+  las mismas claves que el espanol.
+
+  El grupo nuevo es el **84/85** de la suite (`tests/unit/test_ambito_js.js`).
 
 - **La app ya no se congela con una respuesta larga (E67)**. La ronda de QA
   del 04/12/2026 (todo con modelos LLM **en la nube**) reporto que «la APP se

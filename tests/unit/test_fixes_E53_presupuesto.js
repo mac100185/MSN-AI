@@ -457,11 +457,21 @@ console.log("\n=== E53.7: la calibracion de chars/token del razonamiento ===\n")
   // Sin razonamiento la app pide el techo completo (que es MAYOR), y hay
   // modelos que ignoran think=false y razonan igual: medir contra el
   // presupuesto pequeno los cortaria antes de tiempo.
+  //
+  // E70: en la NUBE el `num_predict` NO se manda (lo pone el API de Ollama y
+  // el limite real es del proveedor: 131 072 tokens). Medir el razonamiento
+  // contra el numero local (33 552 tokens con el `maxTokens` por defecto)
+  // cortaba respuestas que SI cabian en la ventana del proveedor: medido el
+  // 08/12/2026, minimax llevo 23 487 tokens de razonamiento y ninguna
+  // respuesta, y se corto al 70 % de 33 552 (el proveedor habria dado
+  // 131 072). En la nube se mide contra el CONTEXTO del proveedor.
   check(
     "el corte mide contra el presupuesto REALMENTE pedido",
-    /presupuesto:\s*\n\s*requestBody\.options\?\.num_predict \|\|\s*\n\s*firstAttemptNumPredict/.test(
+    /presupuesto:\s*presupuestoCloud \|\|\s*requestBody\.options\?\.num_predict \|\|\s*firstAttemptNumPredict/.test(
       bloque,
-    ),
+    ) &&
+      /presupuestoCloud = esNube/.test(bloque) &&
+      /\(ctxEfectivo \|\| 0\) - Math\.max\(0, promptTokens \|\| 0\)/.test(bloque),
   );
 }
 

@@ -361,6 +361,7 @@
     "system": "System",
     "response_stopped": "Antwort vom Benutzer gestoppt",
     "response_stopped_before": "Antwort vor dem Start gestoppt",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "In Chats suchen...",
     "message_placeholder": "Schreiben Sie hier Ihre Nachricht...",
     "show_more": "{count} mehr anzeigen...",

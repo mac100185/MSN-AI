@@ -853,7 +853,7 @@ class MSNAI {
     // MISMO texto con otra peticion de nombre da otro HTML (el nombre del
     // fichero cambia).
     const claveCache =
-      textoUsuario ? `${markdown} ${textoUsuario}` : markdown;
+      textoUsuario ? `${markdown}\u0000${textoUsuario}` : markdown;
     if (useCache && this.markdownCache.has(claveCache)) {
       return this.markdownCache.get(claveCache);
     }
@@ -4799,6 +4799,11 @@ class MSNAI {
         const avisoError = m.errorNotice
           ? `\n[${String(m.errorNotice).trim()}]\n`
           : "";
+        // E70: el aviso de "detenida" tambien va aparte (y con sus limites),
+        // para que no se confunda con texto del modelo.
+        const avisoDetenido = m.stoppedNotice
+          ? `\n[⏹️ ${String(m.stoppedNotice).trim()}]\n`
+          : "";
         // E48: si la respuesta se tuvo que CONTINUAR, se deja constancia
         // (cuantas veces). Sin esto, el usuario no puede saber que el texto
         // del modelo es la suma de varias respuestas y, al exportarlo, no
@@ -4819,7 +4824,7 @@ class MSNAI {
         // Antes iba pegada al texto ("Tú:elaboren un juego..."), lo que
         // rompia el parseo por lineas del archivo exportado y no permitia
         // distinguir la cabecera del contenido.
-        return `${sender}:\n${reasoning}${texto}${truncado}${notaContinuacion}${avisoError}`;
+        return `${sender}:\n${reasoning}${texto}${truncado}${notaContinuacion}${avisoError}${avisoDetenido}`;
       })
       .join("\n\n");
 
@@ -5947,11 +5952,20 @@ class MSNAI {
 
       // Verificar si fue abortado y añadir marcador SIEMPRE
       if (this.wasAborted) {
-        if (aiMessage.content && !aiMessage.content.includes("[⏹️")) {
-          aiMessage.content += `\n\n[⏹️ ${this.t("chat.response_stopped")}]`;
-        } else if (!aiMessage.content) {
-          aiMessage.content = `[⏹️ ${this.t("chat.response_stopped_before")}]`;
-        }
+        // E70: el aviso de "detenido" va en un CAMPO APARTE, no dentro del
+        // contenido.
+        //
+        // El caso real (08/12/2026, export de la QA): el mensaje entero era
+        // "[⏹️ Respuesta detenida antes de comenzar]". Como el contenido del
+        // mensaje es lo que se REENVIA al modelo en los turnos siguientes,
+        // el modelo se encontraba un texto suyo que no era suyo (y el
+        // export lo mostraba como si el modelo lo hubiera dicho).
+        //
+        // El aviso se pinta aparte (como el errorNotice) y el contenido
+        // conserva SOLO lo que dijo el modelo.
+        aiMessage.stoppedNotice = aiMessage.content
+          ? this.t("chat.response_stopped")
+          : this.t("chat.response_stopped_before");
 
         // Limpiar recursos de streaming
         this.cleanupStreamResources(chat.id);
@@ -7631,6 +7645,29 @@ class MSNAI {
                     accumulatedThinking,
                     { charsPorToken: 4.3 },
                   );
+                  // E70: el presupuesto contra el que se mide el razonamiento.
+                  //
+                  // En un modelo LOCAL es el `num_predict` que se pidio (el
+                  // limite de hardware: pedir mas son mas minutos de espera).
+                  //
+                  // En la NUBE (E66) el `num_predict` NO se manda: lo pone el
+                  // API de Ollama y el limite real es del proveedor. Medir
+                  // contra el numero local (33 552 tokens con el
+                  // `maxTokens` por defecto) cortaba respuestas que SI
+                  // cabian en la ventana del proveedor (131 072 tokens):
+                  // medido el 08/12/2026 en los registros de la QA,
+                  // minimax-m3.1-flash:cloud llevo 23 487 tokens de
+                  // razonamiento y ninguna respuesta, y la app lo corto al
+                  // 70 % de 33 552; el proveedor habria dado 131 072.
+                  const esNube =
+                    typeof this.isCloudModel === "function" &&
+                    this.isCloudModel(chat.model);
+                  const presupuestoCloud = esNube
+                    ? Math.max(
+                        1024,
+                        (ctxEfectivo || 0) - Math.max(0, promptTokens || 0),
+                      )
+                    : 0;
                   const evaluacion = this.evaluarCortePorRazonamiento({
                     tokensRazonamiento,
                     tokensRespuesta: contentChars,
@@ -7641,6 +7678,7 @@ class MSNAI {
                     // razonan igual: medir contra el presupuesto pequeno
                     // los cortaria antes de tiempo.
                     presupuesto:
+                      presupuestoCloud ||
                       requestBody.options?.num_predict ||
                       firstAttemptNumPredict,
                     // E53: la norma del modelo (cuanto razona normalmente
@@ -8271,6 +8309,44 @@ class MSNAI {
             if (typeof this.actualizarAvisoIncompletas === "function") {
               this.actualizarAvisoIncompletas();
             }
+          }
+        }
+      }
+
+      // E70: un bloque de codigo ABIERTO al final de la respuesta.
+      //
+      // El caso real (08/12/2026, export de la QA): el chat individual
+      // entrego 8 773 caracteres con un bloque "```html" abierto y NINGUN
+      // aviso: el mensaje no estaba marcado como incompleto, no aparecia el
+      // boton "Continuar" y el fichero descargado no assemblaba (el bloque
+      // se comia el final).
+      //
+      // El detector de vallas abiertas ya existia, pero solo se aplicaba en
+      // la CONTINUACION (ver `continuarEnSala`): en un turno normal la
+      // respuesta se daba por buena aunque acabara a medio bloque.
+      //
+      // Se comprueba el texto COMPLETO del turno (no `fullResponse`): en una
+      // continuacion `fullResponse` son solo los tokens nuevos.
+      if (!respuestaTruncada && turno && turno.aiMessage) {
+        const textoTurno = this.textoCompletoDelTurno
+          ? this.textoCompletoDelTurno(turno, fullResponse)
+          : String(fullResponse || "");
+        const vallas = this.analizarVallas(textoTurno);
+        if (vallas.abierta) {
+          console.warn(
+            `⚠️ [Stream] ${chat.model} entrega el bloque de codigo ` +
+              `abierto (${vallas.lenguaje || "sin lenguaje"}): se marca como ` +
+              `incompleta para poder continuarlo.`,
+          );
+          respuestaTruncada = true;
+          turno.aiMessage.truncated = true;
+          turno.aiMessage.truncatedReason = "length";
+          turno.aiMessage.truncatedNotice =
+            this.t("chat.code_block_open") ||
+            "El bloque de codigo se ha quedado abierto: la respuesta esta " +
+              "incompleta. Pulsa Continuar para pedir el resto.";
+          if (typeof this.actualizarAvisoIncompletas === "function") {
+            this.actualizarAvisoIncompletas();
           }
         }
       }
@@ -8981,11 +9057,25 @@ class MSNAI {
         // decide el contexto, el presupuesto y el reparto de RAM, asi que
         // se deja escrito en el DOM: el CSS y las pruebas pueden saber en
         // que escenario esta la sala sin recalcularlo.
+        //
+        // E71: aqui se usaba `soloNube`, que NO esta declarado en este
+        // metodo (era una variable de otro ambito). Con `getRoomScenario`
+        // montado la rama no se llegaba a ejecutar, pero en los tests que
+        // montan los metodos AISLADOS (sin el) saltaba un ReferenceError.
+        // Se usa la misma funcion que decide el escenario en el resto de la
+        // app, con su alternativa (getEscenarioDeSala) por si el metodo
+        // principal no esta.
         const escenario =
           typeof this.getRoomScenario === "function"
             ? this.getRoomScenario(chat)
-            : soloNube
-              ? "cloud"
+            : typeof this.getEscenarioDeSala === "function"
+              ? this.getEscenarioDeSala(
+                  chat && Array.isArray(chat.models) && chat.models.length
+                    ? chat.models
+                    : chat && chat.model
+                      ? [chat.model]
+                      : [],
+                )
               : "local";
         botonDebate.title = this.t("chat.debate_mode_hint");
         // Se marca visualmente el estado (activo / inactivo).
@@ -9262,13 +9352,20 @@ class MSNAI {
     const op = sel.querySelector('option[value="inherit"]');
     if (!op) return;
     const nivel = this.getReasoningEffort();
-    const etiqueta = this.t(
-      this.etiquetaNivelRazonamiento(nivel || "default"),
-    );
+    // E70: la etiqueta del nivel YA es texto traducido: no se vuelve a
+    // pasar por `t()`.
+    //
+    // Antes se hacia `this.t(this.etiquetaNivelRazonamiento(...))`, es decir,
+    // se traducía DOS veces: la segunda traducía el TEXTO ("Sin nivel") como
+    // si fuera una clave. Como esa clave no existe, `t()` avisaba por consola
+    // ("Traducción no encontrada: 'Sin nivel'") en cada repintado del
+    // selector (medido el 08/12/2026 en los registros de la QA: 6 avisos).
+    const etiqueta = this.etiquetaNivelRazonamiento(nivel || "default");
     op.textContent = this.t("chat.reasoning_effort_inherit", {
-      value: etiqueta && !etiqueta.includes("settings.")
-        ? etiqueta
-        : this.t("settings.reasoning_effort_default_short"),
+      value:
+        etiqueta && !etiqueta.includes("settings.")
+          ? etiqueta
+          : this.t("settings.reasoning_effort_default_short"),
     });
   }
 
@@ -10426,6 +10523,9 @@ class MSNAI {
     // E38: el aviso de error va aparte del contenido del modelo.
     this.attachErrorNotice(lastMessageElement, lastMessage);
 
+    // E70: el aviso de "detenida" tambien va aparte del contenido.
+    this.attachStoppedNotice(lastMessageElement, lastMessage);
+
     // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
     this.attachStatusNotice(lastMessageElement, lastMessage);
 
@@ -11452,6 +11552,9 @@ class MSNAI {
     // E38: el aviso de error va aparte del contenido del modelo.
     this.attachErrorNotice(messageElement, message);
 
+    // E70: el aviso de "detenida" tambien va aparte del contenido.
+    this.attachStoppedNotice(messageElement, message);
+
     // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
     this.attachStatusNotice(messageElement, message);
 
@@ -11915,6 +12018,9 @@ class MSNAI {
 
       // E38: el aviso de error va aparte del contenido del modelo.
       this.attachErrorNotice(messageElement, message);
+
+      // E70: el aviso de "detenida" tambien va aparte del contenido.
+      this.attachStoppedNotice(messageElement, message);
 
       // E46: el aviso de estado (p.ej. "se reintenta sin razonamiento").
       this.attachStatusNotice(messageElement, message);
@@ -22740,6 +22846,48 @@ MSNAI.prototype.attachErrorNotice = function (messageElement, message) {
 };
 
 /**
+ * E70: el aviso de "RESPUESTA DETENIDA" (el usuario pulso el boton rojo).
+ *
+ * Va aparte del contenido (igual que el aviso de error): el contenido es lo
+ * que se REENVIA al modelo en los turnos siguientes y lo que se exporta, y
+ * un aviso de la app dentro de el se lee como si el modelo lo hubiera
+ * dicho (medido el 08/12/2026 en el export de la QA: el mensaje entero era
+ * "[⏹️ Respuesta detenida antes de comenzar]").
+ *
+ * @param {HTMLElement} messageElement - Elemento .message del chat
+ * @param {object} message - Mensaje (usa message.stoppedNotice)
+ */
+MSNAI.prototype.attachStoppedNotice = function (messageElement, message) {
+  if (!messageElement || !message) return;
+
+  const existing = messageElement.querySelector(".message-stopped-notice");
+  const aviso = message.stoppedNotice ? String(message.stoppedNotice) : "";
+
+  if (!aviso) {
+    if (existing) existing.remove();
+    return;
+  }
+
+  if (existing) {
+    const texto = existing.querySelector(".message-stopped-notice-text");
+    if (texto && texto.textContent !== aviso) texto.textContent = aviso;
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "message-stopped-notice";
+
+  const texto = document.createElement("span");
+  texto.className = "message-stopped-notice-text";
+  texto.textContent = "⏹️ " + aviso;
+  div.appendChild(texto);
+
+  const contentDiv = messageElement.querySelector(".message-content");
+  if (!contentDiv) return;
+  contentDiv.parentNode.insertBefore(div, contentDiv.nextSibling);
+};
+
+/**
  * E35: continua una respuesta que llego cortada.
  *
  * El modelo se quedo sin presupuesto de generacion a mitad de la respuesta.
@@ -22850,6 +22998,39 @@ MSNAI.prototype.continuarRespuesta = async function (
       await this.continuarEnChat(chat, mensaje, modelo, instruccion);
     }
   } catch (error) {
+    // E70: una CANCELACION del usuario no es un fallo.
+    //
+    // El caso real (08/12/2026, registros de la QA): el usuario pulso el
+    // boton rojo mientras la sala auto-continuaba una respuesta. El abort
+    // llego como "AbortError: signal is aborted without reason" y la app lo
+    // trato como un ERROR: aviso rojo de "No se pudo continuar la
+    // respuesta" y el mensaje se volvio a marcar como incompleto. El
+    // usuario no veia que habia sido SU boton, y la respuesta se quedaba
+    // a medias con el aviso de error.
+    //
+    // Cuando el abort lo ha pedido el usuario, se sale sin error: el
+    // mensaje se queda como estaba (con su boton de "Continuar", si lo
+    // tenia) y no se muestra ningun aviso de fallo.
+    const cancelado =
+      (error && (error.name === "AbortError" || error.isAborted)) ||
+      this.wasAborted;
+    if (cancelado) {
+      console.log(
+        `ℹ️ [Continuar] ${modelo}: la continuacion se cancelo (el usuario ` +
+          `pulsó el boton de detener). No es un error.`,
+      );
+      // El mensaje se queda como estaba: si estaba marcado como
+      // incompleto, se sigue pudiendo continuar.
+      if (!mensaje.truncated) {
+        mensaje.truncated = true;
+        mensaje.truncatedReason = mensaje.truncatedReason || "length";
+      }
+      if (typeof this.actualizarAvisoIncompletas === "function") {
+        this.actualizarAvisoIncompletas();
+      }
+      this.wasAborted = false;
+      return;
+    }
     console.warn(`⚠️ [Continuar] no se pudo continuar la respuesta:`, error);
     if (typeof this.showNotification === "function") {
       this.showNotification(
@@ -22952,13 +23133,48 @@ MSNAI.prototype.detectarCodigoIncompleto = function (texto) {
   // Se cuentan las vallas por LINEA (una valla de apertura lleva su
   // "```lenguaje" y la de cierre es la valla sola). Si hay mas aperturas que
   // cierres, hay un bloque sin cerrar.
+  //
+  // E70: una valla PEGADA al final de una linea con codigo delante tambien
+  // CIERRA (el modelo escribe asi: "const a = 1;```"). Antes solo se contaban
+  // las vallas que estaban al PRINCIPIO de la linea, asi que esa cuenta
+  // descuadraba y el bloque abierto se escapaba: el mensaje no se marcaba
+  // como incompleto y el fichero descargado no assemblaba.
+  //
+  // El caso real (08/12/2026, export de la QA): la sala entrego 25 701
+  // caracteres con un bloque "```html" en la linea 10 y otro "```js" en la
+  // 313 (dentro del html, con la valla pegada al final). En markdown una
+  // valla CON info string no cierra el bloque anterior: abre otro. Asi que
+  // el bloque html seguia ABIERTO y el texto que venia despues se
+  // renderizaba como codigo en vez de prosa.
+  //
+  // El criterio es el MISMO que usa `analizarVallas`: si los dos detectores
+  // discrepan, el mensaje se marca o no segun el que se consulte.
   const lineasVallas = s.split("\n");
   let aperturas = 0;
   let cierres = 0;
   let dentroDeValla = false;
   for (const linea of lineasVallas) {
     const m = linea.match(/^\s*(`{3,})(.*)$/);
-    if (!m) continue;
+    if (!m) {
+      // E70: valla pegada al final de una linea con codigo delante.
+      //
+      // Con info string ("...```js") ABRE un bloque nuevo (en markdown una
+      // valla con info string no cierra el anterior). Sin info string
+      // ("...```") CIERRA el bloque abierto.
+      const mFin = linea.match(/^(.*?)(`{3,})(.*)$/);
+      if (mFin && mFin[1].trim()) {
+        const info = (mFin[3] || "").trim();
+        if (info) {
+          // Abre un bloque dentro del que ya estaba: el de antes sigue
+          // abierto (y el texto que viene despues sigue siendo codigo).
+          aperturas++;
+        } else if (dentroDeValla) {
+          cierres++;
+          dentroDeValla = false;
+        }
+      }
+      continue;
+    }
     const tieneCodigoAntes = linea.slice(0, linea.indexOf(m[1])).trim() !== "";
     if (!tieneCodigoAntes && m[2].trim() !== "") {
       // Una valla CON info string ("```js") abre un bloque.
@@ -25456,6 +25672,7 @@ MSNAI.prototype.repintarMensajeSuelto = function (chat, mensaje) {
   // mensaje se ha completado, el boton de "Continuar" desaparece.
   this.attachTruncatedNotice(elemento, mensaje, chat, indice);
   this.attachErrorNotice(elemento, mensaje);
+  this.attachStoppedNotice(elemento, mensaje);
   this.attachStatusNotice(elemento, mensaje);
   if (mensaje.thinking) {
     this.syncThinkingBlock(elemento, mensaje);
@@ -27183,12 +27400,20 @@ const ctx =
   // hay recorte artificial. Y el `num_predict` NO se manda: lo pone el API
   // de Ollama (`DefaultOptions`) y es el proveedor el que impone su limite
   // real, que es POR MODELO (ver getNumPredictParaEnviar).
-  const escenario =
-    siblings && siblings.length > 0 &&
-    typeof this.getEscenarioDeSala === "function"
+  // E70: el escenario se decide por el MODELO que va a responder, no por
+  // si hay una sala. Sin hermanos (chat individual) el escenario es el del
+  // propio modelo: si es cloud y no hay ningun local en juego, manda el
+  // proveedor (medido el 08/12/2026: el chat individual cloud se recortaba
+  // con el limite de hardware y obligaba a pulsar "Continuar" varias veces).
+  const hayModelos = Array.isArray(siblings) && siblings.length > 0;
+  const escenario = hayModelos
+    ? typeof this.getEscenarioDeSala === "function"
       ? this.getEscenarioDeSala(siblings)
-      : null;
-  const hayLocalEnLaSala = escenario ? escenario !== "cloud" : true;
+      : "local"
+    : cloud
+      ? "cloud"
+      : "local";
+  const hayLocalEnLaSala = escenario !== "cloud";
   const recortadoPorLaSala = cloud && !hayLocalEnLaSala;
   const baseEfectivo = recortadoPorLaSala ? disponible : base;
 

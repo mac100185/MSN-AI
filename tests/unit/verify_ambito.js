@@ -251,6 +251,9 @@ const CONOCIDOS = new Set([
   // contexto solo tiene sentido con un local). La variable que lo decide la
   // declara buildExpertRoomHistory y la consulta updateReasoningEffortUI.
   "soloNube|updateReasoningEffortUI|buildExpertRoomHistory",
+  // E70: al marcar el codigo para el contexto se consulta si el bloque esta
+  // abierto (para avisar al usuario de que la respuesta esta incompleta).
+  "lenguaje|marcarCodigoParaContexto|detectarCodigoIncompleto",
 ]);
 
 // --- Analisis --------------------------------------------------------------

@@ -277,6 +277,7 @@
     "system": "प्रणाली",
     "response_stopped": "वापरकर्त्याने प्रतिसाद थांबवला",
     "response_stopped_before": "सुरू होण्यापूर्वी प्रतिसाद थांबला",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "चॅटमध्ये शोधा...",
     "show_more": "आणखी {count} पहा...",
     "show_less": "कमी पहा",

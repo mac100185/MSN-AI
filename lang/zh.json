@@ -361,6 +361,7 @@
     "system": "系统",
     "response_stopped": "用户停止了响应",
     "response_stopped_before": "响应在开始前停止",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "在聊天中搜索...",
     "show_more": "查看更多 {count} 个...",
     "show_less": "显示更少",

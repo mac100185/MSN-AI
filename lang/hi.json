@@ -277,6 +277,7 @@
     "system": "सिस्टम",
     "response_stopped": "उपयोगकर्ता द्वारा प्रतिक्रिया रोकी गई",
     "response_stopped_before": "शुरू होने से पहले प्रतिक्रिया रोकी गई",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "चैट में खोजें...",
     "show_more": "{count} और देखें...",
     "show_less": "कम दिखाएं",

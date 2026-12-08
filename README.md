@@ -1096,7 +1096,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 571 claves de traducción por idioma
+- ✅ 572 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1166,7 +1166,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**84 grupos** de comprobaciones automáticas que cubren el limitador de
+**85 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1200,7 +1200,7 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **83 grupos**: el último (el `84/84`) es la prueba
+Por defecto se ejecutan **84 grupos**: el último (el `85/85`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
 navegador son **46** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
@@ -1230,8 +1230,8 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.279 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (34.136 líneas) - Lógica
-├── 📄 styles.css               # CSS (2.509 líneas) - Estilos
+├── 📄 msn-ai.js                # JavaScript (34.361 líneas) - Lógica
+├── 📄 styles.css               # CSS (2.530 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1270,7 +1270,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 84 grupos + E2E
+│   ├── run.sh                  # Runner: 85 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1384,10 +1384,10 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **37.924 líneas totales** de código frontend
+- **38.170 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 34.136 líneas
-  - CSS: 2.509 líneas
+  - JavaScript: 34.361 líneas
+  - CSS: 2.530 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
@@ -1398,7 +1398,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **571 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **572 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1435,7 +1435,7 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **84 grupos** de comprobaciones automáticas (83 por defecto; el último es
+- **85 grupos** de comprobaciones automáticas (84 por defecto; el último es
   contra el Ollama real) y **50 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
@@ -1574,7 +1574,7 @@ node tests/tools/auditar_seguridad.mjs
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
 Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 77
-de 84).
+de 85).
 
 ---
 

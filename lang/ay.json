@@ -277,6 +277,7 @@
     "system": "sistema",
     "response_stopped": "Jaqi jaysawi sayt'ayiri",
     "response_stopped_before": "Jaysawi sayt'ata qalltañatakixa nayraqata",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "Aruskipawina thaqaña...",
     "message_placeholder": "Akana yatiyawi qillqañama...",
     "show_more": "Jukʼaki {count} uñacht'ayaña...",

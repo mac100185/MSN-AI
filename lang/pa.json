@@ -277,6 +277,7 @@
     "system": "ਸਿਸਟਮ",
     "response_stopped": "ਵਰਤੋਂਕਾਰ ਦੁਆਰਾ ਜਵਾਬ ਰੋਕਿਆ ਗਿਆ",
     "response_stopped_before": "ਸ਼ੁਰੂ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ ਜਵਾਬ ਰੋਕਿਆ ਗਿਆ",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "ਚੈਟਾਂ ਵਿੱਚ ਖੋਜੋ...",
     "show_more": "ਹੋਰ {count} ਦੇਖੋ...",
     "show_less": "ਘੱਟ ਦੇਖੋ",

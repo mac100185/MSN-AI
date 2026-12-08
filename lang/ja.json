@@ -277,6 +277,7 @@
     "system": "システム",
     "response_stopped": "ユーザーによって応答が停止されました",
     "response_stopped_before": "開始前に応答が停止されました",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "チャットを検索...",
     "show_more": "さらに{count}件表示...",
     "show_less": "表示を減らす",

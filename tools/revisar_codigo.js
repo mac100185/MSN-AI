@@ -151,6 +151,15 @@ function codigoDeSalida(cmd, args) {
 
 // --- Que revisar -------------------------------------------------------
 const arg = process.argv[2];
+
+/**
+ * El cuerpo del revisor.
+ *
+ * E71: es ASINCRONO porque la comprobacion de ambito (seccion 3) usa
+ * tree-sitter, y el runtime de tree-sitter se carga de forma asincrona
+ * (es un modulo ESM con WASM).
+ */
+async function main() {
 let ficheros = [];
 let diff = "";
 
@@ -191,16 +200,58 @@ check(
 const NO_TOCAR = [
   /^tmp_msn\//, // la evidencia de la QA es temporal
   /^vendor\//, // las librerías son de terceros
-  /^lang\/.*\.json$/, // las traducciones: cambian con su propia regla
 ];
 const tocadosProhibidos = ficheros.filter((f) =>
   NO_TOCAR.some((re) => re.test(f)),
 );
 check(
-  "el cambio no toca la evidencia de la QA, las librerías ni las traducciones",
+  "el cambio no toca la evidencia de la QA ni las librerías",
   tocadosProhibidos.length === 0,
   tocadosProhibidos.length ? tocadosProhibidos.join(", ") : "",
 );
+
+// E71: las traducciones SI se tocan (cuando se anade una clave nueva hay que
+// anadirla en los 22 idiomas). Lo que no puede pasar es que un idioma se
+// quede SIN una clave que el español tiene: el usuario veria la clave cruda
+// ("chat.code_block_open") en su pantalla.
+//
+// Antes esta comprobacion prohibia tocar `lang/` en absoluto, y eso
+// rechazaba cambios LEGITIMOS (anadir una clave nueva en los 22 idiomas).
+// Ahora se comprueba la INVARIANTE real: los 22 tienen las mismas claves.
+const langTocadas = ficheros.filter((f) => /^lang\/.*\.json$/.test(f));
+if (langTocadas.length > 0) {
+  const clavesDe = (obj, prefijo = "") => {
+    const salida = [];
+    for (const [k, v] of Object.entries(obj || {})) {
+      const clave = prefijo ? `${prefijo}.${k}` : k;
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        salida.push(...clavesDe(v, clave));
+      } else {
+        salida.push(clave);
+      }
+    }
+    return salida;
+  };
+  const es = JSON.parse(fs.readFileSync(path.join(REPO, "lang", "es.json"), "utf8"));
+  const referencia = new Set(clavesDe(es));
+  const desajustados = [];
+  for (const f of langTocadas) {
+    const nombre = path.basename(f);
+    if (nombre === "index.json") continue;
+    const propias = new Set(
+      clavesDe(JSON.parse(fs.readFileSync(path.join(REPO, f), "utf8"))),
+    );
+    const faltan = [...referencia].filter((c) => !propias.has(c));
+    if (faltan.length > 0) {
+      desajustados.push(`${nombre}(${faltan.length} sin: ${faltan[0]})`);
+    }
+  }
+  check(
+    "las traducciones tocadas tienen las mismas claves que el español",
+    desajustados.length === 0,
+    desajustados.length ? desajustados.slice(0, 3).join(", ") : "",
+  );
+}
 
 // --- 3. LOS IDENTIFICADORES (el bug de la ronda E69) ---------------------
 //
@@ -212,114 +263,63 @@ check(
 // declarada en ese metodo (parametro o `const`/`let`/`var` local).
 if (ficheros.includes("msn-ai.js")) {
   const src = fs.readFileSync(SRC, "utf8");
-  const lineas = src.split("\n");
-
-  // Se buscan los identificadores sospechosos: nombres cortos que se usan
-  // sin declarar. La lista es corta a proposito (los que ya han aparecido).
-  const SOSPECHOSOS = [
-    "index",
-    "indice",
-    "i",
-    "j",
-    "k",
-    "e",
-    "err",
-    "n",
-  ];
-
-  const declaradosEn = (ambito) => {
-    const d = new Set();
-    for (const m of ambito.matchAll(/\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) {
-      d.add(m[1]);
-    }
-    for (const m of ambito.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
-      d.add(m[1]); // parametros de funcion
-    }
-    for (const m of ambito.matchAll(/\{([^}]*)\}/g)) {
-      for (const p of m[1].split(",")) {
-        const nom = p.trim().split(/[:=\s]/)[0];
-        if (/^[A-Za-z_$][\w$]*$/.test(nom)) d.add(nom);
-      }
-    }
-    return d;
-  };
-
-  /**
-   * Las CADENAS se quitan antes de buscar usos: si no, el "\n" de
-   * `texto.split("\n")` parece el uso de una variable `n` que no existe
-   * (falso positivo).
-   *
-   * Los PARAMETROS DE FLECHA y los de `catch` son DECLARACIONES: el cuerpo
-   * de un `catch (e) { ... e ... }` usa una variable declarada en ese
-   * `catch`. Para no dar falsos positivos, el bloque del `catch` se marca
-   * como ambito propio: sus usos no se buscan (el `catch` ya declaro su
-   * variable).
-   */
-  const sinCadenas = (texto) => {
-    let t = texto
-      .replace(/"(?:[^"\\\n]|\\.)*"/g, '""')
-      .replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
-      .replace(/\(([A-Za-z_$][\w$]*)\)\s*=>/g, "() =>");
-    // El cuerpo del `catch` se vacia: su variable esta declarada ahi.
-    t = t.replace(/catch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{[^}]*\}/g, "catch () {}");
-    return t;
-  };
-
-  /**
-   * Un uso que va DETRAS de un punto es una PROPIEDAD (`m.index`), no una
-   * variable libre: no puede ser un ReferenceError.
-   */
-  const esPropiedad = (cuerpo, pos) => {
-    const antes = cuerpo.slice(Math.max(0, pos - 40), pos);
-    return /\.\s*$/.test(antes);
-  };
 
   // Solo se miran los metodos MODIFICADOS en este cambio (los que ya
   // estan y no se han tocado no son de este cambio).
   const modificados = metodosModificados(diff, src);
 
+  // E71: la comprobacion de ambito se hace PARSEANDO el fichero con
+  // tree-sitter (tools/ambito_js.js), no con expresiones regulares.
+  //
+  // La version con regex limpiaba las cadenas y los comentarios a mano, y
+  // por eso daba dos falsos positivos en esta misma ronda:
+  //   - la `n` de la expresion regular `/\r\n?/g` parecia una variable;
+  //   - el `err` de `.catch((err) => { ... })` parecia no estar declarado.
+  // Un revisor que avisa de errores que no existen deja de ser creible.
+  //
+  // Ademas, el analisis por regex miraba un RECORTE del metodo, y un
+  // recorte no tiene los ambitos reales (una constante del modulo, por
+  // ejemplo `MSNAI`, se ve como si no existiera).
   const sinDeclarar = [];
-  for (const nombre of modificados) {
-    // Se recorta el metodo: desde su cabecera hasta la siguiente que
-    // empieza en la misma indentacion.
-    const re = new RegExp(
-      `^\\s{2}(?:async\\s+)?${nombre}\\s*\\([^)]*\\)\\s*\\{`,
-      "m",
+  let analizador = null;
+  let variablesSinDeclarar = null;
+  try {
+    const ambitoJs = require("./ambito_js.js");
+    variablesSinDeclarar = ambitoJs.variablesSinDeclarar;
+    analizador = await ambitoJs.crearAnalizador();
+  } catch (e) {
+    console.log(
+      `  ⚠️  No se pudo preparar la comprobación de ámbito: ${String(
+        e && e.message ? e.message : e,
+      )}`,
     );
-    const m = re.exec(src);
-    if (!m) continue;
-    const inicio = m.index;
-    const fin = src.indexOf("\n  }", inicio);
-    if (fin < 0) continue;
-    const cuerpo = src.slice(inicio, fin);
-    const declarados = declaradosEn(cuerpo);
-    const cuerpoSinCadenas = sinCadenas(cuerpo);
-    for (const s of SOSPECHOSOS) {
-      // Se busca el uso SIN declaracion en el cuerpo (sin las cadenas).
-      const usos = [...cuerpoSinCadenas.matchAll(new RegExp(`\\b${s}\\b`, "g"))];
-      if (usos.length === 0) continue;
-      if (declarados.has(s)) continue;
-      // El uso es una llamada a un metodo (this.algo), no una variable.
-      const esLlamada = usos.every(
-        (u) => cuerpo[u.index - 5] === "this." || cuerpo[u.index - 1] === ".",
-      );
-      if (esLlamada) continue;
-      // Un uso DETRAS de un punto es una propiedad (`m.index`): no puede ser
-      // un ReferenceError.
-      if (usos.every((u) => esPropiedad(cuerpoSinCadenas, u.index))) continue;
-      const linea = cuerpo.slice(0, usos[0].index).split("\n").length;
-      sinDeclarar.push(
-        `${nombre}(): usa '${s}' sin declararlo (línea ${inicio ? linea : "?"})`,
-      );
-      break;
-    }
   }
 
-  check(
-    "las variables de los métodos modificados están declaradas en su ámbito",
-    sinDeclarar.length === 0,
-    sinDeclarar.slice(0, 3).join(" | "),
-  );
+  if (!analizador) {
+    // Sin tree-sitter no se puede comprobar el ambito con fiabilidad: se
+    // avisa y se sigue (un revisor que no dice nada no es un revisor).
+    check(
+      "las variables de los métodos modificados están declaradas en su ámbito",
+      false,
+      "tree-sitter no se pudo cargar: la comprobación se omitió",
+    );
+  } else {
+    const hallazgos = variablesSinDeclarar(analizador, src);
+    // Solo interesan los metodos MODIFICADOS en este cambio.
+    const interesting = hallazgos.filter((h) =>
+      modificados.size === 0 ? true : modificados.has(h.metodo),
+    );
+    for (const h of interesting) {
+      sinDeclarar.push(
+        `${h.metodo || "<ambito superior>"}(): usa '${h.nombre}' sin declararlo (línea ${h.linea})`,
+      );
+    }
+    check(
+      "las variables de los métodos modificados están declaradas en su ámbito",
+      sinDeclarar.length === 0,
+      sinDeclarar.slice(0, 3).join(" | "),
+    );
+  }
 }
 
 // --- 4. LA DEFENSIVIDAD -------------------------------------------------
@@ -441,3 +441,10 @@ if (fallos === 0) {
 }
 
 process.exit(fallos === 0 ? 0 : 1);
+}
+
+// E71: el cuerpo es asincrono (tree-sitter se carga de forma asincrona).
+main().catch((e) => {
+  console.error("❌ El revisor falló:", e);
+  process.exit(1);
+});

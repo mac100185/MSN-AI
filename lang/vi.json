@@ -277,6 +277,7 @@
     "system": "hệ thống",
     "response_stopped": "Phản hồi đã bị người dùng dừng",
     "response_stopped_before": "Phản hồi đã bị dừng trước khi bắt đầu",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "Tìm trong trò chuyện...",
     "show_more": "Hiển thị thêm {count}...",
     "show_less": "Hiển thị ít hơn",

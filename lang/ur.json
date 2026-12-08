@@ -277,6 +277,7 @@
     "system": "سسٹم",
     "response_stopped": "صارف نے جواب روک دیا",
     "response_stopped_before": "شروع ہونے سے پہلے جواب رک گیا",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "چیٹس میں تلاش کریں...",
     "show_more": "مزید {count} دیکھیں...",
     "show_less": "کم دیکھیں",

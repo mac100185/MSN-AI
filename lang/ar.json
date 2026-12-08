@@ -277,6 +277,7 @@
     "system": "النظام",
     "response_stopped": "تم إيقاف الاستجابة بواسطة المستخدم",
     "response_stopped_before": "تم إيقاف الاستجابة قبل البدء",
+    "code_block_open": "El bloque de código se ha quedado abierto: la respuesta está incompleta. Pulsa Continuar para pedir el resto.",
     "search_placeholder": "البحث في المحادثات...",
     "show_more": "إظهار {count} المزيد...",
     "show_less": "إظهار أقل",

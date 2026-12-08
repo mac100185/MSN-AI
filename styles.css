@@ -2407,6 +2407,27 @@ a {
   min-width: 160px;
 }
 
+/* E70: aviso de "respuesta detenida" (el usuario pulso el boton rojo).
+   Va DEBAJO del contenido del modelo, igual que el aviso de error: el
+   contenido se le reenvia al modelo en los turnos siguientes y un aviso
+   de la app dentro de el se lee como si el modelo lo hubiera dicho.
+
+   El color es el del aviso de espera (no el del error): no es un fallo,
+   es una cancelacion. */
+.message-stopped-notice {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px dashed #b08a3a;
+  border-radius: 3px;
+  background: #fffaef;
+  font-size: 8pt;
+  color: #7a5a1e;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* E36: el boton usa el mismo lenguaje visual que el resto de botones MSN
    (button_inside.png + borde de 21x21 con border-image). Antes combinaba un
    fondo amarillo plano con un border-image de 21x21, lo que producia un
