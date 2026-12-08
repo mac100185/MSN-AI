@@ -383,6 +383,35 @@ run "E68" "$UNIT/test_fixes_E68.js"
 echo "▸ 83/84 La racha degenerada, los prefijos ajenos y el congelamiento (E69)"
 run "E69" "$UNIT/test_fixes_E69.js"
 
+# E70: la REVISION desde contexto fresco.
+#
+# Quien escribe el codigo y quien lo revisa en el mismo contexto tiene un
+# sesgo: ya se sabe lo que se quiso hacer y se lee como se quiso hacer. En
+# la ronda E69 el agente introdujo DOS regresiones propias y las detecto
+# porque los tests fallaron, no porque las viera.
+#
+# Este revisor lee el cambio SIN ese contexto (solo el diff, el codigo
+# alrededor y las reglas del repo) y comprueba lo verificable: que las
+# variables de los metodos tocados esten declaradas (el bug de la ronda
+# E69), que las llamadas a metodos nuevos sean defensivas, que no haya
+# referencias cruzadas nuevas, que las cifras del README cuadren y que
+# ningun comentario tenga llaves desequilibradas.
+#
+# NO juzga el estilo ni la arquitectura: una revision no puede ser
+# automatica en eso. Y una revision limpia con CERO hallazgos es un
+# resultado VALIDO (no se inventa ninguno para justificar la invocacion).
+echo "▸ Revisión desde contexto fresco (E70)"
+if node "$REPO/tools/revisar_codigo.js" 2>&1 | grep -E "^(  ✅|  ❌|✅|❌)"; then
+  :
+fi
+REVISION_RC=${PIPESTATUS[0]}
+if [ "$REVISION_RC" != "0" ]; then
+  TOTAL=$((TOTAL + 1))
+  FALLIDOS=$((FALLIDOS + 1))
+  echo "  ❌ la revisión desde contexto fresco ha encontrado problemas"
+  echo
+fi
+
 echo "▸ 84/84 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then

@@ -292,7 +292,42 @@ Se ejecuta **dos veces seguidas**: la segunda vez se ve si un cambio ha
 dejado la suite inestable (lo que antes se detectaba en la ronda de QA, en
 la máquina del usuario).
 
-### 5.4 QA: la prueba final no conoce el código
+### 5.4 La revisión desde contexto fresco
+
+```bash
+node tools/revisar_codigo.js          # revisa el cambio sin commitear
+node tools/revisar_codigo.js <fichero> # revisa un fichero concreto
+```
+
+**Por qué existe.** Quien escribe el código y quien lo revisa en el mismo
+contexto tiene un **sesgo**: ya se sabe lo que se quiso hacer y se lee como
+se quiso hacer. En la ronda E69 el agente introdujo **dos regresiones
+propias** (un falso positivo del detector de rachas y una pérdida de lo ya
+escrito al continuar) y las detectó porque **los tests fallaron**, no
+porque las viera al releer el código.
+
+El revisor lee el cambio **sin ese contexto**: solo el diff, el código
+alrededor y las reglas del repo. Comprueba lo verificable:
+
+| Comprobación | Qué atrapa |
+|---|---|
+| `node --check` | El código no compila |
+| Variables declaradas | **El bug de la ronda E69**: `index` en vez de `messageIndex` (un `ReferenceError` que abortaba la ronda) |
+| Llamadas defensivas | Un método nuevo que llama a otro sin comprobar que existe (los tests lo montan aislado) |
+| `verify_ambito.js` | Referencias cruzadas nuevas sin registrar |
+| Cifras del README | Documentación desfasada |
+| Llaves en comentarios | Rompen los extractores (y con ellos, cuatro grupos de pruebas) |
+
+**Lo que NO hace, y es importante:** no juzga el estilo, ni la
+arquitectura, ni la legibilidad. Eso no se puede comprobar de forma
+automática y aquí solo daría ruido. **Una revisión limpia con cero
+hallazgos es un resultado válido**: no se inventa ninguno para justificar
+que se le invocó.
+
+Está integrado en `tests/run.sh`: se ejecuta en cada ronda, antes de la
+suite.
+
+### 5.5 La QA: la prueba final no conoce el código
 
 Antes de dar la ronda por cerrada, una prueba **simula el uso desde la
 perspectiva de quien usa la app** (no de quien loTruca: enviar un
@@ -303,7 +338,7 @@ fichero se llama como se pidió…
 se comporte mal. La prueba de QA es la que se parece a lo que hará el
 equipo de pruebas.
 
-### 5.5 Limpiar el entorno al terminar
+### 5.6 Limpiar el entorno al terminar
 
 Las pruebas dejan basura en el disco y en la memoria:
 

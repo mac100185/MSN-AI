@@ -32,10 +32,33 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
     positivos con un detector, medir el coste de render en el navegador real
     y no inventar cifras;
   - el **ciclo de trabajo de una ronda** (reproducir antes de arreglar, la
-    suite dos veces, el servidor de E2E que se muere solo, la limpieza del
-    entorno);
+    suite dos veces, el servidor de E2E que se muere solo, la revisión
+    desde contexto fresco, la limpieza del entorno);
   - cómo leer los registros de la QA (qué mira cada fichero) y la regla de
     que una afirmación sobre un bug necesita evidencia.
+
+- **`tools/revisar_codigo.js`: la revisión desde contexto fresco** (la
+  técnica más transferible del estudio de ECC). Quien escribe el código y
+  quien lo revisa en el mismo contexto tiene un **sesgo**: ya se sabe lo que
+  se quiso hacer y se lee como se quiso hacer. En la ronda E69 el agente
+  introdujo **dos regresiones propias** y las detectó porque **los tests
+  fallaron**, no porque las viera.
+
+  El revisor lee el cambio sin ese contexto (solo el diff, el código
+  alrededor y las reglas del repo) y comprueba lo **verificable**: que las
+  variables de los métodos tocados estén declaradas, que las llamadas a
+  métodos nuevos sean defensivas, que no haya referencias cruzadas nuevas,
+  que las cifras del README cuadren y que ningún comentario tenga llaves
+  desequilibradas.
+
+  **Verificado contra el bug real de la ronda E69**: con el `index`
+  indefinido en `createAndAppendMessageElement` lo detecta; sin él, da un
+  veredicto limpio. No juzga el estilo ni la arquitectura (eso no se puede
+  automatizar y aquí solo daría ruido) y **una revisión con cero hallazgos
+  es un resultado válido**: no se inventa ninguno para justificar la
+  invocación.
+
+  Está integrado en `tests/run.sh`: se ejecuta en cada ronda.
 
   Se añade también `tools/actualizar_cifras_readme.js` (actualiza las
   cifras de líneas del README de una vez) y `tools/revisar_caracteres.js`
