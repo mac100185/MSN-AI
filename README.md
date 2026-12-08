@@ -1239,6 +1239,7 @@ MSN-AI/
 ├── 📄 start-docker.sh          # Lanzador Docker (Linux/macOS)
 ├── 📄 start-docker.ps1         # Lanzador Docker (Windows)
 ├── 📄 README.md                # Este archivo
+├── 📄 AGENTS.md                # Reglas permanentes para los agentes (y para quien trabaje aquí)
 ├── 📄 CHANGELOG.md             # Historial de cambios
 ├── 📄 LICENSE                  # Licencia GPL-3.0
 ├── 📄 .gitignore               # Archivos ignorados por Git
@@ -1451,6 +1452,13 @@ MSN-AI/
 ## 🤝 Contribuir
 
 ¡Las contribuciones son bienvenidas! Aquí está cómo puedes ayudar:
+
+> 📋 **Antes de tocar nada, lee [`AGENTS.md`](AGENTS.md).** Contiene las
+> reglas permanentes de este repositorio: cómo se hacen los commits, cómo se
+> escriben las pruebas (y por qué **no** se pueden contar llaves a mano), los
+> tres escenarios de ejecución de la app (local, nube y mixto) y el ciclo de
+> trabajo de una ronda de QA. Están ahí porque no son evidentes y costaría
+> volver a descubrirlas.
 
 ### 🔧 Desarrollo
 

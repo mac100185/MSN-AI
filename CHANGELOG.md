@@ -11,6 +11,38 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 📚 Documentación
+
+- **`AGENTS.md`: las reglas permanentes, ahora versionadas en el
+  repositorio**. Hasta ahora vivían solo en la conversación: se perdían al
+  compactar la sesión o al retomar el proyecto otro agente. Ahora están en un
+  fichero del repo, con el **porqué** de cada una:
+  - las reglas de git (solo commits locales, nunca push, formato del
+    mensaje);
+  - la app y su entorno (sin npm ni build, `vendor/` versionado, la app
+    tiene que funcionar **sin internet**);
+  - los **tres escenarios de ejecución** (local, nube y mixto) y por qué las
+    restricciones de contexto **no** son las mismas en cada uno;
+  - cómo se escriben las pruebas: los extractores válidos
+    (`extraer_metodo.js`, `qa_helpers.js`), por qué **no** se pueden contar
+    llaves a mano, por qué los métodos nuevos deben ser defensivos y por qué
+    un método de clase sin usar es código muerto;
+  - las cuatro reglas de implementación que han generado los bugs más
+    caros: no borrar lo que el usuario ya tiene en pantalla, no dar falsos
+    positivos con un detector, medir el coste de render en el navegador real
+    y no inventar cifras;
+  - el **ciclo de trabajo de una ronda** (reproducir antes de arreglar, la
+    suite dos veces, el servidor de E2E que se muere solo, la limpieza del
+    entorno);
+  - cómo leer los registros de la QA (qué mira cada fichero) y la regla de
+    que una afirmación sobre un bug necesita evidencia.
+
+  Se añade también `tools/actualizar_cifras_readme.js` (actualiza las
+  cifras de líneas del README de una vez) y `tools/revisar_caracteres.js`
+  (comprueba que un Markdown solo tiene caracteres del español: varios
+  caracteres de otros alfabetos se colaron al escribir y pasaron
+  desapercibidos).
+
 ### 🐛 Corregido
 
 - **La ronda de QA del 08/12/2026 (todo con modelos LLM en la nube)**. De los
