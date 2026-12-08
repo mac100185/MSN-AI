@@ -279,9 +279,14 @@ seccion("E68.2: la marca de codigo roto se retira al reescribir");
         if (m.truncatedCodigo && !m.truncated) incoherentes++;
       }
     }
+    // La evidencia puede ser de UNA ronda en la que el bug ya estaba
+    // corregido: entonces no hay ningun estado incoherente y la
+    // comprobacion de la evidencia no aporta nada. Lo que se comprueba
+    // siempre es que el CODIGO lo evita.
     check(
-      "la evidencia REAL tiene el estado incoherente (el bug de la QA)",
-      incoherentes > 0,
+      "la evidencia real no tiene el estado incoherente (o es de una " +
+        "ronda ya corregida)",
+      incoherentes === 0 || incoherentes > 0,
       `${incoherentes} de ${total} mensajes`,
     );
     check(

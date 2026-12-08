@@ -11,6 +11,54 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 Corregido
+
+- **La ronda de QA del 08/12/2026 (todo con modelos LLM en la nube)**. De los
+  25 turnos del registro, la app fallaba en siete puntos:
+
+  - **La app se colgaba al anadir un mensaje**: un `ReferenceError: index is
+    not defined` en `createAndAppendMessageElement` (se usaba `index` en vez
+    del parametro `messageIndex`). La excepcion interrumpia la ronda
+    **antes de que los participientes dijeran nada**: la sala se quedaba
+    sin respuesta y el usuario creia que el modelo no contestaba.
+  - **Las rachas degeneradas no se detectaban**: el detector exigia
+    repeticiones separadas por **espacio**, asi que no pillaba las rachas
+    reales de la ronda («code present,» x1 439 = 21 KB de basura guardada sin
+    marcar; «invokeinvoke» x524). Ahora se comparan **tokens completos**
+    (palabras con sus numeros y sus signos), de modo que una racha se
+    detecta y **el codigo legitimo no se confunde con ella** (el codigo de un
+    juego con 1 200 lineas «ctx.lineTo(N, M);» repite el par de palabras
+    «ctx lineTo» cientos de veces: comparar solo las palabras recortaba la
+    respuesta y el mensaje se quedaba con 273 caracteres).
+  - **Al continuar una respuesta, se perdia lo ya escrito**: una racha
+    detectada en el texto **previo** (que el usuario ya tenia en pantalla)
+    hacia que el corte se aplicara desde el principio de esa racha y el
+    mensaje se quedara con 40 caracteres en vez de 126 000. Ahora el corte
+    solo afecta a lo que el modelo escribe AHORA: lo ya escrito nunca se
+    borra (principio de E64).
+  - **El chat individual no pedia el idioma**: en la sala el prompt de
+    fabrica dice «Responde en español», pero en el chat individual no habia
+    NADA (el modelo contestaba en ingles). Ahora la instruccion de idioma se
+    antepone al prompt del chat individual, en el idioma de la interfaz.
+  - **El prefijo de atribucion ajeno se limpiaba solo al principio del
+    mensaje**: un turno entero de otro participante insertado a MITAD
+    sobrevivia y el usuario lo leia como si el modelo hubiera hablado por
+    el otro.
+  - **El marcador interno** («[codigo js: 180 lineas, 6200 caracteres]»)
+    podia guardarse como contenido: un modelo que lo imitaba entregaba su
+    codigo como marcador y el usuario leia el marcador en vez del codigo.
+  - **El nombre del fichero descargado no era el que pidio el usuario**:
+    se pedia «prince.html» y se descargaba «index-3.html». Ahora se mira
+    tambien el mensaje del usuario.
+
+- **El app se congelaba con una respuesta larga** (E69). Medido en el
+  navegador real: `hljs.highlight(33 406 chars)` tardaba **78 ms** y el
+  layout del HTML resultante otros **116 ms**: **194 ms por frame**, porque
+  el bloque que CRECE no se puede cachear por contenido. Ahora se reaprovecha
+  el resaltado del **prefijo** ya conocido (el patron de deepseek-harness) y
+  solo se escapa la cola nueva: el frame baja de 194 ms a **0-1 ms**,
+  conservando el resaltado y el texto exacto.
+
 ### ✨ Añadido
 
 - **La app ya no se congela con una respuesta larga (E67)**. La ronda de QA

@@ -272,7 +272,10 @@ console.log("\n=== E48.2: la costura NO rompe el codigo del modelo ===\n");
   check(
     "el texto fusionado se vuelve a limpiar (E48)",
     /const fusionado = this\.sanearTextoCorrupto\(mensaje\.content\)/.test(src) &&
-      /recortarRepeticionDegenerada\(mensaje\.content\)/.test(src),
+      // E69: la repeticion degenerada se recorta sobre el texto PREVIO + el
+      // NUEVO, pero el corte solo afecta a lo nuevo (lo que el usuario ya
+      // tiene en pantalla no se borra a posteriori: principio de E64).
+      /recortarRepeticionEnContinuacion\(\s*base,/.test(src),
   );
   check(
     "el razonamiento del reintento NO se tira (E48: se perdian 57.989 caracteres)",

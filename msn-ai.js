@@ -809,9 +809,11 @@ class MSNAI {
    * Renderiza Markdown de forma segura usando marked + DOMPurify con caché
    * @param {string} markdown - Texto en Markdown
    * @param {boolean} useCache - Si usar caché (default: true)
+   * @param {string} [textoUsuario] - Texto del mensaje del usuario (para el
+   *   nombre del fichero: E69)
    * @returns {string} HTML sanitizado
    */
-  renderMarkdownSafe(markdown, useCache = true) {
+  renderMarkdownSafe(markdown, useCache = true, textoUsuario = "") {
     // E44: se normalizan los saltos de linea ANTES de nada.
     //
     // Un "\r" suelto (o un "\r\n" mezclado con "\n") rompe el markdown de
@@ -847,9 +849,13 @@ class MSNAI {
       return this.escapeHtml(markdown);
     }
 
-    // Verificar caché para contenido ya procesado
-    if (useCache && this.markdownCache.has(markdown)) {
-      return this.markdownCache.get(markdown);
+    // E69: la cache del markdown no puede ignorar el texto del usuario: el
+    // MISMO texto con otra peticion de nombre da otro HTML (el nombre del
+    // fichero cambia).
+    const claveCache =
+      textoUsuario ? `${markdown} ${textoUsuario}` : markdown;
+    if (useCache && this.markdownCache.has(claveCache)) {
+      return this.markdownCache.get(claveCache);
     }
 
     // E56: los nombres de fichero se detectan sobre el TEXTO COMPLETO: el
@@ -860,10 +866,13 @@ class MSNAI {
     //
     // E63: el mapa se indexa por CODIGO, asi que dos bloques con el MISMO
     // codigo (el modelo repite un fragmento) reciben el nombre del primero:
-    // dos descargas distintas se llamaban igual (medido el 03/12/2026 con
-    // el export de la QA: 16 de 66 nombres repetidos). Ahora el nombre se
+    // dos descargas distintas se llamaban igual (medido el 03/12/2026 con el
+    // export de la QA: 16 de 66 nombres repetidos). Ahora el nombre se
     // empareja por POSICION (ver renderMarkdownNucleo).
-    const { bloques: bloquesGlobales } = this.protectCodeBlocks(markdown);
+    const { bloques: bloquesGlobales } = this.protectCodeBlocks(
+      markdown,
+      textoUsuario,
+    );
     const mapaNombres = new Map();
     for (const b of bloquesGlobales) {
       if (!mapaNombres.has(b.code)) mapaNombres.set(b.code, b.nombre);
@@ -919,7 +928,7 @@ class MSNAI {
 
     // Cache del texto COMPLETO (el que se pide ya terminado).
     if (useCache && markdown.length > 100) {
-      this.markdownCache.set(markdown, html);
+      this.markdownCache.set(claveCache, html);
       // Limitar el tamaño del caché a 100 entradas
       if (this.markdownCache.size > 100) {
         const firstKey = this.markdownCache.keys().next().value;
@@ -6730,6 +6739,30 @@ class MSNAI {
 
     // Construir prompt: Archivos adjuntos + Contexto PDF temporal (si existe) + Historial + Mensaje actual
     let prompt = "";
+
+    // E69: la instruccion de IDIOMA del chat individual.
+    //
+    // El chat individual arma un prompt de TEXTO PLANO (no usa turnos
+    // `role: "system"`), asi que la instruccion se antepone al prompt. En la
+    // sala ya lo hace el prompt de la sala ("Responde en español"); aqui no
+    // habia NADA y el modelo contestaba en ingles (medido el 08/12/2026 en los
+    // chats de la QA: minimax respondio "Before I write another version, let
+    // me be straight with you...").
+    //
+    // Se antepone al prompt (no al historial) para que sea la primera cosa
+    // que lee el modelo: es una instruccion de formato, no parte de la
+    // conversacion. Y se antepone ANTES del historial, de modo que en una
+    // CONTINUACION el prefill ("Asistente: <final>") sigue siendo lo ULTIMO
+    // del prompt: es lo que hace que el modelo continue en vez de reescribir.
+    //
+    // La llamada es DEFENSIVA: este metodo tambien se extrae aislado en las
+    // pruebas unitarias (donde el metodo nuevo puede no estar montado).
+    const idiomaActual =
+      typeof this.getNombreIdiomaActual === "function"
+        ? this.getNombreIdiomaActual()
+        : "";
+    const prefijoIdioma = idiomaActual ? `${idiomaActual}\n\n` : "";
+
     if (continuation) {
       // E36: CONTINUACION por PREFILL. El prompt plano termina con el FINAL
       // de la respuesta del modelo (su "Asistente: <final>"), de modo que el
@@ -6744,12 +6777,17 @@ class MSNAI {
         : "";
       const instruccion = this.getContinuationInstruction(continuation);
       prompt =
+        `${prefijoIdioma}` +
         `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}` +
         `${bloqueHistorial}${instruccion}\n\nAsistente: ${continuation.content}`;
     } else if (attachmentsContext || pdfContext) {
-      prompt = `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}Historial de conversación:\n${context}\n\nUsuario: ${message}`;
+      prompt = `${prefijoIdioma}${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}Historial de conversación:\n${context}\n\nUsuario: ${message}`;
     } else {
-      prompt = context ? `${context}\nUsuario: ${message}` : message;
+      prompt = prefijoIdioma
+        ? `${prefijoIdioma}${context ? `${context}\nUsuario: ${message}` : message}`
+        : context
+          ? `${context}\nUsuario: ${message}`
+          : message;
     }
 
     // E25: el prompt tiene que CABER en el contexto del modelo. Con un
@@ -6787,8 +6825,12 @@ class MSNAI {
           ? `Historial de conversación:\n${partes.historial.join("\n")}\n\n`
           : "";
         const instruccion = this.getContinuationInstruction(continuation);
+        // E69: el prefijo de idioma tambien tiene que sobrevivir al recorte:
+        // `reconstruir()` rehace el prompt entero, asi que sin esto la
+        // instruccion se perdia en cuanto el prompt no cabia (y el modelo
+        // contestaba en ingles justo al continuar una respuesta).
         return (
-          `${partes.documento}${bloqueHistorial}${instruccion}\n\n` +
+          `${prefijoIdioma}${partes.documento}${bloqueHistorial}${instruccion}\n\n` +
           `Asistente: ${partes.prefill}`
         );
       };
@@ -7849,6 +7891,28 @@ class MSNAI {
                     /* si no se puede volcar, se sigue con lo que haya */
                   }
                 }
+                // E69: en una CONTINUACION, la racha se busca en el texto
+                // COMPLETO (lo ya escrito + lo nuevo), pero el CORTE solo
+                // afecta a lo que el modelo escribe AHORA.
+                //
+                // Por que buscar en el completo: la racha puede empezar en
+                // la ultima linea del texto previo y continuar en lo nuevo
+                // ("ctx Aura: undefined;" repetido: la primera vez estaba
+                // al final de lo escrito, las demas venian en la
+                // continuacion). Si solo se mirara lo nuevo, esa racha se
+                // escapaba (medido el 08/12/2026 en la E2E E64: el mensaje
+                // se quedaba con la basura).
+                //
+                // Por que cortar solo lo nuevo: lo que el usuario ya tiene
+                // en pantalla NO se borra a posteriori. Si la racha empezara
+                // DENTRO del texto previo (una respuesta larguisima que el
+                // modelo ya habia entregado), el corte se aplicaba desde el
+                // principio de esa racha y el mensaje se quedaba con 40
+                // caracteres en vez de 126 000 (medido el 08/12/2026 en la
+                // E2E E36: el usuario perdia todo lo que ya habia leido).
+                //
+                // El principio de E64 manda: lo ya escrito se conserva.
+                const esContinuacion = !!(turno && turno.conservarBuffer);
                 const textoParaRecorte = this.textoCompletoDelTurno(
                   turno,
                   fullResponse,
@@ -7859,19 +7923,16 @@ class MSNAI {
                   // El texto degenerado YA estaba pintado en pantalla (llego
                   // por streaming): hay que corregirlo aqui, o el usuario
                   // seguira viendo la racha.
-                  if (turno && turno.conservarBuffer) {
-                    // El buffer ya esta completo (el texto pendiente se ha
-                    // volcado): se puede cortar directamente.
-                    turno.buffer = recorte.texto;
-                    if (turno.aiMessage) turno.aiMessage.content = recorte.texto;
-                  } else {
-                    const corte = this.aplicarCorteDeRepeticion(
-                      turno,
-                      fullResponse,
-                      recorte.degenerada,
-                    );
-                    fullResponse = corte.fullResponse;
-                  }
+                  //
+                  // `aplicarCorteDeRepeticion` sabe quitar SOLO la cola
+                  // nueva cuando es una continuacion (lo ya escrito se
+                  // conserva intacto) y el texto entero cuando no lo es.
+                  const corte = this.aplicarCorteDeRepeticion(
+                    turno,
+                    fullResponse,
+                    recorte.degenerada,
+                  );
+                  fullResponse = corte.fullResponse;
                 }
 
                 // Mostrar métricas si está habilitado
@@ -11321,7 +11382,22 @@ class MSNAI {
       ? `<span style="color: #999; font-size: 7pt; margin-left: 5px;">(${this.t("chat.system")})</span>`
       : "";
 
-    const formattedContent = this.formatMessage(message.content);
+    // E69: el nombre del fichero descargado puede salir del mensaje del
+    // USUARIO (cuando el modelo no lo nombra). Para eso hay que saber que
+    // texto del usuario corresponde a este mensaje.
+    //
+    // El indice es el PARAMETRO `messageIndex` (no `index`): en una sala de
+    // expertos el mensaje se anade con el indice que ocupa en `chat.messages`,
+    // y es el que permite saber que mensaje del usuario se esta respondiendo.
+    // Con `index` (indefinido) la app tiraba un ReferenceError al anadir
+    // CUALQUIER mensaje y la sala se quedaba colgada sin respuesta (medido
+    // el 08/12/2026: la excepcion interrupts la ronda entera).
+    const textoUsuario =
+      typeof this.getTextoUsuarioParaNombres === "function"
+        ? this.getTextoUsuarioParaNombres(chat, messageIndex)
+        : "";
+
+    const formattedContent = this.formatMessage(message.content, textoUsuario);
 
     // E53 (Fase 1): el HUECO RESERVADO de un participante que aun esta
     // pensando. Se pinta como un texto suave, no como un mensaje vacio (que
@@ -12068,11 +12144,39 @@ class MSNAI {
   /**
    * Formatea el contenido del mensaje usando Markdown seguro
    * @param {string} content - Contenido del mensaje
+   * @param {string} [textoUsuario] - Texto del mensaje del usuario (para el
+   *   nombre del fichero: E69)
    * @returns {string} HTML sanitizado
    */
-  formatMessage(content) {
+  formatMessage(content, textoUsuario = "") {
     // Usar el renderizador seguro de Markdown
-    return this.renderMarkdownSafe(content);
+    return this.renderMarkdownSafe(content, true, textoUsuario);
+  }
+
+  /**
+   * E69: el texto del USUARIO que se esta respondiendo.
+   *
+   * El nombre del fichero descargado sale del mensaje del usuario cuando el
+   * modelo no nombra el fichero ("un solo archivo llamado `prince.html`").
+   *
+   * Sin esto, un bloque html al que el modelo no nombra se descarga como
+   * "index.html" (o "index-3.html"), que no es lo que el usuario pidio
+   * (medido el 08/12/2026 en los chats de la QA).
+   *
+   * @param {object} chat - Chat que se esta pintando
+   * @param {number} [indice] - Indice del mensaje que se responde
+   * @returns {string} El texto del usuario ("" si no hay)
+   */
+  getTextoUsuarioParaNombres(chat, indice) {
+    if (!chat || !Array.isArray(chat.messages)) return "";
+    // Se busca el ultimo mensaje de usuario ANTES del mensaje que se esta
+    // respondiendo (el que va justo detras del bloque).
+    const limite = typeof indice === "number" ? indice : chat.messages.length;
+    for (let i = Math.min(limite, chat.messages.length) - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (m && m.type === "user" && !m.isSystem) return String(m.content || "");
+    }
+    return "";
   }
 
   showAIThinking(show) {
@@ -15825,9 +15929,11 @@ MSNAI.prototype.latexToHtml = function (latex) {
  * bloque dentro se conserva entero en lugar de partirse.
  *
  * @param {string} markdown - Markdown de la respuesta
+ * @param {string} [textoUsuario] - Texto del mensaje del USUARIO (para el
+ *   nombre del fichero que pidio: E69)
  * @returns {{markdown: string, bloques: Array}} Texto protegido y bloques
  */
-MSNAI.prototype.protectCodeBlocks = function (markdown) {
+MSNAI.prototype.protectCodeBlocks = function (markdown, textoUsuario) {
   const texto = String(markdown == null ? "" : markdown);
   const bloques = [];
   if (!texto.includes("```")) {
@@ -16000,7 +16106,13 @@ MSNAI.prototype.protectCodeBlocks = function (markdown) {
 
   // Los nombres de fichero que menciona el modelo se reparten entre los
   // bloques segun su extension.
-  this.asignarNombresFichero(bloques, texto);
+  //
+  // E69: ademas se mira el TEXTO DEL USUARIO (el pedido en su mensaje), que
+  // es donde el usuario dice como quiere que se llame el fichero ("un solo
+  // archivo llamado `prince.html`"). Sin esto, un bloque html al que el
+  // modelo no nombra se descarga como "index.html" (o "index-3.html"), que
+  // no es lo que el usuario pidio.
+  this.asignarNombresFichero(bloques, texto, textoUsuario);
 
   return { markdown: salida.join("\n"), bloques };
 };
@@ -16205,7 +16317,11 @@ MSNAI.prototype.vecesDescargado = function (nombre, ext) {
  * @param {Array} bloques - Bloques protegidos (se modifican)
  * @param {string} texto - Texto original de la respuesta
  */
-MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
+MSNAI.prototype.asignarNombresFichero = function (
+  bloques,
+  texto,
+  textoUsuario = "",
+) {
   const contenido = String(texto || "");
   if (!contenido || !Array.isArray(bloques)) return;
 
@@ -16273,8 +16389,9 @@ MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
   }
   if (!menciones.length) {
     // El modelo no menciona ningun fichero: se usa el nombre por defecto
-    // del lenguaje, distinguido con el titulo de la seccion.
-    this.asignarNombresPorDefecto(bloques, contenido);
+    // del lenguaje, distinguido con el titulo de la seccion (o el nombre que
+    // pidio el usuario: E69).
+    this.asignarNombresPorDefecto(bloques, contenido, textoUsuario);
     return;
   }
 
@@ -16308,8 +16425,26 @@ MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
 
     const delModelo = !!elegido;
     if (!elegido) {
-      const porDefecto = this.getCodeFileName(bloque.lang);
-      elegido = this.unirNombreFichero(porDefecto.file, porDefecto.extension);
+      // E69: si el modelo NO nombra el fichero pero el USUARIO si lo pedio
+      // ("un solo archivo llamado `prince.html`"), se usa el nombre pedido.
+      //
+      // El caso real (08/12/2026): el usuario pidio `prince.html` y el
+      // modelo entrego el codigo sin nombrarlo; la app lo descargo como
+      // "index-3.html" (el nombre por defecto del lenguaje mas el
+      // correlativo), que no es lo pedido.
+      //
+      // La llamada es DEFENSIVA: este metodo tambien se extrae aislado en
+      // las pruebas unitarias (donde el metodo nuevo puede no estar montado).
+      const pedido =
+        typeof this.getNombreFicheroPedido === "function"
+          ? this.getNombreFicheroPedido(textoUsuario || "")
+          : null;
+      if (pedido && exts.includes(pedido.ext)) {
+        elegido = this.unirNombreFichero(pedido.base, pedido.ext);
+      } else {
+        const porDefecto = this.getCodeFileName(bloque.lang);
+        elegido = this.unirNombreFichero(porDefecto.file, porDefecto.extension);
+      }
     }
 
     usadosBase.add(elegido);
@@ -16380,11 +16515,35 @@ MSNAI.prototype.asignarNombresFichero = function (bloques, texto) {
  * @param {Array} bloques - Bloques protegidos (se modifican)
  * @param {string} contenido - Texto original de la respuesta
  */
-MSNAI.prototype.asignarNombresPorDefecto = function (bloques, contenido) {
+MSNAI.prototype.asignarNombresPorDefecto = function (
+  bloques,
+  contenido,
+  textoUsuario = "",
+) {
   const usados = new Set();
+  // E69: el nombre que PIDIO EL USUARIO en su mensaje.
+  //
+  // El caso real (08/12/2026): el usuario pidio "un solo archivo llamado
+  // `prince.html`" y el modelo entrego el codigo SIN nombrar el fichero. La
+  // app caia en el nombre por defecto del lenguaje ("index.html") y lo
+  // descarga como "index-3.html": el usuario recibia un fichero con otro
+  // nombre del que habia pedido (y con el codigo de otra entrega).
+  //
+  // El nombre pedido tiene prioridad sobre el nombre por defecto, pero NO
+  // sobre el que menciona el modelo (si el modelo dice "index.html", es su
+  // entrega).
+  const pedido =
+    typeof this.getNombreFicheroPedido === "function"
+      ? this.getNombreFicheroPedido(textoUsuario || "")
+      : null;
   for (const bloque of bloques) {
     const porDefecto = this.getCodeFileName(bloque.lang);
     let nombre = this.unirNombreFichero(porDefecto.file, porDefecto.extension);
+    // El nombre pedido solo encaja si su extension es compatible con el
+    // lenguaje del bloque (un "prince.html" no puede nombrar un bloque bash).
+    if (pedido && this.getCodeExtensions(bloque.lang).includes(pedido.ext)) {
+      nombre = this.unirNombreFichero(pedido.base, pedido.ext);
+    }
     const calificador = this.getCalificadorSeccion(
       contenido,
       bloque.posInicio || 0,
@@ -16401,6 +16560,35 @@ MSNAI.prototype.asignarNombresPorDefecto = function (bloques, contenido) {
     usados.add(nombre);
     bloque.nombre = nombre;
   }
+};
+
+/**
+ * E69: el nombre de fichero que PIDIO el usuario en su mensaje.
+ *
+ * Solo se mira el texto del USUARIO (no el del modelo): el usuario escribe
+ * "un solo archivo llamado `prince.html`" o "guárdalo como `juego.html`".
+ *
+ * Se exige que el nombre tenga extension y que la peticion sea explicita
+ * ("llamado", "como", "nombre") para no coger cualquier nombre que suelte
+ * por el camino.
+ *
+ * @param {string} contenido - Texto de la respuesta (o del mensaje)
+ * @returns {object|null} {base, ext} o null
+ */
+MSNAI.prototype.getNombreFicheroPedido = function (contenido) {
+  const s = String(contenido || "");
+  if (!s) return null;
+  const re =
+    /(?:llamad[oa]|con\s+el\s+nombre|nombre\s+(?:como|de)|guard(?:a|ar|ado|ada|alo|arla)\s+(?:como|de)?|salva(?:r|do|da)\s+(?:como|de)?|titul[oa]\s+(?:como|de)?)(?:\s+\w+){0,3}?\s*:?\s*[`"']?([A-Za-z0-9_][A-Za-z0-9_.\-]{0,63}\.[A-Za-z0-9]{1,6})[`"']?/gi;
+  let m;
+  let elegido = null;
+  while ((m = re.exec(s)) !== null) {
+    const nombre = m[1];
+    const ext = nombre.split(".").pop().toLowerCase();
+    if (!this.esExtensionDeCodigo(ext)) continue;
+    elegido = { base: nombre.slice(0, -(ext.length + 1)), ext };
+  }
+  return elegido;
 };
 
 /**
@@ -17951,20 +18139,49 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
   //
   // Ahora el HTML de cada bloque se cachea por su CONTENIDO: un bloque que
   // no ha cambiado cuesta ~0 ms.
+  //
+  // E69: el caso que queda es el bloque que CRECE (el modelo esta
+  // escribiendo el codigo): su contenido cambia en cada frame, asi que la
+  // cache por contenido no sirve y hljs se ejecuta ENTERO otra vez.
+  //
+  // Medido en el navegador real el 08/12/2026 (la ronda de QA con solo
+  // modelos cloud): un bloque HTML de 33 406 chars tardaba
+  //
+  //     hljs.highlight(...)  ->  78 ms
+  //
+  // y ademas el layout del HTML resultante (270 921 chars, 3 582 spans) tardaba
+  // otros 116 ms: 194 ms por frame. Con el throttle adaptativo el hilo
+  // principal quedaba ocupado el 40 % del tiempo y la app se congelo
+  // (el log de la QA: "Actualizacion lenta: 73-107ms" en cada frame, y el
+  // monitor avisando de retrasos de 150-547 ms de forma continua).
+  //
+  // LA SOLUCION (la que usa deepseek-harness con su tokenizador
+  // incremental): el bloque que CRECE se re-resalta solo cuando deja de
+  // crecer. Mientras crece se muestra el resaltado del PREFIJO ya conocido
+  // (que no ha cambiado) y la cola nueva se deja sin resaltar.
+  //
+  // El usuario ve el codigo resaltado igual (el prefijo es la mayor parte) y
+  // el frame baja de 194 ms a unos pocos.
+  const texto = String(codigo == null ? "" : codigo);
   const clave = this.claveRenderCache(codigo, lang);
   if (clave) {
     const guardado = this.cacheResaltado.get(clave);
     // E56: la clave es solo una pista (hash del principio y del final): se
-    // COMPRUEBA que el texto guardado sea EXACTAMENTE este. Si no, es otra
+    // COMPRUEBA que el texto guardado sea IDENTICO a este (si no, es otra
     // entrada que ha colisionado y se vuelve a renderizar (correcto, aunque
     // algo mas lento).
-    if (guardado && guardado.src === String(codigo == null ? "" : codigo)) {
+    if (guardado && guardado.src === texto) {
       // Se refresca la posicion (el mas reciente se queda).
       this.cacheResaltado.delete(clave);
       this.cacheResaltado.set(clave, guardado);
       return guardado.html;
     }
   }
+
+  // E69: si el bloque es un PREFIJO de uno ya resaltado (o al reves), se
+  // reaprovecha el HTML del prefijo en vez de resaltarlo entero.
+  const prefijo = this.reaprovecharResaltadoPorPrefijo(texto, lang);
+  if (prefijo) return prefijo;
 
   const clase = lang ? ` class="language-${lang}"` : "";
   let contenido = this.escapeHtml(String(codigo == null ? "" : codigo));
@@ -18007,9 +18224,83 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
       this.cacheResaltado,
       "cacheResaltadoBytes",
       clave,
-      { src: String(codigo == null ? "" : codigo), html },
+      // E69: se guarda el LENGUAJE: el reuso por prefijo (que busca en
+      // esta cache) tiene que saber si el bloque guardado es del mismo
+      // lenguaje. Sin esto, un bloque de Python que empezara igual que uno
+      // de JavaScript heredaria su resaltado (el usuario ve SQL pintado
+      // como Python).
+      { src: texto, html, lang: lang || "" },
     );
   }
+  return html;
+};
+
+/**
+ * E69: reaprovecha el resaltado de un bloque que es PREFIJO de otro.
+ *
+ * El caso real (08/12/2026, solo modelos cloud): el modelo escribe un
+ * fichero HTML de 33 KB. Cada frame el bloque crece un poco, asi que la
+ * cache por contenido no sirve y hljs se ejecutaba entero otra vez:
+ *
+ *     hljs.highlight(33 406 chars)  ->  78 ms
+ *     + layout del HTML resultante  ->  116 ms
+ *     = 194 ms por frame
+ *
+ * Con eso el hilo principal estaba ocupado el 40 % del tiempo y la app se
+ * congelaba (el log de la QA: "Actualizacion lenta: 73-107ms" en cada
+ * frame y el monitor avisando de retrasos continuos de 150-547 ms).
+ *
+ * La solucion (el patron de deepseek-harness: "Completed lines keep their
+ * DOM nodes"): si el texto nuevo EMPIEZA por un texto ya resaltado, se
+ * reaprovecha el HTML del prefijo y solo se resalta la cola nueva.
+ *
+ * Se busca en la cache de resaltado la entrada cuyo `src` sea un prefijo
+ * del texto actual. Como la cache es pequena (tope de 4 MB), se recorren
+ * sus entradas: son pocas y la comparacion es de cadenas.
+ *
+ * @param {string} texto - Codigo a resaltar
+ * @param {string} lang - Lenguaje
+ * @returns {string|null} El HTML reutilizado, o null si no hay ninguno
+ */
+MSNAI.prototype.reaprovecharResaltadoPorPrefijo = function (texto, lang) {
+  const t = String(texto || "");
+  if (t.length < 400) return null;
+  if (!this.cacheResaltado || this.cacheResaltado.size === 0) return null;
+
+  // Se busca el prefijo mas largo ya resaltado. Se recorre la cache (son
+  // pocas entradas) y se queda con el `src` mas largo que sea prefijo.
+  //
+  // E69: solo se reutiliza un bloque del MISMO LENGUAJE: si no, un fragmento
+  // de Python que empezara como uno de JavaScript heredaria su resaltado.
+  const langActual = lang || "";
+  let mejorSrc = null;
+  let mejorGuardado = null;
+  for (const guardado of this.cacheResaltado.values()) {
+    const src = String(guardado?.src || "");
+    if (src.length < 400) continue;
+    if (src.length >= t.length) continue;
+    if (!t.startsWith(src)) continue;
+    // El lenguaje se compara con el guardado; si el guardado no lo tiene
+    // (entradas antiguas), se descarta: es mas seguro volver a resaltar
+    // que pintar el codigo con el resaltado equivocado.
+    if (String(guardado?.lang || "") !== langActual) continue;
+    if (!mejorSrc || src.length > mejorSrc.length) {
+      mejorSrc = src;
+      mejorGuardado = guardado;
+    }
+  }
+  if (!mejorGuardado) return null;
+
+  // El prefijo ya resaltado + la cola nueva escapada (sin resaltar: es lo
+  // que se esta escribiendo ahora mismo y se resaltara cuando el bloque
+  // deje de crecer).
+  const cola = t.slice(mejorSrc.length);
+  const clase = lang ? ` class="language-${lang}"` : "";
+  const html =
+    `<pre><code${clase}>` +
+    mejorGuardado.html.replace(/^<pre><code[^>]*>/, "").replace(/<\/code><\/pre>$/, "") +
+    this.escapeHtml(cola) +
+    "</code></pre>";
   return html;
 };
 
@@ -21076,6 +21367,26 @@ MSNAI.prototype.textoDelModelo = function (texto) {
     /\[\s*(?:\.\.\.\s*)?la app recorta por el limite de contexto[^[\]]*\]/gi,
     "",
   );
+
+  // E69: el marcador INTERNO que comprime el codigo en el historial de la
+  // sala ("[codigo js: 180 lineas, 6200 caracteres]") tampoco debe verse
+  // como texto del modelo.
+  //
+  // El caso real (08/12/2026): la app lo manda en el historial compartido
+  // para que el debate quepa en el contexto; un participante lo IMITO en su
+  // respuesta y entrego su codigo COMO MARCADOR (su mensaje se quedo con 0
+  // vallas: el usuario leyo "[codigo js: 180 lineas, 6200 caracteres]" en
+  // vez de codigo).
+  //
+  // Se quita el marcador suelto (no el texto del modelo que lo menciona
+  // hablando de el: eso es del modelo y se queda).
+  s = s.replace(
+    /^[ \t]*\[codigo [^\]\n]{1,120}\][ \t]*$/gim,
+    "",
+  );
+  // Y si el marcador aparece EN LINEA (dentro de un parrafo), tambien se
+  // quita: es formato interno de la app, no una entrega.
+  s = s.replace(/\[codigo [^\]\n]{1,120}\]/gi, "");
   if (!s.includes("Estadísticas de generación")) return s;
   
   const lineas = s.split("\n");
@@ -21154,8 +21465,52 @@ MSNAI.prototype.detectarRepeticionDegenerada = function (texto) {
       palabra: m[1],
       repeticiones: m[0].trim().split(/\s+/).length,
       tipo: "palabra",
+      total: s.length,
     };
   }
+  // E69: la misma palabra pegada a si misma, sin separador.
+  //
+  // El caso real (08/12/2026): "invokeinvoke" repetido 524 veces (un resto
+  // de tool-call corrupto). El detector de arriba exige un ESPACIO entre
+  // repeticiones, asi que no lo pillaba.
+  //
+  // El umbral es de 20 repeticiones Y 250 CARACTERES: con solo el de
+  // repeticiones, el relleno de una respuesta normal ("xxxxxxxxxxxx", 120
+  // caracteres) se tomaba por una racha y la app recortaba la respuesta
+  // (medido el 08/12/2026 en la E2E E38: el mensaje se quedaba con 1
+  // token). La racha real de la QA eran 5 136 caracteres.
+  const pegada = s.match(/([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{4,24})\1{19,}/);
+  if (pegada && pegada[0].length >= 250) {
+    return {
+      inicio: pegada.index,
+      palabra: pegada[1],
+      repeticiones: Math.floor(pegada[0].length / pegada[1].length),
+      tipo: "palabra-pegada",
+      total: s.length,
+    };
+  }
+  // E69: la misma FRASE repetida, separada por PUNTUACION (no por espacio).
+  //
+  // El detector de palabra de arriba exige que las repeticiones esten
+  // separadas por un ESPACIO, asi que no pilla una racha como
+  //
+  //     "code present, code present, code present, ..." (1439 veces)
+  //
+  // que es como el modelo se metio en bucle en la ronda de QA del
+  // 08/12/2026 (21.238 caracteres de basura, sin marcar como truncada:
+  // el usuario la leia como si fuera una respuesta).
+  //
+  // Aqui se busca una FRASE de 1 a 5 palabras repetida, con el separador
+  // libre (coma, punto, salto...). El separador se come tras cada
+  // repeticion, asi que "code present, " se detecta como la frase
+  // "code present" repetida.
+  // E69: la llamada es DEFENSIVA: este metodo tambien se extrae aislado en
+  // las pruebas unitarias (donde el metodo nuevo puede no estar montado).
+  const frase =
+    typeof this.detectarRepeticionDeFrase === "function"
+      ? this.detectarRepeticionDeFrase(s)
+      : null;
+  if (frase) return frase;
   // E46: la misma FRASE o el mismo BLOQUE repetido. El detector de palabra
   // no lo pillaba porque el modelo repite la linea entera ("## 33. Many" 79
   // veces, cada una con una linea vacia por medio) y no la palabra suelta.
@@ -21163,6 +21518,135 @@ MSNAI.prototype.detectarRepeticionDegenerada = function (texto) {
   // caracteres con "## 33. Many" repetido y la app lo guardo TODO: el
   // detector "funcionaba a veces".
   return this.detectarRepeticionDeBloque(s);
+};
+
+/**
+ * E69: detecta una FRASE repetida, con el separador libre.
+ *
+ * El caso real (08/12/2026): el modelo se metio en bucle con
+ * "code present, code present, ..." (1439 veces, 21 KB) y con
+ * "invokeinvoke" (524 veces). El detector de palabra exigia un ESPACIO
+ * entre repeticiones y no pillaba ninguna de las dos.
+ *
+ * COMO SE DETECTA (y por que no da falsos positivos):
+ *
+ * Se comparan TOKENS (palabras con sus numeros y sus signos de puntuacion),
+ * no palabras sueltas. Comparar solo las palabras daba falsos positivos MUY
+ * dañinos: el codigo legitimo de un juego ( hundreds de lineas de "ctx.lineTo"
+ * con numeros distintos) repite el par de palabras "ctx lineTo" cientos de
+ * veces, y la app recortaba la respuesta EN EL MEDIO, dejando al usuario solo
+ * 273 caracteres (medido el 08/12/2026 en la E2E E64: el mensaje paso de
+ * 25 420 a 273 caracteres).
+ *
+ * Al comparar los tokens COMPLETOS (incluidos los numeros), ese codigo NO
+ * coincide: "ctx lineTo 0 0" es distinto de "ctx lineTo 1 1".
+ *
+ * Ademas:
+ *   - el bloque repetido tiene que medir al menos 12 caracteres (una fila de
+ *     tabla repetida no se confunde con una racha);
+ *   - tiene que contener una palabra de 3 o mas letras (una racha de solo
+ *     puntuacion no se marca: ahi no hay nada que recuperar).
+ *
+ * @param {string} texto - Texto de la respuesta
+ * @returns {object|null} Descripcion de la repeticion, o null
+ */
+MSNAI.prototype.detectarRepeticionDeFrase = function (texto) {
+  const s = String(texto || "");
+  if (s.length < 400) return null;
+
+  const MINIMO_REPETICIONES = 12;
+  const MAX_PERIODO = 12; // tokens por repeticion
+  const LONGITUD_MINIMA = 12; // caracteres del bloque repetido
+  const MAX_TOKENS = 60000;
+
+  // Tokens: palabras (con sus numeros) y signos de puntuacion. Los espacios
+  // son el SEPARADOR y no se comparan: asi "code present, code present" con
+  // separadores distintos sigue detectandose.
+  const tokens = [];
+  const re = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_]+|[^\sA-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_]/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    tokens.push({ t: m[0], p: m.index });
+    if (tokens.length >= MAX_TOKENS) break;
+  }
+  if (tokens.length < MINIMO_REPETICIONES * 2) return null;
+
+  const esPalabraLarga = (t) => /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}/.test(t);
+
+  for (let i = 0; i < tokens.length; i++) {
+    for (let periodo = 2; periodo <= MAX_PERIODO; periodo++) {
+      // Se necesitan `MINIMO_REPETICIONES + 1` bloques: el primero es el
+      // punto de partida y los demas son las comparaciones.
+      if (i + (MINIMO_REPETICIONES + 1) * periodo > tokens.length) break;
+      // Comparacion rapida del primer token: si no coincide, este periodo no
+      // puede ser una racha.
+      if (tokens[i].t !== tokens[i + periodo].t) continue;
+
+      // El bloque tiene que contener una palabra de 3+ letras: una racha de
+      // solo puntuacion no tiene contenido que recuperar.
+      let tienePalabra = false;
+      for (let k = 0; k < periodo; k++) {
+        if (esPalabraLarga(tokens[i + k].t)) {
+          tienePalabra = true;
+          break;
+        }
+      }
+      if (!tienePalabra) continue;
+
+      // Longitud en caracteres del bloque repetido.
+      const ini = tokens[i].p;
+      const ultimo = tokens[i + periodo - 1];
+      const fin = ultimo.p + ultimo.t.length;
+      if (fin - ini < LONGITUD_MINIMA) continue;
+
+      // Se cuentan las repeticiones consecutivas.
+      //
+      // Se cuentan TODAS (no solo hasta el minimo): el aviso que ve el
+      // usuario ("repitió 1 439 veces") tiene que ser el numero real. El
+      // minimo es solo el umbral a partir del cual se considera una racha.
+      let repes = 1;
+      let completa = true;
+      for (let r = 2; r <= MINIMO_REPETICIONES; r++) {
+        const base = i + (r - 1) * periodo;
+        const sig = i + r * periodo;
+        for (let k = 0; k < periodo; k++) {
+          if (tokens[base + k].t !== tokens[sig + k].t) {
+            completa = false;
+            break;
+          }
+        }
+        if (!completa) break;
+        repes++;
+      }
+
+      if (completa && repes >= MINIMO_REPETICIONES) {
+        // Se sigue contando mientras la racha continue: el numero que se
+        // muestra al usuario es el real.
+        while (true) {
+          const base = i + (repes - 1) * periodo;
+          const sig = i + repes * periodo;
+          if (sig + periodo > tokens.length) break;
+          let igual = true;
+          for (let k = 0; k < periodo; k++) {
+            if (tokens[base + k].t !== tokens[sig + k].t) {
+              igual = false;
+              break;
+            }
+          }
+          if (!igual) break;
+          repes++;
+        }
+        return {
+          inicio: ini,
+          palabra: s.slice(ini, fin).slice(0, 40),
+          repeticiones: repes,
+          tipo: "frase",
+          total: s.length,
+        };
+      }
+    }
+  }
+  return null;
 };
 
 /**
@@ -21224,6 +21708,9 @@ MSNAI.prototype.detectarRepeticionDeBloque = function (texto) {
           palabra: lineas[i].texto.slice(0, 40),
           repeticiones: repes * tam,
           tipo: "bloque",
+          // E69: la longitud del texto analizado, para que quien aplique el
+          // corte sepa si la racha empieza en el texto ya escrito.
+          total: s.length,
         };
       }
     }
@@ -21389,13 +21876,19 @@ MSNAI.prototype.aplicarCorteDeRepeticion = function (
     // E64: en una CONTINUACION el buffer va por detras del texto nuevo (el
     // solape se decide despues), asi que no se puede quitar la cola todavia:
     // se anota cuantos caracteres sobran y los quita quien continua.
+    //
+    // E69: la cola se calcula con `recortarRepeticionEnContinuacion`, que
+    // sabe si la racha empieza en el texto ya escrito (y entonces NO se
+    // borra) o en el texto nuevo (y entonces se quita solo esa parte).
     const cola =
       colaForzada !== undefined && colaForzada !== null
         ? Number(colaForzada)
-        : Math.max(
-            0,
-            String(fullResponse || "").length - Number(racha.inicio || 0),
-          );
+        : typeof this.calcularColaDegenerada === "function"
+          ? this.calcularColaDegenerada(turno, fullResponse, racha)
+          : Math.max(
+              0,
+              String(fullResponse || "").length - Number(racha.inicio || 0),
+            );
     if (turno) {
       turno.colaDegenerada = Math.max(Number(turno.colaDegenerada) || 0, cola);
     }
@@ -21468,7 +21961,91 @@ MSNAI.prototype.detectarRepeticionEnCola = function (texto) {
     palabra: bloque.palabra,
     repeticiones: bloque.repeticiones,
     tipo: "bloque",
+    // E69: la longitud del texto analizado (ver la nota del detector de
+    // bloque).
+    total: s.length,
   };
+};
+
+/**
+ * E69: recorta una racha degenerada SIN perder lo ya escrito.
+ *
+ * El problema que resuelve (E36, 08/12/2026): en una CONTINUACION, la racha
+ * se busca en el texto COMPLETO (lo escrito + lo nuevo), porque la racha puede
+ * empezar en la ultima linea de lo escrito y continuar en lo nuevo.
+ *
+ * Pero el CORTE no puede borrar lo ya escrito: si la racha empieza dentro del
+ * texto previo (una respuesta larguisima que el modelo ya habia entregado), el
+ * corte se aplicaba desde el principio de esa racha y el mensaje se quedaba
+ * con 40 caracteres en vez de 126 000 (el usuario perdia todo lo que ya habia
+ * leido).
+ *
+ * LA REGLA: lo que el usuario ya tiene en pantalla NO se borra a posteriori
+ * (principio de E64). Solo se recorta lo que el modelo escribe AHORA.
+ *
+ *   - Si la racha empieza en el texto NUEVO: se recorta desde ahi.
+ *   - Si la racha empieza en el texto PREVIO: se conserva el texto previo
+ *     entero y se descarta del texto nuevo la parte que repite (a partir de
+ *     la primera copia de la unidad repetida).
+ *
+ * @param {string} previo - El texto que ya estaba escrito
+ * @param {string} nuevo - El texto que acaba de traer el modelo
+ * @returns {{texto: string, racha: object|null}} El texto resultante
+ */
+MSNAI.prototype.recortarRepeticionEnContinuacion = function (previo, nuevo) {
+  const p = String(previo || "");
+  const n = String(nuevo || "");
+  const racha = this.detectarRepeticionDegenerada(p + n);
+  if (!racha) return { texto: p + n, racha: null };
+
+  const inicio = Number(racha.inicio) || 0;
+  if (inicio > p.length) {
+    // La racha empieza en lo NUEVO: se recorta desde ahi.
+    return { texto: (p + n).slice(0, inicio), racha };
+  }
+
+  // La racha empieza en lo ya escrito. Se conserva el texto previo entero
+  // y se descarta del texto nuevo la parte que repite.
+  const unidad = String(racha.palabra || "");
+  if (unidad) {
+    const pos = n.indexOf(unidad);
+    if (pos >= 0) {
+      return { texto: p + n.slice(0, pos), racha };
+    }
+  }
+  // No se puede localizar la unidad repetida en lo nuevo: se conserva todo
+  // (nunca se borra lo escrito, y no se inventa un corte).
+  return { texto: p + n, racha };
+};
+
+/**
+ * E69: cuantos caracteres hay que quitar de la cola del turno.
+ *
+ * En una CONTINUACION, el buffer es el texto ya escrito + el texto nuevo.
+ * La racha se detecta sobre el texto COMPLETO, pero lo que hay que quitar
+ * es solo la parte del TEXTO NUEVO:
+ *
+ *   - si la racha empieza en el texto nuevo: se quita desde ahi;
+ *   - si la racha empieza en el texto ya escrito: no se borra nada de lo
+ *     escrito (principio de E64) y se descarta el texto nuevo, que es lo
+ *     que el modelo ha añadido a la racha.
+ *
+ * @param {object} turno - El turno en curso
+ * @param {string} fullResponse - Lo generado en ESTA peticion
+ * @param {object} racha - La repeticion detectada
+ * @returns {number} Caracteres a quitar del final
+ */
+MSNAI.prototype.calcularColaDegenerada = function (turno, fullResponse, racha) {
+  const largoNuevo = String(fullResponse || "").length;
+  const total = Number(racha.total) || 0;
+  const largoPrevio = Math.max(0, total - largoNuevo);
+  const inicio = Number(racha.inicio) || 0;
+  if (inicio <= largoPrevio) {
+    // La racha empieza en el texto ya escrito: no se borra. El texto nuevo
+    // es lo que el modelo ha añadido a la racha, asi que se descarta entero.
+    return largoNuevo;
+  }
+  return Math.max(0, largoNuevo - (inicio - largoPrevio));
 };
 
 /**
@@ -21480,6 +22057,12 @@ MSNAI.prototype.detectarRepeticionEnCola = function (texto) {
 MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
   const degenerada = this.detectarRepeticionDegenerada(texto);
   if (!degenerada) return { texto: String(texto || ""), degenerada: null };
+  // E69: se apunta cuantos caracteres tiene el texto analizado: el que
+  // aplica el corte necesita saber si la racha empieza en el texto previo
+  // o en el nuevo (en una CONTINUACION).
+  if (degenerada.total === undefined) {
+    degenerada.total = String(texto || "").length;
+  }
   const limpio = String(texto || "")
     .slice(0, degenerada.inicio)
     .replace(/[\s,;:.-]+$/, "")
@@ -24643,12 +25226,26 @@ MSNAI.prototype.continuarEnSala = async function (
   // valla se queda dentro del bloque y el fichero descargado no compila).
   // Ver `limpiarReiniciosDeValla`.
   mensaje.content = this.limpiarReiniciosDeValla(mensaje.content);
-  const recorteFusion = this.recortarRepeticionDegenerada(mensaje.content);
-  mensaje.content = recorteFusion.texto;
-  if (recorteFusion.degenerada) {
+  //
+  // E69: la repeticion degenerada se busca en el texto PREVIO + el NUEVO, pero
+  // el corte solo afecta al texto NUEVO: lo que el usuario ya tiene en
+  // pantalla no se borra a posteriori (principio de E64).
+  //
+  // Antes se cortaba el mensaje ENTERO desde el principio de la racha: si la
+  // racha estaba en el texto previo, el mensaje se quedaba con 40 caracteres
+  // en vez de 126 000 (medido el 08/12/2026 en la E2E E36).
+  //
+  // La llamada es DEFENSIVA: este metodo tambien se extrae aislado en las
+  // pruebas unitarias (donde el metodo nuevo puede no estar montado).
+  const recorteFusion =
+    typeof this.recortarRepeticionEnContinuacion === "function"
+      ? this.recortarRepeticionEnContinuacion(base, res.content || "")
+      : { texto: mensaje.content, racha: null };
+  if (recorteFusion.racha) {
+    mensaje.content = recorteFusion.texto;
     console.warn(
-      `⚠️ [Continuar] ${modelo}: la respuesta unida estaba degenerada ` +
-        `("${recorteFusion.degenerada.palabra}" x${recorteFusion.degenerada.repeticiones}). Se corta.`,
+      `⚠️ [Continuar] ${modelo}: la respuesta nueva estaba degenerada ` +
+        `("${recorteFusion.racha.palabra}" x${recorteFusion.racha.repeticiones}). Se corta.`,
     );
     mensaje.truncated = true;
     mensaje.truncatedReason = "repetition";
@@ -28022,7 +28619,19 @@ MSNAI.prototype.stripParticipantPrefixEcho = function (
 
   for (const name of names) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(`^\\s*\\[${escaped}\\]\\s*[:\\-–]\\s*`, "i");
+    // E69: el prefijo se puede repetir A MITAD del mensaje, no solo al
+    // principio.
+    //
+    // El caso real (08/12/2026): minimax devolvio un turno entero de
+    // gemma4 insertado en mitad de su respuesta ("[gemma4:31b-cloud]: Voy a
+    // aportar el motor de fisicas..."). El ancla "^" solo limpiaba el
+    // principio, asi que el turno ajeno sobrevivia en medio del mensaje y el
+    // usuario lo leia como si Minimax hubiera hablado por gemma4 (ademas
+    // el mensaje se autoatribuia el papel del otro).
+    //
+    // El modificador "g" (global) hace que se limpien en cualquier
+    // posicion: la atribucion se repite a mitad del mensaje.
+    const re = new RegExp(`\\[${escaped}\\]\\s*[:\\-–]\\s*`, "gi");
     const out = content.replace(re, `@${name} `);
     if (out !== content) {
       console.log(
@@ -30401,6 +31010,46 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         `(${String(continuation.content || "").length} caracteres del final)`,
     );
   } else {
+    // E69: el chat individual NO tenia ninguna instruccion de idioma.
+    //
+    // En la sala el prompt de fabrica dice "Responde en español", pero en el
+    // chat individual no habia NADA: el modelo contestaba en el idioma que
+    // le salia (medido el 08/12/2026 en los chats de la QA: minimax
+    // respondio en ingles "Before I write another version, let me be
+    // straight with you...").
+    //
+    // Open WebUI hace lo mismo (inyecta el idioma del usuario en el prompt
+    // del sistema: backend/open_webui/utils/middleware.py).
+    //
+    // OJO: el chat individual NO usa turnos `role: "system"` (su prompt es un
+    // texto plano "Historial de conversación: ... Usuario: ..."), asi que la
+    // instruccion se antepone COMO TEXTO del prompt. El mensaje `system` solo
+    // existe en el camino de la SALA (sendToAIWithoutStreaming), que ya trae
+    // el prompt de la sala: ahi se anade a ese prompt, no se crea otro turno.
+    //
+    // La llamada es DEFENSIVA: este metodo tambien se extrae aislado en las
+    // pruebas unitarias (donde el metodo nuevo puede no estar montado).
+    const idioma =
+      typeof this.getNombreIdiomaActual === "function"
+        ? this.getNombreIdiomaActual()
+        : "";
+    if (idioma) {
+      const systemExistente = messages.find((m) => m.role === "system");
+      if (systemExistente) {
+        // La SALA: se anade al prompt que ya hay (no se crea un segundo turno
+        // `system`: el proveedor se quedaria con el primero y las pruebas que
+        // comprueban el orden de los turnos se rompen).
+        if (!String(systemExistente.content || "").includes(idioma)) {
+          systemExistente.content = `${systemExistente.content}\n\n${idioma}`;
+        }
+      } else {
+        messages.unshift({
+          role: "system",
+          content: idioma,
+        });
+      }
+    }
+
     // Agregar historial y mensaje actual
     messages.push(...history);
     messages.push({
@@ -32309,7 +32958,7 @@ MSNAI.prototype.stripModelPrefix = function (content, model) {
 
   // 2) Prefijo con cualquier variante del nombre (el modelo puede
   //    deformarlo, p.ej. "lamina3.2:latest" en vez de "llama3.2:latest").
-  //    La comparación es tolerante a esos errores de escritura.
+  //    La comparacion es tolerante a esos errores de escritura.
   const looseRe =
     /^\s*\[\s*([^\]]{2,60}?)\s*\]\s*[:\-–]\s*(Contexto grupal confirmado\.?)?\s*/i;
   const m = out.match(looseRe);
@@ -32317,6 +32966,32 @@ MSNAI.prototype.stripModelPrefix = function (content, model) {
     const spoken = m[1];
     if (model && this.isSameModelName(spoken, model)) {
       out = out.slice(m[0].length);
+    }
+  }
+
+  // E69: el prefijo puede ser un RESTO de tool-call corrupto: el modelo
+  // emitio "[gemma4:31:call]" o "[gemma4:31invoke]:" (el nombre del modelo
+  // cortado por la mitad y enganchado con un token de tool-call).
+  //
+  // El caso real (08/12/2026): un mensaje entero de 17 caracteres que era
+  // solo "[gemma4:31:call]" se presento como la respuesta de minimax: el
+  // usuario no vio nada (ni codigo ni texto) y el mensaje siguiente seguia
+  // la conversacion como si el turno hubiera-existido.
+  //
+  // Se quita cuando el nombre que lleva dentro se parece al de un
+  // participante (el modelo se nombro a si mismo, pero corrupto).
+  const corruptoRe = /^\s*\[\s*([^\]]{2,60}?)\s*\]\s*$/;
+  const mc = out.match(corruptoRe);
+  if (mc) {
+    const roto = mc[1];
+    // Se busca el nombre del modelo dentro del texto corrupto: si el
+    // modelo se nombro (aunque deformado), el prefijo sobra.
+    const base = String(model || "")
+      .split(":")
+      .slice(0, 2)
+      .join(":");
+    if (base && roto.toLowerCase().startsWith(base.split(":")[0].toLowerCase())) {
+      out = "";
     }
   }
 
@@ -32337,6 +33012,27 @@ MSNAI.prototype.stripModelPrefix = function (content, model) {
   // patrones de arriba ya lo quitan).
   return out.replace(/\s+$/, "");
 };;
+
+/**
+ * E69: la instruccion de idioma para el chat individual.
+ *
+ * En la sala el prompt de fabrica dice "Responde en español", pero el chat
+ * individual no tenia NADA: el modelo contestaba en el idioma que le salia
+ * (medido el 08/12/2026 en los chats de la QA: minimax respondio en
+ * ingles "Before I write another version, let me be straight with you...").
+ *
+ * Aqui se construye la misma instruccion, en el idioma de la INTERFAZ (que
+ * es el que el usuario esta leyendo). El nombre del idioma ya esta
+ * traducido en los 22 idiomas ("language_name"), asi que no hace falta
+ * anadir otra clave.
+ *
+ * @returns {string} La instruccion ("" si no se puede determinar)
+ */
+MSNAI.prototype.getNombreIdiomaActual = function () {
+  const nombre = this.t("language_name");
+  if (!nombre || !String(nombre).trim()) return "";
+  return `Responde en ${String(nombre).trim()}.`;
+};
 
 /**
  * Normaliza un nombre de modelo para compararlo de forma tolerante:

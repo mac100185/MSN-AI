@@ -254,13 +254,16 @@ console.log("\n=== E46.5: el detector de respuestas degradadas ===\n");
   const detectar = extraer("detectarRepeticionDegenerada");
   const enCola = extraer("detectarRepeticionEnCola");
   const bloque = extraer("detectarRepeticionDeBloque");
+  const frase = extraer("detectarRepeticionDeFrase");
   check("existe detectarRepeticionDegenerada", !!detectar);
   check("existe detectarRepeticionDeBloque", !!bloque);
+  check("existe detectarRepeticionDeFrase (E69)", !!frase);
 
   if (detectar && bloque) {
     const app = {
       detectarRepeticionDegenerada: detectar,
       detectarRepeticionDeBloque: bloque,
+      detectarRepeticionDeFrase: frase,
     };
 
     // El caso REAL del 28/11/2026: minimax repitio "## 33. Many" 79 veces,
