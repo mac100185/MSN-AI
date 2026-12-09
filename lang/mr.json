@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "दुरुस्त केल्यानंतरही कोडमध्ये सिंटॅक्स त्रुटी आहे. ब्लॉक कॉपी करून स्वतः दुरुस्त करा, किंवा नवीन आवृत्ती मागवा.",
     "clear_confirm": "या आपण हा चॅटचे सर्व संदेश पुसायचे आहात का? हे पूर्ववत करता येणार नाही.",
     "long_wait_generic": "हे मॉडेल उत्तर देण्यासाठी थोडा वेळ घेऊ शकतो. तुम्ही लाल बटणने थांबवू शकता.",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "या वेळी मॉडेलने कोड दुरुस्त केला नाही. पुन्हा विनंती करण्यासाठी «पुढे» दाबा."
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

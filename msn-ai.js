@@ -969,7 +969,7 @@ class MSNAI {
     }
     const trozos = this.trocearTexto(markdown);
     const sufijoNombres = this.sufijoNombresBloques(bloquesGlobales);
-    return trozos.map((trozo) =>
+    const partes = trozos.map((trozo) =>
       this.renderizarTrozoSeguro(
         trozo.texto,
         mapaNombres,
@@ -978,6 +978,7 @@ class MSNAI {
         sufijoNombres,
       ),
     );
+    return partes;
   }
 
   /**
@@ -1190,12 +1191,29 @@ class MSNAI {
           !/^([-*+]|\d+[.)])\s/.test(siguiente) &&
           !siguiente.startsWith(">")
         ) {
-          const fin = posicion + linea.length + 1;
-          const trozo = t.slice(inicioTrozo, fin);
-          // E56: el trozo se guarda aunque sea solo espacios (si se tirara,
-          // el texto original se perderia al juntarlos).
-          if (trozo.length > 0) trozos.push({ texto: trozo, inicio: inicioTrozo });
-          inicioTrozo = fin;
+          // E74: NO se corta delante de una Valla de codigo.
+          //
+          // Si se corta ahi, el trozo anterior acaba en "## Titulo\n\n" y el
+          // siguiente empieza por la valla. Al renderizar el texto COMPLETO,
+          // marked mete un "<p></p>" (un parrafo vacio) entre el titulo y el
+          // bloque; al renderizar por trozos, no. El resultado: el mensaje
+          // que ve el usuario MIENTRAS el modelo escribe es distinto del
+          // final (sale un parrafo vacio de golpe y el texto "salta").
+          //
+          // Medido el 09/12/2026 con el texto real de la QA: el render
+          // troceado daba 379 100 caracteres y el entero 379 103 (los 3 del
+          // "<p></p>"). La E2E E56 lo llevaba comprobando.
+          const esValla = /^`{3,}/.test(siguiente);
+          if (!esValla) {
+            const fin = posicion + linea.length + 1;
+            const trozo = t.slice(inicioTrozo, fin);
+            // E56: el trozo se guarda aunque sea solo espacios (si se tirara,
+            // el texto original se perderia).
+            if (trozo.length > 0) {
+              trozos.push({ texto: trozo, inicio: inicioTrozo });
+            }
+            inicioTrozo = fin;
+          }
         }
       }
 
@@ -18054,6 +18072,93 @@ MSNAI.prototype.extraerCodigoIncrustado = function (codigo, lang) {
 };
 
 /**
+ * E74: un "<script>" (o un "<style>") SIN CERRAR en un bloque HTML.
+ *
+ * Que pasaba (medido el 09/12/2026 en los registros de la QA): el modelo
+ * entrego un fichero HTML con el "<script>" abierto y sin su "</script>".
+ * El JavaScript se come el resto del documento ("</body></html>" dentro del
+ * script) y el fichero NO FUNCIONA.
+ *
+ * La app no se enteraba:
+ *
+ *   - la gramatica de HTML de tree-sitter marca el ERROR desde la linea 2
+ *     (cubre el 100 % del bloque), asi que la regla de "desajuste de
+ *     lenguaje" lo descarta ("el error cubre el 100 % del bloque");
+ *   - y el codigo incrustado NO se puede sacar (el "<script>" no tiene
+ *     cierre), asi que el analisis del JavaScript tampoco lo ve.
+ *
+ * Aqui se mira el ARBOL, no el texto: la gramatica construye un nodo
+ * "script_element" (o "style_element") cuando la etiqueta cierra. Si hay
+ * una etiqueta "<script>" suelta en el arbol (fuera de un "script_element"),
+ * es que NO cierra. Y no hay falsos positivos:
+ *
+ *   - un "<script>" dentro de una CADENA ("const s = '<script>'") lo
+ *     entiende la gramatica como texto: no hay start_tag, luego no se avisa;
+ *   - un "<script>" dentro de un COMENTARIO HTML, igual;
+ *   - un fichero de JavaScript etiquetado como "```html" no tiene ninguna
+ *     etiqueta "<script>": no se avisa.
+ *
+ * @param {string} codigo - El codigo del bloque
+ * @param {string} lang - El lenguaje del bloque
+ * @returns {Promise<object|null>} { fila, columna, tipo, falta } o null
+ */
+MSNAI.prototype.buscarEtiquetaSinCerrar = async function (codigo, lang) {
+  const l = this.normalizarLenguajeParser(lang);
+  if (!l) return null;
+  if (["html", "vue", "embedded_template"].indexOf(l) === -1) return null;
+  const texto = String(codigo || "");
+  if (!texto.includes("<")) return null;
+
+  const parser = await this.cargarParserLenguaje(l);
+  if (!parser) return null;
+  let arbol;
+  try {
+    arbol = parser.parse(texto);
+  } catch {
+    return null;
+  }
+  if (!arbol || !arbol.rootNode) return null;
+
+  // Se recorren las etiquetas de apertura de script/style que NO estan
+  // dentro de un script_element/style_element (es decir: sin cerrar).
+  let encontrado = null;
+  const nombreDe = (nodo) => {
+    if (!nodo || nodo.type !== "tag_name") return "";
+    return texto.slice(nodo.startIndex, nodo.endIndex).toLowerCase();
+  };
+  const recorrer = (nodo, dentroDeElemento, profundidad) => {
+    if (encontrado || !nodo || profundidad > 200) return;
+    const tipo = nodo.type;
+    const esElemento = tipo === "script_element" || tipo === "style_element";
+    if (!dentroDeElemento && tipo === "start_tag") {
+      const nombres = (nodo.children || []).map(nombreDe);
+      if (nombres.indexOf("script") !== -1) {
+        encontrado = {
+          fila: nodo.startPosition.row + 1,
+          columna: nodo.startPosition.column + 1,
+          tipo: "</script>",
+          falta: true,
+        };
+        return;
+      }
+      if (nombres.indexOf("style") !== -1) {
+        encontrado = {
+          fila: nodo.startPosition.row + 1,
+          columna: nodo.startPosition.column + 1,
+          tipo: "</style>",
+          falta: true,
+        };
+        return;
+      }
+    }
+    const dentro = dentroDeElemento || esElemento;
+    for (const hijo of nodo.children || []) recorrer(hijo, dentro, profundidad + 1);
+  };
+  recorrer(arbol.rootNode, false, 0);
+  return encontrado;
+};
+
+/**
  * E60: revisa el codigo de un bloque, INCLUDINGO el JavaScript y el CSS que
  * lleva dentro si el bloque es HTML.
  *
@@ -18062,6 +18167,23 @@ MSNAI.prototype.extraerCodigoIncrustado = function (codigo, lang) {
  * @returns {Promise<object|null>} El error (o null si esta bien)
  */
 MSNAI.prototype.revisarBloqueConParser = async function (codigo, lang) {
+  // E74: primero lo que se puede comprobar SIN ambiguedad: un "<script>" sin
+  // cerrar. La gramatica lo marca como un error que cubre el bloque entero
+  // (y ese error se descarta como "desajuste de lenguaje"), asi que sin esta
+  // comprobacion el usuario se descarga un fichero que no funciona sin
+  // ningun aviso (medido el 09/12/2026).
+  const sinCerrar =
+    typeof this.buscarEtiquetaSinCerrar === "function"
+      ? await this.buscarEtiquetaSinCerrar(codigo, lang)
+      : null;
+  if (sinCerrar) {
+    console.warn(
+      `🌳 [Parser] el <${sinCerrar.tipo.replace(/[<>]/g, "")}> del bloque ` +
+        `${lang} no se cierra: el codigo se come el resto del documento.`,
+    );
+    return sinCerrar;
+  }
+
   const error = await this.analizarSintaxis(codigo, lang);
   if (error) return error;
 
@@ -19699,9 +19821,50 @@ MSNAI.prototype.restoreCodeBlocks = function (html, bloques) {
       // Medido el 28/11/2026: el codigo salia con el token del bloque
       // metido en medio.
       salida = salida.replace(conParrafo, () => replacement);
-    } else {
-      salida = salida.split(bloque.token).join(replacement);
+      continue;
     }
+    // E74: el marcador NO estaba solo en su parrafo (habia texto antes o
+    // despues: un bloque de codigo seguido de texto sin linea en blanco).
+    //
+    // Si se sustituyera solo el token, el <div> del bloque quedaria DENTRO
+    // del <p>: HTML invalido, y el navegador (y DOMPurify) lo arreglan
+    // cerrando el <p> antes del <div> -> queda un "<p></p>" vacio delante
+    // del bloque. Ese parrafo vacio es justo lo que hacia que el mensaje
+    // que ve el usuario MIENTRAS el modelo escribe fuera distinto del
+    // final (medido el 09/12/2026 en los registros de la QA: el render
+    // troceado daba 379 100 caracteres y el entero 379 103, los 3 del
+    // "<p></p>").
+    //
+    // Aqui se PARTE el parrafo: el bloque va fuera y el texto que lo
+    // rodeaba se queda en sus propios parrafos (sin el <br> del salto
+    // suave, que era un artefacto del marcador). Asi el render entero y el
+    // troceado dan EXACTAMENTE lo mismo.
+    const parrafoConToken = /<p>([\s\S]*?)<\/p>/g;
+    let encontrado = null;
+    let m;
+    while ((m = parrafoConToken.exec(salida)) !== null) {
+      if (m[1].indexOf(bloque.token) === -1) continue;
+      encontrado = m;
+      break;
+    }
+    if (encontrado) {
+      const partes = encontrado[1].split(bloque.token);
+      const antes = (partes[0] || "").replace(/<br\s*\/?>\s*$/i, "");
+      const despues = (partes.slice(1).join(bloque.token) || "").replace(
+        /^\s*<br\s*\/?>\s*/i,
+        "",
+      );
+      const trozos = [];
+      if (antes.trim()) trozos.push(`<p>${antes}</p>`);
+      trozos.push(replacement);
+      if (despues.trim()) trozos.push(`<p>${despues}</p>`);
+      salida =
+        salida.slice(0, encontrado.index) +
+        trozos.join("\n") +
+        salida.slice(encontrado.index + encontrado[0].length);
+      continue;
+    }
+    salida = salida.split(bloque.token).join(replacement);
   }
   return salida;
 };
@@ -24755,6 +24918,15 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
       lenguaje: veredicto.lenguaje || "",
       abierto: !!veredicto.abierto,
       columna: veredicto.error.columna,
+      // E74: la marca de "la VALLA de markdown no cierra" se CONSERVA.
+      //
+      // El parser revisa el CONTENIDO del bloque: que el bloque este "bien
+      // escrito" no dice nada de si la valla que lo envuelve esta cerrada.
+      // Y al reescribir la marca se perdia ese dato: el parser encontraba
+      // OTRO error (por ejemplo un "<script>" sin cerrar) y la marca nueva
+      // (sin "vallaSinCerrar") hacia que el aviso de la valla secould
+      // retirar (el fallo que la E72 corrigio).
+      vallaSinCerrar: !!mensaje.truncatedCodigo?.vallaSinCerrar,
     };
     if (!mensaje.truncated) {
       // El detector de llaves no vio nada (el error no es de llaves): ahora
@@ -26362,20 +26534,55 @@ MSNAI.prototype.continuarEnChat = async function (
         return;
       }
     }
-    // El modelo no ha devuelto el bloque: no se puede corregir. Se avisa y no
-    // se ofrece "Continuar" otra vez (si no, el bucle de pulsaciones).
+    // E74: el modelo no ha devuelto el bloque corregido. Se avisa, pero NO
+    // se quita el boton "Continuar" mientras queden intentos: quitarlo
+    // dejaba al usuario en un CALLEJON SIN SALIDA (no habia forma de pedir
+    // la correccion otra vez).
+    //
+    // Medido el 09/12/2026 en los registros de la QA: minimax se degenero al
+    // corregir ("= Utilidades" x18), la app quito el boton y puso "El modelo
+    // no ha conseguido corregir el codigo. Copia el bloque y corrigelo, o
+    // pide una version nueva"; el usuario tuvo que ESCRIBIR A MANO "tu
+    // codigo presenta errores corrigelo" para volver a intentarlo.
+    //
+    // El intento fallido CUENTA (si no, se podria pulsar indefinidamente) y
+    // el tope son los dos intentos de la E62.
+    const intentosCorregidos =
+      (Number(mensaje.correccionesIntentadas) || 0) + 1;
+    mensaje.correccionesIntentadas = intentosCorregidos;
     console.warn(
-      `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido. ` +
-        `Se deja de ofrecer "Continuar" en este mensaje.`,
+      `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido ` +
+        `(intento ${intentosCorregidos} de 2).`,
     );
-    mensaje.truncated = false;
-    delete mensaje.truncatedReason;
-    delete mensaje.truncatedNotice;
-    delete mensaje.truncatedCodigo;
-    mensaje.errorNotice =
-      this.t("chat.continue_fix_failed") ||
-      "El modelo no ha conseguido corregir el código. Copia el bloque y " +
-        "corrígelo, o pide una versión nueva.";
+    if (intentosCorregidos < 2) {
+      // Todavia queda margen: el boton se queda y el siguiente turno vuelve
+      // a pedir el bloque corregido.
+      mensaje.truncated = true;
+      mensaje.truncatedReason = "codigo-incompleto";
+      mensaje.truncatedCodigo = {
+        bloque: errorCodigo.bloque,
+        detalle: errorCodigo.detalle,
+        fila: errorCodigo.fila,
+        columna: errorCodigo.columna,
+        codigo: errorCodigo.codigo,
+        lenguaje: errorCodigo.lenguaje,
+        abierto: false,
+      };
+      mensaje.truncatedNotice =
+        this.t("chat.continue_fix_failed_retry") ||
+        "El modelo no ha corregido el código esta vez. Puedes pulsar " +
+          "Continuar para pedírselo otra vez.";
+      delete mensaje.errorNotice;
+    } else {
+      mensaje.truncated = false;
+      delete mensaje.truncatedReason;
+      delete mensaje.truncatedNotice;
+      delete mensaje.truncatedCodigo;
+      mensaje.errorNotice =
+        this.t("chat.continue_fix_failed") ||
+        "El modelo no ha conseguido corregir el código. Copia el bloque y " +
+          "corrígelo, o pide una versión nueva.";
+    }
     // E62: los recursos del streaming se limpian ANTES de repintar.
     this.cleanupStreamResources(chat.id);
     if (this.currentChatId === chat.id) {
@@ -26858,17 +27065,43 @@ MSNAI.prototype.continuarEnSala = async function (
             "corrígelo, o pide una versión nueva.";
       }
     } else {
+      // E74: igual que en el chat individual: el intento fallido CUENTA y
+      // el boton "Continuar" NO desaparece mientras queden intentos (si no,
+      // el usuario se queda sin forma de pedir la correccion otra vez).
+      const intentosCorregidos =
+        (Number(mensaje.correccionesIntentadas) || 0) + 1;
+      mensaje.correccionesIntentadas = intentosCorregidos;
       console.warn(
-        `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido.`,
+        `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque ` +
+          `corregido (intento ${intentosCorregidos} de 2).`,
       );
-      mensaje.truncated = false;
-      delete mensaje.truncatedReason;
-      delete mensaje.truncatedNotice;
-      delete mensaje.truncatedCodigo;
-      mensaje.errorNotice =
-        this.t("chat.continue_fix_failed") ||
-        "El modelo no ha conseguido corregir el código. Copia el bloque y " +
-          "corrígelo, o pide una versión nueva.";
+      if (intentosCorregidos < 2) {
+        mensaje.truncated = true;
+        mensaje.truncatedReason = "codigo-incompleto";
+        mensaje.truncatedCodigo = {
+          bloque: errorCodigo.bloque,
+          detalle: errorCodigo.detalle,
+          fila: errorCodigo.fila,
+          columna: errorCodigo.columna,
+          codigo: errorCodigo.codigo,
+          lenguaje: errorCodigo.lenguaje,
+          abierto: false,
+        };
+        mensaje.truncatedNotice =
+          this.t("chat.continue_fix_failed_retry") ||
+          "El modelo no ha corregido el código esta vez. Puedes pulsar " +
+            "Continuar para pedírselo otra vez.";
+        delete mensaje.errorNotice;
+      } else {
+        mensaje.truncated = false;
+        delete mensaje.truncatedReason;
+        delete mensaje.truncatedNotice;
+        delete mensaje.truncatedCodigo;
+        mensaje.errorNotice =
+          this.t("chat.continue_fix_failed") ||
+          "El modelo no ha conseguido corregir el código. Copia el bloque y " +
+            "corrígelo, o pide una versión nueva.";
+      }
     }
   }
 

@@ -249,18 +249,34 @@ console.log("\n--- E62.2: si el modelo no corrige, no hay bucle ---\n");
       truncated: !!mensaje.truncated,
       reason: mensaje.truncatedReason || '',
       errorNotice: mensaje.errorNotice || '',
+      truncatedNotice: mensaje.truncatedNotice || '',
+      correcciones: Number(mensaje.correccionesIntentadas || 0),
     };
   })()`);
 
+  // E74: cuando el modelo NO devuelve el bloque corregido, la app NO
+  // deja al usuario en un callejon sin salida: el boton "Continuar" se
+  // queda (el codigo sigue roto y el usuario tiene que poder volver a
+  // pedirlo) y el intento fallido CUENTA (el tope son dos).
+  //
+  // Antes (E62) el boton desaparecia y solo quedaba un aviso que
+  // obligaba a corregir el codigo a mano (medido el 09/12/2026 en los
+  // registros de la QA: el usuario tuvo que escribir "tu codigo presenta
+  // errores corrigelo" a mano).
   check(
-    "el mensaje deja de estar marcado como incompleto",
-    !r.truncated && !r.reason,
+    "el mensaje SIGUE marcado como incompleto (el boton se queda)",
+    r.truncated && r.reason === "codigo-incompleto",
     `truncated=${r.truncated} reason=${r.reason || "(ninguno)"}`,
   );
   check(
-    "y se avisa al usuario de que no se pudo corregir",
-    r.errorNotice.length > 0,
-    r.errorNotice.slice(0, 70),
+    "y el intento fallido CUENTA",
+    r.correcciones === 1,
+    `${r.correcciones} correcciones`,
+  );
+  check(
+    "y se avisa de que se puede volver a intentarlo",
+    r.truncatedNotice.length > 0,
+    r.truncatedNotice.slice(0, 70),
   );
 }
 

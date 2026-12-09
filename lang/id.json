@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "Kodenya masih punya galat sintaks setelah diperbaiki. Salin bloknya dan perbaiki sendiri, atau minta versi yang baru.",
     "clear_confirm": "Apakah Anda ingin menghapus semua pesan di obrolan ini? Tindakan ini tidak dapat dibatalkan.",
     "long_wait_generic": "Model ini mungkin memerlukan waktu untuk menjawab. Anda bisa menghentikannya dengan tombol merah.",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "Model kali ini tidak memperbaiki kodenya. Anda bisa menekan Lanjutkan untuk memintanya lagi."
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

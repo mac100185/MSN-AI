@@ -440,7 +440,8 @@
     "continue_fix_still_broken": "O código continua com um erro de sintaxe depois da correção. Copia o bloco e corrige-o tu, ou pede uma versão nova.",
     "clear_confirm": "Queres limpar todas as mensagens desta conversa? Não é possível desfazer.",
     "long_wait_generic": "Este modelo pode demorar um pouco a responder. Pode interrompê-lo com o botão vermelho.",
-    "continue_instruction_open_comment": "Além disso: abriste um comentário de bloco (com /*) e NÃO o fechaste. A app fechou-o no fim da tua resposta para que o texto continue válido, por isso NÃO o abras outra vez. Continua diretamente com o código."
+    "continue_instruction_open_comment": "Além disso: abriste um comentário de bloco (com /*) e NÃO o fechaste. A app fechou-o no fim da tua resposta para que o texto continue válido, por isso NÃO o abras outra vez. Continua diretamente com o código.",
+    "continue_fix_failed_retry": "O modelo não corrigiu o código desta vez. Podes carregar Continuar para lha pedir outra vez."
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

@@ -440,7 +440,8 @@
     "continue_fix_still_broken": "修正之后代码仍然有语法错误。请复制该代码块自行修正，或索取一个新版本。",
     "clear_confirm": "要清除此聊天中的所有消息吗？此操作无法撤销。",
     "long_wait_generic": "该模型回答可能需要一点时间。您可以用红色按钮停止。",
-    "continue_instruction_open_comment": "另外：你打开了一个块注释（用 /* 开始）但没有关闭它。应用已在回答末尾将其关闭，使文本保持有效，因此请不要再次打开它。请直接继续编写代码。"
+    "continue_instruction_open_comment": "另外：你打开了一个块注释（用 /* 开始）但没有关闭它。应用已在回答末尾将其关闭，使文本保持有效，因此请不要再次打开它。请直接继续编写代码。",
+    "continue_fix_failed_retry": "这次模型没有修正代码。你可以点击「继续」再让它修一次。"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

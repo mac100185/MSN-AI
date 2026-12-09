@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "திருத்திய பிறகும் கோட்டில் தட்டச்சு பிழை உள்ளது. தொகுதியை நகலெடுத்து நீங்களே திருத்துங்கள், அல்லது புதிய பதிப்பைக் கேளுங்கள்.",
     "clear_confirm": "இந்த அரைவாதலின் அனைத்து செய்திகளையும் அழிக்க விரும்புகிறீர்களா? இதைச் செயலாக மாட்ட முடியாது.",
     "long_wait_generic": "இந்த மாடலுக்கு பதிலளிக்க சிறிது நேரம் ஆகலாம். சிவப்புப் பொத்தானால் நிறுத்தலாம்.",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "இந்த முறை மாடல் கோடைத் திருத்தவில்லை. மீண்டும் கேட்க «தொடர்க» என்பதை அழுத்தலாம்."
   },
   "messages": {
     "status_changed": "நான் என் நிலையை {status} க்கு மாற்றியுள்ளேன். {message}",

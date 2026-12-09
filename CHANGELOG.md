@@ -11,7 +11,64 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
-### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E73)
+### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E74)
+
+Los registros de la QA (`tmp_msn/logs_pruebas/`: el HAR, la consola del
+navegador, los chats exportados y los ficheros que el usuario descargo) son
+de la ronda **posterior** a los arreglos de la E72 y la E73: la consola ya
+sale con `🌳 [Resaltado] 1 bloque(s) repintado(s)` y el HAR ya muestra el
+prompt de **correccion** ("Tu trabajo es CORREGIRLO"), o sea que los dos
+arreglos anteriores estaban instalados. Los cuatro bugs que quedaban:
+
+- **Una correccion fallida dejaba al usuario en un CALLEJON SIN SALIDA**.
+  Cuando se pide al modelo que corrija un bloque y no lo consigue (se
+  degenera, o devuelve el mismo bloque), la app quitaba el boton
+  "Continuar" y dejaba solo un aviso: "El modelo no ha conseguido corregir
+  el codigo. Copia el bloque y corrigelo, o pide una version nueva". No
+  habia forma de pedir la correccion otra vez. El usuario tuvo que
+  **escribir a mano** "tu codigo presenta errores corrigelo" (esta en el
+  export de chats de la QA). Ahora el intento fallido **cuenta** (el tope
+  son los dos intentos de la E62) y el boton **se queda** mientras queden
+  intentos, con un aviso que lo explica.
+
+- **Un "<script>" (o un "<style>") SIN CERRAR no se avisaba**. El modelo
+  entrego un fichero HTML con el "<script>" abierto: el JavaScript se come
+  el resto del documento ("</body></html>" dentro del script) y el fichero
+  **no funciona**. La app no se enteraba por dos motivos a la vez: la
+  gramatica de HTML de tree-sitter marca un error que cubre el 100 % del
+  bloque (y ese error se descarta como "desajuste de lenguaje"), y el
+  codigo incrustado no se puede sacar (no hay etiqueta de cierre). Ahora se
+  mira el **arbol**: la gramatica construye un nodo "script_element"
+  cuando la etiqueta cierra, asi que una etiqueta suelta es una etiqueta
+  sin cerrar. Sin falsos positivos: un "<script>" dentro de una cadena o de
+  un comentario no es una etiqueta, y un fichero de JavaScript etiquetado
+  como "```html" no tiene ninguna.
+
+- **El mensaje que ve el usuario MIENTRAS el modelo escribe no era el
+  mismo que el final**. El render troceado (el del streaming) y el render
+  entero (el del final) se diferenciaban: cuando un bloque de codigo va
+  seguido de texto sin linea en blanco, el marcador del bloque queda
+  dentro de un parrafo y el "<div>" del bloque acaba DENTRO del "<p>"
+  (HTML invalido): el navegador lo arregla cerrando el parrafo, y queda un
+  "<p></p>" vacio delante del bloque. Medido con el texto real de la QA:
+  379 103 caracteres en el render entero frente a 379 100 en el troceado
+  (los 3 del "<p></p>"). Ahora el bloque se saca del parrafo y los dos
+  renders dan **exactamente** lo mismo.
+
+- **La marca de "la valla de markdown no cierra" se perdia**. Al reescribir
+  la marca del bloque roto con el error del parser, se perdia el dato de
+  "la valla no cierra" (el parser revisa el CONTENIDO del bloque: que este
+  bien escrito no dice nada de la valla que lo envuelve). Con el aviso
+  anterior (de la E72) funcionaba; con el error nuevo, el aviso de la
+  valla se podia retirar. Ahora la marca se conserva.
+
+Ademas, la ronda se ha replicado con los **prompts EXACTOS** de la QA (la
+sala de expertos del "prince of persia", el simulador de tunel de viento y
+la mejora de la propuesta con adjunto) en una E2E nueva
+(`qa_real_prompts_e74.mjs`) y con los **modelos REALES** en la nube
+(`tests/live/qa_real_prompts_e74.mjs`).
+
+### 🐛 La ronda de QA del 09/12/2026, segunda vuelta y media (E73)
 
 Los registros de la QA (`tmp_msn/logs_pruebas/`: el HAR, la consola del
 navegador y los chats exportados) son de la ronda **posterior** a los

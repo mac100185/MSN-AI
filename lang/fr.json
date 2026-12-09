@@ -440,7 +440,8 @@
     "continue_fix_still_broken": "Le code a toujours une erreur de syntaxe après la correction. Copie le bloc et corrige-le toi-même, ou demande une nouvelle version.",
     "clear_confirm": "Voulez-vous effacer tous les messages de cette discussion ? C'est irréversible.",
     "long_wait_generic": "Ce modèle peut mettre un peu de temps à répondre. Vous pouvez l'arrêter avec le bouton rouge.",
-    "continue_instruction_open_comment": "De plus : tu as ouvert un commentaire de bloc (avec /*) sans le fermer. L'application l'a fermé à la fin de ta réponse pour que le texte reste valide, donc ne l'ouvre pas à nouveau. Continue directement avec le code."
+    "continue_instruction_open_comment": "De plus : tu as ouvert un commentaire de bloc (avec /*) sans le fermer. L'application l'a fermé à la fin de ta réponse pour que le texte reste valide, donc ne l'ouvre pas à nouveau. Continue directement avec le code.",
+    "continue_fix_failed_retry": "Le modèle n'a pas corrigé le code cette fois. Tu peux appuyer sur Continuer pour le lui redemander."
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

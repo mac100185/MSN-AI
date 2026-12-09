@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "सुधार के बाद भी कोड में सिंटैक्स त्रुटि है। ब्लॉक कॉपी करके खुद ठीक करें, या नया संस्करण माँगें।",
     "clear_confirm": "क्या आप इस चैट के सभी संदेश मिटाना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।",
     "long_wait_generic": "यह मॉडल जवाब देने में कुछ समय ले सकता है। आप इसे लाल बटन से रोक सकते हैं।",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "इस बार मॉडल ने कोड ठीक नहीं किया। आप इसे दोबारा माँगने के लिए «जारी रखें» दबा सकते हैं।"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",

@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "Düzeltmeden sonra da kodda sözdizimi hatası var. Bloğu kopyalayıp kendin düzelt veya yeni bir sürüm iste.",
     "clear_confirm": "Bu sohbetteki tüm mesajları temizlemek istiyor musun? Bu geri alınamaz.",
     "long_wait_generic": "Bu model yanıtlamak için biraz zaman alabilir. Kırmızı düğmeyle durdurabilirsiniz.",
-    "continue_instruction_open_comment": "Ayrıca: bir blok yorumu (/* ile) açtın ve KAPATMADIN. Uygulama, metnin geçerli kalması için yanıtının sonunda onu kapattı, bu yüzden yeniden açma. Doğrudan kodla devam et."
+    "continue_instruction_open_comment": "Ayrıca: bir blok yorumu (/* ile) açtın ve KAPATMADIN. Uygulama, metnin geçerli kalması için yanıtının sonunda onu kapattı, bu yüzden yeniden açma. Doğrudan kodla devam et.",
+    "continue_fix_failed_retry": "Model bu kez kodu düzeltmedi. Tekrar istemek için «Devam et»e basabilirsin."
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

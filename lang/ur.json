@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "تصحیح کے بعد بھی کوڈ میں نحوی غلطی ہے. بلاک کاپی کر کے خود درست کریں، یا نیا ورژن منگوائیں.",
     "clear_confirm": "کیا آپ اس چیٹ کے تمام پیغامات صاف کرنا چاہتے ہیں؟ اسے واپس نہیں کیا جا سکتا۔",
     "long_wait_generic": "یہ ماڈل جواب دینے میں کچھ وقت لے سکتا ہے۔ آپ اسے سرخ بٹن سے روک سکتے ہیں۔",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "اس بار ماڈل کوڈ درست نہیں کر سکا. دوبارہ منگوانے کے لیے «جاری رکھیں» دبائیں."
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

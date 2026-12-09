@@ -356,7 +356,8 @@
     "continue_fix_still_broken": "Kullkityusqaraqpas, man’a hunt’u wichu’kullqasqapas. Bloke q’illta, kullkitaykit, uta musuq versiona utqay.",
     "clear_confirm": "¿Qallarin q'illta chata? Mana q'ayllayku ati.",
     "long_wait_generic": "Kay 模型uta maki achka maki unakuyta. Q'illu p'itachkana ch'ink'ata chirqi.",
-    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
+    "continue_fix_failed_retry": "Kay manu modelu huntʼuchata chaymanta. Walpa «Continuar» nisqta chayta manta utaq aski."
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",
