@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: சிந்தனை அளவைப் புறக்கணிக்கிறது",
     "reasoning_effort_room_title": "பங்கேற்பாளர் அளவில் சிந்தனை",
     "reasoning_effort_room_hint": "ஒவ்வொரு பங்கேற்பாளர் பதிலளிப்பதற்கு முன் எவ்வளவு சிந்திக்க வேண்டும் என்பதைத் தேர்வு செய்.",
-    "reasoning_only_answer": "{model} பதிலுக்கு இடம் விடவில்லை: அது சுந்தனையை மட்டுமே உருவாக்கியது. அது உருவாக்கியது:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "சிந்திக்கிறது",
     "reasoning_effort_off": "சிந்திக்காது",
     "reasoning_effort_only_on_off": "{model} சிந்திப்பை இயக்கு அல்லது அணை மட்டுமே ஏற்கிறது.",

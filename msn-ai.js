@@ -8237,6 +8237,26 @@ class MSNAI {
         // crecer en pantalla y, al terminar el turno, el mensaje de error
         // lo dejaba claro: el trabajo pagado habia desaparecido.
         emptyError.thinking = accumulatedThinking;
+        //
+        // E72: el mensaje se marca como INCOMPLETO ANTES de lanzar el error.
+        // Antes se quedaba con `truncated: false`: el usuario veia un turno
+        // sin respuesta (solo el razonamiento) y SIN boton "Continuar", sin
+        // forma de pedir la respuesta (medido el 09/12/2026 en los registros
+        // de la QA: un turno con 68 652 caracteres de razonamiento y 0 de
+        // respuesta, y ningun boton).
+        const destinoVacio = turno && turno.aiMessage;
+        if (destinoVacio) {
+          destinoVacio.truncated = true;
+          if (!destinoVacio.truncatedReason) {
+            destinoVacio.truncatedReason = "solo-razonamiento";
+          }
+          destinoVacio.truncatedNotice =
+            this.t("chat.reasoning_only_answer", {
+              model: chat.model,
+            }) ||
+            `El modelo ${chat.model} consumió todo su presupuesto razonando ` +
+              "y no llegó a responder.";
+        }
         throw emptyError;
       }
 
@@ -27246,12 +27266,24 @@ MSNAI.prototype.entregarRazonamientoComoRespuesta = function (
   // (y lo que se le reenvia al modelo en los turnos siguientes): si el aviso
   // va dentro, el modelo lee "⚠️ Respuesta incompleta" como parte de su
   // respuesta. Se marca el mensaje y el aviso se pinta aparte.
-  aiMessage.content = parcial || razonamiento;
-  // El razonamiento ya va dentro del contenido: no se duplica en el bloque
-  // plegable.
-  aiMessage.thinking = "";
+  //
+  // E72: si NO hay respuesta, el razonamiento NO se copia al contenido: el
+  // usuario no ha pedido un lectura de la cabeza del modelo, y con 68 000
+  // caracteres de razonamiento como "respuesta" el mensaje parecia una
+  // respuesta (y el bloque de codigo que el modelo deliveria no aparecia
+  // por ningun lado: "se pintaba en el chat, pero luego desaparecia",
+  // medido el 09/12/2026 en los registros de la QA).
+  //
+  // El razonamiento se queda donde el usuario lo vio crecer (el bloque
+  // plegable) y el mensaje se marca como INCOMPLETO: asi aparece el boton
+  // "Continuar" y el usuario puede pedir la respuesta de verdad.
+  if (parcial) {
+    aiMessage.content = parcial;
+    aiMessage.truncatedReason = "length";
+  } else {
+    aiMessage.truncatedReason = "solo-razonamiento";
+  }
   aiMessage.truncated = true;
-  aiMessage.truncatedReason = parcial ? "length" : "solo-razonamiento";
   aiMessage.truncatedNotice = parcial ? incompleta : `${aviso} ${incompleta}`;
   return true;
 };
@@ -33514,7 +33546,21 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // desde el principio). Se limpia antes de mostrarla y se marca como
   // incompleta para que el usuario pueda continuarla.
   const saneado = this.sanearTextoCorrupto(recorte.texto);
-  const contenidoFinal = saneado.texto;
+  //
+  // E72: si el modelo dejo un COMENTARIO DE BLOQUE abierto, se cierra.
+  //
+  // Este camino (el de la SALA, que va SIN streaming) es distinto del del
+  // streaming (`sanearYRepintar`), asi que el cierre hay que aplicar aqui
+  // tambien. Sin el, el prefill de la continuacion terminaba DENTRO del
+  // comentario y el modelo no sabia que continuar: se ponia a repetir la
+  // estructura ("── Entrada ─" x13, "════ RENDERIZADO" x13) y la QA veia
+  // un bucle de "Continuar" sin fin (medido el 09/12/2026 en los registros
+  // de la QA: 6 continuaciones seguidas, con el prompt creciendo de 17 210
+  // a 32 147 caracteres).
+  const contenidoFinal =
+    typeof this.cerrarComentarioAbiertoEnTexto === "function"
+      ? this.cerrarComentarioAbiertoEnTexto(saneado.texto)
+      : saneado.texto;
   const corrupta = saneado.corrupto;
 
   // E8: si aun así no hay respuesta, no dejar un turno en blanco: se lanza un
@@ -33530,8 +33576,37 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     throw error;
   }
 
+  // E38: la respuesta estaba DEGENERADA (el modelo se metio en un bucle de
+  // repeticion: "── Entrada ─" x13, "════ RENDERIZADO" x13...).
+  //
+  // E72: esto se comprueba ANTES que el corte por el limite de generacion.
+  // Antes el orden era al reves y la respuesta degenerada se marcaba como
+  // "length" (el motivo del corte por presupuesto), con lo que la app la
+  // AUTO-CONTINUABA sola: el modelo recibia el prefill (que terminaba dentro
+  // de un comentario de bloque abierto) y se ponia a repetir otra vez. Medido
+  // el 09/12/2026 en los registros de la QA: 6 continuaciones seguidas, con
+  // el prompt creciendo de 17 210 a 32 147 caracteres y el prompt
+  // degenerando en cada una.
+  //
+  // Degenerarse NO es "quedarse sin presupuesto": es que el modelo esta en
+  // mal estado. Continuar ahi solo lo empeora. Se entrega la parte util y se
+  // marca con su propio motivo ("repetition"), que la app NO continua sola.
+  if (degenerada) {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model}: la respuesta estaba degenerada ` +
+        `("${degenerada.palabra}" x${degenerada.repeticiones}). Se corta.`,
+    );
+    return {
+      content: contenidoFinal,
+      thinking,
+      truncated: true,
+      truncatedReason: "repetition",
+      adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
+    };
+  }
+
   // E18/E35: la respuesta sigue cortada. Se avisa en el propio mensaje: el
-  // usuario tiene que saber que lo que lee esta incompleto y por que, y no
+  // usuario tiene que saber lo que lee esta incompleto y por que, y no
   // pensar que el modelo termino asi.
   //
   // E35: el aviso NO se pega al texto (el texto es lo que el modelo dijo y
@@ -33545,22 +33620,6 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       content: contenidoFinal,
       thinking,
       truncated: true,
-      adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
-    };
-  }
-
-  // E38: la respuesta estaba degenerada (bucle de repeticion): se entrega
-  // la parte util y se marca como incompleta para poder continuar.
-  if (degenerada) {
-    console.warn(
-      `⚠️ [ExpertRoom] ${model}: la respuesta estaba degenerada ` +
-        `("${degenerada.palabra}" x${degenerada.repeticiones}). Se corta.`,
-    );
-    return {
-      content: contenidoFinal,
-      thinking,
-      truncated: true,
-      truncatedReason: "repetition",
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }

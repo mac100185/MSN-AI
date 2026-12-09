@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model}: no hace caso del nivel",
     "reasoning_effort_room_title": "Razonamiento por participante",
     "reasoning_effort_room_hint": "Elige cuánto razona cada participante antes de responder.",
-    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Esto es lo que generó:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "Razona",
     "reasoning_effort_off": "Sin razonamiento",
     "reasoning_effort_only_on_off": "{model} solo admite razonamiento activado o desactivado.",

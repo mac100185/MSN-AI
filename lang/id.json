@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: mengabaikan level penalasan",
     "reasoning_effort_room_title": "Penalasan per peserta",
     "reasoning_effort_room_hint": "Pilih seberapa banyak setiap peserta berpikir sebelum menjawab.",
-    "reasoning_only_answer": "{model} tidak menyediakan ruang untuk jawaban: ia hanya menghasilkan penalaran. Inilah yang dihasilkannya:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "Berpikir",
     "reasoning_effort_off": "Tanpa berpikir",
     "reasoning_effort_only_on_off": "{model} hanya mendukung penalaran nyala atau mati.",

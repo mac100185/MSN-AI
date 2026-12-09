@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: سوچ کا درجہ نظرانداز کرتا ہے",
     "reasoning_effort_room_title": "شرکاء کے لحاظ سے سوچ",
     "reasoning_effort_room_hint": "چنیں کہ ہر شرکاء جواب سے پہلے کتنا سوچے۔",
-    "reasoning_only_answer": "{model} نے جواب کے لیے جگہ نہیں چھوڑی: اس نے صرف سوچ کی تخلیق کی۔ اس نے جو بنایا:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "سوچتا ہے",
     "reasoning_effort_off": "بغیر سوچے",
     "reasoning_effort_only_on_off": "{model} صرف سوچ کو آن یا آف قبول کرتا ہے۔",

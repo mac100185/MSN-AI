@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model}: ignores the reasoning level",
     "reasoning_effort_room_title": "Reasoning per participant",
     "reasoning_effort_room_hint": "Choose how much each participant reasons before answering.",
-    "reasoning_only_answer": "{model} left no room for the answer: it only produced reasoning. This is what it generated:",
+    "reasoning_only_answer": "{model} did not leave room for an answer: it only produced reasoning. Press Continue to ask it for the answer.",
     "reasoning_effort_on": "Thinks",
     "reasoning_effort_off": "No reasoning",
     "reasoning_effort_only_on_off": "{model} only supports reasoning turned on or off.",

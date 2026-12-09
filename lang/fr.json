@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model} : ignore le niveau de raisonnement",
     "reasoning_effort_room_title": "Raisonnement par participant",
     "reasoning_effort_room_hint": "Choisissez combien chaque participant raisonne avant de répondre.",
-    "reasoning_only_answer": "{model} n'a pas laissé de place pour la réponse : il n'a produit que du raisonnement. Voici ce qu'il a produit :",
+    "reasoning_only_answer": "{model} n'a pas laissé de place pour une réponse : il n'a produit que du raisonnement. Appuie sur Continuer pour lui demander la réponse.",
     "reasoning_effort_on": "Raisonne",
     "reasoning_effort_off": "Sans raisonnement",
     "reasoning_effort_only_on_off": "{model} n'accepte que le raisonnement activé ou désactivé.",

@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: ఆలోచనా స్థాయిని విస్మరిస్తుంది",
     "reasoning_effort_room_title": "పాల్గొనేవారి ప్రకారం ఆలోచన",
     "reasoning_effort_room_hint": "ప్రతి పాల్గొనేవారు సమాధానం ఇవ్వే ముందు ఎంత ఆలోచించాలో ఎంచుకోండి.",
-    "reasoning_only_answer": "{model} సమాధానానికి స్థానం వదలలేదు: అది కేవలం ఆలోచనను మాత్రమే ఉత్పత్తి చేసింది. అది ఉత్పత్తి చేసినది:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "ఆలోచిస్తుంది",
     "reasoning_effort_off": "ఆలోచించదు",
     "reasoning_effort_only_on_off": "{model} ఆలోచను ఆన్ లేదా ఆఫ్ మాత్రమే అందుకుంటుంది.",

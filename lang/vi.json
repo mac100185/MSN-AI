@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: bỏ qua mức độ suy luận",
     "reasoning_effort_room_title": "Suy luận theo từng người tham gia",
     "reasoning_effort_room_hint": "Chọn mỗi người tham gia suy luận bao nhiêu trước khi trả lời.",
-    "reasoning_only_answer": "{model} không còn chỗ cho câu trả lời: nó chỉ tạo ra phần suy luận. Đây là những gì nó tạo ra:",
+    "reasoning_only_answer": "{model} không còn chỗ cho câu trả lời: nó chỉ tạo ra lý luận. Nhấn «Tiếp tục» để yêu cầu câu trả lời.",
     "reasoning_effort_on": "Có suy nghĩ",
     "reasoning_effort_off": "Không suy nghĩ",
     "reasoning_effort_only_on_off": "{model} chỉ hỗ trợ bật hoặc tắt suy nghĩ.",

@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: düşünme seviyesini yok sayıyor",
     "reasoning_effort_room_title": "Katılımcı başına düşünme",
     "reasoning_effort_room_hint": "Her katılımcının yanıtlamadan önce ne kadar düşüneceğini seçin.",
-    "reasoning_only_answer": "{model} yanıt için yer bırakmadı: yalnızca akıl yürüttü. Ürettiği şey:",
+    "reasoning_only_answer": "{model} yanıt için yer bırakmadı: yalnızca düşünme üretti. Yanıtı istemek için Devam'a bas.",
     "reasoning_effort_on": "Düşünür",
     "reasoning_effort_off": "Düşünme yok",
     "reasoning_effort_only_on_off": "{model} yalnızca akıl yürütmenin açık veya kapalı olmasını destekler.",

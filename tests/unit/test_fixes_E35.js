@@ -198,7 +198,24 @@ console.log("\n=== E35.3: el aviso va aparte del texto ===\n");
   );
   check(
     "el texto que se entrega es el texto del modelo",
-    src.includes("aiMessage.content = parcial || razonamiento;"),
+    // E72: antes era "aiMessage.content = parcial || razonamiento". El
+    // "|| razonamiento" metia 68 000 caracteres de razonamiento DONDE el
+    // usuario esperaba la respuesta (el bloque de codigo que el modelo
+    // deliveria no aparecia por ningun lado: "se pintaba en el chat, pero
+    // luego desaparecia", medido el 09/12/2026 en los registros de la QA).
+    //
+    // Ahora el razonamiento se queda en su bloque plegable (donde el
+    // usuario lo vio crecer) y el contenido es el texto del modelo. Si no
+    // hay texto, el contenido se queda vacio y el mensaje se marca como
+    // incompleto (para que aparezca el boton "Continuar").
+    src.includes("aiMessage.content = parcial;") &&
+      !/aiMessage\.content\s*=\s*parcial\s*\|\|/.test(src),
+    "E72: el razonamiento no se copia al contenido",
+  );
+  check(
+    "el razonamiento NO se vacia (se queda en su bloque plegable)",
+    !/aiMessage\.thinking\s*=\s*""/.test(src),
+    "E72: el razonamiento no se pierde",
   );
   check(
     "el aviso se guarda aparte",

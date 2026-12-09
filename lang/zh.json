@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model}：忽略推理级别",
     "reasoning_effort_room_title": "按参与者设置推理",
     "reasoning_effort_room_hint": "选择每个参与者在回答前思考多少。",
-    "reasoning_only_answer": "{model} 没有为回答留出空间：它只生成了推理。以下是它生成的内容：",
+    "reasoning_only_answer": "{model} 没有留下回答的空间，只生成了推理内容。点击“继续”可以要求它给出回答。",
     "reasoning_effort_on": "进行推理",
     "reasoning_effort_off": "不推理",
     "reasoning_effort_only_on_off": "{model} 只支持开启或关闭推理。",

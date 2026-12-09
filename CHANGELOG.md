@@ -11,6 +11,42 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 09/12/2026, segunda vuelta (E72)
+
+Los mismos sintomas, con los arreglos de la primera vuelta ya instalados
+(la consola muestra `🌳 [Resaltado] 1 bloque(s) repintado(s)`, o sea que
+la QA ya tenia el arreglo del repintado). Los tres bugs que quedaban:
+
+- **La sala NO cerraba el comentario de bloque abierto**: el cierre
+  automatico estaba en `sanearYRepintar` (el camino con streaming) y la
+  sala va por otro (`sendToAIWithoutStreaming`). Con el `/*` sin cerrar en
+  el final, el **prefill de la continuacion terminaba dentro del
+  comentario** y el modelo no sabia que continuar: se ponia a repetir la
+  estructura (`── Entrada ─` x13, `════ RENDERIZADO` x13, `─ Plataformas
+  móviles` x14) una y otra vez. Medido: **6 continuaciones seguidas**, con
+  el prompt creciendo de 17 210 a 32 147 caracteres. Ahora el cierre se
+  aplica en **los dos caminos**.
+
+- **Una respuesta DEGENERADA se auto-continuaba**: al comprobar el corte
+  por presupuesto *antes* que la degeneracion, la respuesta degenerada se
+  marcaba como `"length"` (el motivo del corte por presupuesto) y la app
+  la continuaba sola. Degenerarse no es "quedarse sin presupuesto": es
+  que el modelo esta en mal estado, y seguir ahi solo lo empeora. Ahora
+  la degeneracion se comprueba **antes** y se marca con su propio motivo
+  (`"repetition"`), que la app **no** continua sola.
+
+- **Un turno SIN respuesta (solo razonamiento) se quedaba sin salida**:
+  el modelo se gaste todo el presupuesto pensando (68 652 caracteres de
+  razonamiento y **0 de respuesta**) y el mensaje se quedaba con
+  `truncated: false`: **sin boton "Continuar"**, sin forma de pedir la
+  respuesta. Ademas el razonamiento se copiaba al CONTENIDO (68 000
+  caracteres donde el usuario esperaba la respuesta), asi que el bloque
+  de codigo que el modelo deliveria no aparecia por ningun lado ("se
+  pintaba en el chat, pero luego desaparecia").
+  Ahora el razonamiento **se queda en su bloque plegable** (donde el
+  usuario lo vio crecer) y el mensaje se marca como incompleto, para que
+  aparezca el boton "Continuar".
+
 ### 🐛 Los bugs de la ronda de QA del 09/12/2026 (E72)
 
 Todos con modelos **solo en la nube** (minimax-m3.1-flash:cloud y

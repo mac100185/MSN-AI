@@ -1176,7 +1176,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**88 grupos** de comprobaciones automáticas que cubren el limitador de
+**89 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1210,7 +1210,7 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **87 grupos**: el último (el `88/88`) es la prueba
+Por defecto se ejecutan **88 grupos**: el último (el `89/89`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
 navegador son **46** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
@@ -1240,7 +1240,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.279 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (35.490 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (35.549 líneas) - Lógica
 ├── 📄 styles.css               # CSS (2.547 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
@@ -1282,7 +1282,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 88 grupos + E2E
+│   ├── run.sh                  # Runner: 89 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1398,9 +1398,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **39.316 líneas totales** de código frontend
+- **39.375 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 35.490 líneas
+  - JavaScript: 35.549 líneas
   - CSS: 2.547 líneas
 
 ### Scripts
@@ -1449,8 +1449,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **88 grupos** de comprobaciones automáticas (87 por defecto; el último es
-  contra el Ollama real) y **55 E2E** de navegador (más 13 lentas con
+- **89 grupos** de comprobaciones automáticas (88 por defecto; el último es
+  contra el Ollama real) y **56 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1588,7 +1588,7 @@ node tests/tools/auditar_seguridad.mjs
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
 Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 77
-de 88).
+de 89).
 
 ---
 

@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model}: beachtet die Denkstufe nicht",
     "reasoning_effort_room_title": "Denken pro Teilnehmer",
     "reasoning_effort_room_hint": "Wähle, wie viel jeder Teilnehmer vor der Antwort denkt.",
-    "reasoning_only_answer": "{model} hat keinen Platz für die Antwort gelassen: nur Denken erzeugt. Das hat er erzeugt:",
+    "reasoning_only_answer": "{model} hat keinen Platz für eine Antwort gelassen: nur Denken. Drücke auf Weiter, um die Antwort zu erbitten.",
     "reasoning_effort_on": "Denkt",
     "reasoning_effort_off": "Kein Denken",
     "reasoning_effort_only_on_off": "{model} unterstützt nur eingeschaltetes oder ausgeschaltetes Denken.",

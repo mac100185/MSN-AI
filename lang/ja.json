@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: 推論の深さを無視します",
     "reasoning_effort_room_title": "参加者ごとの推論",
     "reasoning_effort_room_hint": "各参加者が回答の前にどれだけ推論するかを選びます。",
-    "reasoning_only_answer": "{model} は回答の余地を残さず、推論だけを出力しました。生成された内容は次のとおりです:",
+    "reasoning_only_answer": "{model} は回答のための余地を残さず、推論だけを生成しました。続行を押すと回答を要求できます。",
     "reasoning_effort_on": "推論する",
     "reasoning_effort_off": "推論しない",
     "reasoning_effort_only_on_off": "{model} は推論の有効/無効のみ対応しています。",

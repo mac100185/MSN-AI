@@ -386,7 +386,7 @@
     "reasoning_effort_ignored_model": "{model}: игнорирует уровень рассуждений",
     "reasoning_effort_room_title": "Рассуждения по участникам",
     "reasoning_effort_room_hint": "Выберите, сколько рассуждает каждый участник перед ответом.",
-    "reasoning_only_answer": "{model} не оставил места для ответа: он выдал только рассуждения. Вот что он сгенерировал:",
+    "reasoning_only_answer": "{model} не оставил места для ответа: только рассуждения. Нажмите «Продолжить», чтобы попросить ответ.",
     "reasoning_effort_on": "Размышляет",
     "reasoning_effort_off": "Без размышления",
     "reasoning_effort_only_on_off": "{model} поддерживает только включённое или выключенное размышление.",

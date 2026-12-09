@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: सोच का स्तर अनदेखा करता है",
     "reasoning_effort_room_title": "प्रतिभागी-वार सोच",
     "reasoning_effort_room_hint": "चुनें कि प्रत्येक प्रतिभागी उत्तर से पहले कितना सोचे।",
-    "reasoning_only_answer": "{model} ने उत्तर के लिए जगह नहीं छोड़ी: उसने केवल तर्क उत्पन्न किया। यह उसने उत्पन्न किया:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "सोचता है",
     "reasoning_effort_off": "बिना सोचे",
     "reasoning_effort_only_on_off": "{model} केवल तर्क चालू या बंद स्वीकारता है।",

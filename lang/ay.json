@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: rikuchiq ch'askata mana qichaytaqmi",
     "reasoning_effort_room_title": "Llank'achaq rikuchiy",
     "reasoning_effort_room_hint": "Llank'aqta rikuchisqanataq imayna rikuchinanki akllay.",
-    "reasoning_only_answer": "{model} mana aru pachapasita kiti chimpu: payllawaskan llasaqta. Payllawaskanmi:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "Yuyachisq",
     "reasoning_effort_off": "Mana yuyachisq",
     "reasoning_effort_only_on_off": "{model} llapanmanta yachayta qichayta, wichayta utaq tinkichqata llamk'achisq.",

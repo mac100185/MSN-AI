@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: يتجاهل مستوى الاستدلال",
     "reasoning_effort_room_title": "الاستدلال لكل مشارك",
     "reasoning_effort_room_hint": "اختر كم يستدلال كل مشارك قبل الإجابة.",
-    "reasoning_only_answer": "لم يترك {model} مساحة للإجابة: أنتج تفكيرًا فقط. وهذا ما أنتجه:",
+    "reasoning_only_answer": "لم يترك {model} مساحة للرد: أنتج تفكيرًا فقط. اضغط «متابعة» لطلب الرد منه.",
     "reasoning_effort_on": "يفكّر",
     "reasoning_effort_off": "بلا تفكير",
     "reasoning_effort_only_on_off": "{model} يدعم فقط تشغيل التفكير أو إيقافه.",

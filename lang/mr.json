@@ -302,7 +302,7 @@
     "reasoning_effort_ignored_model": "{model}: विचाराचा स्तर दुर्लक्ष करतो",
     "reasoning_effort_room_title": "सहभागींनुसार विचार",
     "reasoning_effort_room_hint": "प्रत्येक सहभागी उत्तर देण्यापूर्वी किती विचार करे ते निवडा.",
-    "reasoning_only_answer": "{model} ने उत्तरासाठी जागा ठेवली नाही: त्याने फक्त विचारची निर्मिती केली. त्याने जे तयार केले ते:",
+    "reasoning_only_answer": "{model} no dejó espacio para la respuesta: solo produjo razonamiento. Pulsa Continuar para pedirle la respuesta.",
     "reasoning_effort_on": "विचार करते",
     "reasoning_effort_off": "विचार नाही",
     "reasoning_effort_only_on_off": "{model} फक्त विचार चालू किंवा बंद स्वीकारते.",
