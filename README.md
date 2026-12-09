@@ -1450,7 +1450,7 @@ MSN-AI/
 
 ### Pruebas
 - **85 grupos** de comprobaciones automáticas (84 por defecto; el último es
-  contra el Ollama real) y **50 E2E** de navegador (más 13 lentas con
+  contra el Ollama real) y **52 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
