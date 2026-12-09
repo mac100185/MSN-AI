@@ -9,7 +9,10 @@ historial queda mal formado), que el modelo reescriba el fichero entero
 en vez de continuarlo y que el fichero descargado no compile.
 
 La app ya cierra el comentario, asi que la instruccion al modelo solo
-tiene que告诉他 que NO lo vuelva a abrir.
+tiene que decirle que NO lo vuelva a abrir.
+
+Los idiomas que no tienen traduccion propia usan el texto en espanol (la
+app tiene un texto de respaldo, pero mejor la clave existe en los 22).
 
 Uso: python3 tools/update_comment_i18n.py
 """
