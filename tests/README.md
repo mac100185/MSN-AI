@@ -105,6 +105,14 @@ tests/
                              grupo falla)
   live/                  prueba contra el servidor Ollama real
     ollama_live.test.js
+    qa_real_prompts_e73.mjs  los prompts EXACTOS de la ronda de la QA
+                               contra los modelos cloud REALES (E73): el
+                               '&' suelto no da un 'Continuar' fantasma, el
+                               boton pide la correccion, la sala no se
+                               auto-continua una respuesta degenerada y el
+                               JavaScript dentro del HTML se resalta
+    qa_captura_e73.mjs       una captura de la app con la respuesta real
+                               (la presentacion, de un vistazo)
   e2e/                   pruebas en navegador (Chrome DevTools Protocol)
     helper_cdp.mjs            cliente CDP, descubrimiento del navegador, servidor estático
                                (además guarda la consola del navegador en
