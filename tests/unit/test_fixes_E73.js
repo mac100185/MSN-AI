@@ -170,6 +170,21 @@ seccion("E73.1: un '&' suelto en HTML NO es un error de sintaxis");
     "sin lenguaje tampoco se ignora (no se inventa)",
     esAmp(codigo, posAmp, "") === false,
   );
+
+  // E73: en CSS el "&" es el SELECTOR DE ANIDAMIENTO (una funcion estandar
+  // de los navegadores desde 2023): la gramatica de tree-sitter-css, mas
+  // antigua, lo marca como ERROR y la app acusaba un codigo CORRECTO (la
+  // misma familia de bug que el "&" suelto del HTML).
+  const cssAnidado = ".card {\n  &:hover { color: blue; }\n}";
+  check(
+    "en CSS el '&' (anidamiento) no se acusa",
+    esAmp(cssAnidado, cssAnidado.indexOf("&"), "css") === true,
+  );
+  check(
+    "y la lista de lenguajes tolerantes incluye css",
+    LENGUAJES_AMPERSAND_TOLERANTE.includes("css"),
+    LENGUAJES_AMPERSAND_TOLERANTE.join(", "),
+  );
 }
 
 // El recorrido del arbol con un ERROR que empieza por un "&" suelto.
@@ -241,11 +256,12 @@ seccion("E73.1: un '&' suelto en HTML NO es un error de sintaxis");
 // (El runtime y la gramatica estan vendorizados: se pueden cargar en Node.)
 {
   let htmlReal = null;
+  let TS = null;
   try {
     const mod = await import(
       path.join(REPO, "vendor/tree-sitter/tree-sitter.js")
     );
-    const TS = mod.default || mod;
+    TS = mod.default || mod;
     await TS.Parser.init({
       locateFile: (f) => path.join(REPO, "vendor/tree-sitter", f),
     });
@@ -297,6 +313,36 @@ seccion("E73.1: un '&' suelto en HTML NO es un error de sintaxis");
         ? `linea ${conError.fila}, columna ${conError.columna}`
         : "no acusa nada",
     );
+
+    // Y lo mismo con la gramatica de CSS de verdad: el "&" de anidamiento.
+    try {
+      const css = await TS.Language.load(
+        path.join(REPO, "vendor/tree-sitter/gramaticas/tree-sitter-css.wasm"),
+      );
+      const parserCss = new TS.Parser();
+      parserCss.setLanguage(css);
+      const cssAnidado = [
+        ".card {",
+        "  color: red;",
+        "  &:hover { color: blue; }",
+        "  .hi & { color: green; }",
+        "}",
+      ].join("\n");
+      const conAmpCss = app.buscarErrorSintaxis(
+        parserCss,
+        cssAnidado,
+        "css",
+      );
+      check(
+        "con la gramatica REAL de CSS, el '&' de anidamiento no da error",
+        conAmpCss === null,
+        conAmpCss
+          ? `acusa la linea ${conAmpCss.fila}, columna ${conAmpCss.columna}`
+          : "no acusa nada",
+      );
+    } catch (e) {
+      console.log(`  ℹ️  no se pudo cargar la gramatica de CSS: ${e.message}`);
+    }
   }
 }
 
@@ -621,6 +667,153 @@ seccion("E73.5: el JavaScript dentro de un bloque HTML se resalta");
       html.includes("[CSS]"),
     html ? html.slice(0, 60) : "null",
   );
+}
+
+// ===================================================================
+seccion("E73.7: el parser NO acusa codigo VALIDO (la familia de bugs)");
+
+{
+  // Esta es la PRUEBA DE CALIDAD que detecta toda la familia de bugs de la
+  // ronda: si el parser acusa un codigo que los navegadores aceptan, la app
+  // marca la respuesta como incompleta y ofrece un "Continuar" que no lleva
+  // a ninguna parte (lo que le paso a la QA el 09/12/2026).
+  //
+  // Cada caso es una construccion que un modelo escribe CONSTANTE y que los
+  // navegadores aceptan. Si la gramatica de tree-sitter es mas antigua que
+  // el navegador, aparece un falso positivo.
+  const VALIDOS = [
+    [
+      "html",
+      "html",
+      "un & suelto en el texto",
+      "<!DOCTYPE html>\n<html>\n<body>\n    <h1>Científica & Gráfica</h1>\n</body>\n</html>",
+    ],
+    [
+      "html",
+      "html",
+      "entidades bien escritas",
+      "<p>precio &amp; descuento &lt; 5 &euro;</p>",
+    ],
+    [
+      "html",
+      "html",
+      "etiquetas sin cerrar y atributos sin comillas",
+      "<input type=text value=hola disabled><br><img src=x.png>",
+    ],
+    [
+      "html",
+      "html",
+      "un <script> con una cadena que parece el cierre",
+      "<script>\n  const s = '</scr' + 'ipt>';\n  document.write(s);\n</script>",
+    ],
+    [
+      "css",
+      "css",
+      "anidamiento con & (funcion estandar desde 2023)",
+      ".card {\n  color: red;\n  &:hover { color: blue; }\n  .hi & { color: green; }\n}",
+    ],
+    [
+      "css",
+      "css",
+      "variables, media queries y calc()",
+      ":root { --x: 1px; }\n@media (max-width: 600px) {\n  .a { width: calc(100% - var(--x)); }\n}",
+    ],
+    [
+      "javascript",
+      "javascript",
+      "encadenamiento opcional, ??, ??= y campos privados",
+      "const a = b?.c ?? d;\nx ??= 1;\nclass A { #p = 1; get v() { return this.#p; } }",
+    ],
+    [
+      "javascript",
+      "javascript",
+      "regex, plantillas y for await",
+      "const r = /a\\/b/g;\nconst t = `x${a}y`;\nasync function f() { for await (const x of y) {} }",
+    ],
+    [
+      "typescript",
+      "typescript",
+      "tipos con intersecion y genericos",
+      "type B = { a: string } & { b: number };\nconst f = <T extends object>(x: T): T => x;",
+    ],
+    [
+      "python",
+      "python",
+      "match, f-strings y comprehension asincrona",
+      "def f(x):\n    match x:\n        case 1: return 'a'\n        case _: return f'{x!r:>10}'\ny = [i async for i in g()]",
+    ],
+    [
+      "json",
+      "json",
+      "json normal",
+      '{"a": 1, "b": [1, 2, {"c": null}]}',
+    ],
+    [
+      "go",
+      "go",
+      "go normal",
+      'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("hi")\n}\n',
+    ],
+    [
+      "rust",
+      "rust",
+      "rust normal",
+      'fn main() {\n    let s = String::from("hi");\n    println!("{}", s);\n}\n',
+    ],
+    [
+      "java",
+      "java",
+      "java normal",
+      'public class A {\n  public static void main(String[] a) {\n    System.out.println("hi");\n  }\n}\n',
+    ],
+  ];
+
+  let TS = null;
+  try {
+    const mod = await import(
+      path.join(REPO, "vendor/tree-sitter/tree-sitter.js")
+    );
+    TS = mod.default || mod;
+    await TS.Parser.init({
+      locateFile: (f) => path.join(REPO, "vendor/tree-sitter", f),
+    });
+  } catch (e) {
+    console.log(`  ℹ️  no se pudo cargar tree-sitter en Node: ${e.message}`);
+  }
+
+  if (TS) {
+    for (const [lang, gram, nombre, codigo] of VALIDOS) {
+      let parser = null;
+      try {
+        const g = await TS.Language.load(
+          path.join(
+            REPO,
+            `vendor/tree-sitter/gramaticas/tree-sitter-${gram}.wasm`,
+          ),
+        );
+        parser = new TS.Parser();
+        parser.setLanguage(g);
+      } catch {
+        /* no hay gramatica para ese lenguaje */
+      }
+      if (!parser) {
+        check(
+          `${lang}: ${nombre} (sin gramatica: no se comprueba)`,
+          true,
+          "",
+        );
+        continue;
+      }
+      const r = app.buscarErrorSintaxis(parser, codigo, lang);
+      check(
+        `${lang}: ${nombre} NO se acusa`,
+        r === null,
+        r
+          ? `acusa la linea ${r.fila}, columna ${r.columna} (${r.tipo})`
+          : "",
+      );
+    }
+  }
 }
 
 // ===================================================================

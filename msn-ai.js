@@ -17551,11 +17551,15 @@ MSNAI.GRAMATICAS_SUPERSET = {
 };
 
 /**
- * E73: los lenguajes donde un "&" SUELTO no es un error de sintaxis.
+ * E73: los lenguajes donde un "&" NO es un error de sintaxis.
  *
  * En HTML, un "&" que no abre una entidad ("Gráfica & Scientifico") lo acepta
  * el navegador (lo trata como texto) pero la gramatica de tree-sitter lo
  * marca como ERROR. Lo mismo pasa con Vue y con las plantillas.
+ *
+ * En CSS, el "&" es el SELECTOR DE ANIDAMIENTO (`.card { &:hover { ... } }`),
+ * una funcion estandar que todos los navegadores soportan desde 2023: la
+ * gramatica de tree-sitter-css, que es mas antigua, lo marca como ERROR.
  *
  * Por que importa: la app marca la respuesta como INCOMPLETA cuando el parser
  * encuentra un error, y ofrece el boton "Continuar". Con un falso positivo,
@@ -17567,10 +17571,15 @@ MSNAI.GRAMATICAS_SUPERSET = {
  * ("el archivo ya esta listo") y el error no se movia nunca).
  *
  * Lo que se hace NO es dejar de avisar de los errores de verdad: solo se
- * ignoran los nodos ERROR que empiezan por un "&" suelto (el resto del
- * recorrido del arbol sigue igual, y los errores reales se siguen viendo).
+ * ignoran los nodos ERROR que empiezan por un "&" (el resto del recorrido
+ * del arbol sigue igual, y los errores reales se siguen viendo).
  */
-MSNAI.LENGUAJES_AMPERSAND_TOLERANTE = ["html", "vue", "embedded_template"];
+MSNAI.LENGUAJES_AMPERSAND_TOLERANTE = [
+  "html",
+  "vue",
+  "embedded_template",
+  "css",
+];
 
 /**
  * E57: cuanto codigo se analiza como mucho, por bloque.
@@ -17781,7 +17790,7 @@ MSNAI.prototype.urlCdnGramatica = function (l) {
 };
 
 /**
- * E73: el nodo ERROR empieza por un "&" que no abre ninguna entidad.
+ * E73: el nodo ERROR empieza por un "&" que el lenguaje acepta.
  *
  * Un "&" suelto ("Cientifica & Grafica") lo acepta el navegador: lo trata
  * como texto. La gramatica de tree-sitter para HTML es MAS ESTRICTA que el
@@ -17789,20 +17798,26 @@ MSNAI.prototype.urlCdnGramatica = function (l) {
  * roto (medido el 09/12/2026 en los registros de la QA: la linea 137,
  * columna 32 de la calculadora de gemma4:31b-cloud).
  *
+ * En CSS el "&" es el SELECTOR DE ANIDAMIENTO (`.card { &:hover { ... } }`),
+ * que todos los navegadores soportan: la gramatica de tree-sitter-css, mas
+ * antigua, lo marca como ERROR.
+ *
  * Una entidad VALIDA ("&amp;", "&#38;", "&#x26;") NO es un error: en ese
  * caso el problema esta en otro sitio y se sigue avisando de el.
  *
  * @param {string} codigo - El codigo analizado
  * @param {number} indice - La posicion del nodo ERROR dentro del codigo
  * @param {string} [lang] - El lenguaje del codigo
- * @returns {boolean} true si el error es solo el "&" suelto
+ * @returns {boolean} true si el error es solo el "&"
  */
 MSNAI.prototype.esErrorDeAmpersandSuelto = function (codigo, indice, lang) {
   const l = String(lang || "").toLowerCase();
   if (MSNAI.LENGUAJES_AMPERSAND_TOLERANTE.indexOf(l) === -1) return false;
   const texto = String(codigo || "");
   if (!texto[indice] || texto[indice] !== "&") return false;
-  // Una entidad bien escrita no es un error: se sigue con el resto.
+  // En CSS el "&" es el selector de anidamiento: SIEMPRE es valido.
+  if (l === "css") return true;
+  // En HTML, una entidad bien escrita no es un error: se sigue con el resto.
   const entidad = /^&(?:#[0-9]{1,8}|#[xX][0-9a-fA-F]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});/;
   return !entidad.test(texto.slice(indice));
 };
