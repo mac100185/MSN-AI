@@ -62,10 +62,22 @@ cinco bugs que quedaban:
   (html, javascript, css), como hacen Open WebUI y openclaw con su
   `ignoreIllegals`.
 
+- **El "&" de ANIDAMIENTO de CSS tampoco es un error**. Misma familia que
+  el "&" suelto del HTML: `.card { &:hover { ... } }` es una funcion estandar
+  de los navegadores desde 2023, pero la gramatica de tree-sitter-css (mas
+  antigua) lo marca como ERROR. La app acusaba un CSS CORRECTO y ofrecia un
+  "Continuar" que no llevaba a ninguna parte.
+
 Ademas, la ronda se ha replicado con los **prompts EXACTOS** de la QA
 ("elabora una calculadora cientifica que permita tambien hacer calculo
 avanzada y graficos", la sala de expertos del juego de billar) en una E2E
-nueva (`qa_real_prompts_e73.mjs`).
+nueva (`qa_real_prompts_e73.mjs`) y con los **modelos REALES** en la nube
+(`tests/live/qa_real_prompts_e73.mjs`).
+
+Y se anade una **guardia de falsos positivos** al grupo E73: 14
+construcciones VALIDAS (HTML moderno, CSS con variables, JavaScript moderno,
+TypeScript, Python 3.10, JSON, Go, Rust y Java) que el parser NO puede
+acusar. Es la prueba que habria detectado toda esta familia de bugs.
 
 ### 🐛 La ronda de QA del 09/12/2026, segunda vuelta (E72)
 
