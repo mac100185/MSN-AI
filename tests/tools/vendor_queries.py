@@ -182,7 +182,6 @@ def main() -> int:
     descargados = 0
     ya_estaban = 0
     fallidos = []
-    vacios = []
 
     for leng in sorted(LENGUAJES):
         destino = os.path.join(DESTINO, f"{leng}.scm")

@@ -79,7 +79,7 @@ LENGUAJES = {
     "c", "csharp", "java", "kotlin", "swift", "php", "ruby", "bash",
     "shellscript", "lua", "html", "css", "scss", "sass", "less", "json",
     "json5", "jsonc", "yaml", "toml", "xml", "sql", "markdown", "docker",
-    "dockerfile", "vue", "svelte", "astro", "svelte", "graphql", "diff",
+    "dockerfile", "vue", "svelte", "astro", "graphql", "diff",
     "makefile", "cmake", "ini", "powershell", "latex", "tex", "objective-c",
     "objc", "nim", "nix", "ocaml", "scheme", "tcl", "wgsl", "glsl", "vim",
     "vimscript", "asm", "dart", "elixir", "erlang", "haskell", "perl", "r",
@@ -87,16 +87,16 @@ LENGUAJES = {
     "crystal", "haxe", "groovy", "fortran-free-form", "fortran-fixed-form",
     "pascal", "prolog", "lisp", "common-lisp", "racket", "raku", "matlab",
     "ada", "cobol", "vhdl", "verilog", "system-verilog", "terraform", "hcl",
-    "nginx", "apache", "proto", "protobuf", "graphql", "http", "rest",
+    "nginx", "apache", "proto", "protobuf", "http", "rest",
     "handlebars", "mustache", "pug", "jinja", "twig", "liquid", "erb",
     "haml", "slim", "stylus", "postcss", "angular-html", "vue-html",
-    "regex", "regexp", "cpp-macro", "ada-grammar", "crystal", "abap",
+    "regex", "regexp", "cpp-macro", "ada-grammar", "abap",
     "apex", "arduino", "awk", "sed", "batch", "bat", "ps1", "cmd", "zsh",
-    "fish", "nu", "nushell", "jq", "solidity", "starlark", "hare", "typst",
+    "fish", "nu", "nushell", "jq", "starlark", "hare", "typst",
     "bibtex", "org", "adoc", "asciidoc", "text", "plaintext", "csv", "tsv",
     "log", "properties", "env", "dotenv", "git-commit", "git-rebase",
-    "editorconfig", "properties", "nim", "nix", "raku", "rst", "sbt",
-    "scala", "clojure", "janet", "hy", "idris", "agda", "elm", "gleam",
+    "editorconfig", "rst", "sbt",
+    "scala", "janet", "hy", "idris", "agda", "gleam",
 }
 
 # Se ignoran: son de Node, no del navegador.
@@ -213,8 +213,7 @@ def main() -> int:
     os.makedirs(CACHE, exist_ok=True)
 
     # --- 1) Se baja el arbol de dependencias, resolviendo versiones -------
-    # `pendientes` es una cola de trabajo: (paquete, version).
-    cache_tgz = {}
+    # La cola de trabajo son los pares (paquete, version).
     archivos_por_paquete = {}
     pkg_json_por_paquete = {}
 
@@ -355,7 +354,7 @@ def main() -> int:
         return specs
 
     langs_dependientes = set()
-    for (paquete, version), archivos in archivos_por_paquete.items():
+    for (paquete, _version), archivos in archivos_por_paquete.items():
         if paquete != "@shikijs/langs":
             continue
         for ruta, contenido in archivos.items():
@@ -380,8 +379,7 @@ def main() -> int:
                         break
 
     elegidos = {}
-    for (paquete, version), archivos in archivos_por_paquete.items():
-        es_raiz = paquete in PAQUETES_RAIZ
+    for (paquete, _version), archivos in archivos_por_paquete.items():
         es_langs = paquete == "@shikijs/langs"
         es_themes = paquete == "@shikijs/themes"
         es_tipos = paquete in SOLO_TIPOS
@@ -424,9 +422,9 @@ def main() -> int:
                     or ruta in ("index.js", "index.mjs")
                 ):
                     continue
-            if not (ruta.endswith(".mjs") or ruta.endswith(".js")):
+            if not ruta.endswith((".mjs", ".js")):
                 continue
-            if ruta.endswith(".d.ts") or ruta.endswith(".d.mts"):
+            if ruta.endswith((".d.ts", ".d.mts")):
                 continue
             elegidos[(paquete, ruta)] = contenido
 
@@ -497,7 +495,15 @@ def main() -> int:
     for (paquete, _version), pkg_json in pkg_json_por_paquete.items():
         registra_exports(paquete, pkg_json)
 
-    def resolver(spec, desde_paquete=None, desde_ruta=None):
+    def resolver(spec: str, desde_paquete: str, desde_ruta: str) -> str | None:
+        """
+        Traduce un especificador de import a la ruta local del fichero.
+
+        @param {string} spec - El especificador ("@shikijs/core", "./x.mjs")
+        @param {string} desde_paquete - El paquete del fichero que importa
+        @param {string} desde_ruta - La ruta del fichero que importa
+        @returns {string|null} La ruta local ("./fichero.mjs") o None
+        """
         if spec.startswith("."):
             base = os.path.dirname(desde_ruta or "")
             rel = os.path.normpath(os.path.join(base, spec)).replace(os.sep, "/")
@@ -513,7 +519,7 @@ def main() -> int:
         m = re.match(r"^(@[^/]+/[^/]+|[^/]+)(/.*)?$", spec)
         if not m:
             return None
-        paquete = m.group(1)
+        paquete: str = m.group(1)
         resto = (m.group(2) or "").lstrip("/")
         # La sub-ruta "" es la entrada del paquete (la da "exports").
         candidatas = []
@@ -551,7 +557,7 @@ def main() -> int:
         except UnicodeDecodeError:
             texto = None
         if texto is not None and ("import" in texto or "export" in texto):
-            def res(spec, p=paquete, r=ruta):
+            def res(spec: str, p: str = paquete, r: str = ruta) -> str | None:
                 return resolver(spec, p, r)
             texto = reescribe(texto, res)
             contenido = texto.encode("utf-8")

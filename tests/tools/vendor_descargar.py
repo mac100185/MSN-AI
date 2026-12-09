@@ -280,11 +280,7 @@ def main() -> int:
     if os.path.isdir(carpeta_shiki):
         for raiz, _dirs, ficheros in os.walk(carpeta_shiki):
             for nombre in sorted(ficheros):
-                if not (
-                    nombre.endswith(".mjs")
-                    or nombre.endswith(".js")
-                    or nombre.endswith(".json")
-                ):
+                if not nombre.endswith((".mjs", ".js", ".json")):
                     continue
                 completa = os.path.join(raiz, nombre)
                 relativa = os.path.relpath(completa, VENDOR).replace(os.sep, "/")
