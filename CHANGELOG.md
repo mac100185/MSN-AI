@@ -11,6 +11,56 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🎨 Resaltado de sintaxis (E72)
+
+- **El resaltado pasa a tener tres motores, y usa el mejor para cada
+  bloque**: `tree-sitter` (el motor de **Zed**) para los 31 lenguajes que
+  tienen gramática, `shiki` (las gramáticas de **TextMate**, las mismas de
+  VS Code) para los ~185 restantes, y `highlight.js` como último recurso.
+  Lo que pedía la QA («resaltar sus palabras clave… como lo hace zed») era
+  justo lo que el resaltado por regex no podía dar.
+
+- **Las palabras clave se resaltan de verdad**. Antes, con `highlight.js`,
+  `const` y un identificador parecido se veían igual.
+
+- **Las consultas de resaltado de tree-sitter** (las de Neovim, que no
+  vienen en ningún paquete de npm) se vendorizan en
+  `vendor/tree-sitter/queries/`, **con la herencia ya resuelta** y
+  traducidas al runtime del navegador:
+
+  - `#lua-match?` se traduce a `#match?` (el runtime del navegador
+    compila `#lua-match?` pero **no lo evalúa**: el patrón capturaba de
+    más, marcando como «tipo» cualquier identificador), convirtiendo el
+    patrón de Lua a regex.
+
+  - El podador de consultas se reescribió: el anterior solo seguía los
+    paréntesis, así que perdía el nombre de la captura (`@keyword` se
+    quedaba sin `@`) y **no veía las alternancias de primer nivel**, que
+    es exactamente como Neovim escribe las palabras clave. El resultado
+    era que el resaltado no tenía ni una palabra clave.
+
+  - Las 31 consultas **compilan enteras** contra las gramáticas de la app.
+
+- **Shiki vendorizado para trabajar sin internet** (8 MB): se baja el
+  paquete completo de npm, se resuelven las versiones por sus propias
+  dependencias y **se reescriben los especificadores «pelados»**
+  (`@shikijs/core`, `hast-util-to-html`…) a rutas locales, porque el
+  navegador no los resuelve y la app no tiene «import map». Se usa el
+  motor de regex de JavaScript, así que no hace falta el WASM de
+  Oniguruma (456 KB).
+
+- **Se carga en segundo plano**: el primer pintado usa el resaltado que ya
+  está; cuando el motor bueno llega, el chat se repinta solo. Es el mismo
+  patrón que ya usaba la app para los lenguajes de `highlight.js`.
+
+- **La comprobación de sintaxis y el resaltado usan el mismo motor**: si
+  el código está mal, el aviso y el resaltado coinciden.
+
+- **Hoja de ruta**: **CodeMirror 6** en los bloques de código (un editor de
+  verdad, con números de línea y edición). Queda para una versión
+  posterior: es un *editor*, no un resaltador, y necesita un `EditorView`
+  por bloque con su ciclo de vida (sobre todo mientras el modelo escribe).
+
 ### 📚 Documentación
 
 - **`AGENTS.md`: las reglas permanentes, ahora versionadas en el

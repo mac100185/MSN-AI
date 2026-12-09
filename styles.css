@@ -1962,6 +1962,23 @@ a {
     color: #0550ae;
 }
 
+/* E72: la puntuacion y los operadores.
+ *
+ * Las capturas de tree-sitter traen su propia "puntuacion" (los parentesis,
+ * las llaves, los puntos y comas) y sus operadores. En el tema de
+ * highlight.js estos no tienen color propio: se dejaban con el color del
+ * codigo. Aqui se les da un color mas apagado, para que el codigo se lea
+ * mejor (los operadores se distinguen de los identificadores, que es justo
+ * lo que pedia la QA: "resaltar sus palabras clave").
+ */
+.message-content pre code .hljs-punctuation {
+    color: #6e7781;
+}
+
+.message-content pre code .hljs-operator {
+    color: #cf222e;
+}
+
 .message-content pre code .hljs-emphasis {
     font-style: italic;
 }

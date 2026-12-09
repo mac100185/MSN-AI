@@ -201,8 +201,16 @@ const NO_TOCAR = [
   /^tmp_msn\//, // la evidencia de la QA es temporal
   /^vendor\//, // las librerías son de terceros
 ];
-const tocadosProhibidos = ficheros.filter((f) =>
-  NO_TOCAR.some((re) => re.test(f)),
+// E72: EXCEPCIONES. "vendor/manifiesto.json" lo GENERA
+// "tests/tools/vendor_descargar.py" (es el indice de lo que hay en
+// "vendor/"), no se edita a mano. Sin esta excepcion, cualquier cambio en
+// las librerias vendorizadas (que es lo que hace el E72: las consultas de
+// tree-sitter y el modulo de shiki) haria saltar el revisor.
+const EXCEPCIONES = [/^vendor\/manifiesto\.json$/];
+const tocadosProhibidos = ficheros.filter(
+  (f) =>
+    !EXCEPCIONES.some((re) => re.test(f)) &&
+    NO_TOCAR.some((re) => re.test(f)),
 );
 check(
   "el cambio no toca la evidencia de la QA ni las librerías",

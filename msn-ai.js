@@ -18226,6 +18226,741 @@ MSNAI.prototype.cargarLenguajeExtra = function (lang) {
 }
 
 /**
+ * ==========================================================================
+ * E72: EL RESALTADO DE SINTAXIS (tree-sitter + shiki + highlight.js)
+ * ==========================================================================
+ *
+ * HASTA AHORA solo se usaba highlight.js (hljs): un resaltado por REGEX,
+ * que funciona pero no sabe de verdad que es codigo. Con lo que pedia la
+ * QA ("resaltar sus palabras clave, mostrar la indentacion... como lo hace
+ * zed"), hljs se queda corto: no distingue una palabra clave de un
+ * identificador que se le parece, y hay lenguajes que no tiene.
+ *
+ * Ahora hay TRES motores, y se usa el mejor que se pueda para cada bloque:
+ *
+ *   1. TREE-SITTER (el motor de Zed, el editor). Resalta con el PARSER de
+ *      verdad: sabe que `const` es una palabra clave y que `miVariable` no.
+ *      Solo para los 31 lenguajes que tienen gramatica (y consulta de
+ *      resaltado) en "vendor/tree-sitter/".
+ *
+ *   2. SHIKI (las gramaticas de TextMate, las mismas que usa VS Code).
+ *      Para los ~180 lenguajes que no tienen gramatica de tree-sitter.
+ *
+ *   3. HIGHLIGHT.JS. El ultimo recurso (y el de respaldo si el navegador
+ *      no puede con los otros dos).
+ *
+ * POR QUE NO SE RESALTA EN EL RENDER:
+ *
+ *   El render es SINCRONO (el HTML se mete en el DOM de golpe), pero
+ *   tree-sitter y shiki se cargan de forma ASINCRONA (son modulos y WASM).
+ *   El patron que ya usa la app para esto (ver `cargarLenguajeExtra`) es:
+ *
+ *     - Se pinta el bloque con lo que haya (hljs, que ya esta cargado).
+ *     - En segundo plano se carga el motor mejor.
+ *     - Cuando llega, se limpian las caches y se vuelve a pintar el chat.
+ *
+ *   El usuario ve el bloque resaltado "un instante" despues, que es
+ *   imperceptible.
+ *
+ * SIN INTERNET: todo esta en "vendor/" (los modulos de tree-sitter y de
+ * shiki, con sus gramaticas y sus consultas). No se pide nada al CDN.
+ */
+
+/**
+ * E72: los lenguajes que tienen gramatica Y consulta de resaltado en
+ * "vendor/tree-sitter/".
+ *
+ * Son los 31 para los que hay "tree-sitter/queries/<lenguaje>.scm". Para
+ * el resto se usa shiki.
+ */
+MSNAI.LENGUAJES_TREESITTER = [
+  "bash", "c", "c-sharp", "cpp", "css", "dart", "elixir",
+  "embedded_template", "go", "html", "ini", "java", "javascript", "json",
+  "kotlin", "lua", "php", "powershell", "python", "regex", "rescript",
+  "ruby", "rust", "scala", "solidity", "swift", "toml", "tsx", "typescript",
+  "vue", "zig",
+];
+
+/**
+ * E72: como se llama en tree-sitter cada lenguaje que escribe la gente.
+ *
+ * Es la misma idea que ALIAS_LENGUAJE, pero para tree-sitter: el modelo
+ * escribe "```js" y tree-sitter la llama "javascript".
+ */
+MSNAI.ALIAS_TREESITTER = {
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  node: "javascript",
+  ts: "typescript",
+  tsx: "tsx",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
+  console: "bash",
+  py: "python",
+  python3: "python",
+  rb: "ruby",
+  rs: "rust",
+  golang: "go",
+  "c#": "c-sharp",
+  cs: "c-sharp",
+  csharp: "c-sharp",
+  "c++": "cpp",
+  ps: "powershell",
+  ps1: "powershell",
+  pwsh: "powershell",
+  htm: "html",
+  json5: "json",
+  jsonc: "json",
+  kt: "kotlin",
+  ex: "elixir",
+  exs: "elixir",
+  sol: "solidity",
+  h: "c",
+  erl: "elixir",
+  vue: "vue",
+  yml: "yaml",
+  toml: "toml",
+  json: "json",
+};
+
+/**
+ * E72: como se llama en SHIKI cada lenguaje que escribe la gente.
+ *
+ * Los identificadores de shiki no siempre coinciden con los de hljs ("cs"
+ * y no "csharp", "py" y no "python", "ps1" y no "powershell").
+ */
+MSNAI.ALIAS_SHIKI = {
+  js: "javascript",
+  jsx: "jsx",
+  mjs: "javascript",
+  cjs: "javascript",
+  node: "javascript",
+  ts: "typescript",
+  tsx: "tsx",
+  sh: "shellscript",
+  shell: "shellscript",
+  bash: "shellscript",
+  zsh: "shellscript",
+  ksh: "shellscript",
+  console: "shellscript",
+  py: "python",
+  python3: "python",
+  rb: "ruby",
+  rs: "rust",
+  golang: "go",
+  "c#": "csharp",
+  cs: "csharp",
+  csharp: "csharp",
+  "c++": "cpp",
+  ps: "powershell",
+  ps1: "powershell",
+  pwsh: "powershell",
+  htm: "html",
+  json5: "json",
+  jsonc: "json",
+  kt: "kotlin",
+  ex: "elixir",
+  exs: "elixir",
+  sol: "solidity",
+  yml: "yaml",
+  objc: "objective-c",
+  objectivec: "objective-c",
+  make: "makefile",
+  docker: "dockerfile",
+  tex: "latex",
+  env: "dotenv",
+  conf: "ini",
+  cfg: "ini",
+  proto: "protobuf",
+  hcl: "hcl",
+  tf: "hcl",
+  tfvars: "hcl",
+  rest: "http",
+  h: "c",
+  erl: "erlang",
+  text: "text",
+  txt: "text",
+  plain: "text",
+  plaintext: "text",
+};
+
+/**
+ * E72: las CLASES CSS de las capturas de tree-sitter.
+ *
+ * Las consultas de tree-sitter (las de nvim-treesitter) usan nombres como
+ * "keyword", "variable.parameter", "function.call" o
+ * "comment.documentation". Se traducen a las clases que YA usa el tema de
+ * la app (las de highlight.js), para que el bloque se vea igual que los
+ * demas y no haya que escribir un tema nuevo.
+ *
+ * El orden importa: se mira primero la captura COMPLETA ("variable.
+ * parameter") y luego la parte general ("variable").
+ */
+MSNAI.CLASES_CAPTURA = {
+  keyword: "hljs-keyword",
+  "keyword.conditional": "hljs-keyword",
+  "keyword.return": "hljs-keyword",
+  "keyword.repeat": "hljs-keyword",
+  "keyword.exception": "hljs-keyword",
+  "keyword.import": "hljs-keyword",
+  "keyword.operator": "hljs-operator",
+  "keyword.function": "hljs-title",
+  "keyword.type": "hljs-type",
+  "keyword.coroutine": "hljs-keyword",
+  "keyword.directive": "hljs-meta",
+  "keyword.debug": "hljs-meta",
+  "keyword.modifier": "hljs-keyword",
+  string: "hljs-string",
+  "string.special": "hljs-string",
+  "string.escape": "hljs-symbol",
+  "string.regexp": "hljs-regexp",
+  "string.documentation": "hljs-string",
+  "string.special.url": "hljs-link",
+  "string.special.path": "hljs-string",
+  "string.special.symbol": "hljs-symbol",
+  comment: "hljs-comment",
+  "comment.documentation": "hljs-comment",
+  number: "hljs-number",
+  boolean: "hljs-literal",
+  constant: "hljs-literal",
+  "constant.builtin": "hljs-built_in",
+  "constant.macro": "hljs-meta",
+  variable: "hljs-variable",
+  "variable.parameter": "hljs-params",
+  "variable.builtin": "hljs-built_in",
+  "variable.member": "hljs-attribute",
+  function: "hljs-title",
+  "function.call": "hljs-title",
+  "function.method": "hljs-title",
+  "function.builtin": "hljs-built_in",
+  "function.macro": "hljs-meta",
+  type: "hljs-type",
+  "type.builtin": "hljs-built_in",
+  "type.definition": "hljs-type",
+  constructor: "hljs-title",
+  operator: "hljs-operator",
+  property: "hljs-attribute",
+  attribute: "hljs-attr",
+  "attribute.builtin": "hljs-built_in",
+  parameter: "hljs-params",
+  module: "hljs-name",
+  "module.builtin": "hljs-built_in",
+  namespace: "hljs-title",
+  label: "hljs-symbol",
+  escape: "hljs-symbol",
+  tag: "hljs-tag",
+  "tag.builtin": "hljs-name",
+  "tag.attribute": "hljs-attr",
+  "tag.delimiter": "hljs-punctuation",
+  punctuation: "hljs-punctuation",
+  "punctuation.bracket": "hljs-punctuation",
+  "punctuation.delimiter": "hljs-punctuation",
+  "punctuation.special": "hljs-punctuation",
+  markup: "hljs-section",
+  "markup.heading": "hljs-section",
+  "markup.strong": "hljs-strong",
+  "markup.italic": "hljs-emphasis",
+  "markup.underline": "hljs-emphasis",
+  "markup.strikethrough": "hljs-deletion",
+  "markup.link.label": "hljs-link",
+  "markup.raw": "hljs-code",
+  interface: "hljs-type",
+  keyframes: "hljs-keyword",
+  charset: "hljs-meta",
+  "character.special": "hljs-symbol",
+};
+
+/**
+ * E72: el nombre del lenguaje en tree-sitter ("" si no lo hay).
+ *
+ * @param {string} lang - Nombre tal cual lo escribio el modelo
+ * @returns {string} Nombre de la gramatica ("" si no hay)
+ */
+MSNAI.prototype.normalizarLenguajeTreesitter = function (lang) {
+  if (!lang) return "";
+  const l = String(lang).toLowerCase().trim();
+  if (MSNAI.LENGUAJES_TREESITTER.indexOf(l) !== -1) return l;
+  const alias = MSNAI.ALIAS_TREESITTER[l];
+  if (alias && MSNAI.LENGUAJES_TREESITTER.indexOf(alias) !== -1) return alias;
+  return "";
+};
+
+/**
+ * E72: el nombre del lenguaje en shiki ("" si no lo hay).
+ *
+ * @param {string} lang - Nombre tal cual lo escribio el modelo
+ * @returns {string} Nombre del lenguaje ("" si no hay)
+ */
+MSNAI.prototype.normalizarLenguajeShiki = function (lang) {
+  if (!lang) return "";
+  const l = String(lang).toLowerCase().trim();
+  // La lista de los que hay en "vendor/shiki/" la sabe el propio paquete.
+  if (this._shikiLenguajes && this._shikiLenguajes.has(l)) return l;
+  const alias = MSNAI.ALIAS_SHIKI[l];
+  if (alias && this._shikiLenguajes && this._shikiLenguajes.has(alias)) {
+    return alias;
+  }
+  return "";
+};
+
+/**
+ * E72: la clase CSS de una captura de tree-sitter.
+ *
+ * @param {string} nombre - El nombre de la captura ("variable.parameter")
+ * @returns {string} La clase CSS ("" si no hay ninguna)
+ */
+MSNAI.prototype.claseDeCaptura = function (nombre) {
+  if (!nombre) return "";
+  const n = String(nombre);
+  if (MSNAI.CLASES_CAPTURA[n]) return MSNAI.CLASES_CAPTURA[n];
+  // Se prueba la parte general ("variable.parameter" -> "variable").
+  const general = n.split(".")[0];
+  if (MSNAI.CLASES_CAPTURA[general]) return MSNAI.CLASES_CAPTURA[general];
+  return "";
+};
+
+/**
+ * E72: carga la CONSULTA de resaltado de un lenguaje (el fichero .scm).
+ *
+ * Son unos 4-12 KB por lenguaje. Se piden por HTTP (el servidor del
+ * proyecto los sirve) y se cachean.
+ *
+ * @param {string} lang - Lenguaje normalizado de tree-sitter
+ * @returns {Promise<string|null>} El texto de la consulta (null si no hay)
+ */
+MSNAI.prototype.cargarConsultaResaltado = async function (lang) {
+  if (!lang) return null;
+  if (!this._consultasResaltado) this._consultasResaltado = new Map();
+  if (this._consultasResaltado.has(lang)) {
+    return this._consultasResaltado.get(lang);
+  }
+  // El manifiesto dice que ficheros hay en "vendor/": si no esta la
+  // consulta, no se pide (evita un 404 en la consola).
+  const relativa = `tree-sitter/queries/${lang}.scm`;
+  const manifiesto = this._vendorManifiesto || {};
+  if (!manifiesto[relativa]) {
+    this._consultasResaltado.set(lang, null);
+    return null;
+  }
+  try {
+    const url = this.rutaVendor(relativa, null);
+    if (!url) {
+      this._consultasResaltado.set(lang, null);
+      return null;
+    }
+    const r = await fetch(url, { cache: "no-cache" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const texto = await r.text();
+    this._consultasResaltado.set(lang, texto);
+    return texto;
+  } catch {
+    // Sin la consulta no hay resaltado de tree-sitter: se usa shiki o hljs.
+    this._consultasResaltado.set(lang, null);
+    return null;
+  }
+};
+
+/**
+ * E72: el "resaltador" de tree-sitter de un lenguaje (parser + consulta).
+ *
+ * Se cachea por lenguaje. Si algo falla, se cachea `null` y no se vuelve a
+ * intentarlo (para no repetir el error en cada bloque).
+ *
+ * @param {string} lang - Lenguaje normalizado de tree-sitter
+ * @returns {Promise<object|null>} { parser, query } o null
+ */
+MSNAI.prototype.cargarResaltadorTreesitter = async function (lang) {
+  if (!lang) return null;
+  if (!this._resaltadoresTS) this._resaltadoresTS = new Map();
+  if (!this._resaltadoresTSCargando) this._resaltadoresTSCargando = new Map();
+  if (this._resaltadoresTS.has(lang)) {
+    return this._resaltadoresTS.get(lang);
+  }
+  if (this._resaltadoresTSCargando.has(lang)) {
+    return this._resaltadoresTSCargando.get(lang);
+  }
+
+  const promesa = (async () => {
+    try {
+      const mod = await this.cargarRuntimeParser();
+      if (!mod) throw new Error("sin runtime");
+      const textoConsulta = await this.cargarConsultaResaltado(lang);
+      if (!textoConsulta) throw new Error("sin consulta");
+
+      // La gramatica: se pide UNA vez por lenguaje.
+      const url = this.rutaVendor(
+        `tree-sitter/gramaticas/tree-sitter-${lang}.wasm`,
+        this.urlCdnGramatica(lang),
+      );
+      const gramatica = await mod.Language.load(url);
+      const parser = new mod.Parser();
+      parser.setLanguage(gramatica);
+      const query = new mod.Query(gramatica, textoConsulta);
+      const res = { parser, query, lang };
+      this._resaltadoresTS.set(lang, res);
+      console.log(`🌳 [Resaltado] tree-sitter listo para ${lang}`);
+      return res;
+    } catch {
+      this._resaltadoresTS.set(lang, null);
+      return null;
+    } finally {
+      this._resaltadoresTSCargando.delete(lang);
+    }
+  })();
+  this._resaltadoresTSCargando.set(lang, promesa);
+  return promesa;
+};
+
+/**
+ * E72: resalta un bloque de codigo con tree-sitter.
+ *
+ * Cuando dos capturas se solapan, gana la que empieza mas tarde (la mas
+ * interna): es el criterio de tree-sitter.
+ *
+ * @param {object} res - El resaltador ({ parser, query })
+ * @param {string} codigo - El codigo a resaltar
+ * @returns {string|null} El HTML del bloque (sin el `<pre>`) o null
+ */
+MSNAI.prototype.resaltarConTreesitter = function (res, codigo) {
+  if (!res || !res.parser || !res.query) return null;
+  const texto = String(codigo == null ? "" : codigo);
+  if (!texto) return "";
+  let arbol;
+  try {
+    arbol = res.parser.parse(texto);
+  } catch {
+    return null;
+  }
+  if (!arbol || !arbol.rootNode) return null;
+
+  let capturas;
+  try {
+    capturas = res.query.captures(arbol.rootNode);
+  } catch {
+    return null;
+  }
+  if (!capturas || !capturas.length) {
+    return this.escapeHtml(texto);
+  }
+
+  // Las capturas se ordenan por posicion. Cuando dos se solapan, gana la
+  // que empieza mas tarde (la mas interna).
+  capturas = capturas.slice().sort((a, b) => {
+    const an = a.node.startIndex;
+    const bn = b.node.startIndex;
+    if (an !== bn) return an - bn;
+    return b.node.endIndex - a.node.endIndex;
+  });
+
+  const partes = [];
+  let cursor = 0;
+  for (const c of capturas) {
+    const inicio = c.node.startIndex;
+    const fin = c.node.endIndex;
+    if (inicio < cursor || fin > texto.length) continue;
+    const clase = this.claseDeCaptura(c.name);
+    if (!clase) continue;
+    if (inicio > cursor) {
+      partes.push(this.escapeHtml(texto.slice(cursor, inicio)));
+    }
+    partes.push(
+      `<span class="${clase}">${this.escapeHtml(
+        texto.slice(inicio, fin),
+      )}</span>`,
+    );
+    cursor = fin;
+  }
+  if (cursor < texto.length) {
+    partes.push(this.escapeHtml(texto.slice(cursor)));
+  }
+  return partes.join("");
+};
+
+/**
+ * E72: carga el modulo de shiki (una sola vez).
+ *
+ * @returns {Promise<object|null>} El modulo (null si no se pudo cargar)
+ */
+MSNAI.prototype.cargarShiki = async function () {
+  if (this._shiki) return this._shiki;
+  if (this._shikiCargando) return this._shikiCargando;
+  if (this._shikiFallo) return null;
+  this._shikiCargando = (async () => {
+    try {
+      const url = this.rutaVendor("shiki/shiki.mjs", null);
+      if (!url) throw new Error("sin fichero local");
+      const mod = await import(url);
+      this._shiki = mod;
+      // La lista de los lenguajes DISPONIBLES es la de los que se han
+      // vendorizado (no la del bundle de shiki, que solo trae 52): la
+      // escribe el vendorizador en "shiki/lenguajes.json".
+      const ids = new Set();
+      try {
+        const urlLista = this.rutaVendor("shiki/lenguajes.json", null);
+        if (urlLista) {
+          const r = await fetch(urlLista, { cache: "no-cache" });
+          if (r.ok) {
+            const lista = await r.json();
+            if (Array.isArray(lista)) {
+              for (const l of lista) ids.add(String(l).toLowerCase());
+            }
+          }
+        }
+      } catch {
+        /* si no hay lista, se usan los del bundle */
+      }
+      if (!ids.size) {
+        // Sin lista: se usa la del propio paquete.
+        const info = mod.bundledLanguagesInfo || [];
+        for (const l of info) {
+          if (l && l.id) ids.add(String(l.id).toLowerCase());
+        }
+      }
+      this._shikiLenguajes = ids;
+      console.log(
+        `🎨 [Resaltado] shiki cargado (${ids.size} lenguajes disponibles)`,
+      );
+      return mod;
+    } catch (e) {
+      console.warn(
+        `🎨 [Resaltado] no se pudo cargar shiki: ${String(
+          e && e.message ? e.message : e,
+        )}`,
+      );
+      this._shiki = null;
+      this._shikiFallo = true;
+      return null;
+    } finally {
+      this._shikiCargando = null;
+    }
+  })();
+  return this._shikiCargando;
+};
+
+/**
+ * E72: el "resaltador" de shiki (el highlighter de un lenguaje).
+ *
+ * Los lenguajes se cargan BAJO DEMANDA (uno por bloque): son ficheros de
+ * 20-200 KB y no hace falta traerlos todos.
+ *
+ * @param {string} lang - Lenguaje normalizado de shiki
+ * @returns {Promise<object|null>} El highlighter, o null
+ */
+MSNAI.prototype.cargarResaltadorShiki = async function (lang) {
+  if (!lang) return null;
+  if (!this._resaltadoresShiki) this._resaltadoresShiki = new Map();
+  if (!this._resaltadoresShikiCargando) {
+    this._resaltadoresShikiCargando = new Map();
+  }
+  if (this._resaltadoresShiki.has(lang)) {
+    return this._resaltadoresShiki.get(lang);
+  }
+  if (this._resaltadoresShikiCargando.has(lang)) {
+    return this._resaltadoresShikiCargando.get(lang);
+  }
+
+  const promesa = (async () => {
+    try {
+      const mod = await this.cargarShiki();
+      if (!mod) throw new Error("sin modulo");
+
+      // El tema: el mismo "github-dark" que usa highlight.js, para que
+      // los bloques se vean iguales.
+      if (!this._shikiTema) {
+        const urlTema = this.rutaVendor(
+          "shiki/nodo/@shikijs__themes__dist__github-dark.mjs",
+          null,
+        );
+        if (!urlTema) throw new Error("sin tema");
+        const temaMod = await import(urlTema);
+        this._shikiTema = temaMod.default;
+      }
+
+      // La gramatica del lenguaje (y las que necesite).
+      const urlLang = this.rutaVendor(
+        `shiki/nodo/@shikijs__langs__dist__${lang}.mjs`,
+        null,
+      );
+      if (!urlLang) throw new Error("sin gramatica");
+      const langMod = await import(urlLang);
+      const gramaticas = Array.isArray(langMod.default)
+        ? langMod.default
+        : [langMod.default];
+
+      const { createHighlighterCore, createJavaScriptRegexEngine } = mod;
+      const hl = await createHighlighterCore({
+        themes: [this._shikiTema],
+        langs: gramaticas,
+        // El motor de regex de JavaScript: asi no hace falta el WASM de
+        // Oniguruma (456 KB) ni descargarlo. Los lenguajes que necesitan
+        // el Oniguruma (csharp, swift...) los resalta tree-sitter.
+        engine: createJavaScriptRegexEngine(),
+      });
+      this._resaltadoresShiki.set(lang, hl);
+      return hl;
+    } catch {
+      this._resaltadoresShiki.set(lang, null);
+      return null;
+    } finally {
+      this._resaltadoresShikiCargando.delete(lang);
+    }
+  })();
+  this._resaltadoresShikiCargando.set(lang, promesa);
+  return promesa;
+};
+
+/**
+ * E72: resalta un bloque de codigo con shiki.
+ *
+ * @param {object} hl - El highlighter de shiki
+ * @param {string} codigo - El codigo a resaltar
+ * @param {string} lang - Lenguaje normalizado de shiki
+ * @returns {string|null} El HTML del bloque (sin el `<pre>`) o null
+ */
+MSNAI.prototype.resaltarConShiki = function (hl, codigo, lang) {
+  if (!hl || !lang) return null;
+  const texto = String(codigo == null ? "" : codigo);
+  if (!texto) return "";
+  let tokens;
+  try {
+    const r = hl.codeToTokens(texto, { lang, theme: this._shikiTema });
+    tokens = r.tokens;
+  } catch {
+    return null;
+  }
+  if (!tokens || !tokens.length) return this.escapeHtml(texto);
+
+  const partes = [];
+  for (const linea of tokens) {
+    for (const t of linea) {
+      const contenido = this.escapeHtml(t.content);
+      if (!t.color) {
+        partes.push(contenido);
+        continue;
+      }
+      partes.push(`<span style="color:${t.color}">${contenido}</span>`);
+    }
+    partes.push("\n");
+  }
+  // El ultimo "\n" sobra (el navegador anade el suyo).
+  if (partes.length && partes[partes.length - 1] === "\n") partes.pop();
+  return partes.join("");
+};
+
+/**
+ * E72: pide al motor que corresponda que se prepare para un lenguaje.
+ *
+ * Se llama cuando se pinta un bloque: el motor se carga en segundo plano
+ * y, cuando esta listo, se vuelve a pintar el chat.
+ *
+ * @param {string} lang - El lenguaje tal cual lo escribio el modelo
+ * @returns {void}
+ */
+MSNAI.prototype.prepararResaltado = function (lang) {
+  if (!lang) return;
+
+  // OJO: esto se llama desde `renderCodeBlock`, que se llama al pintar el
+  // chat. Y pintar el chat vuelve a llamar a `renderCodeBlock`. Si el
+  // repintado se hiciera SIEMPRE, entraria en un bucle infinito (el
+  // navegador se quedaria pegado).
+  //
+  // Por eso solo se repinta cuando el motor ACABA de llegar: si ya
+  // estaba cargado, no se hace nada (el bloque ya sale con el).
+  const ts = this.normalizarLenguajeTreesitter(lang);
+  if (ts) {
+    const yaEstaba =
+      this._resaltadoresTS && this._resaltadoresTS.has(ts)
+        ? !!this._resaltadoresTS.get(ts)
+        : false;
+    if (yaEstaba) return;
+    this.cargarResaltadorTreesitter(ts).then((res) => {
+      if (!res) {
+        // Tree-sitter no sirve para este lenguaje: se prueba shiki.
+        this.prepararShiki(lang);
+        return;
+      }
+      this.repintarPorResaltador();
+    });
+    return;
+  }
+
+  this.prepararShiki(lang);
+};
+
+/**
+ * E72: prepara el motor de SHIKI para un lenguaje (si no lo tiene ya).
+ *
+ * @param {string} lang - El lenguaje tal cual lo escribio el modelo
+ * @returns {void}
+ */
+MSNAI.prototype.prepararShiki = function (lang) {
+  const sh = this.normalizarLenguajeShiki(lang);
+  if (!sh) return;
+  const yaEstaba =
+    this._resaltadoresShiki && this._resaltadoresShiki.has(sh)
+      ? !!this._resaltadoresShiki.get(sh)
+      : false;
+  if (yaEstaba) return;
+  this.cargarResaltadorShiki(sh).then((hl) => {
+    if (hl) this.repintarPorResaltador();
+  });
+};
+
+/**
+ * E72: vuelve a pintar el chat cuando llega un motor de resaltado.
+ *
+ * @returns {void}
+ */
+MSNAI.prototype.repintarPorResaltador = function () {
+  this.limpiarCachesRender();
+  const chat = this.chats.find((c) => c.id === this.currentChatId);
+  if (chat && typeof this.renderMessages === "function") {
+    this.renderMessages(chat);
+  }
+};
+
+/**
+ * E72: el resaltado de un bloque, con el motor que mejor pueda.
+ *
+ * El orden es: tree-sitter (si esta listo), shiki (si esta listo) y
+ * highlight.js. Como los motores se cargan en segundo plano, en el primer
+ * pintado solo hay hljs; cuando el motor llega, se repinta.
+ *
+ * @param {string} codigo - El codigo a resaltar
+ * @param {string} lang - El lenguaje
+ * @returns {string|null} El HTML del bloque (sin el `<pre>`) o null
+ */
+MSNAI.prototype.resaltarBloque = function (codigo, lang) {
+  const texto = String(codigo == null ? "" : codigo);
+  if (!texto) return null;
+
+  // 1) Tree-sitter (si el motor ya esta listo).
+  const ts = this.normalizarLenguajeTreesitter(lang);
+  if (ts && this._resaltadoresTS && this._resaltadoresTS.has(ts)) {
+    const res = this._resaltadoresTS.get(ts);
+    if (res) {
+      const html = this.resaltarConTreesitter(res, texto);
+      if (html !== null) return html;
+    }
+  }
+
+  // 2) Shiki (si el motor ya esta listo).
+  const sh = this.normalizarLenguajeShiki(lang);
+  if (sh && this._resaltadoresShiki && this._resaltadoresShiki.has(sh)) {
+    const hl = this._resaltadoresShiki.get(sh);
+    if (hl) {
+      const html = this.resaltarConShiki(hl, texto, sh);
+      if (html !== null) return html;
+    }
+  }
+
+  return null;
+};
+
+/**
  * E44: devuelve el HTML de un bloque de codigo, con el resaltado de
  * sintaxis si el navegador y el lenguaje lo permiten.
  *
@@ -18291,37 +19026,52 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
 
   const clase = lang ? ` class="language-${lang}"` : "";
   let contenido = this.escapeHtml(String(codigo == null ? "" : codigo));
-  // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
-  // conoce, el codigo se queda plano (que tambien es correcto).
+
+  // E72: primero los motores NUEVOS (tree-sitter y shiki). Si ya estan
+  // cargados (es lo que pasa a partir del segundo render del chat), el
+  // bloque se resalta con ellos, que saben MUCHO mas que hljs.
   //
-  // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
-  // excepcion con codigo que no encaja con el lenguaje declarado (por
-  // ejemplo, un fragmento de SQL con corchetes sin cerrar).
-  //
-  // E47: el nombre del modelo ("ps1", "yml", "sh") se traduce al que usa
-  // highlight.js ("powershell", "yaml", "bash"). Sin esa traduccion el
-  // bloque se quedaba plano: hljs no conoce "ps1" y el fichero que se
-  // descarga del CDN se registra como "powershell".
-  const langHljs = this.normalizarLenguajeHljs(lang);
-  if (
-    langHljs &&
-    typeof hljs !== "undefined" &&
-    typeof hljs.highlight === "function"
-  ) {
-    try {
-      if (hljs.getLanguage(langHljs)) {
-        contenido = hljs.highlight(String(codigo), {
-          language: langHljs,
-          ignoreIllegals: true,
-        }).value;
-      } else {
-        // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
-        // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
-        // a pintar con el resaltado.
-        this.cargarLenguajeExtra(langHljs);
+  // Si todavia no estan (el primer render, o un lenguaje que no tiene
+  // gramatica), se pinte con hljs y se pide el motor en segundo plano
+  // (`prepararResaltado`): cuando llega, se vuelve a pintar el chat.
+  const htmlMotorNuevo = this.resaltarBloque(codigo, lang);
+  if (htmlMotorNuevo !== null) {
+    contenido = htmlMotorNuevo;
+    this.prepararResaltado(lang);
+  } else {
+    this.prepararResaltado(lang);
+    // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
+    // conoce, el codigo se queda plano (que tambien es correcto).
+    //
+    // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
+    // excepcion con codigo que no encaja con el lenguaje declarado (por
+    // ejemplo, un fragmento de SQL con corchetes sin cerrar).
+    //
+    // E47: el nombre del modelo ("ps1", "yml", "sh") se traduce al que usa
+    // highlight.js ("powershell", "yaml", "bash"). Sin esa traduccion el
+    // bloque se quedaba plano: hljs no conoce "ps1" y el fichero que se
+    // descarga del CDN se registra como "powershell".
+    const langHljs = this.normalizarLenguajeHljs(lang);
+    if (
+      langHljs &&
+      typeof hljs !== "undefined" &&
+      typeof hljs.highlight === "function"
+    ) {
+      try {
+        if (hljs.getLanguage(langHljs)) {
+          contenido = hljs.highlight(String(codigo), {
+            language: langHljs,
+            ignoreIllegals: true,
+          }).value;
+        } else {
+          // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
+          // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
+          // a pintar con el resaltado.
+          this.cargarLenguajeExtra(langHljs);
+        }
+      } catch (e) {
+        /* si falla el resaltado, se deja el codigo plano */
       }
-    } catch (e) {
-      /* si falla el resaltado, se deja el codigo plano */
     }
   }
   const html = `<pre><code${clase}>${contenido}</code></pre>`;

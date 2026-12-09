@@ -246,6 +246,11 @@ def main() -> int:
     # El manifiesto: que ficheros hay y con que hash. Sirve para detectar
     # que alguien ha cambiado un fichero (y para re-descargar solo lo que
     # falta tras una actualizacion).
+    #
+    # E72: ademas de lo que se descarga de aqui, se apuntan los ficheros
+    # que traen OTRAS herramientas del proyecto (las consultas de tree-sitter
+    # y el modulo de shiki): tambien son "vendor/" y la app los pide con
+    # `rutaVendor`, que usa este manifiesto para saber si estan en local.
     manifiesto = {
         "ficheros": {},
         "lenguajes_highlightjs": len(lenguajes),
@@ -255,6 +260,35 @@ def main() -> int:
         destino = os.path.join(VENDOR, relativa)
         if os.path.exists(destino):
             manifiesto["ficheros"][relativa] = sha256(destino)
+
+    # Las consultas de resaltado de tree-sitter (las baja vendor_queries.py).
+    carpeta_queries = os.path.join(VENDOR, "tree-sitter", "queries")
+    if os.path.isdir(carpeta_queries):
+        for nombre in sorted(os.listdir(carpeta_queries)):
+            if not nombre.endswith(".scm"):
+                continue
+            relativa = f"tree-sitter/queries/{nombre}"
+            manifiesto["ficheros"][relativa] = sha256(
+                os.path.join(carpeta_queries, nombre)
+            )
+        manifiesto["consultas_tree_sitter"] = sum(
+            1 for k in manifiesto["ficheros"] if k.startswith("tree-sitter/queries/")
+        )
+
+    # Shiki (el resaltador de TextMate; lo baja vendor_shiki.py).
+    carpeta_shiki = os.path.join(VENDOR, "shiki")
+    if os.path.isdir(carpeta_shiki):
+        for raiz, _dirs, ficheros in os.walk(carpeta_shiki):
+            for nombre in sorted(ficheros):
+                if not (
+                    nombre.endswith(".mjs")
+                    or nombre.endswith(".js")
+                    or nombre.endswith(".json")
+                ):
+                    continue
+                completa = os.path.join(raiz, nombre)
+                relativa = os.path.relpath(completa, VENDOR).replace(os.sep, "/")
+                manifiesto["ficheros"][relativa] = sha256(completa)
 
     if not solo_verificar:
         ruta = os.path.join(VENDOR, "manifiesto.json")

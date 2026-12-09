@@ -12,10 +12,11 @@ CDN (`cdn.jsdelivr.net`):
 |-------------------------|---------------------------------------|--------|
 | `marked`                | renderizar el markdown del modelo      | 35 KB  |
 | `dompurify`             | sanear el HTML (imprescindible)       | 21 KB  |
-| `highlight.js`          | resaltar el código                     | 125 KB + 192 lenguajes |
+| `highlight.js`          | resaltar el código (tercer recurso)  | 125 KB + 192 lenguajes |
+| `tree-sitter`           | **comprobar si el código está roto** y **resaltar** | 38 MB  |
+| `shiki`                 | **resaltar** los ~185 lenguajes que no tienen gramática | 8 MB |
 | `pdfjs`                 | leer los PDF adjuntos                  | 1,4 MB |
 | `tesseract`             | OCR de los PDF escaneados              | 7,7 MB |
-| `tree-sitter`           | **comprobar si el código está roto**  | 38 MB  |
 
 Sin internet eso significaba: el markdown sin formatear, el código sin
 resaltar, los PDF escaneados ilegibles y **sin forma de saber si el código
@@ -49,6 +50,25 @@ python3 tests/tools/vendor_descargar.py --verificar
 El script **vuelve a bajar los ficheros y rehace el manifiesto** con los
 hashes nuevos.
 
+## Lo que se baja con otras herramientas
+
+Las tres carpetas grandes del resaltado las baja su propio script (porque
+cada una tiene su propio grafo de dependencias):
+
+```bash
+# Las CONSULTAS de resaltado de tree-sitter (las de Neovim), con la
+# herencia ya resuelta y traducidas al runtime del navegador:
+python3 tests/tools/vendor_queries.py
+
+# Shiki (las gramaticas de TextMate), con los imports reescritos a rutas
+# locales para que el navegador los pueda resolver sin "import map":
+python3 tests/tools/vendor_shiki.py
+```
+
+Los dos se ejecutan **después** de `vendor_descargar.py`, que es el que
+hace el manifiesto (el índice de lo que hay aquí). La cache de los
+paquetes descargados va en `tmp_msn/`, no aquí.
+
 ## Licencias
 
 Todas estas librerías son de licencia libre (MIT, BSD o Apache-2.0),
@@ -57,6 +77,6 @@ atribuciones están en [LICENSES.md](LICENSES.md).
 
 ## Nota sobre el tamaño
 
-La carpeta pesa unos **49 MB** (de los cuales 38 MB son las 34 gramáticas del
+La carpeta pesa unos **57 MB** (de los cuales 38 MB son las 34 gramáticas del
 parser). Es lo que hace que la app no dependa de internet. En el
 repositorio, git los guarda comprimidos: el clon ocupa bastante menos.

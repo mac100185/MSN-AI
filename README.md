@@ -109,12 +109,22 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Si la corrección tampoco funciona, se para** - Si el modelo devuelve el mismo código, o el código corregido sigue roto, la app **deja de ofrecer «Continuar»** en ese mensaje y te dice qué hacer (copiar el bloque y corregirlo a mano, o pedir una versión nueva). No hay bucles de pulsaciones.
 - **Cada bloque se descarga con su propio nombre** - Si el modelo dice cómo se llama el fichero («Guárdalo como `index.html`»), ese es el nombre; si no, se pone uno por lenguaje («`styles.css`», «`script.js`»…). Cuando dos bloques acabarían con el mismo nombre, el segundo lleva un sufijo («`script-2.js`»), así que nunca te aparecen «index (1).html» en la carpeta de descargas ni dos botones que dicen lo mismo.
 
+### 🎨 Resaltado de sintaxis (como el de Zed)
+- **Tres motores, el mejor para cada bloque** - **tree-sitter** (el motor de Zed) para los 31 lenguajes que tienen gramática: resalta con el **parser de verdad**, así que distingue una palabra clave de un identificador que se le parece. **shiki** (las gramáticas de TextMate, las mismas de VS Code) para los ~185 restantes. **highlight.js** como último recurso.
+- **Las palabras clave se resaltan de verdad** - `const`, `def`, `fn`, `return`… salen con su color, y los operadores y la puntuación con el suyo (antes, con el resaltado por regex, `const` y una variable parecida se veían igual).
+- **Todo en local** - Las gramáticas de tree-sitter, sus **consultas de resaltado** (las de Neovim) y el módulo de shiki van dentro de `vendor/`: funciona sin internet.
+- **Se carga en segundo plano** - El primer pintado usa el resaltado que ya está; cuando el motor bueno llega, el chat se repinta solo. No se nota.
+- **La comprobación de sintaxis y el resaltado usan el mismo motor** - Si el código está mal, el aviso y el resaltado coinciden (antes eran dos motores distintos).
+
+### 🗺️ Hoja de ruta
+- **CodeMirror 6 en los bloques de código** - Poder abrir un bloque en un editor de verdad (con números de línea, edición y copiado) en vez de solo leerlo. Queda para una versión posterior: es un *editor*, no un resaltador, y necesita un `EditorView` por bloque con su ciclo de vida (sobre todo mientras el modelo escribe).
+
 ### ⏱️ Tiempos y continuaciones
 - **El aviso de espera dice lo que va a tardar de verdad** - «Con este modelo esto puede tardar **unos 40 segundos**» (o «**hasta 12 minutos**» si todavía no se sabe lo rápido que es). Antes decía siempre el tiempo *máximo* de espera (12 minutos en los modelos cloud que razonan) y la respuesta llegaba a los 20 segundos.
 - **La respuesta cortada se continúa sola (una vez)** - Si el modelo se queda sin presupuesto a mitad de un fichero largo, la app **continúa por su cuenta** (solo en la nube, y solo una vez) en lugar de obligarte a pulsar «Continuar» varias veces. Si vuelve a cortarse, el botón sigue ahí para que decides tú.
 
 ### 📦 Funciona SIN internet
-- **Todo lo que la app necesita va dentro del proyecto** - Markdown (`marked`), saneado (`DOMPurify`), resaltado (`highlight.js` con sus 192 lenguajes), lectura de PDF (`pdf.js`), OCR (`tesseract`) y el parser de sintaxis (`tree-sitter`). Sin conexión, la app sigue **formateando el markdown, resaltando el código, leyendo PDF y comprobando si el código está roto**.
+- **Todo lo que la app necesita va dentro del proyecto** - Markdown (`marked`), saneado (`DOMPurify`), resaltado (`highlight.js` con sus 192 lenguajes, más `tree-sitter` y `shiki`), lectura de PDF (`pdf.js`), OCR (`tesseract`) y el parser de sintaxis (`tree-sitter`). Sin conexión, la app sigue **formateando el markdown, resaltando el código, leyendo PDF y comprobando si el código está roto**.
 - **El CDN queda como respaldo** - Si un fichero falta en la carpeta `vendor/`, la app lo pide a internet. Así una instalación incompleta o muy antigua sigue funcionando con conexión.
 - **Sin peticiones inesperadas** - La app solo habla con su propio servidor: no pide nada a ningún host de fuera (lo comprueba una prueba end-to-end que **bloquea el CDN** y verifica que todo sigue funcionando).
 - **Cómo actualizar las librerías** - `python3 tests/tools/vendor_descargar.py` las vuelve a bajar y rehace el manifiesto con los hashes.
@@ -1230,8 +1240,8 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.279 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (34.361 líneas) - Lógica
-├── 📄 styles.css               # CSS (2.530 líneas) - Estilos
+├── 📄 msn-ai.js                # JavaScript (35.090 líneas) - Lógica
+├── 📄 styles.css               # CSS (2.547 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1253,6 +1263,8 @@ MSN-AI/
 │   ├── dompurify/              # Saneador de HTML (imprescindible)
 │   ├── highlightjs/            # Resaltador de código (+ 192 lenguajes)
 │   ├── tree-sitter/            # Parser de sintaxis (gramáticas de 34 lenguajes)
+│   │   └── queries/            # Consultas de resaltado (las de Neovim)
+│   ├── shiki/                  # Resaltador de TextMate (+ 185 lenguajes)
 │   ├── pdfjs/                  # Lector de PDF
 │   ├── tesseract/              # OCR (núcleo + datos de idioma)
 │   ├── manifiesto.json         # Qué hay en cada sitio (con sus hashes)
@@ -1353,7 +1365,9 @@ MSN-AI/
 - HTML5, CSS3, JavaScript (ES6+)
 - marked.js v12.0.2 - Conversión de Markdown
 - DOMPurify v3.0.5 - Sanitización HTML
-- Highlight.js v11.10.0 - Resaltado de sintaxis
+- Highlight.js v11.10.0 - Resaltado de sintaxis (tercer recurso)
+- tree-sitter 0.25.10 - Resaltado exacto y parser de sintaxis (como Zed)
+- Shiki v1.29.2 - Resaltado de TextMate (+ 185 lenguajes, como VS Code)
 - PDF.js v3.11.174 - Procesamiento de PDFs
 - Tesseract.js v5.0.4 - OCR para PDFs escaneados
 
@@ -1384,10 +1398,10 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **38.170 líneas totales** de código frontend
+- **38.916 líneas totales** de código frontend
   - HTML: 1.279 líneas
-  - JavaScript: 34.361 líneas
-  - CSS: 2.530 líneas
+  - JavaScript: 35.090 líneas
+  - CSS: 2.547 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
