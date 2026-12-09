@@ -8406,9 +8406,19 @@ class MSNAI {
       // Va en segundo plano (sin esperar): el hilo principal no se bloquea
       // (con un bloque de 50 000 chars el parseo son ~40 ms) y el aviso de
       // llaves, que es sincrono, ya ha salido.
+      //
+      // E73: si hay una cola DEGENERADA pendiente de quitar, el texto del
+      // buffer todavia la contiene: analizarlo aqui daria un error de un
+      // codigo que ya no existe (medido el 09/12/2026 en los registros de la
+      // QA: el parser acuso "falta ;" en la linea 859 de un bloque que
+      // TENIA 63 676 caracteres y que en pantalla tenia 27 715: el aviso
+      // hablaba de una linea que no existia y el bloque guardado no
+      // correspondia al que veia el usuario). El analisis se hace DESPUES de
+      // quitar la cola (en `continuarEnChat`).
       if (
         turno &&
         turno.aiMessage &&
+        !turno.colaDegenerada &&
         typeof this.aplicarAnalisisSintaxis === "function"
       ) {
         // El texto a analizar es el COMPLETO. En una CONTINUACION,
@@ -17541,6 +17551,28 @@ MSNAI.GRAMATICAS_SUPERSET = {
 };
 
 /**
+ * E73: los lenguajes donde un "&" SUELTO no es un error de sintaxis.
+ *
+ * En HTML, un "&" que no abre una entidad ("Gráfica & Scientifico") lo acepta
+ * el navegador (lo trata como texto) pero la gramatica de tree-sitter lo
+ * marca como ERROR. Lo mismo pasa con Vue y con las plantillas.
+ *
+ * Por que importa: la app marca la respuesta como INCOMPLETA cuando el parser
+ * encuentra un error, y ofrece el boton "Continuar". Con un falso positivo,
+ * el boton no lleva a ninguna parte (medido el 09/12/2026 en los registros de
+ * la QA: gemma4:31b-cloud entrego una calculadora CIENTIFICA CORRECTA con
+ * "<h1>Calculadora Cientifica & Grafica</h1>" en la linea 137, el parser
+ * acuso un error en la linea 137, columna 32 (el "&") y el usuario pulso
+ * "Continuar" SIETE veces seguidas: el modelo seguia escribiendo prosa
+ * ("el archivo ya esta listo") y el error no se movia nunca).
+ *
+ * Lo que se hace NO es dejar de avisar de los errores de verdad: solo se
+ * ignoran los nodos ERROR que empiezan por un "&" suelto (el resto del
+ * recorrido del arbol sigue igual, y los errores reales se siguen viendo).
+ */
+MSNAI.LENGUAJES_AMPERSAND_TOLERANTE = ["html", "vue", "embedded_template"];
+
+/**
  * E57: cuanto codigo se analiza como mucho, por bloque.
  *
  * Un bloque de codigo gigante (un fichero de 300 KB) tarda en parsearse y
@@ -17749,13 +17781,41 @@ MSNAI.prototype.urlCdnGramatica = function (l) {
 };
 
 /**
+ * E73: el nodo ERROR empieza por un "&" que no abre ninguna entidad.
+ *
+ * Un "&" suelto ("Cientifica & Grafica") lo acepta el navegador: lo trata
+ * como texto. La gramatica de tree-sitter para HTML es MAS ESTRICTA que el
+ * navegador y lo marca como ERROR, con lo que un HTML CORRECTO seidia como
+ * roto (medido el 09/12/2026 en los registros de la QA: la linea 137,
+ * columna 32 de la calculadora de gemma4:31b-cloud).
+ *
+ * Una entidad VALIDA ("&amp;", "&#38;", "&#x26;") NO es un error: en ese
+ * caso el problema esta en otro sitio y se sigue avisando de el.
+ *
+ * @param {string} codigo - El codigo analizado
+ * @param {number} indice - La posicion del nodo ERROR dentro del codigo
+ * @param {string} [lang] - El lenguaje del codigo
+ * @returns {boolean} true si el error es solo el "&" suelto
+ */
+MSNAI.prototype.esErrorDeAmpersandSuelto = function (codigo, indice, lang) {
+  const l = String(lang || "").toLowerCase();
+  if (MSNAI.LENGUAJES_AMPERSAND_TOLERANTE.indexOf(l) === -1) return false;
+  const texto = String(codigo || "");
+  if (!texto[indice] || texto[indice] !== "&") return false;
+  // Una entidad bien escrita no es un error: se sigue con el resto.
+  const entidad = /^&(?:#[0-9]{1,8}|#[xX][0-9a-fA-F]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});/;
+  return !entidad.test(texto.slice(indice));
+};
+
+/**
  * E57: el nodo con el error de sintaxis (si hay) de un codigo.
  *
  * @param {object} parser - El parser del lenguaje
  * @param {string} codigo - El codigo a analizar
+ * @param {string} [lang] - El lenguaje (para el caso del "&" suelto)
  * @returns {object|null} { fila, columna, tipo, falta } o null si no hay error
  */
-MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
+MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo, lang) {
   if (!parser || !codigo) return null;
   let arbol;
   try {
@@ -17786,6 +17846,21 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo) {
       return;
     }
     if (nodo.type === "ERROR") {
+      // E73: un "&" SUELTO (que el navegador acepta) lo marca tree-sitter
+      // como ERROR en HTML. Si se acusara, la app marcaria como INCOMPLETA
+      // una respuesta correcta y ofreceria un "Continuar" que no arregla
+      // nada (medido el 09/12/2026 en los registros de la QA: siete
+      // pulsaciones seguidas sin resultado).
+      //
+      // No se ignora el nodo entero: se sigue bajando a sus hijos (puede
+      // haber un error real dentro).
+      if (
+        typeof this.esErrorDeAmpersandSuelto === "function" &&
+        this.esErrorDeAmpersandSuelto(codigo, nodo.startIndex, lang)
+      ) {
+        for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+        return;
+      }
       errores.push(nodo);
       rangos.push([nodo.startIndex, nodo.endIndex]);
       // Dentro del ERROR puede estar el simbolo que falta: se sigue
@@ -17877,7 +17952,9 @@ MSNAI.prototype.analizarSintaxis = async function (codigo, lang) {
   if (!l) return null;
   const parser = await this.cargarParserLenguaje(l);
   if (!parser) return null;
-  const error = this.buscarErrorSintaxis(parser, codigo);
+  // E73: el lenguaje se pasa al detector: hace falta para el caso del "&"
+  // suelto en HTML (que el navegador acepta y tree-sitter no).
+  const error = this.buscarErrorSintaxis(parser, codigo, l);
   if (!error) return null;
 
   // Puede ser un falso positivo por el lenguaje mal puesto: se prueban las
@@ -17886,7 +17963,7 @@ MSNAI.prototype.analizarSintaxis = async function (codigo, lang) {
   for (const otra of reservas) {
     const parserOtro = await this.cargarParserLenguaje(otra);
     if (!parserOtro) continue;
-    if (!this.buscarErrorSintaxis(parserOtro, codigo)) {
+    if (!this.buscarErrorSintaxis(parserOtro, codigo, otra)) {
       console.log(
         `🌳 [Parser] el bloque marcado como ${l} es correcto como ${otra}: ` +
           "no se avisa de un falso positivo.",
@@ -18910,6 +18987,17 @@ MSNAI.prototype.resaltarConShiki = function (hl, codigo, lang) {
 MSNAI.prototype.prepararResaltado = function (lang) {
   if (!lang) return;
 
+  // E73: un bloque de HTML lleva JavaScript y CSS dentro (en un <script> y
+  // un <style>). Para que se resalten con SU motor, hay que pedir tambien
+  // esos motores: si no, el bloque entero se queda con el resaltado del HTML
+  // (que no pinta las palabras clave del JavaScript: lo que reporto la QA el
+  // 09/12/2026 con una calculadora cientifica de 8 500 caracteres).
+  const l = String(lang).toLowerCase().trim();
+  if (MSNAI.LENGUAJES_CON_CODIGO_INCRUSTADO.indexOf(l) !== -1) {
+    this.prepararResaltado("javascript");
+    this.prepararResaltado("css");
+  }
+
   // OJO: esto se llama desde `renderCodeBlock`, que se llama al pintar el
   // chat. Y pintar el chat vuelve a llamar a `renderCodeBlock`. Si el
   // repintado se hiciera SIEMPRE, entraria en un bucle infinito (el
@@ -19025,7 +19113,20 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
     );
     if (!langClass) continue;
     const lang = langClass.replace("language-", "");
-    if (langs && langs.size && !langs.has(lang)) continue;
+    if (langs && langs.size && !langs.has(lang)) {
+      // E73: un bloque de HTML (o Vue) LLEVA codigo dentro (el JavaScript de
+      // un <script>, el CSS de un <style>): cuando llega el motor de
+      // JavaScript, los bloques de HTML tambien tienen que repintarse (si no,
+      // el JavaScript se queda sin resaltar dentro del HTML).
+      const llevaIncrustado =
+        MSNAI.LENGUAJES_CON_CODIGO_INCRUSTADO.indexOf(
+          String(lang).toLowerCase().trim(),
+        ) !== -1;
+      const tieneIncrustado =
+        llevaIncrustado &&
+        (langs.has("javascript") || langs.has("css") || langs.has("typescript"));
+      if (!tieneIncrustado) continue;
+    }
 
     // El texto plano del bloque (los `span` del resaltado no anaden texto).
     const texto = codeEl.textContent || "";
@@ -19065,7 +19166,78 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
 };
 
 /**
- * E72: el resaltado de un bloque, con el motor que mejor pueda.
+ * E73: los trozos de un bloque de codigo que se resaltan con SU PROPIO
+ * lenguaje.
+ *
+ * Que pasa (medido el 09/12/2026 en los registros de la QA): el modelo
+ * entrega una web entera en un bloque "```html" y el 80 % de ese bloque es
+ * JavaScript (dentro de un <script>) y CSS (dentro de un <style>). La
+ * gramatica de HTML de tree-sitter trata el contenido de esas etiquetas como
+ * TEXTO PLANO: no captura nada dentro, asi que las palabras clave del
+ * JavaScript NO se pintaban (el usuario vio un bloque enorme sin color).
+ *
+ * La solucion es la misma que usan Open WebUI y openclaw con sus
+ * "ignoreIllegals": el bloque se DIVIDE en trozos y cada trozo se resalta
+ * con el motor de SU lenguaje (html, javascript, css).
+ *
+ * @param {string} codigo - El codigo del bloque
+ * @param {string} lang - El lenguaje del bloque
+ * @returns {Array<{lang: string, inicio: number, fin: number}>} Los trozos
+ */
+MSNAI.prototype.segmentosDeResaltado = function (codigo, lang) {
+  const texto = String(codigo == null ? "" : codigo);
+  if (!texto) return [];
+  const l = String(lang || "").toLowerCase().trim();
+  const conCodigo = ["html", "htm", "xhtml", "vue", "svelte"];
+  if (conCodigo.indexOf(l) === -1) {
+    return [{ lang: l, inicio: 0, fin: texto.length }];
+  }
+
+  const regiones = [];
+  const scripts = texto.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi);
+  for (const m of scripts) {
+    const js = m[1];
+    if (!js || !js.trim()) continue;
+    const inicio = m.index + m[0].indexOf(js);
+    regiones.push({ lang: "javascript", inicio, fin: inicio + js.length });
+  }
+  const estilos = texto.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi);
+  for (const m of estilos) {
+    const css = m[1];
+    if (!css || !css.trim()) continue;
+    const inicio = m.index + m[0].indexOf(css);
+    regiones.push({ lang: "css", inicio, fin: inicio + css.length });
+  }
+  if (!regiones.length) {
+    return [{ lang: l, inicio: 0, fin: texto.length }];
+  }
+
+  regiones.sort((a, b) => a.inicio - b.inicio);
+  const segmentos = [];
+  let cursor = 0;
+  for (const r of regiones) {
+    // Un <script> dentro de un <style> (o al reves) se ignora: el primero
+    // manda (si no, los trozos se solaparian).
+    if (r.inicio < cursor) continue;
+    if (r.inicio > cursor) {
+      segmentos.push({ lang: l, inicio: cursor, fin: r.inicio });
+    }
+    segmentos.push({ lang: r.lang, inicio: r.inicio, fin: r.fin });
+    cursor = r.fin;
+  }
+  if (cursor < texto.length) {
+    segmentos.push({ lang: l, inicio: cursor, fin: texto.length });
+  }
+  return segmentos;
+};
+
+/**
+ * E73: los lenguajes que LLEVAN codigo incrustado (script/style).
+ */
+MSNAI.LENGUAJES_CON_CODIGO_INCRUSTADO = ["html", "htm", "xhtml", "vue", "svelte"];
+
+/**
+ * E73: el resaltado de un bloque, con el motor que mejor pueda.
  *
  * El orden es: tree-sitter (si esta listo), shiki (si esta listo) y
  * highlight.js. Como los motores se cargan en segundo plano, en el primer
@@ -19076,6 +19248,36 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
  * @returns {string|null} El HTML del bloque (sin el `<pre>`) o null
  */
 MSNAI.prototype.resaltarBloque = function (codigo, lang) {
+  const texto = String(codigo == null ? "" : codigo);
+  if (!texto) return null;
+
+  // E73: el bloque se puede partir en trozos (un HTML con JavaScript y CSS
+  // dentro): cada trozo se resalta con el motor de SU lenguaje.
+  const segmentos = this.segmentosDeResaltado(texto, lang);
+  if (!segmentos || !segmentos.length) return null;
+  const partes = [];
+  for (const seg of segmentos) {
+    const html = this.resaltarConMotor(
+      texto.slice(seg.inicio, seg.fin),
+      seg.lang,
+    );
+    // Si un trozo no se puede resaltar (el motor de su lenguaje todavia no
+    // esta), NO se devuelve nada: el llamante usa highlight.js para el
+    // bloque entero y, cuando el motor llegue, se repinta.
+    if (html === null) return null;
+    partes.push(html);
+  }
+  return partes.join("");
+};
+
+/**
+ * E73: el resaltado de un trozo de codigo con UN motor (tree-sitter o shiki).
+ *
+ * @param {string} codigo - El codigo a resaltar
+ * @param {string} lang - El lenguaje
+ * @returns {string|null} El HTML del trozo (sin el `<pre>`) o null
+ */
+MSNAI.prototype.resaltarConMotor = function (codigo, lang) {
   const texto = String(codigo == null ? "" : codigo);
   if (!texto) return null;
 
@@ -23827,6 +24029,21 @@ MSNAI.prototype.continuarRespuesta = async function (
 
   // El aviso desaparece mientras se continua. Si vuelve a cortarse, se
   // vuelve a marcar.
+  //
+  // E73: el MOTIVO y el bloque roto se GUARDAN ANTES de borrarlos: los
+  // necesita `continuarEnChat`/`continuarEnSala` para decidir si lo que falta
+  // es TEXTO (seguir escribiendo) o un ARREGLO (pedir el bloque corregido).
+  //
+  // Antes se borraban aqui y no se guardaba nada: la rama de "corregir el
+  // bloque" (E62) era CODIGO MUERTO, y la app SIEMPRE pedia "continua
+  // donde lo cortaste" con el prefill. El modelo seguia escribiendo prosa y
+  // el bloque roto se quedaba roto (medido el 09/12/2026 en los registros de
+  // la QA: el prompt que llego al modelo fue el de continuacion, no el de
+  // correccion, y el usuario pulso "Continuar" siete veces seguidas).
+  const motivoPrevio = mensaje.truncatedReason || null;
+  const bloqueRotoPrevio = mensaje.truncatedCodigo
+    ? Object.assign({}, mensaje.truncatedCodigo)
+    : null;
   mensaje.truncated = false;
   delete mensaje.truncatedNotice;
   // E38: el motivo tambien se borra: si no, el mensaje queda con
@@ -23884,10 +24101,28 @@ MSNAI.prototype.continuarRespuesta = async function (
   );
 
   try {
+    // E73: el contexto del corte viaja con la peticion (motivo y bloque
+    // roto): es lo que decide entre "continuar" y "corregir".
+    const contextoCorte = {
+      truncatedReason: motivoPrevio,
+      truncatedCodigo: bloqueRotoPrevio,
+    };
     if (chat.isExpertRoom) {
-      await this.continuarEnSala(chat, mensaje, modelo, instruccion);
+      await this.continuarEnSala(
+        chat,
+        mensaje,
+        modelo,
+        instruccion,
+        contextoCorte,
+      );
     } else {
-      await this.continuarEnChat(chat, mensaje, modelo, instruccion);
+      await this.continuarEnChat(
+        chat,
+        mensaje,
+        modelo,
+        instruccion,
+        contextoCorte,
+      );
     }
   } catch (error) {
     // E70: una CANCELACION del usuario no es un fallo.
@@ -25727,12 +25962,18 @@ MSNAI.prototype.ajustarPrefillAlContexto = function (
  * @param {object} mensaje - Mensaje de IA a continuar
  * @param {string} modelo - Modelo que responde
  * @param {string} instruccion - Texto para pedir la continuacion
+ * @param {object} [contextoCorte] - { truncatedReason, truncatedCodigo }: el
+ *   motivo por el que el mensaje estaba incompleto y el bloque roto.
+ *   E73: sin esto, la rama de "corregir el bloque" nunca se ejecutaba (el
+ *   motivo se borraba antes de llegar aqui) y la app siempre pedia seguir
+ *   escribiendo.
  */
 MSNAI.prototype.continuarEnChat = async function (
   chat,
   mensaje,
   modelo,
   instruccion,
+  contextoCorte,
 ) {
   // E36: el modelo tiene que CONTINUAR su respuesta, no contestarla otra
   // vez. Para eso se le da el FINAL de lo que ya escribio (el "prefill"): el
@@ -25771,10 +26012,20 @@ MSNAI.prototype.continuarEnChat = async function (
   // Aqui se pide la CORRECCION: el modelo recibe el bloque roto (solo ese,
   // que puede tener 30 000 caracteres) y devuelve el bloque corregido, que
   // sustituye al que estaba roto.
-  const esCorreccion = mensaje.truncatedReason === "codigo-incompleto";
+  //
+  // E73: el motivo y el bloque roto vienen del CONTEXTO del corte (lo paso
+  // `continuarRespuesta`): antes se leian del mensaje, pero `continuarRespuesta`
+  // los borra antes de llamar aqui, con lo que esta rama era codigo MUERTO y
+  // la app SIEMPRE pedia "continua donde lo cortaste" (medido el 09/12/2026 en
+  // los registros de la QA: el prompt que llego al modelo fue el de
+  // continuacion, no el de correccion).
+  const ctxCorte = contextoCorte || {};
+  const motivoCorte =
+    ctxCorte.truncatedReason || mensaje.truncatedReason || null;
+  const esCorreccion = motivoCorte === "codigo-incompleto";
   let errorCodigo = null;
   if (esCorreccion) {
-    const info = mensaje.truncatedCodigo || {};
+    const info = ctxCorte.truncatedCodigo || mensaje.truncatedCodigo || {};
     const codigoRoto = String(info.codigo || "");
     // Si el bloque esta ABIERTO, el modelo se corto dentro: hay que SEGUIR
     // escribiendo (eso es una continuacion normal), no corregir. Si esta
@@ -25798,7 +26049,9 @@ MSNAI.prototype.continuarEnChat = async function (
     // principio (y volvio a terminar con la valla abierta) y el usuario
     // tuvo que pulsarlo varias veces seguidas. Con la correccion se resuelve
     // en una: se le pide el bloque completo, con las vallas cerradas.
-    const porPresupuesto = mensaje.truncatedReason === "length";
+    // E73: el motivo del corte (no el del mensaje, que ya se borro): el
+    // corte por PRESUPUESTO es lo unico que justifica seguir escribiendo.
+    const porPresupuesto = motivoCorte === "length";
     const intentos = Number(mensaje.correccionesIntentadas) || 0;
     if (codigoRoto && (!info.abierto || !porPresupuesto) && intentos < 2) {
       errorCodigo = {
@@ -25992,6 +26245,14 @@ MSNAI.prototype.continuarEnChat = async function (
       `⚠️ [Continuar] ${modelo}: se quitan ${quitada} caracteres de la ` +
         `cola degenerada del modelo.`,
     );
+    // E73: el PARSER vuelve a revisar el texto YA LIMPIO. Sin esto, el aviso
+    // y el bloque guardado hablaban de un codigo que ya no existe (medido el
+    // 09/12/2026 en los registros de la QA: el bloque guardado tenia 63 676
+    // caracteres y el que veia el usuario 27 715, y el error accuse una linea
+    // que ya no estaba).
+    if (typeof this.aplicarAnalisisSintaxis === "function") {
+      this.aplicarAnalisisSintaxis(chat, mensaje, turno.buffer).catch(() => {});
+    }
   }
 
   // E62: si lo que se ha pedido era una CORRECCION, lo que ha devuelto el
@@ -26330,12 +26591,18 @@ MSNAI.prototype.continuarRespuestasCortadasDeLaSala = async function (chat) {
  * @param {object} mensaje - Mensaje de IA a continuar
  * @param {string} modelo - Participante
  * @param {string} instruccion - Texto para pedir la continuacion
+ * @param {object} [contextoCorte] - { truncatedReason, truncatedCodigo }: el
+ *   motivo por el que el mensaje estaba incompleto y el bloque roto.
+ *   E73: sin esto, la rama de "corregir el bloque" nunca se ejecutaba (el
+ *   motivo se borraba antes de llegar aqui) y la app siempre pedia seguir
+ *   escribiendo.
  */
 MSNAI.prototype.continuarEnSala = async function (
   chat,
   mensaje,
   modelo,
   instruccion,
+  contextoCorte,
 ) {
   console.log(
     `🔄 [Continuar] ${modelo} (sala): se continua la respuesta (${String(mensaje.content || "").length} caracteres ya escritos)`,
@@ -26360,10 +26627,18 @@ MSNAI.prototype.continuarEnSala = async function (
   // escribiendo y el boton se quedaba PEGADO (medido el 03/12/2026 en la sala
   // de expertos: el mensaje se quedaba con "truncated: codigo-incompleto"
   // para siempre).
-  const esCorreccion = mensaje.truncatedReason === "codigo-incompleto";
+  //
+  // E73: el motivo y el bloque roto vienen del CONTEXTO del corte (lo paso
+  // `continuarRespuesta`): antes se leian del mensaje, pero `continuarRespuesta`
+  // los borra antes de llamar aqui, con lo que esta rama era codigo MUERTO.
+  const ctxCorteSala = contextoCorte || {};
+  const motivoCorteSala =
+    ctxCorteSala.truncatedReason || mensaje.truncatedReason || null;
+  const esCorreccion = motivoCorteSala === "codigo-incompleto";
   let errorCodigo = null;
   if (esCorreccion) {
-    const info = mensaje.truncatedCodigo || {};
+    const info =
+      ctxCorteSala.truncatedCodigo || mensaje.truncatedCodigo || {};
     const codigoRoto = String(info.codigo || "");
     // E62: si ya se ha intentado corregir este bloque DOS veces y el codigo
     // sigue roto, no se vuelve a pedir (el usuario tendria que pulsar
@@ -26381,7 +26656,9 @@ MSNAI.prototype.continuarEnSala = async function (
     // principio (y volvio a terminar con la valla abierta) y el usuario
     // tuvo que pulsarlo varias veces seguidas. Con la correccion se resuelve
     // en una: se le pide el bloque completo, con las vallas cerradas.
-    const porPresupuesto = mensaje.truncatedReason === "length";
+    // E73: el motivo del corte (no el del mensaje, que ya se borro): el
+    // corte por PRESUPUESTO es lo unico que justifica seguir escribiendo.
+    const porPresupuesto = motivoCorteSala === "length";
     const intentos = Number(mensaje.correccionesIntentadas) || 0;
     if (codigoRoto && (!info.abierto || !porPresupuesto) && intentos < 2) {
       errorCodigo = {
@@ -26624,7 +26901,21 @@ MSNAI.prototype.continuarEnSala = async function (
   // ofrecer "Continuar" (si no, el usuario lo pulsaria una y otra vez).
   if (res.truncated && !errorCodigo) {
     mensaje.truncated = true;
-    mensaje.truncatedReason = "length";
+    // E73: si lo que se detecto fue una DEGENERACION, ese es el motivo (no
+    // "length"). Con "length" la app AUTO-CONTINUA sola una respuesta
+    // degenerada: el modelo ya esta en mal estado y seguir ahi solo lo
+    // empeora (medido el 09/12/2026 en los registros de la QA: en la sala de
+    // expertos, minimax se degenero ("BALL-OBJEKT" x13) y la app le pidio una
+    // continuacion automatica, que se degenero otra vez).
+    //
+    // El motivo lo trae la respuesta (`res.truncatedReason`): si el modelo
+    // se degenero, el motivo es "repetition", NO "length".
+    const degenerado = res.truncatedReason === "repetition";
+    if (degenerado) {
+      mensaje.truncatedReason = "repetition";
+    } else if (mensaje.truncatedReason !== "repetition") {
+      mensaje.truncatedReason = "length";
+    }
   } else {
     // La continuacion ha terminado bien: el mensaje ya NO esta incompleto.
     mensaje.truncated = false;

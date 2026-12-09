@@ -11,6 +11,62 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E73)
+
+Los registros de la QA (`tmp_msn/logs_pruebas/`: el HAR, la consola del
+navegador y los chats exportados) son de la ronda **posterior** a los
+arreglos de la E72: la consola ya sale con `🌳 [Resaltado] 1 bloque(s)
+repintado(s)`, o sea que el arreglo del repintado estaba instalado. Los
+cinco bugs que quedaban:
+
+- **Un "&" suelto en HTML se acusa como error de sintaxis** (y el boton
+  "Continuar" que sale no lleva a ninguna parte). gemma4:31b-cloud entrego una
+  calculadora CIENTIFICA CORRECTA; el parser acuso un error en la **linea
+  137, columna 32**: era el "&" de `<h1>Calculadora Cientifica & Grafica</h1>`.
+  Tree-sitter es mas estricto que el navegador (que lo trata como texto), y
+  la app marcaba la respuesta como INCOMPLETA: el usuario pulso "Continuar"
+  **siete veces seguidas** y el error no se movio nunca. Ahora un "&" que no
+  abre una entidad **no se acusa** (una entidad VALIDA, `&amp;`, si se sigue
+  accusing: el problema esta en otro sitio).
+
+- **El boton "Continuar" pedia MAS PROSA en vez de la CORRECCION**. La rama
+  de "devuelve el bloque corregido" (E62) era **CODIGO MUERTO**: `continuarRespuesta`
+  borra `truncatedReason` antes de llamar a `continuarEnChat` (lo hizo la E38
+  para no dejar un estado contradictorio), y `continuarEnChat` leia el motivo
+  de ahi. El HAR lo confirma: el prompt que llego al modelo fue el de
+  continuacion ("Debes CONTINUAR ese texto exactamente donde termina"), no el
+  de correccion ("Tu trabajo es CORREGIRLO"). El modelo seguia escribiendo
+  prosa ("el archivo `cientifica.html` esta listo para ser utilizado", siete
+  veces seguidas) y el bloque roto se quedaba roto. Ahora el motivo y el
+  bloque roto viajan en un **contexto** que `continuarRespuesta` pasa a
+  `continuarEnChat`/`continuarEnSala`.
+
+- **Una respuesta DEGENERADA se auto-continuaba en la sala**. En
+  `continuarEnSala` el motivo "repetition" (degeneracion) se pisaba con
+  "length" (presupuesto), y la app continuaba sola una respuesta en la que
+  el modelo ya estaba en mal estado (minimax: "BALL-OBJEKT" x13, y la
+  continuacion se degenero otra vez). Ahora el motivo lo trae la respuesta
+  del modelo y la degeneracion NO se continua sola.
+
+- **El analisis de sintaxis corria ANTES de quitar la cola degenerada**: el
+  aviso y el bloque guardado hablaban de un codigo que ya no existia (63 676
+  caracteres guardados frente a 27 715 en pantalla, y un error en una linea
+  que ya no estaba). Ahora el parser espera a que la cola se quite y se
+  vuelve a analizar el texto que el usuario ve.
+
+- **El JavaScript dentro de un bloque "```html" NO se resaltaba**. La
+  gramatica de HTML de tree-sitter trata el contenido de un `<script>` como
+  texto plano: no captura nada dentro, asi que las palabras clave del
+  JavaScript (que es el 80 % de una web) no se pintaban. Ahora el bloque se
+  **parte en trozos** y cada trozo se resalta con el motor de SU lenguaje
+  (html, javascript, css), como hacen Open WebUI y openclaw con su
+  `ignoreIllegals`.
+
+Ademas, la ronda se ha replicado con los **prompts EXACTOS** de la QA
+("elabora una calculadora cientifica que permita tambien hacer calculo
+avanzada y graficos", la sala de expertos del juego de billar) en una E2E
+nueva (`qa_real_prompts_e73.mjs`).
+
 ### 🐛 La ronda de QA del 09/12/2026, segunda vuelta (E72)
 
 Los mismos sintomas, con los arreglos de la primera vuelta ya instalados
