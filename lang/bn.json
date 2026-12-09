@@ -355,7 +355,8 @@
     "continue_fix_failed": "মডেল কোডটি সংশোধন করতে পারেনি। ব্লকটি কপি করে নিজে ঠিক করুন, অথবা নতুন সংস্করণ চান।",
     "continue_fix_still_broken": "সংশোধনের পরেও কোডে সিনট্যাক্স ত্রুটি রয়ে গেছে। ব্লকটি কপি করে নিজে ঠিক করুন, অথবা নতুন সংস্করণ চান।",
     "clear_confirm": "আপনি কি এই চ্যাটের সব বার্তা মুছে ফেলতে চান? এটি ফেরানো যাবে না।",
-    "long_wait_generic": "এই মডেলটি উত্তর দিতে কিছুক্ষণ সময় নিতে পারে। আপনি লাল বোতাম দিয়ে এটি থামাতে পারেন।"
+    "long_wait_generic": "এই মডেলটি উত্তর দিতে কিছুক্ষণ সময় নিতে পারে। আপনি লাল বোতাম দিয়ে এটি থামাতে পারেন।",
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

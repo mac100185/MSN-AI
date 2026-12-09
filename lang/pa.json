@@ -355,7 +355,8 @@
     "continue_fix_failed": "ਮਾਡਲ ਨੇ ਕੋਡ ਠੀਕ ਨਹੀਂ ਕੀਤਾ. ਬਲਾਕ ਕਾਪੀ ਕਰਕੇ ਆਪ ਠੀਕ ਕਰੋ, ਜਾਂ ਨਵਾਂ ਵਰਜਨ ਮੰਗਵਾਓ.",
     "continue_fix_still_broken": "ਸੁਧਾਰ ਤੋਂ ਬਾਅਦ ਵੀ ਕੋਡ ਵਿੱਚ ਸਿੰਟੈਕਸ ਗਲਤੀ ਹੈ. ਬਲਾਕ ਕਾਪੀ ਕਰਕੇ ਆਪ ਠੀਕ ਕਰੋ, ਜਾਂ ਨਵਾਂ ਵਰਜਨ ਮੰਗਵਾਓ.",
     "clear_confirm": "ਕੀ ਚੈਟ ਦੇ ਸਾਰੇ ਸੁਨੇਹੇ ਮਿਟਾਉਣੇ ਚਾਹੁੰਦੇ ਹੋ? ਇਹ ਵਾਪਸ ਨਹੀਂ ਲਿਆ ਜਾ ਸਕਦਾ.",
-    "long_wait_generic": "ਇਹ ਮਾਡਲ ਨੂੰ ਜਵਾਬ ਦੇਣ ਵਿੱਚ ਥੋੜ ਸਮਾਂ ਲੱਗ ਸਕਦਾ ਹੈ। ਤੁਸੀਂ ਲਾਲ ਬਟਨ ਨਾਲ ਇਸਤੇ ਰੋਕ ਸਕਦੇ ਹੋ।"
+    "long_wait_generic": "ਇਹ ਮਾਡਲ ਨੂੰ ਜਵਾਬ ਦੇਣ ਵਿੱਚ ਥੋੜ ਸਮਾਂ ਲੱਗ ਸਕਦਾ ਹੈ। ਤੁਸੀਂ ਲਾਲ ਬਟਨ ਨਾਲ ਇਸਤੇ ਰੋਕ ਸਕਦੇ ਹੋ।",
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

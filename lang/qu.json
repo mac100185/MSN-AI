@@ -355,7 +355,8 @@
     "continue_fix_failed": "Mana modelu mana kunanchan. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay.",
     "continue_fix_still_broken": "Rurichiyusqaraqpas, man'a hatun qillqasqapas. Bloke q'illta, kullkitaykit, utaichaspa versiona utqay.",
     "clear_confirm": "¿Qallarin q'illta chataqpas? Mana q'ayllayku ati.",
-    "long_wait_generic": "Kay modeloqa achka maki rikuyta. Q'illu p'itachkana ch'ink'ata chirqi."
+    "long_wait_generic": "Kay modeloqa achka maki rikuyta. Q'illu p'itachkana ch'ink'ata chirqi.",
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

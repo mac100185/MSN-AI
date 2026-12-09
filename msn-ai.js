@@ -7081,8 +7081,22 @@ class MSNAI {
       // "ctx.arcTo" por la mitad).
       const sinReinicios = this.limpiarReiniciosDeValla(completo);
 
-      const saneado = this.sanearTextoCorrupto(sinReinicios);
-      const hayCambios = saneado.corrupto || sinReinicios !== completo;
+      // E72: si el modelo dejo un comentario de bloque abierto, se cierra.
+      //
+      // Sin esto, el historial queda mal formado (el mensaje del usuario
+      // queda dentro del comentario del modelo), el modelo reescribe el
+      // fichero entero en vez de continuarlo y el fichero descargado no
+      // compila. Ver `cerrarComentarioAbiertoEnTexto`.
+      const conComentarioCerrado =
+        typeof this.cerrarComentarioAbiertoEnTexto === "function"
+          ? this.cerrarComentarioAbiertoEnTexto(sinReinicios)
+          : sinReinicios;
+
+      const saneado = this.sanearTextoCorrupto(conComentarioCerrado);
+      const hayCambios =
+        saneado.corrupto ||
+        conComentarioCerrado !== completo ||
+        sinReinicios !== completo;
 
       if (!hayCambios) return texto;
 
@@ -8294,6 +8308,20 @@ class MSNAI {
               detalle: analisisCodigo.detalle,
               fila: 0,
               columna: 0,
+              // E72: si lo que falta es el CIERRE de la valla de markdown, el
+              // parser de sintaxis NO puede retirar este aviso: el parser
+              // revisa el CONTENIDO del bloque, no si la valla que lo envuelve
+              // esta cerrada.
+              //
+              // Sin esta marca, el parser revocaba el aviso (medido el
+              // 09/12/2026 en los registros de la QA: el modelo entrego un
+              // fichero con la valla abierta, la app lo aviso y el parser
+              // lo retiro acto seguido, porque el bloque resultaba "sintaxis
+              // correcta" en HTML). El usuario se quedaba con un fichero
+              // roto y sin ninguna pista, y al pulsar "Continuar" el modelo
+              // reescribia el fichero entero desde el principio (las
+              // iteraciones que reporto la QA).
+              vallaSinCerrar: !!analisisCodigo.vallaSinCerrar,
               // E62: el codigo del bloque roto, para poder pedir la
               // correccion (el parser lo afina despues).
               codigo: analisisCodigo.codigo || "",
@@ -18882,7 +18910,7 @@ MSNAI.prototype.prepararResaltado = function (lang) {
         this.prepararShiki(lang);
         return;
       }
-      this.repintarPorResaltador();
+      this.repintarPorResaltador(lang);
     });
     return;
   }
@@ -18905,20 +18933,114 @@ MSNAI.prototype.prepararShiki = function (lang) {
       : false;
   if (yaEstaba) return;
   this.cargarResaltadorShiki(sh).then((hl) => {
-    if (hl) this.repintarPorResaltador();
+    if (hl) this.repintarPorResaltador(lang);
   });
 };
 
 /**
- * E72: vuelve a pintar el chat cuando llega un motor de resaltado.
+ * E72: cuando llega un motor de resaltado, se re-resaltan SOLO los bloques
+ * de codigo que usan ese lenguaje.
  *
+ * QUE COMPRUEBA Y POR QUE:
+ *
+ *   El repintado se hace en el sitio (no se rehace el chat entero). Antes
+ *   si: `renderMessages()` vaciaba el chat (`innerHTML = ""`) y lo
+ *   reconstruia entero, y eso pasaba UNA VEZ POR MOTOR que llegaba.
+ *
+ *   Con un chat de 12 mensajes y bloques de codigo en 3-4 lenguajes, eso
+ *   eran 3-4 renders COMPLETOS seguidos (medido en los registros de la QA
+ *   del 09/12/2026: 10 repintados, 112 ms cada uno, "Limpieza del DOM
+ *   lenta: 12.40ms" y "Hilo principal con retraso de 277ms").
+ *
+ *   El efecto para el usuario era triple:
+ *     1. el chat se VEIA VACIO mientras se reconstruia (el navegador no
+ *        pinta hasta que el JS termina): la respuesta "desaparecia" y
+ *        volvia a aparecer;
+ *     2. con tantos renders seguidos, el hilo principal se bloqueaba y
+ *        la app parecia congelada;
+ *        quedarse con el resaltado viejo (el de highlight.js) y las
+ *        palabras clave no se veian.
+ *
+ *   Ahora solo se tocan los `pre > code` del lenguaje cuyo motor acaba de
+ *   llegar: es un cambio local (unos pocos ms) y el chat no se vacia nunca.
+ *
+ * @param {string} lang - El lenguaje recien disponible ("" = todos)
  * @returns {void}
  */
-MSNAI.prototype.repintarPorResaltador = function () {
-  this.limpiarCachesRender();
-  const chat = this.chats.find((c) => c.id === this.currentChatId);
-  if (chat && typeof this.renderMessages === "function") {
-    this.renderMessages(chat);
+MSNAI.prototype.repintarPorResaltador = function (lang) {
+  // Se AGRUPAN: si llegan varios motores a la vez (un chat con bloques
+  // en varios lenguajes), se hace UN solo repintado, no uno por motor.
+  if (!this._resaltadoPendiente) this._resaltadoPendiente = new Set();
+  if (lang) this._resaltadoPendiente.add(lang);
+  if (this._resaltadoTimer) return;
+  this._resaltadoTimer = setTimeout(() => {
+    this._resaltadoTimer = null;
+    const langs = this._resaltadoPendiente;
+    this._resaltadoPendiente = null;
+    this.resaltarBloquesEnPantalla(langs);
+  }, 120);
+};
+
+/**
+ * E72: re-resalta los bloques de codigo que hay en pantalla.
+ *
+ * Solo se tocan los bloques cuyo lenguaje acaba de obtener su motor. El
+ * chat NO se vacia ni se reconstruye: eso es lo que hacia que la
+ * respuesta "desapareciera" (medido en los registros de la QA del
+ * 09/12/2026).
+ *
+ * @param {Set<string>} langs - Los lenguajes re-resaltados (vacio = todos)
+ * @returns {void}
+ */
+MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
+  const messagesArea = document.getElementById("messages-area");
+  if (!messagesArea) return;
+  const bloques = messagesArea.querySelectorAll("pre > code");
+  if (!bloques.length) return;
+
+  let cambios = 0;
+  for (const codeEl of bloques) {
+    const langClass = Array.from(codeEl.classList).find((c) =>
+      c.startsWith("language-"),
+    );
+    if (!langClass) continue;
+    const lang = langClass.replace("language-", "");
+    if (langs && langs.size && !langs.has(lang)) continue;
+
+    // El texto plano del bloque (los `span` del resaltado no anaden texto).
+    const texto = codeEl.textContent || "";
+    if (!texto) continue;
+
+    const html = this.resaltarBloque(texto, lang);
+    if (html === null) continue;
+
+    // El scroll interno del bloque se conserva: cambiar el HTML puede
+    // cambiar su alto y dejar al usuario en otro punto del codigo.
+    const pre = codeEl.parentElement;
+    const scrollPrevio = pre ? pre.scrollTop : 0;
+
+    codeEl.innerHTML = html;
+
+    if (pre) pre.scrollTop = scrollPrevio;
+    cambios++;
+
+    // La cache por contenido guardaba el HTML viejo (el de highlight.js):
+    // si no se actualiza, un render posterior del mensaje devolveria el
+    // viejo y las palabras clave volverian a desaparecer.
+    const clave = this.claveRenderCache(texto, lang);
+    if (clave) {
+      const guardado = this.cacheResaltado && this.cacheResaltado.get(clave);
+      if (guardado && guardado.src === texto) {
+        const clase = lang ? ` class="language-${lang}"` : "";
+        guardado.html = `<pre><code${clase}>${html}</code></pre>`;
+      }
+    }
+  }
+
+  if (cambios) {
+    console.log(
+      `🌳 [Resaltado] ${cambios} bloque(s) repintado(s) con el motor nuevo`,
+    );
   }
 };
 
@@ -24382,7 +24504,10 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
     console.warn(
       `🌳 [Parser] la respuesta queda marcada como incompleta: ${detalle}.`,
     );
-  } else if (mensaje.truncatedCodigo || mensaje.truncatedReason === "codigo-incompleto") {
+  } else if (
+    (mensaje.truncatedCodigo || mensaje.truncatedReason === "codigo-incompleto") &&
+    !mensaje.truncatedCodigo?.vallaSinCerrar
+  ) {
     // El detector de llaves se equivoco: el parser dice que el codigo esta
     // bien. Se retira el aviso (no se ofrece "Continuar" por un codigo que
     // ya estaba bien).
@@ -24390,6 +24515,12 @@ MSNAI.prototype._aplicarAnalisisSintaxis = async function (
     // Se mira tambien el motivo (y no solo la marca `truncatedCodigo`): si
     // el mensaje esta marcado como "codigo-incompleto", el UNICO motivo de
     // que este incompleto es el codigo, asi que se puede retirar sin mas.
+    //
+    // E72: salvo que lo que falte sea el CIERRE de la valla de markdown. El
+    // parser de sintaxis revisa el CONTENIDO del bloque: que el bloque este
+    // "bien escrito" no dice nada de si la valla que lo envuelve esta
+    // cerrada. Retirar ese aviso dejaba al usuario con un fichero roto y
+    // sin ninguna pista (medido el 09/12/2026 en los registros de la QA).
     console.log(
       "🌳 [Parser] el código está bien: se retira el aviso de código roto.",
     );
@@ -24487,6 +24618,25 @@ MSNAI.prototype.getContinuationInstruction = function (continuation) {
         "termines.";
   }
 
+  // E72: el modelo dejo un COMENTARIO DE BLOQUE abierto. La app ya lo ha
+  // cerrado (ver `cerrarComentarioAbiertoEnTexto`), pero hay que decírselo:
+  // si no, el modelo sigue escribiendo como si el comentario siguiera
+  // abierto (su continuacion quedaria dentro del comentario y no se veria
+  // como codigo).
+  //
+  // Medido en los registros de la QA del 09/12/2026 (minimax y gemma4 en
+  // la nube): el usuario tuvo que pulsar "Continuar" varias veces seguidas y
+  // el codigo que salio al final no funcionaba.
+  if (datos.comentarioAbierto) {
+    extra +=
+      (extra ? "\n" : "") +
+      (this.t("chat.continue_instruction_open_comment") ||
+        "Ademas: abriste un comentario de bloque (con /*) y NO lo cerraste. " +
+          "La app lo ha cerrado al final de tu respuesta para que el texto " +
+          "siga siendo valido, asi que NO lo vuelvas a abrir. Continua " +
+          "directamente con el codigo.");
+  }
+
   return extra ? `${base}\n${extra}` : base;
 };
 
@@ -24561,6 +24711,15 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
       : String(texto || "");
   if (!original) return { content: "", cutIndex: 0, openFence: null };
 
+  // E72: si el texto termina con un comentario de bloque sin cerrar, se
+  // avisa. Sin esto, el modelo continua DENTRO del comentario (su
+  // continuacion no se ve como codigo y el resultado sigue sin cerrar:
+  // medido en los registros de la QA del 09/12/2026).
+  const comentarioAbierto =
+    typeof this.detectarComentarioAbierto === "function"
+      ? this.detectarComentarioAbierto(original)
+      : false;
+
   const limite = Math.max(500, Number(maxChars) || 8000);
 
   // E44: el estado de las vallas se calcula SIEMPRE, tambien cuando la
@@ -24583,6 +24742,7 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
       cutIndex: 0,
       openFence: analisis.abierta ? (analisis.lenguaje || "") : null,
       fenceLength: analisis.largo || 3,
+      comentarioAbierto,
     };
   }
 
@@ -24629,6 +24789,7 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
         cutIndex: puntoCorte,
         openFence: vallaAbierta,
         fenceLength: largoValla,
+        comentarioAbierto,
       };
     }
   }
@@ -24638,6 +24799,7 @@ MSNAI.prototype.buildContinuationPrefill = function (texto, maxChars = 8000) {
     cutIndex: puntoCorte,
     openFence: vallaAbierta,
     fenceLength: largoValla,
+    comentarioAbierto,
   };
 };
 
@@ -24799,6 +24961,190 @@ MSNAI.prototype.analizarVallas = function (texto) {
     lenguaje: abierta ? abierta.lenguaje : "",
     largo: abierta ? abierta.largo : 0,
   };
+};
+
+/**
+ * E72: si el texto termina con un COMENTARIO DE BLOQUE sin cerrar.
+ *
+ * Por que hace falta (medido en los registros de la QA del 09/12/2026, con
+ * minimax-m3.1-flash:cloud y gemma4:31b-cloud, todo en la nube):
+ *
+ *   El modelo entrego un fichero JavaScript que acababa asi:
+ *
+ *       <script>
+ *       "use strict";
+ *       /* ==============================================================
+ *          COMANDOS (1988, Pyro Studios) - Remake web
+ *          ==============================================================
+ *
+ *       (y aqui otra vez la apertura de un comentario de bloque)
+ *
+ *   Es decir: abrio un comentario de bloque y NO lo cerro. La app lo
+ *   detecto ("el bloque de codigo no se cierra") y ofrecio "Continuar".
+ *
+ *   Pero al continuar, el PREFILL que se le manda al modelo termina
+ *   justo despues de la apertura de un comentario (dentro del comentario).
+ *   El modelo no sabe que tiene un comentario abierto: escribe su
+ *   continuacion DENTRO del comentario (y abre otro encima), asi que:
+ *
+ *     - el texto nuevo queda dentro de un comentario: no se ve como codigo;
+ *     - el resultado sigue sin cerrar, asi que el boton "Continuar" vuelve
+ *       a aparecer (las iteraciones que la QA vio: "se tuvo que solicitar
+ *       que continuara en varias oportunidades seguidas");
+ *     - y el codigo que al final se descarga no funciona (el comentario se
+ *       lleva por delante el resto del fichero).
+ *
+ *   El arreglo es DECIRLE al modelo que el comentario sigue abierto, para
+ *   que lo cierre antes de seguir. No se puede cerrar automaticamente: el
+ *   cierre en el sitio correcto no se sabe (puede estar antes o despues de
+ *   lo que el modelo iba a escribir).
+ *
+ * Se ignoran las CADENAS (una apertura de comentario dentro de una cadena
+ * no abre un comentario) y los comentarios de una linea (que se cierran
+ * solos).
+ *
+ * @param {string} texto - Texto a analizar
+ * @returns {boolean} true si el texto termina con un comentario de bloque
+ *   sin cerrar
+ */
+MSNAI.prototype.detectarComentarioAbierto = function (texto) {
+  const t = String(texto || "");
+  if (!t) return false;
+
+  /**
+   * Recorre el texto y dice como acaba.
+   *
+   * @param {number} desde - Posicion desde la que se empieza
+   * @returns {object} { enCadena, enComentarioBloque }
+   */
+  const recorrer = (desde) => {
+    let enCadena = null; // '"', "'" o '`'
+    let enComentarioLinea = false;
+    let enComentarioBloque = false;
+    let escapado = false;
+
+    for (let i = desde; i < t.length; i++) {
+      const c = t[i];
+      const siguiente = t[i + 1];
+
+      if (enComentarioLinea) {
+        if (c === "\n") enComentarioLinea = false;
+        continue;
+      }
+      if (enComentarioBloque) {
+        if (c === "*" && siguiente === "/") {
+          enComentarioBloque = false;
+          i++;
+        }
+        continue;
+      }
+      if (enCadena) {
+        if (escapado) {
+          escapado = false;
+          continue;
+        }
+        if (c === "\\") {
+          escapado = true;
+          continue;
+        }
+        if (c === enCadena) enCadena = null;
+        continue;
+      }
+
+      // Fuera de cadenas y comentarios.
+      if (c === '"' || c === "'" || c === "`") {
+        enCadena = c;
+        continue;
+      }
+      if (c === "/" && siguiente === "/") {
+        enComentarioLinea = true;
+        i++;
+        continue;
+      }
+      if (c === "/" && siguiente === "*") {
+        enComentarioBloque = true;
+        i++;
+        continue;
+      }
+    }
+    return { enCadena, enComentarioBloque };
+  };
+
+  // E72: una CADENA sin cerrar (una valla de markdown abierta, por ejemplo)
+  // haria que el resto del texto se ignorase, y el comentario de bloque
+  // no se veria. Es el caso REAL de la QA: el modelo entrega un fichero
+  // con la valla de markdown abierta, y dentro hay un backtick suelto...
+  //
+  // Cuando pasa eso, el analisis se REHACE desde la ultima comilla de ese
+  // tipo: esa comilla era el CIERRE de una cadena anterior, no la apertura
+  // de otra. Se prueba con las tres comillas (una cada vez).
+  for (const comilla of ['"', "'", "`"]) {
+    const estado = recorrer(0);
+    if (estado.enComentarioBloque) return true;
+    if (!estado.enCadena) return false;
+    if (estado.enCadena !== comilla) continue;
+    // Se busca la ultima apertura de esa comilla: a partir de ahi, el
+    // analisis se rehace (esa era el cierre de una cadena anterior).
+    const ultima = t.lastIndexOf(comilla, t.length - 1);
+    if (ultima <= 0) return false;
+    const desde = recorrer(ultima + 1);
+    if (desde.enComentarioBloque) return true;
+    if (!desde.enCadena) return false;
+  }
+  return false;
+};
+
+/**
+ * E72: cierra el COMENTARIO DE BLOQUE que el modelo dejo abierto.
+ *
+ * Por que hace falta (medido en los registros de la QA del 09/12/2026, con
+ * minimax-m3.1-flash:cloud y gemma4:31b-cloud, todo en la nube):
+ *
+ *   El modelo entrego un fichero JavaScript que terminaba con un comentario
+ *   de bloque abierto:
+ *
+ *       <script>
+ *       "use strict";
+ *       /* ============
+ *          COMANDOS (1988, Pyro Studios) - Remake web
+ *          ============ *
+ *
+ *       (y aqui abrio otro comentario)
+ *
+ *   Eso tiene TRES consecuencias malas:
+ *
+ *   1. El HISTORIAL queda mal formado: el mensaje del usuario ("tu
+ *      respuesta no ha entregado tu codigo completo", que es el que la app
+ *      escribe al pulsar "Continuar") queda DENTRO del comentario del
+ *      modelo. El modelo ve "IA: <codigo> /*" y luego "Usuario: ..." y no
+ *      entiende donde acaba su respuesta.
+ *   2. El modelo REESCRIBE el fichero entero desde el principio en vez de
+ *      continuar (medido: el mensaje 2 y el 3 del export son el mismo
+ *      fichero). Y vuelve a terminar con el comentario abierto.
+ *   3. El fichero que descarga el usuario NO COMPILA (el comentario se
+ *      lleva por delante el resto).
+ *
+ *   Cerrar el comentario es la unica salida: el texto del modelo es
+ *   defectuoso y no se puede arreglar de otra forma. Es el mismo criterio
+ *   que ya se aplica con las vallas de markdown (`normalizarVallasCodigo`):
+ *   la app normaliza el texto del modelo para que el bloque sea valido.
+ *
+ * @param {string} texto - Texto del modelo
+ * @returns {string} El texto con el comentario cerrado (o el mismo)
+ */
+MSNAI.prototype.cerrarComentarioAbiertoEnTexto = function (texto) {
+  const t = String(texto || "");
+  if (!t) return t;
+  if (
+    typeof this.detectarComentarioAbierto !== "function" ||
+    !this.detectarComentarioAbierto(t)
+  ) {
+    return t;
+  }
+  // El cierre de un comentario de bloque es siempre la misma secuencia.
+  // Se anade al final, en su propia linea, para que el codigo siga siendo
+  // legible y el cierre no se pegue a la ultima linea de codigo.
+  return `${t.replace(/\s+$/, "")}\n */\n`;
 };
 
 /**
@@ -25419,8 +25765,22 @@ MSNAI.prototype.continuarEnChat = async function (
     // sigue roto, no se vuelve a pedir: el usuario tendria que pulsar
     // "Continuar" una y otra vez sin resultado (lo hizo ocho veces el
     // 03/12/2026). Se le avisa y se para.
+    //
+    // E72: "el bloque esta abierto" solo significa "el modelo se corto
+    // dentro" si el corte fue por el PRESUPUESTO ("length"). Si el modelo
+    // TERMINO bien (el motivo es "codigo-incompleto") y dejo el bloque
+    // abierto, el codigo esta MAL TERMINADO: hay que pedirlo corregido, no
+    // seguir escribiendo.
+    //
+    // Medido el 09/12/2026 en los registros de la QA (minimax y gemma4 en
+    // la nube): el modelo entrego un fichero con la valla abierta, la app
+    // ofrecio "Continuar", el modelo REESCRIBIO el fichero entero desde el
+    // principio (y volvio a terminar con la valla abierta) y el usuario
+    // tuvo que pulsarlo varias veces seguidas. Con la correccion se resuelve
+    // en una: se le pide el bloque completo, con las vallas cerradas.
+    const porPresupuesto = mensaje.truncatedReason === "length";
     const intentos = Number(mensaje.correccionesIntentadas) || 0;
-    if (codigoRoto && !info.abierto && intentos < 2) {
+    if (codigoRoto && (!info.abierto || !porPresupuesto) && intentos < 2) {
       errorCodigo = {
         bloque: Number(info.bloque) || 1,
         lenguaje: String(info.lenguaje || ""),
@@ -25429,7 +25789,7 @@ MSNAI.prototype.continuarEnChat = async function (
         columna: Number(info.columna) || 0,
         detalle: String(info.detalle || ""),
       };
-    } else if (codigoRoto && !info.abierto) {
+    } else if (codigoRoto && (!info.abierto || !porPresupuesto)) {
       console.warn(
         `⚠️ [Continuar] ${modelo}: el bloque ya se ha intentado corregir ` +
           `${intentos} veces. No se pide otra vez.`,
@@ -25571,6 +25931,11 @@ MSNAI.prototype.continuarEnChat = async function (
     excludeMessage: mensaje,
     originalText: fuente,
     openFence: prefill.openFence,
+    // E72: si el modelo dejo un comentario de bloque abierto, se le avisa
+    // para que lo cierre (si no, su continuacion queda dentro del
+    // comentario y el resultado sigue sin cerrar: ver
+    // `detectarComentarioAbierto`).
+    comentarioAbierto: !!prefill.comentarioAbierto,
     // E62: los datos del bloque roto (para pedir la correccion).
     errorCodigo: errorCodigo,
   };
@@ -25983,8 +26348,22 @@ MSNAI.prototype.continuarEnSala = async function (
     // E62: si ya se ha intentado corregir este bloque DOS veces y el codigo
     // sigue roto, no se vuelve a pedir (el usuario tendria que pulsar
     // "Continuar" una y otra vez sin resultado).
+    //
+    // E72: "el bloque esta abierto" solo significa "el modelo se corto
+    // dentro" si el corte fue por el PRESUPUESTO ("length"). Si el modelo
+    // TERMINO bien (el motivo es "codigo-incompleto") y dejo el bloque
+    // abierto, el codigo esta MAL TERMINADO: hay que pedirlo corregido, no
+    // seguir escribiendo.
+    //
+    // Medido el 09/12/2026 en los registros de la QA (minimax y gemma4 en
+    // la nube): el modelo entrego un fichero con la valla abierta, la app
+    // ofrecio "Continuar", el modelo REESCRIBIO el fichero entero desde el
+    // principio (y volvio a terminar con la valla abierta) y el usuario
+    // tuvo que pulsarlo varias veces seguidas. Con la correccion se resuelve
+    // en una: se le pide el bloque completo, con las vallas cerradas.
+    const porPresupuesto = mensaje.truncatedReason === "length";
     const intentos = Number(mensaje.correccionesIntentadas) || 0;
-    if (codigoRoto && !info.abierto && intentos < 2) {
+    if (codigoRoto && (!info.abierto || !porPresupuesto) && intentos < 2) {
       errorCodigo = {
         bloque: Number(info.bloque) || 1,
         lenguaje: String(info.lenguaje || ""),
@@ -25993,7 +26372,7 @@ MSNAI.prototype.continuarEnSala = async function (
         columna: Number(info.columna) || 0,
         detalle: String(info.detalle || ""),
       };
-    } else if (codigoRoto && !info.abierto) {
+    } else if (codigoRoto && (!info.abierto || !porPresupuesto)) {
       console.warn(
         `⚠️ [Continuar] ${modelo}: el bloque ya se ha intentado corregir ` +
           `${intentos} veces. No se pide otra vez.`,

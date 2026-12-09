@@ -439,7 +439,8 @@
     "continue_fix_failed": "The model could not fix the code. Copy the block and fix it yourself, or ask for a new version.",
     "continue_fix_still_broken": "The code still has a syntax error after the correction. Copy the block and fix it yourself, or ask for a new version.",
     "clear_confirm": "Do you want to clear all the messages in this chat? This cannot be undone.",
-    "long_wait_generic": "This model may take a little while to answer. You can stop it with the red button."
+    "long_wait_generic": "This model may take a little while to answer. You can stop it with the red button.",
+    "continue_instruction_open_comment": "Also: you opened a block comment (with /*) and did NOT close it. The app closed it at the end of your response so the text stays valid, so do NOT open it again. Continue straight with the code."
   },
   "messages": {
     "status_changed": "I have changed my status to {status}. {message}",

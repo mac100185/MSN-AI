@@ -439,7 +439,8 @@
     "continue_fix_failed": "El modelo no ha conseguido corregir el código. Copia el bloque y corrígelo, o pide una versión nueva.",
     "continue_fix_still_broken": "El código sigue teniendo un error de sintaxis después de la corrección. Copia el bloque y corrígelo, o pide una versión nueva.",
     "clear_confirm": "¿Quieres borrar todos los mensajes de este chat? No se puede deshacer.",
-    "long_wait_generic": "Este modelo puede tardar un poco en responder. Puedes detenerlo con el botón rojo."
+    "long_wait_generic": "Este modelo puede tardar un poco en responder. Puedes detenerlo con el botón rojo.",
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
   },
   "messages": {
     "status_changed": "He cambiado mi estado a {status}. {message}",

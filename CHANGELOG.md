@@ -11,6 +11,49 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 Los bugs de la ronda de QA del 09/12/2026 (E72)
+
+Todos con modelos **solo en la nube** (minimax-m3.1-flash:cloud y
+gemma4:31b-cloud), en chats individuales y en sala de expertos.
+
+- **La respuesta "desaparecía" y las palabras clave no se pintaban**: cuando
+  llegaba el motor de resaltado (tree-sitter o shiki), la app **rehacía el
+  chat entero** (lo vaciaba con `innerHTML = ""` y lo reconstruía). Eso pasaba
+  **una vez por motor** (medido: 10 repintados en un chat de 12 mensajes),
+  con lo que el chat se veía vacío mientras se reconstruía (el navegador no
+  pinta hasta que el JS termina), el hilo principal se bloqueaba (hasta
+  539 ms) y el bloque podía quedarse con el resaltado viejo.
+  **Ahora se re-resaltan SOLO los bloques de código cuyo lenguaje acaba de
+  obtener su motor**, en su sitio, sin tocar el chat.
+
+- **El comentario de bloque que el modelo deja abierto**: el modelo entregaba
+  un fichero JavaScript con un `/*` sin cerrar (y la valla de markdown
+  abierta). Eso hacía tres cosas:
+  1. el historial quedaba mal formado (el mensaje del usuario quedaba
+     **dentro** del comentario del modelo);
+  2. el modelo **reescribía el fichero entero** desde el principio (medido:
+     el segundo mensaje era un 97,8 % igual al primero) y volvía a terminar
+     con el comentario abierto;
+  3. el fichero descargado **no compilaba**.
+  **Ahora la app cierra el comentario automáticamente** (es el mismo criterio
+  que ya se aplicaba con las vallas de markdown) y se le dice al modelo que
+  no lo vuelva a abrir.
+
+- **El parser de sintaxis revocaba el aviso de "el bloque no cierra"**: el
+  parser revisa el **contenido** del bloque, no si la valla que lo envuelve
+  está cerrada. Con la valla abierta, el bloque "no tenía error de
+  sintaxis" → el parser retiraba el aviso → **el botón «Continuar» no
+  aparecía** y el usuario tenía que escribir a mano el mensaje de
+  continuación (que es lo que pasó: "tu respuesta no ha entregado tu código
+  completo"). **Ahora el parser no puede retirar ese aviso.**
+
+- **«Continuar» pedía seguir escribiendo cuando lo que faltaba era un
+  arreglo**: "el bloque está abierto" solo significa "el modelo se cortó
+  dentro" si el corte fue por el **presupuesto**. Si el modelo terminó
+  bien (`done_reason: stop`) y dejó el bloque abierto, el código está mal
+  terminado: ahora se le pide el **bloque corregido** (una iteración en vez
+  de varias).
+
 ### 🎨 Resaltado de sintaxis (E72)
 
 - **El resaltado pasa a tener tres motores, y usa el mejor para cada

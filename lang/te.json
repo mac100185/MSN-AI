@@ -355,7 +355,8 @@
     "continue_fix_failed": "మోడల్ కోడ్‌ను సరిచేయలేకపోయింది. బ్లాక్‌ను కాపీ చేసి మీరే సరిచేయండి, లేదా కొత్త వెర్షన్‌ను అడగండి.",
     "continue_fix_still_broken": "సరిచేసిన తర్వాత కూడా కోడ్‌లో సింటాక్స్ లోపం ఉంది. బ్లాక్‌ను కాపీ చేసి మీరే సరిచేయండి, లేదా కొత్త వెర్షన్‌ను అడగండి.",
     "clear_confirm": "ఈ చాట్‌లోని అన్ని సందేశాలను తొలగించాలనుకుంటున్నారా? దీన్ని తిరిగి చేయలేం.",
-    "long_wait_generic": "ఈ మోడల్ సమాధానం ఇవ్వడానికి కొంచెం సమయం తీసుకోవచ్చు. ఎరుపు బటన్‌తో ఆపగలరు."
+    "long_wait_generic": "ఈ మోడల్ సమాధానం ఇవ్వడానికి కొంచెం సమయం తీసుకోవచ్చు. ఎరుపు బటన్‌తో ఆపగలరు.",
+    "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código."
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",
