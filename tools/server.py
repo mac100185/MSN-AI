@@ -260,6 +260,29 @@ def escribir_chats(datos):
 class Manejador(SimpleHTTPRequestHandler):
     """Sirve el proyecto y ademas la API de los chats."""
 
+    # E72: los modulos de ES (los de shiki) son ficheros ".mjs". El navegador
+    # NO los ejecuta si el servidor no dice que son JavaScript ("Failed to
+    # load module script: Expected a JavaScript module script but the server
+    # responded with a MIME type of application/octet-stream").
+    #
+    # Y la tabla de "mimetypes" de Python NO tiene ".mjs" hasta la version
+    # 3.12: la imagen de Docker usa Python 3.11 y Windows suele traer una
+    # version mas antigua. Ademas, en Linux el tipo sale de "/etc/mime.types"
+    # (que no existe en Windows) y en Windows no existe ningun fichero de
+    # ese tipo.
+    #
+    # Por eso se declara aqui EXPLICITAMENTE: asi el tipo es el mismo en
+    # todos los sistemas operativos y en todas las versiones de Python.
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".mjs": "text/javascript",
+        ".js": "text/javascript",
+        ".wasm": "application/wasm",
+        ".json": "application/json",
+        ".css": "text/css",
+        ".html": "text/html",
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 

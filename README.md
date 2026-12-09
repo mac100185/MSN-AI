@@ -1176,7 +1176,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**85 grupos** de comprobaciones automáticas que cubren el limitador de
+**87 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1210,7 +1210,7 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **84 grupos**: el último (el `85/85`) es la prueba
+Por defecto se ejecutan **86 grupos**: el último (el `87/87`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
 navegador son **46** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
@@ -1282,7 +1282,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 85 grupos + E2E
+│   ├── run.sh                  # Runner: 87 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 53 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1449,7 +1449,7 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **85 grupos** de comprobaciones automáticas (84 por defecto; el último es
+- **87 grupos** de comprobaciones automáticas (86 por defecto; el último es
   contra el Ollama real) y **52 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
@@ -1588,7 +1588,7 @@ node tests/tools/auditar_seguridad.mjs
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
 Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 77
-de 85).
+de 87).
 
 ---
 

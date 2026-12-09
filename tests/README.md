@@ -290,10 +290,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **84 grupos** numerados (del `1/84`
-> al `84/84`). Por defecto se ejecutan **83**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **87 grupos** numerados (del `1/87`
+> al `87/87`). Por defecto se ejecutan **86**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (50 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (52 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

@@ -56,6 +56,15 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 - **La comprobación de sintaxis y el resaltado usan el mismo motor**: si
   el código está mal, el aviso y el resaltado coinciden.
 
+- **El servidor de Python sirve los módulos de ES** (`tools/server.py`): los
+  ficheros `.mjs` (los de shiki) se mandaban con el tipo que saliera de
+  la tabla `mimetypes` de Python, que **no tiene `.mjs` hasta la versión
+  3.12**. La imagen de Docker usa Python 3.11 y en Windows no existe
+  `/etc/mime.types`, así que el navegador habría rechazado el módulo
+  («Expected a JavaScript module script but the server responded with a
+  MIME type of application/octet-stream») y el resaltado no habría
+  funcionado en esas instalaciones. Ahora el tipo se declara a mano.
+
 - **Hoja de ruta**: **CodeMirror 6** en los bloques de código (un editor de
   verdad, con números de línea y edición). Queda para una versión
   posterior: es un *editor*, no un resaltador, y necesita un `EditorView`
