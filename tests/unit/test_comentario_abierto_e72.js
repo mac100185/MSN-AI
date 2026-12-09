@@ -42,6 +42,7 @@ const {
   crearApp,
   crearDom,
   crearTraductor,
+  extraerMetodo,
   montarConDependencias,
 } = require("./qa_helpers.js");
 
@@ -204,6 +205,37 @@ check(
         datos.chat.continue_instruction_open_comment.length > 10
       );
     }),
+);
+
+console.log("\n--- 5) el chat Y la sala (los dos caminos) ---");
+// E72: el criterio "el bloque abierto solo significa 'el modelo se corto
+// dentro' si el corte fue por el presupuesto" tiene que estar en LOS
+// DOS caminos (el chat individual y la sala de expertos): si solo
+// estuviera en uno, la sala seguiria dando las iteraciones que reporto
+// la QA.
+const caminos = ["continuarEnChat", "continuarEnSala"];
+for (const camino of caminos) {
+  const m = extraerMetodo(camino, fuente);
+  check(
+    `el metodo ${camino} existe`,
+    !!m,
+  );
+  if (!m) continue;
+  check(
+    `${camino}: pide la correccion cuando el corte NO fue por el presupuesto`,
+    /\(!info\.abierto \|\| !porPresupuesto\)/.test(m.cuerpo),
+  );
+  check(
+    `${camino}: el limite de dos intentos sigue puesto`,
+    /intentos < 2/.test(m.cuerpo),
+  );
+}
+
+// El parser no puede retirar el aviso de "la valla no cierra".
+check(
+  "el parser no retira el aviso de la valla sin cerrar",
+  /vallaSinCerrar/.test(fuente) &&
+    /!mensaje\.truncatedCodigo\?\.vallaSinCerrar/.test(fuente),
 );
 
 console.log("\n" + "=".repeat(60));
