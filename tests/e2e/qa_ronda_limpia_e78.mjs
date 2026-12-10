@@ -490,6 +490,86 @@ try {
     JSON.stringify(raros.largos),
   );
 
+  console.log("\n=== E) cambiar de chat a mitad de la ronda ===");
+  // En la ronda del 10/12/2026 el usuario estaba en la sala y se fue a un
+  // chat individual (y volvia): la sala seguia escribiendo. Al volver, los
+  // dos mensajes tienen que estar enteros.
+  const cambio = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelos = app.availableModels
+      .filter(m => app.isCloudModel(String(m.name || '')))
+      .map(m => m.name).slice(0, 2);
+    if (modelos.length < 2) return { error: 'hacen falta dos modelos cloud' };
+
+    const idSala = 'qa-e78-cambio-sala-' + Date.now();
+    const sala = {
+      id: idSala, type: 'expert-room', isExpertRoom: true, title: 'Sala F22',
+      titleManuallySet: true, date: new Date().toISOString(),
+      models: modelos, model: modelos[0], messages: [], attachments: [],
+    };
+    const idOtro = 'qa-e78-cambio-otro-' + Date.now();
+    const otro = {
+      id: idOtro, type: 'chat', isExpertRoom: false, title: 'Otro chat',
+      titleManuallySet: true, date: new Date().toISOString(),
+      model: modelos[0], messages: [], attachments: [],
+    };
+    app.chats.unshift(otro);
+    app.chats.unshift(sala);
+    app.saveChats();
+    app.selectChat(idSala);
+    await new Promise(r => setTimeout(r, 500));
+
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_SALA,
+    )};
+    document.getElementById('send-button').click();
+
+    // A mitad de la ronda, el usuario se va a otro chat y vuelve.
+    await new Promise(r => setTimeout(r, 1200));
+    app.selectChat(idOtro);
+    await new Promise(r => setTimeout(r, 1200));
+    app.selectChat(idSala);
+    await new Promise(r => setTimeout(r, 600));
+
+    for (let i = 0; i < 600; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      const c = app.chats.find(x => x.id === idSala);
+      if (c && c.messages.length > 1 && !app.respondingChats.has(idSala)) break;
+    }
+    await new Promise(r => setTimeout(r, 2500));
+
+    const c = app.chats.find(x => x.id === idSala);
+    const deIa = c.messages.filter(m => m && m.type === 'ai' && !m.isPendingSlot && !m.isError);
+    const area = document.getElementById('messages-area');
+    const codes = area ? [...area.querySelectorAll('.message-content pre code')] : [];
+    const elOtro = app.chats.find(x => x.id === idOtro);
+    return {
+      participantes: deIa.length,
+      largos: codes.map(x => (x.textContent || '').length),
+      otroIntacto: (elOtro.messages || []).length,
+      salaVisible: app.currentChatId === idSala,
+    };
+  })()`);
+  if (cambio && cambio.error) {
+    check("el cambio de chat a mitad de la ronda", false, cambio.error);
+  } else {
+    check(
+      "los dos participantes siguen respondiendo",
+      cambio.participantes >= 2,
+      `${cambio.participantes} participante(s)`,
+    );
+    check(
+      "y al volver los dos bloques estan enteros",
+      cambio.largos.filter((n) => n >= F22.length * 0.9).length >= 2,
+      `largos=${JSON.stringify(cambio.largos)}`,
+    );
+    check(
+      "y el otro chat no se ha tocado",
+      cambio.otroIntacto === 0,
+      `${cambio.otroIntacto} mensaje(s)`,
+    );
+  }
+
   await cdp.send("Browser.close").catch(() => {});
 } catch (e) {
   fallos++;

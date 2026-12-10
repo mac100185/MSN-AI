@@ -227,8 +227,10 @@ tests/
                                del Hub del F22. Se comprueba que los
                                mensajes llegan enteros, que las palabras
                                clave se pintan, que lo que se descarga es
-                               exacto y con el nombre que dijo el modelo, y
-                               que la sala no re-pinta el chat entero
+                               exacto y con el nombre que dijo el modelo, que
+                               la sala no re-pinta el chat entero y que
+                               cambiar de chat a mitad de la ronda no
+                               pierde nada
   tools/                 utilidades de mantenimiento
     update_*_i18n.py       scripts que añaden claves a los 22 idiomas
     medir_*.py             mediciones que documentan el comportamiento real
