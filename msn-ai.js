@@ -23521,6 +23521,39 @@ MSNAI.prototype.detectarRepeticionDeFrase = function (texto) {
       }
 
       if (completa && repes >= MINIMO_REPETICIONES) {
+        // E77: TODOS los bloques de la racha tienen que contener una PALABRA.
+        //
+        // Antes solo se comprobaba el PRIMERO, y eso hacia que una racha de
+        // SOLO PUNTUACION se tomara por una degeneracion del modelo. El caso
+        // real (10/12/2026, en los registros de la QA): el simulador de vuelo
+        // del f22 (73 355 caracteres) tiene 23 banners de comentario
+        //
+        //     /* ======== 0. UTILIDADES MATEMÁTICAS ======== */
+        //
+        // y el detector vio "13 repeticiones" de un titulo que salia UNA vez
+        // (los bloques siguientes eran los "=" del banner, puros signos): corto
+        // la respuesta en 9 306 caracteres y se perdieron 64 049 de codigo
+        // bueno. En la correccion se tiraron otros 54 792 caracteres.
+        //
+        // Una racha de solo puntuacion es un SEPARADOR (el banner de cada
+        // seccion de un fichero grande), no una degeneracion.
+        let todasConPalabra = true;
+        for (let r = 0; r <= MINIMO_REPETICIONES; r++) {
+          const b = i + r * periodo;
+          if (b + periodo > tokens.length) break;
+          let conPalabra = false;
+          for (let k = 0; k < periodo; k++) {
+            if (esPalabraLarga(tokens[b + k].t)) {
+              conPalabra = true;
+              break;
+            }
+          }
+          if (!conPalabra) {
+            todasConPalabra = false;
+            break;
+          }
+        }
+        if (!todasConPalabra) continue;
         // Se sigue contando mientras la racha continue: el numero que se
         // muestra al usuario es el real.
         while (true) {
@@ -23535,6 +23568,16 @@ MSNAI.prototype.detectarRepeticionDeFrase = function (texto) {
             }
           }
           if (!igual) break;
+          // E77: el bloque que se anade tambien tiene que tener una palabra
+          // (si no, es un separador y la racha no es una degeneracion).
+          let conPalabra = false;
+          for (let k = 0; k < periodo; k++) {
+            if (esPalabraLarga(tokens[sig + k].t)) {
+              conPalabra = true;
+              break;
+            }
+          }
+          if (!conPalabra) break;
           repes++;
         }
         return {

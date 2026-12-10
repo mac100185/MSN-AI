@@ -11,6 +11,49 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 10/12/2026 (tarde): el detector de rachas cortaba el codigo bueno (E77)
+
+La QA entrego otra ronda (`tmp_msn/logs_pruebas/`): el simulador de vuelo del
+f22 (74 KB de codigo con su CSS y su JavaScript), el hub del F16, la sala de
+expertos del "Prince Quest" y su consola del navegador.
+
+El sintoma que reporto la QA: "se tuvo que solicitar a un llm que continue
+tras detectarse que el codigo estaba erroneo, sin embargo **durante la espera
+de la respuesta se borro el texto a continuacion del bloque de codigo erroneo,
+incluso parte del codigo dentro del bloque tambien se vio cortado. Al final
+el modelo no respondio y se perdio el codigo**".
+
+**La causa era el detector de repeticiones** (el que corta la cola degenerada
+de una respuesta en la que el modelo se enrolla). El fichero del f22 lleva un
+banner de comentario en cada seccion:
+
+    /* ============ 0. UTILIDADES MATEMÁTICAS ============ */
+
+El detector tokeniza el texto (palabras y signos; los espacios son
+separadores) y busca un bloque de 2-12 tokens repetido 12+ veces. El PRIMER
+bloque de la racha era "== 0. UTILIDADES MATEMÁTICAS" (el final del banner y
+el titulo) y los SIGUIENTES eran puros "=" (el banner entero, repetido en
+cada seccion del fichero): como solo se exigia una PALABRA en el primer
+bloque, la racha se daba por buena.
+
+Consecuencia (medida en el HAR de la QA): la respuesta se cortaba en 9 306
+de 73 355 caracteres (el 87 % del codigo bueno, tirado) y en la correccion se
+tiraron otros 54 792. El usuario se quedaba con un fichero a medias, que
+ademas no funcionaba (el "<script>" sin cerrar) y **sin palabras clave
+pintadas**, y tenia que pedir la correccion otra vez.
+
+Ahora, una racha de **solo puntuacion** no se considera una degeneracion
+(los bloques que se anaden a la racha tambien tienen que tener una palabra):
+un banner de seccion es un separador, no un modelo enrollado. Las
+degeneraciones de verdad se siguen detectando ("code present," x1 439,
+"invoke" pegado x524, "## 33. Many" x79...).
+
+Ademas, el recorte automatico que hace la app al terminar el turno ahora
+respeta el texto que el usuario ya tiene en pantalla (E64) y las
+degeneraciones reales se cortan (verificado con las 16 respuestas de la
+ronda: sin el arreglo se cortaban 2 respuestas y se perdian **118 841
+caracteres** de codigo; con el arreglo, ninguna).
+
 ### 🐛 La ronda de QA del 10/12/2026: la sala de expertos y el codigo grande (E76)
 
 La QA entrego una ronda nueva (`tmp_msn/logs_pruebas/`): tres chats (dos
