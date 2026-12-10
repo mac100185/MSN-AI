@@ -31,6 +31,18 @@ const html = lineas(fs.readFileSync(path.join(REPO, "msn-ai.html"), "utf8"));
 const css = lineas(fs.readFileSync(path.join(REPO, "styles.css"), "utf8"));
 const total = js + html + css;
 
+// E75: el numero de E2E tambien se actualiza aqui. El grupo de pruebas
+// `test_readme_cifras.js` lo comprueba, y a mano se olvida (una E2E mas y
+// el README miente).
+//
+// El numero es el de la lista E2E_RAPIDAS de `tests/run.sh` (las que se
+// ejecutan por defecto): las "lentas" solo corren con --e2e-all y se
+// cuentan aparte.
+const runSh = fs.readFileSync(path.join(REPO, "tests", "run.sh"), "utf8");
+const nE2E = ((runSh.match(/E2E_RAPIDAS="([^"]+)"/) || ["", ""])[1] || "")
+  .split(/\s+/)
+  .filter((f) => f.endsWith(".mjs")).length;
+
 const ficheros = ["README.md", path.join("tests", "README.md")];
 for (const f of ficheros) {
   const p = path.join(REPO, f);
@@ -53,6 +65,8 @@ for (const f of ficheros) {
     /styles\.css(\s+)# CSS \([\d.]+ líneas\)/,
     `styles.css               # CSS (${conSeparador(css)} líneas)`,
   );
+  // E75: el numero de E2E del texto ("**59 E2E** de navegador").
+  t = t.replace(/\*\*\d+ E2E\*\*/g, `**${nE2E} E2E**`);
   if (t !== antes) {
     fs.writeFileSync(p, t);
     console.log(`actualizado: ${f}`);
@@ -62,5 +76,5 @@ for (const f of ficheros) {
 }
 
 console.log(
-  `lineas: js=${js} html=${html} css=${css} total=${total}`,
+  `lineas: js=${js} html=${html} css=${css} total=${total} | E2E: ${nE2E}`,
 );

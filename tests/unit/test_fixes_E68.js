@@ -376,15 +376,19 @@ seccion("E68.4: el aviso de espera de la nube no inventa una cifra");
 seccion("E68.5: el scroll de los bloques se conserva en la sala");
 // ===================================================================
 {
+  // E75: la comprobacion se hace sobre el TEXTO DEL METODO (no sobre una
+  // ventana de caracteres): el metodo ha crecido (el render en vivo de la
+  // sala, E75) y una ventana fija dejaba de encontrar lo que buscaba.
+  const { textoDeClase } = require("./extraer_metodo");
+  const pintarHueco = textoDeClase(SRC, "pintarHuecoSalaAhora");
   check(
     "la sala guarda el scroll por POSICION (respaldo del que crece)",
     /pintarHuecoSalaAhora[\s\S]{0,6000}?claveBloquePosicion/.test(SRC),
   );
   check(
     "y lo restaura con ese respaldo",
-    /pintarHuecoSalaAhora[\s\S]{0,3000}claveBloquePosicion\(indice, indice\)/.test(
-      SRC,
-    ),
+    pintarHueco.length > 0 &&
+      /claveBloquePosicion\(indice, indice\)/.test(pintarHueco),
   );
   check(
     "el chat individual ya lo tenia (E57)",

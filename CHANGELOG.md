@@ -11,6 +11,76 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 09/12/2026, cuarta vuelta: el software GRANDE en un solo archivo (E75)
+
+La QA escribio lo mismo en las dos pruebas: "siempre pide construir software
+relativamente grande en un solo archivo ... y alli es donde el app presenta
+errores". El HTML que la QA descargo (`tmp_msn/logs_pruebas/`) son 9-23 KB,
+pero el modelo entrega **decenas de miles de caracteres** y la app tiene que
+pintarlos mientras se escriben. Medido en el navegador real con un fichero
+de 512 KB:
+
+| codigo | HTML resaltado | con resaltado | sin resaltado |
+|---|---|---|---|
+| 30 KB | 521 KB (17x) | 161 ms | 17 ms |
+| 61 KB | 1,04 MB | 176 ms | 28 ms |
+| 122 KB | 2,08 MB | 317 ms | 85 ms |
+| 512 KB | 8,68 MB | 983 ms | 207 ms |
+
+El HTML resaltado es unas **17 veces** mas grande que el codigo (un `<span>`
+por token) y el navegador tiene que maquetarlo en CADA frame: la app se
+congela y el usuario ve el chat dar tirones. Los bugs encontrados:
+
+- **El fichero entregado SIN valla de markdown se perdia**. El modelo entrego
+  el HTML CRUDO (sin ```` ```html ````): el markdown lo renderizaba como una
+  pagina web y el saneador se comia el `<script>` (930 nodos en el DOM, sin
+  bloque de codigo y sin boton de descarga). Ahora un documento HTML que
+  llega sin valla se **envuelve en una valla** (si el documento es de
+  2 000 caracteres o mas y empieza por `<!DOCTYPE html>` o `<html`).
+
+- **La vista en vivo pintaba el bloque grande resaltado ENTERO**. Con 512 KB
+  eran 983 ms por frame (el hilo principal bloqueado el 40 % del tiempo).
+  Ahora, en la vista en vivo, un bloque de mas de 20 000 caracteres se pinta
+  **sin resaltar** (el HTML es 17 veces mas grande) y se vuelve a pintar
+  resaltado cuando el turno termina (que es cuando el usuario lo va a leer).
+  El HTML del bloque en vivo pasa de 2,5 MB a 173 KB y el frame mas lento de
+  118 ms a 21 ms.
+
+- **La SALA DE EXPERTOS no tenia esa suspension**. El pintado en vivo de la
+  sala (`pintarHuecoSalaAhora`) no suspendia el resaltado: con el fichero
+  grande de la QA el HTML en vivo era de **2,5 MB** (14 veces mas grande) y
+  la memoria del navegador subia a 60 MB. Ahora la sala usa el mismo camino
+  que el chat individual.
+
+- **El render FINAL reutilizaba el HTML plano de la vista en vivo** (el
+  bloque se quedaba **SIN palabras clave para siempre**: era el bug que
+  reporto la QA, "no se pintaban las palabras clave"). Dos causas:
+  la cache de trozos guardaba el HTML plano del vivo y el render final lo
+  encontraba (mismo texto, misma clave), y el **reuso por prefijo** (E69) le
+  devolvia al render final el prefijo plano de la vista en vivo. Ahora la
+  entrada de la cache lleva marcada si va sin resaltar, el reuso por prefijo
+  solo se usa **mientras el bloque crece** y el render final pinta el
+  bloque resaltado entero.
+
+- **El repintado anidaba el `<pre>` dentro del `<code>`**. Al repintar un
+  bloque sin motor nuevo, se metia el `<pre><code>` COMPLETO dentro del
+  `<code>` que ya estaba en la pagina: el bloque se quedaba sin estilo ni
+  barra de desplazamiento. Ahora solo se mete el contenido.
+
+Ademas, las E2E se escapaban del navegador de la prueba ANTERIOR (que
+seguia vivo en el puerto del CDP): la prueba se conectaba a un navegador que
+se estaba muriendo y el fallo aparecia como "0 palabras clave" (que no
+tiene nada que ver con la causa). Ahora el runner cierra el navegador de la
+prueba anterior (solo los que usan el perfil de las pruebas: nunca uno del
+usuario) y las E2E dicen claro cuando la app no carga.
+
+La ronda se ha replicado con los **prompts EXACTOS** de la QA (el simulador
+de tunel de viento en el chat individual y el "prince of persia" en la sala
+de expertos) en dos E2E nuevas (`qa_codigo_grande_e75.mjs` y
+`qa_sala_codigo_grande_e75.mjs`), con un fichero real de 173 KB, y se
+comprueba tambien el caso del **fichero a medias** (que ofrece el boton de
+"Continuar" y, al continuar, deja el bloque entero y resaltado).
+
 ### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E74)
 
 Los registros de la QA (`tmp_msn/logs_pruebas/`: el HAR, la consola del

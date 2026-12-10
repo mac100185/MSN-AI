@@ -16,7 +16,7 @@
  *   E2E_PORT        Puerto del servidor de pruebas (por defecto 8097).
  *   E2E_CDP_PORT    Puerto del Chrome DevTools Protocol (por defecto 9333).
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import {
   appendFileSync,
@@ -258,9 +258,69 @@ export class CDP {
 }
 
 /** Lanza el navegador en modo headless y devuelve el proceso. */
+/**
+ * E75: mata el Chrome de una prueba ANTERIOR que siga vivo en el puerto del
+ * CDP.
+ *
+ * Por que: todas las pruebas E2E comparten el puerto 9333. Si la prueba
+ * anterior no ha soltado el puerto todavia (el proceso tarda en morir), el
+ * Chrome nuevo NO puede abrir su puerto de depuracion y la prueba se
+ * conecta al navegador que se esta muriendo: la app no carga y la prueba
+ * falla con un error que no tiene nada que ver con lo que comprueba (se
+ * vio el 09/12/2026: "las palabras clave se pintan - 0 palabras clave"
+ * cuando en realidad la pagina no estaba cargada).
+ *
+ * Solo se matan los navegadores de LAS PRUEBAS: se comprueba que usan el
+ * perfil propio (/tmp/cdp-profile-msnai-) y ese puerto. Un Chrome del
+ * usuario no se toca nunca.
+ *
+ * @param {number} port - El puerto del CDP
+ * @returns {number} Cuantos navegadores se han cerrado
+ */
+export function matarChromeDePruebas(port = CDP_PORT) {
+  let pids = [];
+  try {
+    const salida = execFileSync("lsof", [
+      "-nP",
+      `-iTCP:${port}`,
+      "-sTCP:LISTEN",
+      "-t",
+    ], { encoding: "utf8" });
+    pids = salida.split("\n").map((s) => s.trim()).filter(Boolean);
+  } catch {
+    return 0; // No hay lsof o no hay nadie escuchando: nada que cerrar.
+  }
+  let cerrados = 0;
+  for (const pid of pids) {
+    try {
+      const cmd = execFileSync("ps", ["-p", pid, "-o", "command="], {
+        encoding: "utf8",
+      });
+      if (
+        cmd.includes("/tmp/cdp-profile-msnai-") &&
+        cmd.includes(`--remote-debugging-port=${port}`)
+      ) {
+        process.kill(Number(pid), "SIGKILL");
+        cerrados++;
+      }
+    } catch {
+      /* el proceso ya no existe */
+    }
+  }
+  return cerrados;
+}
+
 export function launchChrome() {
   const chromePath = findChrome();
   if (!chromePath) return null;
+
+  // E75: se cierra el navegador de la prueba anterior (si sigue vivo).
+  const cerrados = matarChromeDePruebas(CDP_PORT);
+  if (cerrados) {
+    console.log(
+      `  (se ha cerrado ${cerrados} navegador(es) de una prueba anterior)`,
+    );
+  }
 
   const userDataDir = `/tmp/cdp-profile-msnai-${process.pid}`;
   const child = spawn(

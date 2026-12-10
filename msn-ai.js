@@ -329,6 +329,10 @@ class MSNAI {
     this.cacheResaltadoBytes = 0;
     this.cacheTrozos = new Map();
     this.cacheTrozosBytes = 0;
+    // E75: el render EN VIVO (el modelo esta escribiendo) se marca aqui: el
+    // reuso por prefijo del resaltado solo vale mientras el bloque CRECE (en
+    // el render final el bloque tiene que quedar resaltado ENTERO).
+    this._renderEnVivo = false;
     this.TOPE_CACHE_RENDER_BYTES = 4 * 1024 * 1024;
     this.lastStreamRender = {}; // Timestamp del último render durante streaming por chatId
     // E45: coste del último render durante streaming (para adaptar el
@@ -806,6 +810,46 @@ class MSNAI {
   }
 
   /**
+   * E75: renderiza un texto que aun se esta ESCRIBIENDO.
+   *
+   * Es el render EN VIVO: mientras el modelo escribe, un bloque de codigo
+   * grande se pinta SIN resaltar (el HTML resaltado es unas 17 veces mas
+   * grande que el codigo y el frame se va a 300-1000 ms: ver
+   * `MAX_CHARS_RESALTADO_VIVO`). Al terminar el turno, el bloque se vuelve a
+   * pintar resaltado (que es cuando el usuario lo va a leer).
+   *
+   * Antes, esta suspension solo estaba en el chat individual
+   * (`updateLastMessageStream`): la SALA DE EXPERTOS seguia pintando el
+   * bloque grande resaltado en cada fragmento, con lo que la app se
+   * congelaba en la sala (que es justo donde la QA pide el software grande:
+   * "siempre pide construir software relativamente grande en un solo
+   * archivo ... y alli es donde el app presenta errores").
+   *
+   * @param {string} markdown - El texto a renderizar
+   * @param {boolean} useCache - Si se usa la cache del markdown completo
+   * @param {string} textoUsuario - El texto del usuario (para los nombres)
+   * @returns {string} El HTML
+   */
+  renderMarkdownVivo(markdown, useCache = false, textoUsuario = "") {
+    // E75: los tests montan los metodos aislados: si el nucleo no esta, no
+    // se rompe el pintado (se devuelve el texto plano).
+    if (typeof this.renderMarkdownSafe !== "function") {
+      console.warn(
+        "renderMarkdownVivo sin renderMarkdownSafe: se devuelve el texto plano.",
+      );
+      return this.escapeHtml ? this.escapeHtml(String(markdown || "")) : "";
+    }
+    this._resaltadoVivoSuspendido = true;
+    this._renderEnVivo = true;
+    try {
+      return this.renderMarkdownSafe(markdown, useCache, textoUsuario);
+    } finally {
+      this._resaltadoVivoSuspendido = false;
+      this._renderEnVivo = false;
+    }
+  }
+
+  /**
    * Renderiza Markdown de forma segura usando marked + DOMPurify con caché
    * @param {string} markdown - Texto en Markdown
    * @param {boolean} useCache - Si usar caché (default: true)
@@ -869,6 +913,13 @@ class MSNAI {
     // dos descargas distintas se llamaban igual (medido el 03/12/2026 con el
     // export de la QA: 16 de 66 nombres repetidos). Ahora el nombre se
     // empareja por POSICION (ver renderMarkdownNucleo).
+    //
+    // E75: antes de nada, un documento HTML entregado SIN valla de markdown
+    // se envuelve en una valla (si no, se renderiza como una pagina web y el
+    // usuario pierde el codigo: el JavaScript lo quita DOMPurify).
+    markdown = this.envolverHtmlSinValla
+      ? this.envolverHtmlSinValla(markdown)
+      : markdown;
     const { bloques: bloquesGlobales } = this.protectCodeBlocks(
       markdown,
       textoUsuario,
@@ -962,12 +1013,18 @@ class MSNAI {
    * @returns {string[]} El HTML de cada trozo
    */
   renderizarTrozos(markdown) {
-    const { bloques: bloquesGlobales } = this.protectCodeBlocks(markdown);
+    // E75: un documento HTML entregado SIN valla de markdown se envuelve en
+    // una valla (si no, se renderiza como una pagina web y el usuario
+    // pierde el codigo: el JavaScript lo quita DOMPurify).
+    const texto = this.envolverHtmlSinValla
+      ? this.envolverHtmlSinValla(markdown)
+      : markdown;
+    const { bloques: bloquesGlobales } = this.protectCodeBlocks(texto);
     const mapaNombres = new Map();
     for (const b of bloquesGlobales) {
       if (!mapaNombres.has(b.code)) mapaNombres.set(b.code, b.nombre);
     }
-    const trozos = this.trocearTexto(markdown);
+    const trozos = this.trocearTexto(texto);
     const sufijoNombres = this.sufijoNombresBloques(bloquesGlobales);
     const partes = trozos.map((trozo) =>
       this.renderizarTrozoSeguro(
@@ -1022,15 +1079,50 @@ class MSNAI {
     // bloques) y dos bloques distintos acababan con el mismo nombre de
     // descarga (medido el 03/12/2026 con el export de la QA: 16 de 66
     // nombres repetidos).
+    // E75: el render EN VIVO de un bloque grande se pinta SIN resaltar (el
+    // HTML resaltado es unas 17 veces mas grande y el frame se va a 300 ms:
+    // ver `MAX_CHARS_RESALTADO_VIVO`).
+    //
+    // Ese HTML NO puede pasar al render FINAL: si pasa, el bloque se queda
+    // SIN palabras clave PARA SIEMPRE.
+    //
+    // COMO PASABA (medido el 09/12/2026 en el navegador real, con el
+    // fichero grande que pide la QA):
+    //
+    //     render en vivo  ->  0 "span"   (plano, a proposito)
+    //     render final    ->  0 "span"   <-- MAL: reutiliza el de la cache
+    //     render final (sin cache) -> 6348 "span"   <-- BIEN
+    //
+    // La causa: esta cache guarda el HTML del TROZO, y el trozo es el mismo
+    // texto en el render en vivo y en el final (el ultimo frame del
+    // streaming ya trae todo el texto). Sin mas, el render final encontraba
+    // la entrada del render en vivo y devolvia su HTML plano.
+    //
+    // El final del turno vuelve a pintar el bloque CON el resaltado (que es
+    // cuando el usuario lo va a leer), asi que la entrada del render en vivo
+    // se MARCA y el render final no la reutiliza.
+    //
+    // El trozo solo se marca si es LARGO: un trozo corto no puede llevar un
+    // bloque de codigo grande dentro, asi que su HTML es el mismo en los dos
+    // renders y se puede compartir (si no, el final volveria a renderizar
+    // todos los trozos de un mensaje largo).
+    const limiteVivo =
+      (typeof MSNAI !== "undefined" && MSNAI.MAX_CHARS_RESALTADO_VIVO) || 20000;
+    const marcaVivo =
+      this._resaltadoVivoSuspendido === true &&
+      String(texto).length > limiteVivo
+        ? "|vivo-sin-resaltar"
+        : "";
+    const identidad = `${texto}|${sufijo}${marcaVivo}`;
     const clave = this.claveRenderCache(
-      `${texto}|${sufijo}|${offsetTrozo}`,
+      `${identidad}|${offsetTrozo}`,
       "trozo",
     );
     if (clave) {
       const guardado = this.cacheTrozos.get(clave);
       // E56: la clave es solo una pista: se COMPRUEBA que el texto guardado
       // sea EXACTAMENTE este (si no, es otra entrada que ha colisionado).
-      if (guardado && guardado.src === `${texto}|${sufijo}`) {
+      if (guardado && guardado.src === identidad) {
         // Se refresca la posicion (el mas reciente se queda).
         this.cacheTrozos.delete(clave);
         this.cacheTrozos.set(clave, guardado);
@@ -1050,7 +1142,7 @@ class MSNAI {
         this.cacheTrozos,
         "cacheTrozosBytes",
         clave,
-        { src: `${texto}|${sufijo}`, html },
+        { src: identidad, html },
       );
     }
     return html;
@@ -10454,7 +10546,19 @@ class MSNAI {
       // el HTML del navegador se serializa y puede no coincidir con el
       // original (atributos normalizados, escapes...), y una comparacion
       // fallida haria que se repintase todo otra vez.
-      const partes = this.renderizarTrozos(lastMessage.content);
+      // E75: mientras el modelo escribe, un bloque GRANDE se pinta sin
+      // resaltar (el HTML resaltado es 17 veces mas grande y el frame se va
+      // a 300 ms: ver `MAX_CHARS_RESALTADO_VIVO`). Al terminar el turno, el
+      // bloque se vuelve a pintar resaltado.
+      this._resaltadoVivoSuspendido = true;
+      this._renderEnVivo = true;
+      let partes;
+      try {
+        partes = this.renderizarTrozos(lastMessage.content);
+      } finally {
+        this._resaltadoVivoSuspendido = false;
+        this._renderEnVivo = false;
+      }
       const divsTrozo = contentDiv.querySelectorAll(":scope > .msg-trozo");
 
       if (divsTrozo.length === partes.length) {
@@ -10983,7 +11087,14 @@ class MSNAI {
      const contenidoDiv = elemento.querySelector(".message-content");
      if (contenidoDiv) {
        contenidoDiv.classList.remove("message-pending-content");
-       contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
+       // E75: es el render EN VIVO de la sala: un bloque grande se pinta
+       // sin resaltar (el HTML resaltado es 17 veces mas grande y el frame
+       // se va a 300-1000 ms). Al terminar el participante, el mensaje se
+       // pinta resaltado.
+       contenidoDiv.innerHTML =
+         typeof this.renderMarkdownVivo === "function"
+           ? this.renderMarkdownVivo(contenido, false)
+           : this.renderMarkdownSafe(contenido, false);
      }
    } else {
      const contenidoDiv = elemento.querySelector(".message-content");
@@ -11017,7 +11128,12 @@ class MSNAI {
          { top: pre.scrollTop, left: pre.scrollLeft },
        );
      });
-     contenidoDiv.innerHTML = this.renderMarkdownSafe(contenido, false);
+     // E75: render EN VIVO de la sala (el bloque grande se pinta sin
+     // resaltar; al terminar el participante, resaltado).
+     contenidoDiv.innerHTML =
+       typeof this.renderMarkdownVivo === "function"
+         ? this.renderMarkdownVivo(contenido, false)
+         : this.renderMarkdownSafe(contenido, false);
      const bloquesNuevos = contenidoDiv.querySelectorAll("pre");
      bloquesNuevos.forEach((pre, indice) => {
        const guardado =
@@ -11594,7 +11710,11 @@ class MSNAI {
         messageElement.innerHTML = `
           <span class="${senderClass}"><strong>${sender}</strong>${systemIndicator}</span>
           <span class="message-timestamp">${time}</span>
-          <div class="message-content">${this.renderMarkdownSafe(parcial, false)}</div>
+          <div class="message-content">${
+            typeof this.renderMarkdownVivo === "function"
+              ? this.renderMarkdownVivo(parcial, false)
+              : this.renderMarkdownSafe(parcial, false)
+          }</div>
         `;
         messagesArea.appendChild(messageElement);
         this.setupCodeBlockButtonsForElement(messageElement);
@@ -12068,10 +12188,11 @@ class MSNAI {
           messageElement.querySelector(".message-content");
         if (parcial.trim()) {
           if (contenidoPendiente) {
-            contenidoPendiente.innerHTML = this.renderMarkdownSafe(
-              parcial,
-              false,
-            );
+            // E75: render EN VIVO (el participante aun esta escribiendo).
+            contenidoPendiente.innerHTML =
+              typeof this.renderMarkdownVivo === "function"
+                ? this.renderMarkdownVivo(parcial, false)
+                : this.renderMarkdownSafe(parcial, false);
           }
           // E53 (Fase 3): el cursor de "escribiendo" sigue en pie.
           messageElement.classList.add("message-streaming");
@@ -17600,6 +17721,38 @@ MSNAI.LENGUAJES_AMPERSAND_TOLERANTE = [
 ];
 
 /**
+ * E75: a partir de este tamaño, un bloque de codigo se pinte SIN
+ * RESALTAR mientras el modelo lo escribe.
+ *
+ * El HTML resaltado es unas 17 veces mas grande que el codigo (cada token es
+ * un "<span>") y el navegador lo tiene que parsear y maquetar en CADA frame
+ * del streaming. Medido el 09/12/2026 en el navegador real:
+ *
+ *     30 KB de codigo ->  521 KB de HTML -> 161 ms por frame
+ *     61 KB de codigo ->  1,0 MB de HTML -> 176 ms por frame
+ *    122 KB de codigo ->  2,0 MB de HTML -> 317 ms por frame
+ *    512 KB de codigo ->  8,7 MB de HTML -> 983 ms por frame
+ *
+ * Sin resaltar, el mismo frame cuesta entre 17 y 207 ms. La app avisa de
+ * "Actualizacion lenta" a partir de 50 ms: con el resaltado, el aviso salta
+ * en cada frame de un fichero grande (es lo que la QA reporto como "la app
+ * se congela").
+ *
+ * Cuando el turno TERMINA, el bloque se vuelve a pintar resaltado (la vista
+ * final), que es cuando el usuario lo lee y lo descarga.
+ *
+ * El limite de 20 KB sale de la propia medicion: a partir de ahi el frame
+ * CON resaltado se va de 50 ms (el aviso de la propia app) a 160 ms, y el
+ * HTML del DOM pasa a ser de mas de 300 KB (con un bloque de 60 KB de
+ * codigo). Sin resaltar, el mismo frame cuesta entre 17 y 54 ms.
+ *
+ * El bloque se vuelve a pintar resaltado cuando el turno TERMINA (la vista
+ * final), que es cuando el usuario lo lee y lo descarga: las palabras clave
+ * se ven igual.
+ */
+MSNAI.MAX_CHARS_RESALTADO_VIVO = 20000;
+
+/**
  * E57: cuanto codigo se analiza como mucho, por bloque.
  *
  * Un bloque de codigo gigante (un fichero de 300 KB) tarda en parsearse y
@@ -19227,6 +19380,36 @@ MSNAI.prototype.repintarPorResaltador = function (lang) {
 };
 
 /**
+ * E75: saca el CONTENIDO de un bloque de codigo ("<pre><code>...</code></pre>")
+ * sin la envoltura.
+ *
+ * El repintado del bloque (resaltarBloquesEnPantalla) mete el resultado en
+ * el elemento <code> que ya esta en la pagina: si se mete el <pre> y el
+ * <code> enteros, quedan ANIDADOS (un <code> dentro de otro <code>) y el
+ * bloque se queda sin el estilo ni la barra de desplazamiento.
+ *
+ * @param {string} html - El HTML completo del bloque
+ * @returns {string|null} Solo el contenido, o null si no se puede sacar
+ */
+MSNAI.prototype.contenidoDeBloque = function (html) {
+  const s = String(html == null ? "" : html);
+  if (!s) return null;
+  const m = s.match(/^\s*<pre><code[^>]*>([\s\S]*)<\/code><\/pre>\s*$/);
+  if (m) return m[1];
+  // Si el formato no es el esperado (un motor que devuelve otra cosa), se
+  // saca con el DOM, que es exacto pero mas caro.
+  try {
+    const div = document.createElement("div");
+    div.innerHTML = s;
+    const code = div.querySelector("pre > code");
+    if (code) return code.innerHTML;
+  } catch (e) {
+    /* si falla, se devuelve el HTML tal cual */
+  }
+  return s;
+};
+
+/**
  * E72: re-resalta los bloques de codigo que hay en pantalla.
  *
  * Solo se tocan los bloques cuyo lenguaje acaba de obtener su motor. El
@@ -19269,15 +19452,43 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
     const texto = codeEl.textContent || "";
     if (!texto) continue;
 
+    // E75: en la vista EN VIVO, un bloque grande se deja como esta (plano):
+    // resaltarlo aqui cuesta un frame de ~1 s (el HTML resaltado es 17
+    // veces mas grande). Al terminar el turno se pinta resaltado.
+    const limiteVivo =
+      (typeof MSNAI !== "undefined" && MSNAI.MAX_CHARS_RESALTADO_VIVO) || 20000;
+    if (
+      this._resaltadoVivoSuspendido === true &&
+      texto.length > limiteVivo
+    ) {
+      continue;
+    }
+
     const html = this.resaltarBloque(texto, lang);
-    if (html === null) continue;
+    // E75: si los motores nuevos no estan listos (o no pueden resaltar ese
+    // lenguaje), se usa el camino de siempre (renderCodeBlock), que cae a
+    // highlight.js. Antes, devolviendo null el bloque NO se repintaba: se
+    // quedaba con el HTML viejo (plano) y las palabras clave NO aparecian
+    // nunca (medido el 09/12/2026 con un fichero grande: el motor de
+    // JavaScript llega DESPUES que el de HTML, y el repintado se perdia).
+    let contenido = html;
+    if (contenido === null) {
+      const completo = this.renderCodeBlock(texto, lang);
+      if (completo === null) continue;
+      // OJO: `renderCodeBlock` devuelve el "<pre><code>..." ENTERO, y aqui
+      // lo que se mete en el <code> es SOLO el contenido: meter el <pre>
+      // dentro del <code> los anidaba (el bloque se quedaba sin el estilo
+      // ni la barra de desplazamiento despues del repintado).
+      contenido = this.contenidoDeBloque(completo);
+      if (contenido === null) continue;
+    }
 
     // El scroll interno del bloque se conserva: cambiar el HTML puede
     // cambiar su alto y dejar al usuario en otro punto del codigo.
     const pre = codeEl.parentElement;
     const scrollPrevio = pre ? pre.scrollTop : 0;
 
-    codeEl.innerHTML = html;
+    codeEl.innerHTML = contenido;
 
     if (pre) pre.scrollTop = scrollPrevio;
     cambios++;
@@ -19290,7 +19501,9 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
       const guardado = this.cacheResaltado && this.cacheResaltado.get(clave);
       if (guardado && guardado.src === texto) {
         const clase = lang ? ` class="language-${lang}"` : "";
-        guardado.html = `<pre><code${clase}>${html}</code></pre>`;
+        guardado.html = `<pre><code${clase}>${contenido}</code></pre>`;
+        // E75: esta entrada es la RESALTADA (es la que se repinta).
+        guardado.sinResaltar = false;
       }
     }
   }
@@ -19449,6 +19662,56 @@ MSNAI.prototype.resaltarConMotor = function (codigo, lang) {
  * @param {string} lang - Lenguaje
  * @returns {string} HTML del bloque
  */
+/**
+ * E75: el HTML de un DOCUMENTO ENTREGADO SIN VALLA de markdown.
+ *
+ * Que pasaba (medido el 09/12/2026 con minimax-m3.1-flash:cloud, que es el
+ * modelo que usa la QA): el modelo entrega un fichero HTML COMPLETO sin
+ * ponerlo en un bloque de codigo:
+ *
+ *     Aqui tienes el archivo:
+ *
+ *     <!DOCTYPE html>
+ *     <html>...
+ *
+ * El markdown de marked pasa el HTML crudo tal cual, y DOMPurify quita el
+ * "<script>" (por seguridad). El usuario veia una PAGINA WEB renderizada sin
+ * su JavaScript (930 nodos en el DOM), sin codigo que copiar, sin bloque de
+ * codigo y SIN boton de descarga: el fichero desaparecia de la pantalla.
+ *
+ * Aqui se envuelve el documento en una valla de codigo, para que se vea como
+ * codigo (resaltado, copiable y descargable), que es lo que el modelo
+ * queria entregar.
+ *
+ * Solo se aplica cuando NO hay ninguna valla en la respuesta (si hay, el
+ * HTML ya esta dentro de un bloque) y cuando el documento es grande (un
+ * "<b>negrita</b>" suelto se sigue viendo como HTML).
+ *
+ * @param {string} texto - Texto del modelo
+ * @returns {string} El texto (con la valla puesta si hacia falta)
+ */
+MSNAI.prototype.envolverHtmlSinValla = function (texto) {
+  const t = String(texto || "");
+  if (!t || t.includes("```")) return t;
+  const m =
+    t.match(/<!DOCTYPE\s+html/i) || t.match(/<html[\s>]/i) || null;
+  if (!m) return t;
+  const inicio = m.index;
+  const cuerpo = t.slice(inicio);
+  // Un documento entero: por debajo de esto es un fragmento, no un fichero.
+  if (cuerpo.length < 2000) return t;
+  const antes = t.slice(0, inicio).replace(/\s+$/, "");
+  const cierre = cuerpo.replace(/\s+$/, "");
+  return `${antes}\n\n\`\`\`html\n${cierre}\n\`\`\`\n`;
+};
+
+/**
+ * E75: el HTML de un bloque de codigo.
+ *
+ * @param {string} codigo - El codigo fuente
+ * @param {string} lang - El lenguaje
+ * @returns {string} HTML del bloque
+ */
 MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
   // E56: el resaltado de un bloque de codigo es CARO (hljs sobre un bloque
   // de 59 000 chars del chat de la QA: 50 ms) y el bloque NO cambia
@@ -19485,7 +19748,42 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
   // El usuario ve el codigo resaltado igual (el prefijo es la mayor parte) y
   // el frame baja de 194 ms a unos pocos.
   const texto = String(codigo == null ? "" : codigo);
-  const clave = this.claveRenderCache(codigo, lang);
+  //
+  // E75: en la VISTA EN VIVO, un bloque muy grande se pinta SIN resaltar.
+  //
+  // El HTML resaltado es unas 17 veces mas grande que el codigo (cada token
+  // es un "<span>"), y el navegador tiene que(parsearlo y maquetarlo) en
+  // CADA frame: medido el 09/12/2026 en el navegador real con el fichero
+  // grande que pide la QA ("software relativamente grande en un solo
+  // archivo"):
+  //
+  //     30 KB de codigo -> 521 KB de HTML -> 161 ms por frame
+  //     61 KB de codigo ->   1 MB de HTML -> 176 ms por frame
+  //    122 KB de codigo ->   2 MB de HTML -> 317 ms por frame
+  //    512 KB de codigo -> 8,7 MB de HTML -> 983 ms por frame
+  //
+  // Sin resaltar, el mismo frame cuesta 17-207 ms. Con 300 ms por frame la
+  // app va a tirones (y el aviso de "Actualizacion lenta" salta en cada
+  // frame: es lo que la QA reporto como "la app se congela").
+  //
+  // El bloque se vuelve a pintar resaltado cuando el turno termina (la
+  // vista final), que es cuando el usuario lo va a leer. Es el mismo
+  // criterio que ya usa la app con la cola del bloque que CRECE (el
+  // prefijo resaltado, la cola sin resaltar).
+  // E75: el limite de resaltado en la vista en vivo. Se lee de MSNAI (una
+  // global) y no de un metodo: los tests montan los metodos aislados (el
+  // cuerpo de un metodo solo ve `this` y las globales). La lectura es
+  // defensiva: si la constante no esta, se usa el mismo valor por defecto
+  // (comparar con "undefined" daria NaN y dejaria el bloque SIN resaltar
+  // siempre).
+  const limiteVivo =
+    (typeof MSNAI !== "undefined" && MSNAI.MAX_CHARS_RESALTADO_VIVO) || 20000;
+  const sinResaltar =
+    this._resaltadoVivoSuspendido === true && texto.length > limiteVivo;
+  const clave = this.claveRenderCache(
+    codigo,
+    sinResaltar ? `${lang}|sin-resaltar` : lang,
+  );
   if (clave) {
     const guardado = this.cacheResaltado.get(clave);
     // E56: la clave es solo una pista (hash del principio y del final): se
@@ -19496,13 +19794,36 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
       // Se refresca la posicion (el mas reciente se queda).
       this.cacheResaltado.delete(clave);
       this.cacheResaltado.set(clave, guardado);
+      // E75: aunque el bloque salga de la cache, se pide el motor: si el
+      // motor llega mas tarde, el bloque se repinta resaltado. Antes, con el
+      // bloque en la cache, el motor no se pedia NUNCA y el bloque se
+      // quedaba con el resaltado viejo (o sin resaltar: las palabras clave
+      // del JavaScript incrustado no aparecian nunca).
+      this.prepararResaltado(lang);
       return guardado.html;
     }
   }
 
   // E69: si el bloque es un PREFIJO de uno ya resaltado (o al reves), se
   // reaprovecha el HTML del prefijo en vez de resaltarlo entero.
-  const prefijo = this.reaprovecharResaltadoPorPrefijo(texto, lang);
+  //
+  // E75: en la vista en vivo de un bloque grande NO se resalta (el HTML
+  // resaltado es 17 veces mas grande y el frame se va a 300 ms). El prefijo
+  // tampoco: aqui se quiere el texto plano del principio al fin.
+  //
+  // E75: el reuso por prefijo SOLO se usa mientras el bloque esta CRECIENDO
+  // (la vista en vivo): el HTML reutilizado es el prefijo resaltado + la cola
+  // nueva SIN resaltar (la cola se resalta cuando el bloque deja de crecer).
+  //
+  // En el render FINAL (el del turno terminado) el reuso no vale: el bloque
+  // se quedaba con el resaltado viejo (el prefijo que se reutilizaba era el
+  // de la vista en vivo, sin resaltar) y el bloque se quedaba SIN palabras
+  // clave para siempre (medido el 09/12/2026 con el fichero grande de la
+  // QA: 0 "span" en el bloque final).
+  const prefijo =
+    sinResaltar || this._renderEnVivo !== true
+      ? null
+      : this.reaprovecharResaltadoPorPrefijo(texto, lang);
   if (prefijo) return prefijo;
 
   const clase = lang ? ` class="language-${lang}"` : "";
@@ -19515,43 +19836,48 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
   // Si todavia no estan (el primer render, o un lenguaje que no tiene
   // gramatica), se pinte con hljs y se pide el motor en segundo plano
   // (`prepararResaltado`): cuando llega, se vuelve a pintar el chat.
-  const htmlMotorNuevo = this.resaltarBloque(codigo, lang);
+  const htmlMotorNuevo = sinResaltar ? null : this.resaltarBloque(codigo, lang);
   if (htmlMotorNuevo !== null) {
     contenido = htmlMotorNuevo;
     this.prepararResaltado(lang);
   } else {
+    // E75: aunque el bloque se pinte SIN resaltar (la vista en vivo de un
+    // bloque grande), los motores se piden igual: cuando llegan, el bloque
+    // se repinta resaltado (que es lo que el usuario va a leer).
     this.prepararResaltado(lang);
-    // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
-    // conoce, el codigo se queda plano (que tambien es correcto).
-    //
-    // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
-    // excepcion con codigo que no encaja con el lenguaje declarado (por
-    // ejemplo, un fragmento de SQL con corchetes sin cerrar).
-    //
-    // E47: el nombre del modelo ("ps1", "yml", "sh") se traduce al que usa
-    // highlight.js ("powershell", "yaml", "bash"). Sin esa traduccion el
-    // bloque se quedaba plano: hljs no conoce "ps1" y el fichero que se
-    // descarga del CDN se registra como "powershell".
-    const langHljs = this.normalizarLenguajeHljs(lang);
-    if (
-      langHljs &&
-      typeof hljs !== "undefined" &&
-      typeof hljs.highlight === "function"
-    ) {
-      try {
-        if (hljs.getLanguage(langHljs)) {
-          contenido = hljs.highlight(String(codigo), {
-            language: langHljs,
-            ignoreIllegals: true,
-          }).value;
-        } else {
-          // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
-          // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
-          // a pintar con el resaltado.
-          this.cargarLenguajeExtra(langHljs);
+    if (!sinResaltar) {
+      // El resaltado lo hace hljs (el CDN lo carga). Si el lenguaje no se
+      // conoce, el codigo se queda plano (que tambien es correcto).
+      //
+      // "ignoreIllegals" (como en Open WebUI) evita que hljs lance una
+      // excepcion con codigo que no encaja con el lenguaje declarado (por
+      // ejemplo, un fragmento de SQL con corchetes sin cerrar).
+      //
+      // E47: el nombre del modelo ("ps1", "yml", "sh") se traduce al que usa
+      // highlight.js ("powershell", "yaml", "bash"). Sin esa traduccion el
+      // bloque se quedaba plano: hljs no conoce "ps1" y el fichero que se
+      // descarga del CDN se registra como "powershell".
+      const langHljs = this.normalizarLenguajeHljs(lang);
+      if (
+        langHljs &&
+        typeof hljs !== "undefined" &&
+        typeof hljs.highlight === "function"
+      ) {
+        try {
+          if (hljs.getLanguage(langHljs)) {
+            contenido = hljs.highlight(String(codigo), {
+              language: langHljs,
+              ignoreIllegals: true,
+            }).value;
+          } else {
+            // E46: el bundle "comun" de hljs solo trae 36 lenguajes. Los demas
+            // se piden al CDN bajo demanda y, cuando llegan, el chat se vuelve
+            // a pintar con el resaltado.
+            this.cargarLenguajeExtra(langHljs);
+          }
+        } catch (e) {
+          /* si falla el resaltado, se deja el codigo plano */
         }
-      } catch (e) {
-        /* si falla el resaltado, se deja el codigo plano */
       }
     }
   }
@@ -19566,7 +19892,13 @@ MSNAI.prototype.renderCodeBlock = function (codigo, lang) {
       // lenguaje. Sin esto, un bloque de Python que empezara igual que uno
       // de JavaScript heredaria su resaltado (el usuario ve SQL pintado
       // como Python).
-      { src: texto, html, lang: lang || "" },
+      //
+      // E75: se guarda SI el bloque va SIN RESALTAR (la vista en vivo de un
+      // bloque grande). El reuso por prefijo solo puede devolver un bloque
+      // resaltado: si devolviera el plano de la vista en vivo, el render
+      // final se quedaria SIN palabras clave (medido el 09/12/2026 con el
+      // fichero grande de la QA: el bloque se quedaba plano para siempre).
+      { src: texto, html, lang: lang || "", sinResaltar: sinResaltar === true },
     );
   }
   return html;
@@ -19621,6 +19953,14 @@ MSNAI.prototype.reaprovecharResaltadoPorPrefijo = function (texto, lang) {
     // (entradas antiguas), se descarta: es mas seguro volver a resaltar
     // que pintar el codigo con el resaltado equivocado.
     if (String(guardado?.lang || "") !== langActual) continue;
+    //
+    // E75: una entrada SIN RESALTAR (la vista en vivo de un bloque grande)
+    // NO se puede reusar aqui: este reuso solo se usa cuando se quiere el
+    // bloque RESALTADO. Con la entrada plana, el render final del turno
+    // devolvia el HTML plano de la vista en vivo y el bloque se quedaba
+    // SIN palabras clave para siempre (medido el 09/12/2026 con el fichero
+    // grande de la QA: 0 "span" en el bloque final).
+    if (guardado?.sinResaltar === true) continue;
     if (!mejorSrc || src.length > mejorSrc.length) {
       mejorSrc = src;
       mejorGuardado = guardado;

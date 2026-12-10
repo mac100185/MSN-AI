@@ -1,0 +1,434 @@
+/**
+ * E75: la app puede GESTIONAR mucho codigo generado?
+ *
+ * Es el caso que la QA reporta: "siempre pide construir software
+ * relativamente grande en un solo archivo ... y alli es donde el app presenta
+ * errores".
+ *
+ * Lo que se comprueba aqui (sin navegador: la logica):
+ *
+ *   A. Un documento HTML entregado SIN valla de markdown se envuelve en una
+ *      valla (si no, el markdown lo renderiza como una pagina web y el
+ *      usuario pierde el codigo: el JavaScript lo quita el saneador).
+ *   B. Un HTML con valla NO se toca (no se envuelve dos veces).
+ *   C. Un fragmento pequeno de HTML NO se envuelve (sigue siendo HTML).
+ *   D. En la vista en vivo, un bloque grande se pinta SIN resaltar (el HTML
+ *      resaltado es 17 veces mas grande y el frame se va a 300 ms) y al
+ *      terminar el turno se vuelve a pintar resaltado.
+ *   E. La cache distingue las dos versiones (si no, la version sin
+ *      resaltar se leeria en la vista final).
+ */
+const fs = require("fs");
+const path = require("path");
+const {
+  crearInformador,
+  crearApp,
+  crearDom,
+  crearTraductor,
+  montar,
+  montarConDependencias,
+} = require("./qa_helpers.js");
+
+(async function main() {
+const {
+  check,
+  seccion,
+  resumen,
+} = crearInformador("E75");
+
+const REPO = path.join(__dirname, "..", "..");
+const SRC = fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8");
+
+function leerConstante(nombre) {
+  const re = new RegExp(`MSNAI\\.${nombre}\\s*=\\s*`);
+  const m = re.exec(SRC);
+  if (!m) return null;
+  const inicio = m.index + m[0].length;
+  const abre = SRC[inicio];
+  if (!abre || !/[\[{]/.test(abre)) {
+    // Un numero: se lee hasta el separador.
+    const m2 = /^([0-9.]+)/.exec(SRC.slice(inicio));
+    return m2 ? Number(m2[1]) : null;
+  }
+  const cierra = { "[": "]", "{": "}" }[abre];
+  let nivel = 0;
+  let enCadena = null;
+  for (let i = inicio; i < SRC.length; i++) {
+    const ch = SRC[i];
+    if (enCadena) {
+      if (ch === "\\") i++;
+      else if (ch === enCadena) enCadena = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      enCadena = ch;
+      continue;
+    }
+    if (ch === abre) nivel++;
+    else if (ch === cierra) {
+      nivel--;
+      if (nivel === 0) {
+        // eslint-disable-next-line no-eval
+        return eval(`(${SRC.slice(inicio, i + 1)})`);
+      }
+    }
+  }
+  return null;
+}
+
+global.MSNAI = {
+  LENGUAJES_PARSER: leerConstante("LENGUAJES_PARSER") || [],
+  ALIAS_PARSER: leerConstante("ALIAS_PARSER") || {},
+  GRAMATICAS_SUPERSET: leerConstante("GRAMATICAS_SUPERSET") || {},
+  LENGUAJES_CON_CODIGO_INCRUSTADO:
+    leerConstante("LENGUAJES_CON_CODIGO_INCRUSTADO") || [],
+  MAX_CHARS_RESALTADO_VIVO: leerConstante("MAX_CHARS_RESALTADO_VIVO") || 0,
+  // E75: los metodos de resaltado leen estas tablas (para saber que motor
+  // le toca a cada lenguaje).
+  LENGUAJES_TREESITTER: leerConstante("LENGUAJES_TREESITTER") || [],
+  LENGUAJES_SHIKI: leerConstante("LENGUAJES_SHIKI") || [],
+  ALIAS_TREESITTER: leerConstante("ALIAS_TREESITTER") || {},
+  ALIAS_SHIKI: leerConstante("ALIAS_SHIKI") || {},
+};
+
+const MAX_VIVO = leerConstante("MAX_CHARS_RESALTADO_VIVO");
+
+const app = crearApp({
+  dom: crearDom(),
+  stubs: { settings: {}, chats: [], t: crearTraductor() },
+});
+app.cacheResaltado = new Map();
+app.cacheResaltadoBytes = 0;
+app.cacheTrozos = new Map();
+app.cacheTrozosBytes = 0;
+for (const m of [
+  "envolverHtmlSinValla",
+  "renderCodeBlock",
+  "claveRenderCache",
+  "escapeHtml",
+  "normalizarLenguajeHljs",
+  "resaltarBloque",
+  "resaltarConMotor",
+  "segmentosDeResaltado",
+  "guardarEnCacheRender",
+  "tamanoValorCache",
+  "reaprovecharResaltadoPorPrefijo",
+]) {
+  montar(app, m);
+}
+
+// ===================================================================
+seccion("E75.1: un HTML sin valla se envuelve en una valla");
+
+{
+  check(
+    "el metodo existe",
+    typeof app.envolverHtmlSinValla === "function",
+  );
+
+  const grande = `<!DOCTYPE html>\n<html>\n<body>\n${"  <p>hola</p>\n".repeat(
+    200,
+  )}</body>\n</html>`;
+  check(
+    "el fichero de prueba es grande",
+    grande.length > 2000,
+    `${grande.length} caracteres`,
+  );
+
+  const envolver =
+    typeof app.envolverHtmlSinValla === "function"
+      ? app.envolverHtmlSinValla
+      : () => null;
+  const envuelto = envolver(`Aqui tienes el archivo:\n\n${grande}`) || "";
+  check(
+    "el documento SIN valla se envuelve en una valla",
+    envuelto.includes("```html") && envuelto.includes("```"),
+  );
+  check(
+    "el codigo queda DENTRO de la valla",
+    envuelto.indexOf("```html") < envuelto.indexOf("<!DOCTYPE"),
+  );
+  check(
+    "y el documento esta entero",
+    envuelto.includes("</html>"),
+  );
+  check(
+    "la prosa de antes se conserva",
+    envuelto.trimStart().startsWith("Aqui tienes el archivo:"),
+  );
+
+  // Con valla: no se toca (no se envuelve dos veces).
+  const conValla = `Aqui tienes el archivo:\n\n\`\`\`html\n${grande}\n\`\`\``;
+  check(
+    "un texto que YA tiene valla no se toca",
+    envolver(conValla) === conValla,
+  );
+
+  // Un fragmento pequeno: se queda como HTML (es una caracteristica de la app).
+  const pequeno = "<b>negrita</b> y <i>cursiva</i>";
+  check(
+    "un fragmento pequeno de HTML NO se envuelve",
+    envolver(pequeno) === pequeno,
+  );
+  check(
+    "y un texto sin HTML no se toca",
+    envolver("Hola, que tal") === "Hola, que tal",
+  );
+}
+
+// ===================================================================
+seccion("E75.2: en la vista en vivo un bloque grande no se resalta");
+
+{
+  check(
+    "el limite esta definido",
+    typeof MAX_VIVO === "number" && MAX_VIVO > 0,
+    `${MAX_VIVO} caracteres`,
+  );
+
+  const codigo = "const a = 1;\n".repeat(6000); // ~72 KB
+  check(
+    "el bloque de prueba pasa del limite",
+    codigo.length > MAX_VIVO,
+    `${codigo.length} caracteres`,
+  );
+
+  // El doble del motor: devuelve HTML con una marca.
+  let usa = 0;
+  app.resaltarBloque = () => {
+    usa++;
+    return "<span class=\"hljs-keyword\">resaltado</span>";
+  };
+  app.reaprovecharResaltadoPorPrefijo = () => null;
+  app.prepararResaltado = () => {};
+
+  // Con la suspension puesta: el bloque se pinta SIN resaltar.
+  app._resaltadoVivoSuspendido = true;
+  const vivo = app.renderCodeBlock(codigo, "javascript");
+  check(
+    "en la vista en vivo el bloque NO se resalta",
+    !vivo.includes("hljs-keyword"),
+    vivo.slice(0, 80),
+  );
+  check(
+    "pero el texto del bloque esta entero",
+    vivo.includes("const a = 1;") && vivo.includes("</code>"),
+  );
+  check(
+    "y el motor NO se ha llamado",
+    usa === 0,
+    `${usa} llamadas`,
+  );
+
+  // Sin la suspension (la vista final): se resalta.
+  app._resaltadoVivoSuspendido = false;
+  const final = app.renderCodeBlock(codigo, "javascript");
+  check(
+    "en la vista final el bloque SI se resalta",
+    final.includes("hljs-keyword"),
+  );
+  check(
+    "y el motor se ha llamado",
+    usa === 1,
+    `${usa} llamadas`,
+  );
+
+  // La cache distingue las dos versiones.
+  const claveVivo = app.claveRenderCache(codigo, "javascript|sin-resaltar");
+  const claveFinal = app.claveRenderCache(codigo, "javascript");
+  check(
+    "la cache distingue la version sin resaltar de la normal",
+    claveVivo !== claveFinal,
+  );
+}
+
+// ===================================================================
+seccion("E75.3: el codigo incrustado se sigue resaltando");
+
+{
+  const codigo = [
+    "<!DOCTYPE html>",
+    "<html>",
+    "<head><style>body { color: red; }</style></head>",
+    "<body>",
+    "<script>",
+    "const x = 1;",
+    "function hola() { return 'mundo'; }",
+    "</script>",
+    "</body>",
+    "</html>",
+  ].join("\n");
+  const segmentos = app.segmentosDeResaltado(codigo, "html");
+  const conJs = segmentos.find((s) => s.lang === "javascript");
+  const conCss = segmentos.find((s) => s.lang === "css");
+  check(
+    "el JavaScript incrustado es un trozo con su lenguaje",
+    !!conJs,
+  );
+  check(
+    "y el CSS tambien",
+    !!conCss,
+  );
+  check(
+    "el trozo de JavaScript contiene el codigo",
+    conJs && codigo.slice(conJs.inicio, conJs.fin).includes("const x = 1;"),
+  );
+}
+
+// ===================================================================
+seccion("E75.4: el render final NO reutiliza el HTML plano del render en vivo");
+
+{
+  // El fallo (medido el 09/12/2026 en el navegador real): el render en vivo
+  // de un bloque grande se pinta SIN resaltar y deja su HTML en la cache de
+  // trozos. El render final del turno encuentra esa MISMA entrada (el texto
+  // es el mismo) y devuelve el HTML plano: el bloque se queda sin palabras
+  // clave PARA SIEMPRE.
+  //
+  // Con el arreglo, la entrada del render en vivo va marcada y el render
+  // final no la puede reutilizar.
+  montar(app, "renderizarTrozoSeguro");
+  montar(app, "contenidoDeBloque");
+  montar(app, "limiteResaltadoVivo");
+  montar(app, "guardarEnCacheRender");
+  montar(app, "tamanoValorCache");
+
+  // El nucleo del render se sustituye por uno que RESPETA la regla real
+  // (plano en la vista en vivo, resaltado al final): lo que se comprueba es
+  // la CACHE (que es lo que se rompe), no el markdown.
+  app.renderMarkdownNucleo = (texto) =>
+    `<pre><code>${
+      app._resaltadoVivoSuspendido === true ? "PLANO" : "RESALTADO"
+    }</code></pre>`;
+
+  const LARGO = "x".repeat(50000);
+  const CORTO = "texto corto";
+
+  app._resaltadoVivoSuspendido = true;
+  const vivoLargo = app.renderizarTrozoSeguro(LARGO, null, [], 0, "");
+  const vivoCorto = app.renderizarTrozoSeguro(CORTO, null, [], 0, "");
+  app._resaltadoVivoSuspendido = false;
+  const finalLargo = app.renderizarTrozoSeguro(LARGO, null, [], 0, "");
+  const finalCorto = app.renderizarTrozoSeguro(CORTO, null, [], 0, "");
+
+  check(
+    "el render en vivo de un trozo grande se pinta SIN resaltar",
+    vivoLargo.includes("PLANO"),
+  );
+  check(
+    "el render final del mismo trozo NO reutiliza el HTML plano",
+    !finalLargo.includes("PLANO"),
+    finalLargo.includes("RESALTADO") ? "vuelve a renderizar" : "",
+  );
+  check(
+    "un trozo corto SI reutiliza su HTML (no se re-renderiza por gusto)",
+    vivoCorto === finalCorto,
+  );
+}
+
+// ===================================================================
+seccion("E75.5: el repintado no anida el <pre> dentro del <code>");
+
+{
+  montar(app, "contenidoDeBloque");
+  check(
+    "el metodo existe",
+    typeof app.contenidoDeBloque === "function",
+  );
+  check(
+    "saca el contenido sin la envoltura",
+    app.contenidoDeBloque(
+      '<pre><code class="language-html">const a = 1;</code></pre>',
+    ) === "const a = 1;",
+  );
+  check(
+    "saca el contenido de un bloque sin lenguaje",
+    app.contenidoDeBloque("<pre><code>hola</code></pre>") === "hola",
+  );
+  check(
+    "con el codigo escapado dentro",
+    app.contenidoDeBloque(
+      "<pre><code>const a = 1 &lt; 2;</code></pre>",
+    ) === "const a = 1 &lt; 2;",
+  );
+}
+
+// ===================================================================
+seccion("E75.6: el reuso por prefijo no se usa en el render FINAL");
+
+{
+  // E75: el reuso por prefijo (E69) devuelve el prefijo RESALTADO + la cola
+  // nueva sin resaltar. Eso vale mientras el bloque CRECE (la vista en
+  // vivo), pero en el render FINAL el bloque tiene que quedar resaltado
+  // ENTERO: si se reusaba el prefijo de la vista en vivo (que va plano), el
+  // bloque se quedaba SIN palabras clave para siempre.
+  montarConDependencias(app, [
+    "renderCodeBlock",
+    "reaprovecharResaltadoPorPrefijo",
+  ]);
+
+  const LARGO = "x".repeat(50000);
+  // Se simula la vista en vivo: el bloque se guarda SIN resaltar.
+  app.cacheResaltado.clear();
+  app.cacheResaltadoBytes = 0;
+  app._resaltadoVivoSuspendido = true;
+  app.renderCodeBlock(LARGO, "html");
+  app._resaltadoVivoSuspendido = false;
+
+  const entradas = [...app.cacheResaltado.values()];
+  check(
+    "la entrada de la vista en vivo se guarda marcada como SIN resaltar",
+    entradas.length > 0 && entradas.every((e) => e.sinResaltar === true),
+    `${entradas.length} entrada(s)`,
+  );
+
+  // El reuso por prefijo NO puede devolver esa entrada.
+  const reuso = app.reaprovecharResaltadoPorPrefijo(LARGO + "y", "html");
+  check(
+    "el reuso por prefijo NO devuelve una entrada sin resaltar",
+    reuso === null,
+    reuso === null ? "null" : "ha devuelto HTML",
+  );
+
+  // Y el reuso por prefijo sigue funcionando con una entrada RESALTADA
+  // (el E69: mientras el bloque crece, se reaprovecha el prefijo ya
+  // resaltado y solo se resalta la cola nueva).
+  app.cacheResaltado.clear();
+  app.cacheResaltadoBytes = 0;
+  const clave = app.claveRenderCache(LARGO, "html");
+  app.cacheResaltado.set(clave, {
+    src: LARGO,
+    html: `<pre><code class="language-html">${LARGO}</code></pre>`,
+    lang: "html",
+    sinResaltar: false,
+  });
+  const reusoOk = app.reaprovecharResaltadoPorPrefijo(LARGO + "y", "html");
+  check(
+    "pero SI reusa una entrada resaltada",
+    typeof reusoOk === "string" && reusoOk.includes(LARGO),
+    reusoOk === null ? "null" : `${reusoOk.length} caracteres`,
+  );
+}
+
+// ===================================================================
+seccion("E75.7: el reuso por prefijo solo se usa en la vista EN VIVO");
+
+{
+  const SRC_FUENTE = fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8");
+  check(
+    "el codigo solo reusa por prefijo cuando el render es EN VIVO",
+    /sinResaltar \|\| this\._renderEnVivo !== true/.test(SRC_FUENTE),
+  );
+  check(
+    "y el flag de render en vivo se pone y se quita",
+    /this\._renderEnVivo = true/.test(SRC_FUENTE) &&
+      /this\._renderEnVivo = false/.test(SRC_FUENTE),
+  );
+}
+
+const estado = resumen();
+process.exit(estado.failed ? 1 : 0);
+})().catch((e) => {
+  console.error("FALLO DEL GRUPO:", e);
+  process.exit(1);
+});

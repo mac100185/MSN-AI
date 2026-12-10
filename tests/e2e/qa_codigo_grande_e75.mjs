@@ -1,0 +1,570 @@
+/**
+ * E75 (QA): la app puede GESTIONAR mucho codigo generado?
+ *
+ * Es el caso que la QA reporta: "siempre pide construir software
+ * relativamente grande en un solo archivo ... y alli es donde el app presenta
+ * errores".
+ *
+ * Aqui se comprueba con un fichero GRANDE de verdad (un HTML con su CSS y su
+ * JavaScript, de ~120 KB) lo que el usuario ve:
+ *
+ *   A. El bloque se pinta entero (no se queda a medias).
+ *   B. El render en vivo no se dispara (el hilo principal aguanta).
+ *   C. El fichero que se descarga es EXACTAMENTE el que pidio el modelo
+ *      (y compila: el HTML cierra y el JavaScript no tiene errores).
+ *   D. El parser de sintaxis revisa un bloque grande sin congelar la app.
+ *   E. El resaltado pinta las palabras clave del JavaScript incrustado.
+ *   F. La exportacion del chat no pierde el bloque.
+ *
+ * Los modelos se SIMULAN (el fichero se genera en local): lo que se
+ * comprueba es la APP, que es lo que falla.
+ *
+ * Ejecutar: node tests/e2e/qa_codigo_grande_e75.mjs
+ */
+import {
+  APP_URL,
+  connect,
+  findTarget,
+  launchChrome,
+  sleep,
+  waitForAppReady,
+} from "./helper_cdp.mjs";
+
+let fallos = 0;
+const detalle = [];
+function check(nombre, cond, info = "") {
+  if (cond) {
+    console.log(`  ✅ ${nombre}${info ? ` — ${info}` : ""}`);
+  } else {
+    fallos++;
+    detalle.push(`${nombre}${info ? ` — ${info}` : ""}`);
+    console.log(`  ❌ ${nombre}${info ? ` — ${info}` : ""}`);
+  }
+}
+
+/** Un HTML grande y REAL (con su CSS y su JavaScript). */
+function ficheroGrande(kb = 120) {
+  const js = [];
+  js.push('"use strict";');
+  js.push("const estado = { bolas: [], tablero: null };");
+  for (let i = 0; i < 900; i++) {
+    js.push(
+      `function actualizar_${i}(t, dx, dy) {\n` +
+        `  const n = Math.hypot(dx, dy) || 1;\n` +
+        `  estado.bolas[t].vx = (dx / n) * ${(i % 17) + 1};\n` +
+        `  estado.bolas[t].vy = (dy / n) * ${(i % 13) + 1};\n` +
+        `  return estado.bolas[t];\n` +
+        `}`,
+    );
+  }
+  js.push("window.addEventListener('load', () => { console.log('listo'); });");
+  const css = [];
+  css.push(":root { --bg: #101820; --fg: #f2f2f2; --accent: #4cc2ff; }");
+  for (let i = 0; i < 260; i++) {
+    css.push(`.panel-${i} { display: flex; gap: ${i % 9}px; opacity: .${(i % 9) + 1}; }`);
+  }
+  const html = [];
+  html.push("<!DOCTYPE html>");
+  html.push('<html lang="es">');
+  html.push("<head>");
+  html.push('<meta charset="utf-8">');
+  html.push("<title>Simulador grande</title>");
+  html.push("<style>");
+  html.push(css.join("\n"));
+  html.push("</style>");
+  html.push("</head>");
+  html.push("<body>");
+  html.push("<h1>Simulador grande &amp; completo</h1>");
+  html.push('<div id="lienzo" class="panel-0"></div>');
+  html.push("<script>");
+  html.push(js.join("\n"));
+  html.push("</script>");
+  html.push("</body>");
+  html.push("</html>");
+  let texto = html.join("\n");
+  // Se ajusta al tamano pedido (aproximadamente).
+  while (texto.length < kb * 1024) {
+    texto = texto.replace(
+      "</body>",
+      `<div class="extra-${texto.length}">relleno ${texto.length}</div>\n</body>`,
+    );
+  }
+  return texto;
+}
+
+const CODIGO = ficheroGrande(120);
+console.log(`  (fichero de prueba: ${CODIGO.length} caracteres)`);
+
+// E75: el prompt REAL de la QA (ronda del 09/12/2026): "elabora con html,
+// css, javascript la simulacion de un tunel de viento ... Entrega tu
+// propuesta en un solo archivo llamado tunel.html".
+const PROMPT_QA =
+  "elabora con html, css, javascript la simulación de un túnel de viento " +
+  "que permita el estudio de un perfil alar. Entrega tu propuesta en un " +
+  "sólo archivo llamado tunel.html";
+
+const chrome = launchChrome();
+if (!chrome) {
+  console.log("⚠️  No se encontro Chrome: la prueba se salta.");
+  process.exit(0);
+}
+
+try {
+  const cdp = await connect(await findTarget());
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+
+  // El doble del fetch: el modelo entrega el fichero grande, en trozos (como
+  // el streaming de verdad), para poder MEDIR el coste del render en vivo.
+  const DOBLE = `
+(() => {
+  if (window.__doblePuesto) return;
+  window.__doblePuesto = true;
+  const original = window.fetch;
+  const CODIGO = ${JSON.stringify(CODIGO)};
+  window.__trozos = 24;
+  window.__coste = [];
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!url.includes('/api/chat') && !url.includes('/api/generate')) {
+      return original.apply(this, arguments);
+    }
+    let body = {};
+    try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) {}
+    const esChat = url.includes('/api/chat');
+    const partes = Math.ceil(CODIGO.length / window.__trozos);
+    // El texto COMPLETO, con la prosa y las vallas (como lo entrega el
+    // modelo de verdad). Se trocea en trozos para el streaming.
+    const completo = 'Aqui tienes el archivo:\\n\\n\\\`\\\`\\\`html\\n' + CODIGO + '\\n\\\`\\\`\\\`';
+    // E75: el modo "truncado" entrega el fichero A MEDIAS (como el modelo que
+    // se queda sin tokens): la app tiene que avisar y ofrecer el boton de
+    // "Continuar". La peticion siguiente (la continuacion) entrega el
+    // fichero COMPLETO.
+    window.__peticiones = (window.__peticiones || 0) + 1;
+    const entrega =
+      window.__modo === 'truncado' && window.__peticiones % 2 === 1
+        ? completo.slice(0, Math.floor(completo.length * 0.6)) + '\\n\\\`\\\`\\\`'
+        : completo;
+    const trozos = [];
+    for (let i = 0; i < entrega.length; i += partes) trozos.push(entrega.slice(i, i + partes));
+    const stream = new ReadableStream({
+      async start(controller) {
+        const en = new TextEncoder();
+        for (const t of trozos) {
+          const trozo = esChat
+            ? JSON.stringify({ model: body.model, message: { content: t }, done: false }) + '\\n'
+            : JSON.stringify({ model: body.model, response: t, done: false }) + '\\n';
+          controller.enqueue(en.encode(trozo));
+          await new Promise(r => setTimeout(r, 60));
+        }
+        const fin = esChat
+          ? JSON.stringify({ model: body.model, message: { content: '' }, done: true, done_reason: 'stop', eval_count: 30000 }) + '\\n'
+          : JSON.stringify({ model: body.model, response: '', done: true, done_reason: 'stop', eval_count: 30000 }) + '\\n';
+        controller.enqueue(en.encode(fin));
+        controller.close();
+      },
+    });
+    return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
+  };
+})();
+`;
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: DOBLE });
+  await cdp.send("Page.navigate", { url: APP_URL });
+  // E75: si la app no carga, la prueba tiene que decirlo claro (antes se
+  // tragaba el error y el fallo aparecia como "0 palabras clave", que no
+  // tiene nada que ver con la causa).
+  try {
+    await waitForAppReady(cdp);
+  } catch (e) {
+    console.log(`  ❌ la app no cargo: ${e && e.message ? e.message : e}`);
+    throw new Error("la app no cargo");
+  }
+  await sleep(900);
+
+  console.log("\n=== A) el bloque grande se pinta entero ===");
+  const r = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelo = (app.availableModels.find(m => app.isCloudModel(String(m.name || ''))) || {}).name;
+    if (!modelo) return { error: 'no hay ningun modelo cloud' };
+    const id = 'qa-e75-grande-' + Date.now();
+    const chat = {
+      id, type: 'chat', isExpertRoom: false, title: 'QA E75 codigo grande',
+      titleManuallySet: true, date: new Date().toISOString(), model: modelo,
+      messages: [], attachments: [],
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(id);
+    await new Promise(r => setTimeout(r, 600));
+
+    // Se mide el coste del render en vivo (lo que ve el usuario mientras el
+    // modelo escribe).
+    const costes = [];
+    const area = document.getElementById('messages-area');
+    const observer = new MutationObserver(() => {
+      const t = performance.now();
+      // El coste real lo mide la propia app en "Actualización lenta".
+    });
+    observer.observe(area, { childList: true, subtree: true });
+
+    const t0 = performance.now();
+    // E75: el prompt es el REAL de la QA del 09/12/2026 (el chat
+    // "elabora con html, css, javascript la simulacion de...").
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_QA,
+    )};
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    const t1 = performance.now();
+    await new Promise(r => setTimeout(r, 3000));
+
+    const c = app.chats.find(x => x.id === id);
+    const ultimo = c.messages[c.messages.length - 1];
+    const cont = String(ultimo.content || '');
+    const pre = area.querySelector('pre code');
+    const textoEnPantalla = pre ? pre.textContent || '' : '';
+    return {
+      id,
+      inicio: cont.slice(0, 160),
+      fin: cont.slice(-160),
+      segundos: Math.round((t1 - t0) / 100) / 10,
+      len: cont.length,
+      vallas: (cont.match(/\`\`\`/g) || []).length,
+      enPantalla: textoEnPantalla.length,
+      bloques: area.querySelectorAll('pre code').length,
+      truncos: area.querySelectorAll('.msg-trozo').length,
+      keywords: area.querySelectorAll('.message-content .hljs-keyword').length,
+      spans: area.querySelectorAll('.message-content pre code span[class]').length,
+      primeraClase: (() => {
+        const sp = area.querySelector('.message-content pre code span[class]');
+        return sp ? sp.className : '(ninguno)';
+      })(),
+      claseCode: (() => {
+        const c = area.querySelector('.message-content pre code');
+        return c ? c.className : '(no hay code)';
+      })(),
+      hayPre: !!area.querySelector('.message-content pre code'),
+      truncado: !!ultimo.truncated,
+      motivo: String(ultimo.truncatedReason || ''),
+      botones: [...document.querySelectorAll('button')].filter(b => /continuar/i.test(b.textContent || '')).length,
+      memoria: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1,
+      suspendido: app._resaltadoVivoSuspendido === true,
+      motoresTS: app._resaltadoresTS ? [...app._resaltadoresTS.keys()] : [],
+      // Se prueba el render final otra vez, SIN la cache de trozos: si asi
+      // sale resaltado, la cache es la culpable.
+      finalSinCache: (() => {
+        const d = document.createElement('div');
+        d.innerHTML = app.renderMarkdownSafe(ultimo.content || '', false);
+        const code = d.querySelector('pre > code');
+        return code ? code.querySelectorAll('span').length : -1;
+      })(),
+      areaNodos: area.querySelectorAll('*').length,
+    };
+  })()`);
+
+  if (r && r.error) {
+    check("el turno con el codigo grande", false, r.error);
+  } else {
+    check(
+      "la respuesta llega entera",
+      r.len >= CODIGO.length * 0.95,
+      `${r.len} caracteres`,
+    );
+    check(
+      "el bloque se pinta ENTERO (no se queda a medias)",
+      r.enPantalla >= CODIGO.length * 0.95,
+      `${r.enPantalla} en pantalla`,
+    );
+    check(
+      "las vallas del bloque estan pareadas",
+      r.vallas % 2 === 0,
+      `${r.vallas} vallas`,
+    );
+    check(
+      "no aparece un boton Continuar que no hace falta",
+      r.botones === 0,
+      `${r.botones} botones`,
+    );
+    check(
+      "las palabras clave del JavaScript se pintan",
+      r.keywords > 0,
+      `${r.keywords} palabras clave`,
+    );
+    console.log(
+      `  (turno: ${r.segundos}s, ${r.truncos} trozos, ${r.areaNodos} nodos, memoria ${r.memoria} MB)`,
+    );
+    console.log(`  spans=${r.spans} primeraClase=${r.primeraClase} codeClass="${r.claseCode}" hayPre=${r.hayPre}`);
+    console.log(
+      `  suspendido=${r.suspendido} motoresTS=${JSON.stringify(r.motoresTS)} finalSinCache=${r.finalSinCache}`,
+    );
+    console.log(`  inicio del contenido: ${JSON.stringify(r.inicio)}`);
+    console.log(`  fin del contenido:    ${JSON.stringify(r.fin)}`);
+  }
+
+  console.log("\n=== B) el render en vivo no se dispara ===");
+  const consola = cdp.consola || [];
+  // Los frames EN VIVO ("Actualización lenta") no pueden ser lentos: con un
+  // bloque grande el HTML resaltado es 17 veces mas grande y el frame se va
+  // a 300 ms.
+  const lentosEnVivo = consola.filter((c) => /Actualización lenta/.test(c));
+  // El frame en vivo de un bloque gigante cuesta lo que cuesta escribir ese
+  // texto en el DOM (el HTML resaltado serian 17 veces mas grande: el frame
+  // se iria a 300 ms). Con el resaltado suspendido en la vista en vivo, el
+  // frame se queda por debajo de 120 ms.
+  const costeMax = lentosEnVivo.length
+    ? Math.max(
+        ...lentosEnVivo.map(
+          (c) => parseFloat((c.match(/Actualización lenta: ([\d.]+)ms/) || [])[1] || "0"),
+        ),
+      )
+    : 0;
+  check(
+    "ningun frame del streaming pasa de 120 ms",
+    costeMax < 120,
+    `el mas lento: ${costeMax} ms (${lentosEnVivo.length} avisos)`,
+  );
+  // El render FINAL (una vez, cuando el turno termina y el bloque ya no
+  // crece) puede tardar medio segundo: es el precio de pintar el bloque
+  // resaltado completo, que es lo que el usuario va a leer.
+  const lentosFinal = consola.filter((c) =>
+    /Formato lento en mensaje|RENDER TOTAL MUY LENTO/.test(c),
+  );
+  check(
+    "el render final del bloque gigante tarda menos de 1,5 s",
+    lentosFinal.length === 0 ||
+      /RENDER TOTAL MUY LENTO: ([\d.]+)ms/.test(lentosFinal.join(" ")) &&
+        parseFloat(
+          (lentosFinal.join(" ").match(/RENDER TOTAL MUY LENTO: ([\d.]+)ms/) || [])[1] ||
+            "9999",
+        ) < 1500,
+    lentosFinal.slice(0, 2).join(" | "),
+  );
+
+  console.log("\n=== C) el parser revisa el bloque grande ===");
+  const parser = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const codigo = ${JSON.stringify(CODIGO)};
+    const t0 = performance.now();
+    const r = await app.revisarCodigoConParser('\\\`\\\`\\\`html\\n' + codigo + '\\n\\\`\\\`\\\`');
+    const t1 = performance.now();
+    return { ms: Math.round(t1 - t0), error: r && r.error ? r.error : null };
+  })()`);
+  check(
+    "el parser tarda menos de 3 s con un bloque de 120 KB",
+    parser.ms < 3000,
+    `${parser.ms} ms`,
+  );
+  check(
+    "y el bloque grande esta bien (no acusa un error falso)",
+    !parser.error,
+    parser.error ? `linea ${parser.error.fila}` : "sin errores",
+  );
+
+  console.log("\n=== D) el fichero descargado es el que pidio el modelo ===");
+  const descarga = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const c = app.chats.find(x => x.id === ${JSON.stringify(
+      r && r.id ? r.id : "",
+    )});
+    const ultimo = c.messages[c.messages.length - 1];
+    const info = app.detectarNombreFichero ? app.detectarNombreFichero(String(ultimo.content || '')) : null;
+    const bloques = app.protectCodeBlocks(String(ultimo.content || '')).bloques;
+    const codigo = bloques.length ? bloques[0].code : '';
+    return {
+      nombre: info ? (info.file || '') + '.' + (info.extension || '') : '',
+      nombresBloque: bloques.length ? bloques[0].nombre : null,
+      igual: codigo.trim() === ${JSON.stringify(CODIGO)}.trim(),
+      largo: codigo.length,
+    };
+  })()`);
+  check(
+    "el bloque de codigo es EXACTAMENTE el que se pidio",
+    descarga.igual,
+    `${descarga.largo} caracteres`,
+  );
+  check(
+    "y el boton de descarga usa el nombre del modelo",
+    !!descarga.nombre || !!descarga.nombresBloque,
+    `${descarga.nombre} / ${descarga.nombresBloque}`,
+  );
+
+  console.log("\n=== E) la exportacion no pierde el bloque ===");
+  const exportacion = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const c = app.chats.find(x => x.id === ${JSON.stringify(
+      r && r.id ? r.id : "",
+    )});
+    const ultimo = c.messages[c.messages.length - 1];
+    // Lo que se exporta son los chats: se comprueba que el bloque sale
+    // entero en el JSON (la exportacion descarga un fichero, asi que no se
+    // dispara aqui).
+    const json = JSON.stringify(app.chats);
+    return {
+      exportado: json.length,
+      contiene: json.includes(
+        JSON.stringify(String(ultimo.content || '').slice(200, 2000)).slice(1, -1),
+      ),
+      completo: json.includes(
+        JSON.stringify(String(ultimo.content || '').slice(-400)).slice(1, -1),
+      ),
+    };
+  })()`);
+  check(
+    "el chat exportado lleva el bloque",
+    exportacion.contiene && exportacion.completo,
+    `${exportacion.exportado} caracteres exportados`,
+  );
+
+  console.log("\n=== F) un fichero entregado SIN valla se ve como codigo ===");
+  const sinValla = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const codigo = ${JSON.stringify(CODIGO)};
+    // El modelo entrega el fichero CRUDO (sin valla de markdown): es lo que
+    // hizo minimax en la ronda del 09/12/2026.
+    const texto = 'Aqui tienes el archivo:\\n\\n' + codigo;
+    const html = app.renderMarkdownSafe(texto, false);
+    const caja = document.createElement('div');
+    caja.innerHTML = html;
+    const pre = caja.querySelector('pre code');
+    return {
+      tienePre: !!pre,
+      textoEnElPre: pre ? (pre.textContent || '').length : 0,
+      tieneToolbar: !!caja.querySelector('.code-block-toolbar'),
+      tieneScript: !!caja.querySelector('script'),
+      largo: codigo.length,
+    };
+  })()`);
+  check(
+    "el fichero sin valla se pinta como bloque de codigo (no como pagina web)",
+    sinValla.tienePre && sinValla.tieneToolbar,
+    `pre=${sinValla.tienePre}, toolbar=${sinValla.tieneToolbar}`,
+  );
+  check(
+    "y el codigo esta ENTERO (el JavaScript no se ha comido el documento)",
+    sinValla.textoEnElPre >= sinValla.largo * 0.95,
+    `${sinValla.textoEnElPre} de ${sinValla.largo} caracteres`,
+  );
+  check(
+    "y NO se ha renderizado como una pagina web",
+    !sinValla.tieneScript,
+    sinValla.tieneScript ? "hay un <script> en el DOM" : "",
+  );
+
+  console.log("\n=== G) el fichero truncado se puede CONTINUAR ===");
+  // El caso que reporto la QA: "se tuvo que solicitar a un llm que continue
+  // entregando su respuesta en varias oportunidades seguidas". Con un
+  // fichero grande, la continuacion tiene que dejar el bloque ENTERO y
+  // resaltado (no perder el codigo ni duplicarlo).
+  const cont = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelo = (app.availableModels.find(m => app.isCloudModel(String(m.name || ''))) || {}).name;
+    if (!modelo) return { error: 'no hay ningun modelo cloud' };
+    window.__modo = 'truncado';
+    window.__peticiones = 0;
+    const id = 'qa-e75-continuar-' + Date.now();
+    const chat = {
+      id, type: 'chat', isExpertRoom: false, title: 'QA E75 continuacion',
+      titleManuallySet: true, date: new Date().toISOString(),
+      model: modelo, messages: [], attachments: [],
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(id);
+    await new Promise(r => setTimeout(r, 500));
+
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_QA,
+    )};
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    await new Promise(r => setTimeout(r, 2500));
+
+    const c = app.chats.find(x => x.id === id);
+    const area = document.getElementById('messages-area');
+    const botones = [...document.querySelectorAll('button')].filter(b =>
+      /continuar/i.test(b.textContent || ''),
+    );
+    const antes = c.messages[c.messages.length - 1];
+    const antesLen = String(antes.content || '').length;
+
+    // Se pide la continuacion (como haria el usuario al pulsar el boton).
+    await app.continuarRespuesta(id, c.messages.length - 1);
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    await new Promise(r => setTimeout(r, 3000));
+
+    const c2 = app.chats.find(x => x.id === id);
+    const despues = c2.messages[c2.messages.length - 1];
+    const code = area ? area.querySelector('.message-content pre code') : null;
+    const enPantalla = code ? (code.textContent || '').length : 0;
+    const keywords = area
+      ? area.querySelectorAll('.message-content .hljs-keyword').length
+      : 0;
+    const bloques = app.protectCodeBlocks(String(despues.content || '')).bloques;
+    const codigo = bloques.length ? bloques[0].code : '';
+    return {
+      botonesAntes: botones.length,
+      antesLen,
+      despuesLen: String(despues.content || '').length,
+      enPantalla,
+      keywords,
+      codigoLen: codigo.length,
+      completo: codigo.trim() === ${JSON.stringify(CODIGO)}.trim(),
+      truncado: !!(despues && despues.truncated),
+      motivo: String((despues && despues.truncatedReason) || ''),
+    };
+  })()`);
+  check(
+    "un fichero a medias ofrece el boton de Continuar",
+    !!(cont && !cont.error) && cont.botonesAntes > 0,
+    cont ? (cont.error || `${cont.botonesAntes} botones`) : "",
+  );
+  check(
+    "tras continuar, el fichero esta ENTERO",
+    cont && cont.completo,
+    cont ? `${cont.codigoLen} caracteres en el bloque` : "",
+  );
+  check(
+    "y se ve COMPLETO en pantalla (no se ha quedado a medias)",
+    cont && cont.enPantalla >= CODIGO.length * 0.95,
+    cont ? `${cont.enPantalla} en pantalla` : "",
+  );
+  check(
+    "y las palabras clave se pintan",
+    cont && cont.keywords > 0,
+    cont ? `${cont.keywords} palabras clave` : "",
+  );
+  check(
+    "y ya no sale el aviso de respuesta cortada",
+    cont && !cont.truncado,
+    cont ? `motivo=${cont.motivo || "(ninguno)"}` : "",
+  );
+
+  await cdp.send("Browser.close").catch(() => {});
+} catch (e) {
+  fallos++;
+  console.log(`  ❌ fallo de la prueba: ${e && e.message ? e.message : e}`);
+} finally {
+  try {
+    chrome.kill("SIGKILL");
+  } catch {
+    /* ya estaba muerto */
+  }
+}
+
+console.log("\n" + "=".repeat(60));
+if (fallos) {
+  console.log(`❌ ${fallos} comprobaciones fallidas:`);
+  for (const d of detalle) console.log(`   - ${d}`);
+  process.exit(1);
+}
+console.log("✅ la app gestiona el codigo grande");
+process.exit(0);

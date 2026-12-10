@@ -117,7 +117,7 @@ run() {
 }
 
 # --- 1. Sintaxis -----------------------------------------------------------
-echo "▸ 1/91 Comprobando la sintaxis de msn-ai.js"
+echo "▸ 1/92 Comprobando la sintaxis de msn-ai.js"
 if node --check "$REPO/msn-ai.js" 2>&1; then
   echo "  ✅ msn-ai.js sin errores de sintaxis"
 else
@@ -130,257 +130,257 @@ TOTAL=$((TOTAL + 1))
 echo
 
 # --- 2..5 Pruebas automaticas ---------------------------------------------
-echo "▸ 2/91 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
+echo "▸ 2/92 Pruebas unitarias del limitador (bugs A, B, C, D, E, F)"
 run "limitador" "$UNIT/test_rate_limiter.js"
 
-echo "▸ 3/91 Pruebas de integracion de la sala de expertos"
+echo "▸ 3/92 Pruebas de integracion de la sala de expertos"
 run "integracion" "$UNIT/test_expert_room.js"
 
-echo "▸ 4/91 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
+echo "▸ 4/92 Pruebas de las correcciones E1-E6 (contexto, prefijo, i18n, thinking)"
 run "E1-E6" "$UNIT/test_fixes_E1_E6.js"
 
-echo "▸ 5/91 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
+echo "▸ 5/92 Pruebas de las correcciones E7-E10 y posteriores (debate, 410, RAM, razonamiento)"
 run "E7-E10" "$UNIT/test_fixes_E7_E10.js"
 
-echo "▸ 6/91 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
+echo "▸ 6/92 Pruebas de las correcciones E11-E14 (historial, zumbido, monitor, retiro)"
 run "E11-E14" "$UNIT/test_fixes_E11_E14.js"
 
-echo "▸ 7/91 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
+echo "▸ 7/92 Pruebas de las correcciones E15 (cabecera con el modelo, respuesta parcial)"
 run "E15" "$UNIT/test_fixes_E15.js"
 
-echo "▸ 8/91 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
+echo "▸ 8/92 Pruebas de las correcciones E17 (velocidad, presupuesto, contexto por RAM)"
 run "E17" "$UNIT/test_fixes_E17.js"
 
-echo "▸ 9/91 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
+echo "▸ 9/92 Pruebas de las correcciones E18 (respuestas cortadas por el límite)"
 run "E18" "$UNIT/test_fixes_E18.js"
 
-echo "▸ 10/91 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
+echo "▸ 10/92 Pruebas de las correcciones E20-E21 (presupuesto medido, compactación)"
 run "E20-E21" "$UNIT/test_fixes_E20_E21.js"
 
-echo "▸ 11/91 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
+echo "▸ 11/92 Pruebas de las correcciones E22 (tiempos de espera, CPU, compactación)"
 run "E22" "$UNIT/test_fixes_E22.js"
 
-echo "▸ 12/91 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
+echo "▸ 12/92 Pruebas de las correcciones E23 (matemáticas, respuestas cortadas, carril local)"
 run "E23" "$UNIT/test_fixes_E23.js"
 
-echo "▸ 13/91 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
+echo "▸ 13/92 Pruebas de las correcciones E24 (system prompt propio de cada sala)"
 run "E24" "$UNIT/test_fixes_E24.js"
 
-echo "▸ 14/91 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
+echo "▸ 14/92 Pruebas de las correcciones E25 (contexto, adjuntos y presupuesto de las salas)"
 run "E25" "$UNIT/test_fixes_E25.js"
 
-echo "▸ 15/91 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
+echo "▸ 15/92 Pruebas de las correcciones E26 (RAM, contexto y bloqueo de salas)"
 run "E26" "$UNIT/test_fixes_E26.js"
 
-echo "▸ 16/91 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
+echo "▸ 16/92 Pruebas de las correcciones E28 (adjuntos, OCR, contexto y carril local)"
 run "E28" "$UNIT/test_fixes_E28.js"
 
-echo "▸ 17/91 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
+echo "▸ 17/92 Pruebas de las correcciones E29 (presupuesto, respuestas vacías y cortadas)"
 run "E29" "$UNIT/test_fixes_E29.js"
 
-echo "▸ 18/91 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
+echo "▸ 18/92 Pruebas de las correcciones E30 (nivel de esfuerzo del razonamiento)"
 run "E30" "$UNIT/test_fixes_E30.js"
 
-echo "▸ 19/91 Pruebas de las correcciones E31 (nivel por chat y por participante)"
+echo "▸ 19/92 Pruebas de las correcciones E31 (nivel por chat y por participante)"
 run "E31" "$UNIT/test_fixes_E31.js"
 
-echo "▸ 20/91 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
+echo "▸ 20/92 Pruebas de las correcciones E32 (nivel, estilos, parpadeo y RAM)"
 run "E32" "$UNIT/test_fixes_E32.js"
 
-echo "▸ 21/91 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
+echo "▸ 21/92 Pruebas de las correcciones E33 (boton de la sala, turnos, cloud y nivel)"
 run "E33" "$UNIT/test_fixes_E33.js"
 
-echo "▸ 22/91 Pruebas de las correcciones E34 (niveles honestos por modelo)"
+echo "▸ 22/92 Pruebas de las correcciones E34 (niveles honestos por modelo)"
 run "E34" "$UNIT/test_fixes_E34.js"
 
-echo "▸ 23/91 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
+echo "▸ 23/92 Pruebas de las correcciones E35 (la respuesta cortada no es un error)"
 run "E35" "$UNIT/test_fixes_E35.js"
 
-echo "▸ 24/91 Pruebas de las correcciones E36 (la continuacion por prefill)"
+echo "▸ 24/92 Pruebas de las correcciones E36 (la continuacion por prefill)"
 run "E36" "$UNIT/test_fixes_E36.js"
 
-echo "▸ 25/91 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
+echo "▸ 25/92 Pruebas de las correcciones E37 (continuacion que no cabe y adjuntos)"
 run "E37" "$UNIT/test_fixes_E37.js"
 
-echo "▸ 26/91 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
+echo "▸ 26/92 Pruebas de las correcciones E38 (stream partido, error fuera y repeticion)"
 run "E38" "$UNIT/test_fixes_E38.js"
 
-echo "▸ 27/91 Pruebas de las correcciones E39 (el boton Continuar)"
+echo "▸ 27/92 Pruebas de las correcciones E39 (el boton Continuar)"
 run "E39" "$UNIT/test_fixes_E39.js"
 
-echo "▸ 28/91 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
+echo "▸ 28/92 Pruebas de las correcciones E40 (la continuation se avisa y la racha se corta en vivo)"
 run "E40" "$UNIT/test_fixes_E40.js"
 
-echo "▸ 29/91 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
+echo "▸ 29/92 Pruebas de las correcciones E41 (la respuesta corrupta se limpia)"
 run "E41" "$UNIT/test_fixes_E41.js"
 
-echo "▸ 30/91 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
+echo "▸ 30/92 Pruebas de las correcciones E43 (la continuacion no rompe el codigo)"
 run "E43" "$UNIT/test_fixes_E43.js"
 
-echo "▸ 31/91 Pruebas de las correcciones E44 (la presentacion del codigo)"
+echo "▸ 31/92 Pruebas de las correcciones E44 (la presentacion del codigo)"
 run "E44" "$UNIT/test_fixes_E44.js"
 
-echo "▸ 32/91 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
+echo "▸ 32/92 Pruebas de las correcciones E45 (el buscador y los ejemplos)"
 run "E45" "$UNIT/test_fixes_E45.js"
 
-echo "▸ 33/91 Pruebas de las correcciones E46 (el turno avisa y el degradado se corta)"
+echo "▸ 33/92 Pruebas de las correcciones E46 (el turno avisa y el degradado se corta)"
 run "E46" "$UNIT/test_fixes_E46.js"
 
-echo "▸ 34/91 Pruebas de las correcciones E47 (consola limpia, buscador y costura)"
+echo "▸ 34/92 Pruebas de las correcciones E47 (consola limpia, buscador y costura)"
 run "E47" "$UNIT/test_fixes_E47.js"
 
-echo "▸ 35/91 Pruebas de las correcciones E48 (persistencia, costura y buscador)"
+echo "▸ 35/92 Pruebas de las correcciones E48 (persistencia, costura y buscador)"
 run "E48" "$UNIT/test_fixes_E48.js"
 
-echo "▸ 36/91 Pruebas de las correcciones E49 (arranque, resumen y contexto)"
+echo "▸ 36/92 Pruebas de las correcciones E49 (arranque, resumen y contexto)"
 run "E49" "$UNIT/test_fixes_E49.js"
 
-echo "▸ 37/91 Pruebas de las correcciones E50 (la continuacion no rompe el codigo)"
+echo "▸ 37/92 Pruebas de las correcciones E50 (la continuacion no rompe el codigo)"
 run "E50" "$UNIT/test_fixes_E50.js"
 
-echo "▸ 38/91 Pruebas de las correcciones E51 (el modelo ve su entrega y el resumen recuerda)"
+echo "▸ 38/92 Pruebas de las correcciones E51 (el modelo ve su entrega y el resumen recuerda)"
 run "E51" "$UNIT/test_fixes_E51.js"
 
-echo "▸ 39/91 Pruebas de las correcciones E53 (el codigo ensambla, el scroll y los avisos)"
+echo "▸ 39/92 Pruebas de las correcciones E53 (el codigo ensambla, el scroll y los avisos)"
 run "E53" "$UNIT/test_fixes_E53.js"
 
-echo "▸ 40/91 Pruebas del corte por presupuesto (E53: el turno no se gasta entero)"
+echo "▸ 40/92 Pruebas del corte por presupuesto (E53: el turno no se gasta entero)"
 run "E53-presupuesto" "$UNIT/test_fixes_E53_presupuesto.js"
 
-echo "▸ 41/91 Pruebas del primer turno (E53: que decide la app el razonamiento)"
+echo "▸ 41/92 Pruebas del primer turno (E53: que decide la app el razonamiento)"
 run "E53-primer-turno" "$UNIT/test_fixes_E53_primer_turno.js"
 
-echo "▸ 42/91 Pruebas del estado 'apagado automaticamente' (E53: visible y reversible)"
+echo "▸ 42/92 Pruebas del estado 'apagado automaticamente' (E53: visible y reversible)"
 run "E53-auto-off" "$UNIT/test_fixes_E53_auto_off.js"
 
-echo "▸ 43/91 Pruebas de las fases de la sala (E53: orden fijo y modo debate)"
+echo "▸ 43/92 Pruebas de las fases de la sala (E53: orden fijo y modo debate)"
 run "E53-sala-fases" "$UNIT/test_fixes_E53_sala_fases.js"
 
-echo "▸ 44/91 Pruebas del streaming de la sala (E53: el texto aparece al escribir)"
+echo "▸ 44/92 Pruebas del streaming de la sala (E53: el texto aparece al escribir)"
 run "E53-sala-streaming" "$UNIT/test_fixes_E53_sala_streaming.js"
 
-echo "▸ 45/91 Revision de las fases de la sala (E53: lo que se coló)"
+echo "▸ 45/92 Revision de las fases de la sala (E53: lo que se coló)"
 run "E53-sala-revision" "$UNIT/test_fixes_E53_sala_revision.js"
 
-echo "▸ 46/91 Los fallos de la QA del 02/12/2026 (E53: el boton Continuar y el aviso pegado)"
+echo "▸ 46/92 Los fallos de la QA del 02/12/2026 (E53: el boton Continuar y el aviso pegado)"
 run "E53-qa-continuar" "$UNIT/test_fixes_E53_qa_continuar.js"
 
-echo "▸ 47/91 Pruebas del boton Continuar del chat individual (E54: el boton y el scroll)"
+echo "▸ 47/92 Pruebas del boton Continuar del chat individual (E54: el boton y el scroll)"
 run "E54-continuar-dom" "$UNIT/test_fixes_E54_continuar_dom.js"
 
-echo "▸ 48/91 Pruebas del contexto segun donde corran los modelos (E55: la nube no tiene tope)"
+echo "▸ 48/92 Pruebas del contexto segun donde corran los modelos (E55: la nube no tiene tope)"
 run "E55-contexto-nube" "$UNIT/test_fixes_E55_contexto_nube.js"
 
 
-echo "▸ 49/91 Pruebas del coste de render (E56: el streaming no repite el trabajo)"
+echo "▸ 49/92 Pruebas del coste de render (E56: el streaming no repite el trabajo)"
 run "E56-coste-render" "$UNIT/test_fixes_E56_coste_render.js"
 
 # --- QA: el recorrido de la app (E57) -----------------------------------
-echo "▸ 50/91 QA.1: las cifras del README cuadran con el codigo"
+echo "▸ 50/92 QA.1: las cifras del README cuadran con el codigo"
 run "readme-cifras" "$UNIT/test_readme_cifras.js"
 
-echo "▸ 51/91 QA.2: el inventario de controles (cada boton esta cableado y traducido)"
+echo "▸ 51/92 QA.2: el inventario de controles (cada boton esta cableado y traducido)"
 run "qa-inventario" "$UNIT/test_qa_inventario.js"
 
-echo "▸ 52/91 QA.3: el mapa de cobertura (cada control tiene su prueba)"
+echo "▸ 52/92 QA.3: el mapa de cobertura (cada control tiene su prueba)"
 run "qa-mapa" "$UNIT/test_qa_mapa.js"
 
-echo "▸ 53/91 QA.4: la configuracion (las tres pestanas y sus campos)"
+echo "▸ 53/92 QA.4: la configuracion (las tres pestanas y sus campos)"
 run "qa-ajustes" "$UNIT/test_qa_ajustes.js"
 
-echo "▸ 54/91 QA.5: el control del razonamiento (interruptor y niveles)"
+echo "▸ 54/92 QA.5: el control del razonamiento (interruptor y niveles)"
 run "qa-razonamiento" "$UNIT/test_qa_razonamiento.js"
 
-echo "▸ 55/91 QA.6: el generador de prompts y su biblioteca"
+echo "▸ 55/92 QA.6: el generador de prompts y su biblioteca"
 run "qa-prompts" "$UNIT/test_qa_prompts.js"
 
-echo "▸ 56/91 QA.7: el chat individual (barra, lista y ciclo del chat)"
+echo "▸ 56/92 QA.7: el chat individual (barra, lista y ciclo del chat)"
 run "qa-chat" "$UNIT/test_qa_chat.js"
 
-echo "▸ 57/91 QA.8: la sala de expertos (crear, prompt propio, debate)"
+echo "▸ 57/92 QA.8: la sala de expertos (crear, prompt propio, debate)"
 run "qa-sala" "$UNIT/test_qa_sala.js"
 
-echo "▸ 58/91 QA.9: los modales (editar, borrar, conflictos, resumen)"
+echo "▸ 58/92 QA.9: los modales (editar, borrar, conflictos, resumen)"
 run "qa-modales" "$UNIT/test_qa_modales.js"
 
-echo "▸ 59/91 QA.10: la continuacion (scroll, aviso y coherencia del historial)"
+echo "▸ 59/92 QA.10: la continuacion (scroll, aviso y coherencia del historial)"
 run "qa-continuacion" "$UNIT/test_qa_continuacion.js"
 
-echo "▸ 60/91 QA.11: el codigo incompleto se detecta (el modelo lo entrega roto)"
+echo "▸ 60/92 QA.11: el codigo incompleto se detecta (el modelo lo entrega roto)"
 run "qa-codigo-incompleto" "$UNIT/test_qa_codigo_incompleto.js"
 
-echo "▸ 61/91 QA.12: la coherencia de las conversaciones (con las de la QA)"
+echo "▸ 61/92 QA.12: la coherencia de las conversaciones (con las de la QA)"
 run "qa-coherencia" "$UNIT/test_qa_coherencia.js"
 
 
 
 
-echo "▸ 62/91 QA.13: el parser de sintaxis (E57: la linea exacta del error)"
+echo "▸ 62/92 QA.13: el parser de sintaxis (E57: la linea exacta del error)"
 run "qa-parser-sintaxis" "$UNIT/test_qa_parser_sintaxis.js"
 
-echo "▸ 63/91 QA.14: las librerías dentro del proyecto (E58: sin internet)"
+echo "▸ 63/92 QA.14: las librerías dentro del proyecto (E58: sin internet)"
 run "qa-vendor-e58" "$UNIT/test_qa_vendor_e58.js"
 
-echo "▸ 64/91 QA.15: la continuación automática de la respuesta cortada"
+echo "▸ 64/92 QA.15: la continuación automática de la respuesta cortada"
 run "qa-auto-continuar-e58" "$UNIT/test_qa_auto_continuar_e58.js"
 
-echo "▸ 65/91 QA.16: el informe del hardware y del sistema operativo (E59)"
+echo "▸ 65/92 QA.16: el informe del hardware y del sistema operativo (E59)"
 run "qa-informe-entorno-e59" "$UNIT/test_qa_informe_entorno_e59.js"
 
-echo "▸ 66/91 QA.17: la costura de la continuacion y el codigo roto (E60)"
+echo "▸ 66/92 QA.17: la costura de la continuacion y el codigo roto (E60)"
 run "qa-costura-e60" "$UNIT/test_qa_costura_continuacion_e60.js"
 
-echo "▸ 67/91 QA.18: el control de los extractores de codigo (E61)"
+echo "▸ 67/92 QA.18: el control de los extractores de codigo (E61)"
 run "qa-extractores-e61" "$UNIT/test_lint_extractores_e61.js"
 
-echo "▸ 68/91 QA.19: el boton Continuar que pide una correccion de codigo (E62)"
+echo "▸ 68/92 QA.19: el boton Continuar que pide una correccion de codigo (E62)"
 run "qa-corregir-codigo-e62" "$UNIT/test_qa_corregir_codigo_e62.js"
 
-echo "▸ 69/91 QA.20: el corte de la repeticion no pierde lo ya escrito (E64)"
+echo "▸ 69/92 QA.20: el corte de la repeticion no pierde lo ya escrito (E64)"
 run "qa-corte-repeticion-e64" "$UNIT/test_qa_corte_repeticion_e64.js"
 
-echo "▸ 70/91 QA.21: las pruebas se adaptan a la ronda de QA (E63)"
+echo "▸ 70/92 QA.21: las pruebas se adaptan a la ronda de QA (E63)"
 run "qa-evidencia-adaptativa-e63" "$UNIT/test_qa_evidencia_adaptativa_e63.js"
 
-echo "▸ 71/91 Auditoría del ambito (referencias cruzadas entre metodos)"
+echo "▸ 71/92 Auditoría del ambito (referencias cruzadas entre metodos)"
 run "ambito" "$UNIT/verify_ambito.js"
 
-echo "▸ 72/91 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
+echo "▸ 72/92 Auditoría de los despliegues (Docker, Linux, Windows, macOS)"
 run "despliegues" "$UNIT/test_despliegues.js"
 
-echo "▸ 73/91 Auditoría del despliegue de Windows (E42: listo para QA)"
+echo "▸ 73/92 Auditoría del despliegue de Windows (E42: listo para QA)"
 run "windows-e42" "$UNIT/test_despliegues_windows_e42.js"
 
-echo "▸ 74/91 Auditoría de la higiene de las pruebas (no dejan basura)"
+echo "▸ 74/92 Auditoría de la higiene de las pruebas (no dejan basura)"
 run "higiene" "$UNIT/test_higiene_pruebas.js"
 
-echo "▸ 75/91 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
+echo "▸ 75/92 Auditoría del auditor de exports (modelos con ':' y finales HTML)"
 run "auditor" "$UNIT/test_auditor_export_txt.js"
 
 # --- 13. Migracion del prompt de fabrica -----------------------------------
-echo "▸ 76/91 Auditoría del propio runner (los grupos están bien numerados)"
+echo "▸ 76/92 Auditoría del propio runner (los grupos están bien numerados)"
 run "auditor-runner" "$UNIT/test_auditor_runner.js"
 
-echo "▸ 77/91 Auditoría de seguridad (OWASP): la API de chats, el path traversal y el XSS"
+echo "▸ 77/92 Auditoría de seguridad (OWASP): la API de chats, el path traversal y el XSS"
 run "seguridad" "$TOOLS/auditar_seguridad.mjs"
 
-echo "▸ 78/91 Verificando la migración del prompt de fábrica (hashes)"
+echo "▸ 78/92 Verificando la migración del prompt de fábrica (hashes)"
 run "migracion" "$UNIT/verify_prompt_migration.js"
 
 # --- 13. Servidor Ollama real ---------------------------------------------
-echo "▸ 79/91 Pruebas de la ronda de QA del 04/12/2026 (E65: niveles, STOP, render, limpiar y presupuesto)"
+echo "▸ 79/92 Pruebas de la ronda de QA del 04/12/2026 (E65: niveles, STOP, render, limpiar y presupuesto)"
 run "E65" "$UNIT/test_fixes_E65.js"
 
-echo "▸ 80/91 El recorte de presupuesto solo aplica a los modelos locales (E66)"
+echo "▸ 80/92 El recorte de presupuesto solo aplica a los modelos locales (E66)"
 run "E66" "$UNIT/test_fixes_E66.js"
 
-echo "▸ 81/91 La app no se congela con una respuesta larga (E67)"
+echo "▸ 81/92 La app no se congela con una respuesta larga (E67)"
 run "E67" "$UNIT/test_fixes_E67.js"
 
-echo "▸ 82/91 La valla pegada al encabezado, el recorte en la nube y el scroll (E68)"
+echo "▸ 82/92 La valla pegada al encabezado, el recorte en la nube y el scroll (E68)"
 run "E68" "$UNIT/test_fixes_E68.js"
 
-echo "▸ 83/91 La racha degenerada, los prefijos ajenos y el congelamiento (E69)"
+echo "▸ 83/92 La racha degenerada, los prefijos ajenos y el congelamiento (E69)"
 run "E69" "$UNIT/test_fixes_E69.js"
 
 # E70: la REVISION desde contexto fresco.
@@ -412,28 +412,31 @@ if [ "$REVISION_RC" != "0" ]; then
   echo
 fi
 
-echo "▸ 84/91 El analizador de ámbito con tree-sitter (E71)"
+echo "▸ 84/92 El analizador de ámbito con tree-sitter (E71)"
 run "E71-ambito" "$UNIT/test_ambito_js.js"
 
-echo "▸ 85/91 El resaltado de sintaxis (E72)"
+echo "▸ 85/92 El resaltado de sintaxis (E72)"
 run "E72-resaltado" "$UNIT/test_resaltado_e72.js"
 
-echo "▸ 86/91 El servidor sirve los módulos de ES (E72)"
+echo "▸ 86/92 El servidor sirve los módulos de ES (E72)"
 run "E72-modulos" "$UNIT/test_servidor_modulos_e72.js"
 
-echo "▸ 87/91 El comentario de bloque que el modelo deja abierto (E72)"
+echo "▸ 87/92 El comentario de bloque que el modelo deja abierto (E72)"
 run "E72-comentario" "$UNIT/test_comentario_abierto_e72.js"
 
-echo "▸ 88/91 La ronda de QA en la nube: respuesta vacia, comentario y degeneracion (E72)"
+echo "▸ 88/92 La ronda de QA en la nube: respuesta vacia, comentario y degeneracion (E72)"
 run "E72-nube" "$UNIT/test_qa_ronda_nube_e72.js"
 
-echo "▸ 89/91 La ronda de QA del 09/12/2026: el '&' suelto, la correccion y el resaltado (E73)"
+echo "▸ 89/92 La ronda de QA del 09/12/2026: el '&' suelto, la correccion y el resaltado (E73)"
 run "E73-ronda-nube" "$UNIT/test_fixes_E73.js"
 
-echo "▸ 90/91 La ronda de QA del 09/12/2026: el script sin cerrar y la correccion (E74)"
+echo "▸ 90/92 La ronda de QA del 09/12/2026: el script sin cerrar y la correccion (E74)"
 run "E74-ronda-nube" "$UNIT/test_fixes_E74.js"
 
-echo "▸ 91/91 Prueba contra el servidor Ollama real"
+echo "▸ 91/92 La app con mucha cantidad de codigo generado (E75)"
+run "E75-codigo-grande" "$UNIT/test_fixes_E75.js"
+
+echo "▸ 92/92 Prueba contra el servidor Ollama real"
 if [ "$RUN_LIVE" = "1" ]; then
   if curl -s --max-time 3 http://127.0.0.1:11434/api/version > /dev/null 2>&1; then
     run "live" "$LIVE_DIR/ollama_live.test.js"
@@ -505,7 +508,7 @@ if [ "$RUN_E2E" = "1" ]; then
     export E2E_PORT="$PUERTO_E2E"
     export E2E_BASE_URL="http://127.0.0.1:${PUERTO_E2E}"
 
-    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs verify_codigo_presentacion_e44.mjs verify_continuar_bloque_e44.mjs verify_buscador_e45.mjs verify_e46.mjs verify_e47.mjs verify_cosura_e47.mjs verify_persistencia_e48.mjs verify_e49.mjs verify_continuacion_e50.mjs verify_consola_limpia_e50.mjs verify_e51_resumen_ux.mjs verify_auto_off_e53.mjs verify_orden_sala_e53.mjs verify_continuar_e53.mjs verify_contexto_nube_e55.mjs verify_coste_render_e56.mjs verify_qa_interfaz.mjs verify_continuar_scroll_e57.mjs verify_parser_sintaxis_e57.mjs verify_sin_internet_e58.mjs verify_bugs_qa_e58.mjs verify_qa_ronda_e58.mjs verify_costura_e60.mjs verify_corregir_codigo_e62.mjs verify_codigo_html_e64.mjs verify_continuar_degenera_e64.mjs verify_rendimiento_e67.mjs verify_valla_encabezado_e68.mjs verify_congelamiento_e69.mjs qa_escenarios_usuario_e69.mjs verify_resaltado_e72.mjs verify_resaltado_ux_e72.mjs verify_mensaje_desaparece_e72.mjs verify_continuar_bloque_e72.mjs verify_escenario_cloud_e72.mjs verify_prompts_reales_e72.mjs qa_real_prompts_e73.mjs qa_real_prompts_e74.mjs"
+    E2E_RAPIDAS="verify_migracion_razonamiento.mjs verify_chat_thinking.mjs verify_vivo_y_export.mjs verify_thinking_e2e.mjs verify_compaction_marker.mjs verify_matematicas.mjs verify_prompt_sala.mjs verify_recorte_cards.mjs verify_sala_ram.mjs verify_reasoning_effort.mjs verify_reasoning_per_model.mjs verify_reasoning_niveles_honestos.mjs verify_respuesta_cortada.mjs verify_stream_partido.mjs verify_continuar_e39.mjs verify_continuar_ux_e40.mjs verify_texto_corrupto_e41.mjs verify_e32_ui_ram.mjs verify_e33_ui_turnos.mjs verify_continuar_sala_e43.mjs verify_codigo_presentacion_e44.mjs verify_continuar_bloque_e44.mjs verify_buscador_e45.mjs verify_e46.mjs verify_e47.mjs verify_cosura_e47.mjs verify_persistencia_e48.mjs verify_e49.mjs verify_continuacion_e50.mjs verify_consola_limpia_e50.mjs verify_e51_resumen_ux.mjs verify_auto_off_e53.mjs verify_orden_sala_e53.mjs verify_continuar_e53.mjs verify_contexto_nube_e55.mjs verify_coste_render_e56.mjs verify_qa_interfaz.mjs verify_continuar_scroll_e57.mjs verify_parser_sintaxis_e57.mjs verify_sin_internet_e58.mjs verify_bugs_qa_e58.mjs verify_qa_ronda_e58.mjs verify_costura_e60.mjs verify_corregir_codigo_e62.mjs verify_codigo_html_e64.mjs verify_continuar_degenera_e64.mjs verify_rendimiento_e67.mjs verify_valla_encabezado_e68.mjs verify_congelamiento_e69.mjs qa_escenarios_usuario_e69.mjs verify_resaltado_e72.mjs verify_resaltado_ux_e72.mjs verify_mensaje_desaparece_e72.mjs verify_continuar_bloque_e72.mjs verify_escenario_cloud_e72.mjs verify_prompts_reales_e72.mjs qa_real_prompts_e73.mjs qa_real_prompts_e74.mjs qa_codigo_grande_e75.mjs qa_sala_codigo_grande_e75.mjs"
     E2E_LENTAS="verify_carril_local_e53.mjs diag_ui.mjs diag_contexto_razonamiento.mjs verify_cpu_y_cola.mjs verify_razonamiento_off.mjs verify_corte_temprano_e53.mjs verify_streaming_sala_e53.mjs qa_real_e38.mjs qa_real_continuar_e39.mjs qa_real_e51_resumen.mjs qa_real_sala_cloud_e51.mjs qa_real_escenarios_app_e51.mjs qa_real_codigo_ensambla_e53.mjs"
 
     for f in $E2E_RAPIDAS; do

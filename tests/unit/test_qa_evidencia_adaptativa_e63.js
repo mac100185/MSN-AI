@@ -280,9 +280,16 @@ console.log("\n=== E63.4: la evidencia nueva ha destapado dos fallos ===\n");
 
   check(
     "la clave de cache incluye la POSICION del trozo",
-    /claveRenderCache\(\s*`\$\{texto\}\|\$\{sufijo\}\|\$\{offsetTrozo\}`/.test(
-      src,
-    ),
+    // E75: la clave se construye a partir de una "identidad" (el texto del
+    // trozo + el sufijo de nombres + la marca del render en vivo) y luego se
+    // le anade la POSICION. Lo que importa es que la posicion este en la
+    // clave: dos trozos con el MISMO texto en sitios distintos no pueden
+    // compartir la entrada de la cache.
+    /claveRenderCache\(\s*`[^`]*\$\{offsetTrozo\}[^`]*`/.test(src),
+  );
+  check(
+    "E75: la identidad de la cache lleva el texto y el sufijo",
+    /const identidad = `\$\{texto\}\|\$\{sufijo\}\$\{marcaVivo\}`/.test(src),
   );
   check(
     "el sufijo de los nombres se calcula UNA VEZ por mensaje",
