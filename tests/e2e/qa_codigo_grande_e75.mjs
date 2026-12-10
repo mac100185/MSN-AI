@@ -158,10 +158,11 @@ try {
     let body = {};
     try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) {}
     const esChat = url.includes('/api/chat');
-    const partes = Math.ceil(CODIGO.length / window.__trozos);
+    const ENTREGADO = window.__codigoEntregado || CODIGO;
+    const partes = Math.ceil(ENTREGADO.length / window.__trozos);
     // El texto COMPLETO, con la prosa y las vallas (como lo entrega el
     // modelo de verdad). Se trocea en trozos para el streaming.
-    const completo = 'Aqui tienes el archivo:\\n\\n\\\`\\\`\\\`html\\n' + CODIGO + '\\n\\\`\\\`\\\`';
+    const completo = 'Aqui tienes el archivo:\\n\\n\\\`\\\`\\\`html\\n' + ENTREGADO + '\\n\\\`\\\`\\\`';
     // E75: el modo "truncado" entrega el fichero A MEDIAS (como el modelo que
     // se queda sin tokens): la app tiene que avisar y ofrecer el boton de
     // "Continuar". La peticion siguiente (la continuacion) entrega el
@@ -410,18 +411,27 @@ try {
   // El render FINAL (una vez, cuando el turno termina y el bloque ya no
   // crece) puede tardar medio segundo: es el precio de pintar el bloque
   // resaltado completo, que es lo que el usuario va a leer.
+  //
+  // Se miran los MILISEGUNDOS de cada aviso (no su presencia): un aviso de
+  // "Formato lento" de 60 ms no es un problema (y hacia fallar la prueba).
   const lentosFinal = consola.filter((c) =>
     /Formato lento en mensaje|RENDER TOTAL MUY LENTO/.test(c),
   );
+  const msFinal = lentosFinal
+    .map((c) => {
+      const m =
+        c.match(/Formato lento en mensaje \d+: ([\d.]+)ms/) ||
+        c.match(/RENDER TOTAL MUY LENTO: ([\d.]+)ms/);
+      return m ? parseFloat(m[1]) : 0;
+    })
+    .filter((n) => n > 0);
+  const peorFinal = msFinal.length ? Math.max(...msFinal) : 0;
   check(
     "el render final del bloque gigante tarda menos de 1,5 s",
-    lentosFinal.length === 0 ||
-      /RENDER TOTAL MUY LENTO: ([\d.]+)ms/.test(lentosFinal.join(" ")) &&
-        parseFloat(
-          (lentosFinal.join(" ").match(/RENDER TOTAL MUY LENTO: ([\d.]+)ms/) || [])[1] ||
-            "9999",
-        ) < 1500,
-    lentosFinal.slice(0, 2).join(" | "),
+    peorFinal < 1500,
+    peorFinal
+      ? `el mas lento: ${peorFinal} ms`
+      : `sin avisos (${lentosFinal.length} avisos de render)`,
   );
 
   console.log("\n=== C) el parser revisa el bloque grande ===");
@@ -731,6 +741,73 @@ try {
     "y ya no sale el aviso de respuesta cortada",
     cont && !cont.truncado,
     cont ? `motivo=${cont.motivo || "(ninguno)"}` : "",
+  );
+
+  console.log("\n=== J) un '>' a pelo en el texto NO se acusa ===");
+  // El caso REAL de la QA del 10/12/2026: el fichero del simulador de
+  //lictedad traia "Postquemador (AB) - requiere gases > 90 %" y el parser lo
+  // acuso (el navegador lo acepta: es texto). Con eso, la respuesta
+  // correcta se marcaba como INCOMPLETA y el usuario recibia un "Continuar"
+  // que no arreglaba nada (el modelo reescribia el fichero entero).
+  const mayorQue = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelo = (app.availableModels.find(m => app.isCloudModel(String(m.name || ''))) || {}).name;
+    if (!modelo) return { error: 'no hay ningun modelo cloud' };
+    const codigo = '<!DOCTYPE html>\\n<html lang="es"><body><table>' +
+      '<tr><td class="k">B</td><td>Postquemador (AB) — requiere gases > 90%</td></tr>' +
+      '</table><script>const a = 1;</script></body></html>';
+    window.__codigoEntregado = codigo;
+    window.__modo = 'entero';
+    window.__peticiones = 0;
+    const id = 'qa-e75-mayor-' + Date.now();
+    const chat = {
+      id, type: 'chat', isExpertRoom: false, title: 'QA E75 mayor que',
+      titleManuallySet: true, date: new Date().toISOString(),
+      model: modelo, messages: [], attachments: [],
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(id);
+    await new Promise(r => setTimeout(r, 500));
+
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_QA,
+    )};
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    await new Promise(r => setTimeout(r, 3000));
+
+    const c = app.chats.find(x => x.id === id);
+    const ultimo = c.messages[c.messages.length - 1];
+    const botones = [...document.querySelectorAll('button')].filter(b =>
+      /continuar/i.test(b.textContent || ''),
+    );
+    const area = document.getElementById('messages-area');
+    return {
+      truncado: !!ultimo.truncated,
+      motivo: String(ultimo.truncatedReason || ''),
+      botones: botones.length,
+      keywords: area ? area.querySelectorAll('.message-content .hljs-keyword').length : 0,
+      enPantalla: area && area.querySelector('pre code') ? (area.querySelector('pre code').textContent || '').length : 0,
+    };
+  })()`);
+  check(
+    "la respuesta NO se marca como incompleta",
+    mayorQue && !mayorQue.truncado,
+    mayorQue ? `motivo=${mayorQue.motivo || "(ninguno)"}` : "",
+  );
+  check(
+    "y no aparece el boton Continuar (que no arregla nada)",
+    mayorQue && mayorQue.botones === 0,
+    mayorQue ? `${mayorQue.botones} botones` : "",
+  );
+  check(
+    "y el bloque se ve con sus palabras clave",
+    mayorQue && mayorQue.keywords > 0,
+    mayorQue ? `${mayorQue.keywords} palabras clave` : "",
   );
 
   await cdp.send("Browser.close").catch(() => {});

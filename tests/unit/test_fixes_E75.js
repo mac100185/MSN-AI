@@ -89,6 +89,11 @@ global.MSNAI = {
   LENGUAJES_SHIKI: leerConstante("LENGUAJES_SHIKI") || [],
   ALIAS_TREESITTER: leerConstante("ALIAS_TREESITTER") || {},
   ALIAS_SHIKI: leerConstante("ALIAS_SHIKI") || {},
+  // E75: los lenguajes en los que un ">" a pelo en el texto es valido.
+  LENGUAJES_MAYOR_QUE_TOLERANTE:
+    leerConstante("LENGUAJES_MAYOR_QUE_TOLERANTE") || [],
+  LENGUAJES_AMPERSAND_TOLERANTE:
+    leerConstante("LENGUAJES_AMPERSAND_TOLERANTE") || [],
 };
 
 const MAX_VIVO = leerConstante("MAX_CHARS_RESALTADO_VIVO");
@@ -477,6 +482,124 @@ seccion("E75.8: el repintado no resalta un bloque grande mientras se escribe");
   } finally {
     global.document = domOriginal;
   }
+}
+
+// ===================================================================
+seccion("E75.9: el parser no acusa un '>' a pelo en el texto HTML");
+
+{
+  // E75: un ">" a pelo en el TEXTO es HTML valido (el navegador lo pinta
+  // tal cual) pero tree-sitter lo marca como ERROR. Con eso, una respuesta
+  // CORRECTA se marcaba como INCOMPLETA y se ofrecia un "Continuar" que no
+  // arreglaba nada (medido el 10/12/2026 en los registros de la QA: la sala
+  // de expertos entrego un fichero con "Postquemador (AB) - requiere gases
+  // > 90 %" y el parser lo acuso en la linea 40, columna 68).
+  montarConDependencias(app, [
+    "esErrorDeMayorQueSuelto",
+    "esErrorDeAmpersandSuelto",
+  ]);
+  const CODIGO = "xxxx> yyy";
+  const posMayor = CODIGO.indexOf(">");
+
+  check(
+    "un '>' a pelo en el texto de un elemento NO se acusa",
+    app.esErrorDeMayorQueSuelto(CODIGO, posMayor, "html", "element"),
+  );
+  check(
+    "pero dentro de una etiqueta (que lo cierra) si se acusa",
+    !app.esErrorDeMayorQueSuelto(CODIGO, posMayor, "html", "start_tag"),
+  );
+  check(
+    "y en otro lenguaje (el '>' es un operador) tambien se acusa",
+    !app.esErrorDeMayorQueSuelto("const a = 1 > 2;", 12, "javascript", "element"),
+  );
+  check(
+    "el '&' a pelo sigue sin acusarse (el caso de la E73)",
+    app.esErrorDeAmpersandSuelto(
+      "<h1>a & b</h1>",
+      "<h1>a & b</h1>".indexOf("&"),
+      "html",
+    ),
+  );
+
+  // Y lo importante: que el parser USE ese dato (no basta con que el
+  // metodo exista).
+  montarConDependencias(app, ["buscarErrorSintaxis"]);
+  const arbolConError = (tipoPadre) => ({
+    type: "document",
+    hasError: true,
+    startIndex: 0,
+    endIndex: 20,
+    startPosition: { row: 0, column: 0 },
+    children: [
+      {
+        type: tipoPadre,
+        startIndex: 0,
+        endIndex: 20,
+        startPosition: { row: 0, column: 0 },
+        children: [
+          {
+            type: "ERROR",
+            startIndex: 4,
+            endIndex: 9,
+            startPosition: { row: 0, column: 4 },
+            children: [],
+          },
+        ],
+      },
+    ],
+  });
+  const parserFalso = (tipoPadre) => ({
+    parse: () => ({ rootNode: arbolConError(tipoPadre) }),
+  });
+  check(
+    "el parser NO acusa el '>' que esta en el texto de un elemento",
+    app.buscarErrorSintaxis(
+      parserFalso("element"),
+      "xxxx> yyy",
+      "html",
+    ) === null,
+  );
+  check(
+    "pero SI acusa el '>' que esta dentro de una etiqueta",
+    app.buscarErrorSintaxis(
+      parserFalso("start_tag"),
+      "xxxx> yyy",
+      "html",
+    ) !== null,
+  );
+}
+
+// ===================================================================
+seccion("E75.10: la sala no re-pinta el chat entero al terminar un participante");
+
+{
+  // E75: con 18 mensajes y varios bloques grandes (85 568 nodos del DOM y
+  // 4,6 MB de HTML en la sala de la QA del 10/12/2026) el render completo
+  // costaba 440 ms de JS y bloqueaba el hilo principal mas de un segundo.
+  const SRC_FUENTE = fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8");
+  montarConDependencias(app, [
+    "actualizarMensajeDeSalaEnDOM",
+    "insertarHuecoSalaEnDOM",
+  ]);
+  check(
+    "la respuesta del participante se sustituye EN SU SITIO",
+    /actualizarMensajeDeSalaEnDOM\(\s*chat,\s*aiMessage,/.test(
+      SRC_FUENTE,
+    ),
+  );
+  check(
+    "y el hueco reservado se inserta sin re-pintar la sala",
+    /insertarHuecoSalaEnDOM\(chat, marcador, destino\)/.test(SRC_FUENTE),
+  );
+  check(
+    "el metodo que sustituye el hueco existe",
+    typeof app.actualizarMensajeDeSalaEnDOM === "function",
+  );
+  check(
+    "y el que inserta el hueco tambien",
+    typeof app.insertarHuecoSalaEnDOM === "function",
+  );
 }
 
 const estado = resumen();

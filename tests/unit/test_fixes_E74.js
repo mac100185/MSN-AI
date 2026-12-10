@@ -272,8 +272,49 @@ seccion("E74.3: el render completo (el chat no desaparece)");
 
 // ===================================================================
 seccion("E74.4: la evidencia REAL de la QA");
-
+// ===================================================================
 {
+  /**
+   * Cuenta los "<script>" REALES de un documento HTML.
+   *
+   * No basta con contar las etiquetas: dentro del texto de un "<script>" el
+   * "<script>" es TEXTO (asi se escribe el "document.write('<script
+   * src=...>')" del HTML). El navegador lo sabe: el contenido de un
+   * "<script>" termina en el primer "</script>", y un "<script>" dentro de
+   * ese texto no abre nada.
+   *
+   * Sin esta correccion, el criterio de "el fichero esta roto" acusaba de
+   * rotos dos ficheros de la QA del 10/12/2026 que estan BIEN (el
+   * "<script>" estaba dentro de una cadena de JavaScript): el fallo era del
+   * criterio, no de la app.
+   *
+   * @param {string} codigo - El documento
+   * @returns {{abren: number, cierran: number}} Los(script> sin cerrar
+   */
+  const cuentaScriptsReales = (codigo) => {
+    let dentroDeScript = false;
+    let abren = 0;
+    let cierran = 0;
+    const re = /<script\b[^>]*>|<\/script\s*>/gi;
+    let m;
+    while ((m = re.exec(codigo)) !== null) {
+      const esCierre = /^<\/script/i.test(m[0]);
+      if (dentroDeScript) {
+        // Dentro de un script, un "<script>" es texto; solo cierra el
+        // "</script>" de verdad (el escapado ("<\/script>") no lo es).
+        if (esCierre) {
+          cierran++;
+          dentroDeScript = false;
+        }
+        continue;
+      }
+      if (esCierre) continue;
+      abren++;
+      dentroDeScript = true;
+    }
+    return { abren, cierran };
+  };
+
   const ev = evidenciaQA(REPO);
   if (!ev.hayEvidencia) {
     console.log(`  ℹ️  ${ev.aviso}`);
@@ -290,8 +331,9 @@ seccion("E74.4: la evidencia REAL de la QA");
         ];
         for (const b of bloques) {
           const codigo = b[2];
-          const abre = (codigo.match(/<script\b/gi) || []).length;
-          const cierra = (codigo.match(/<\/script\s*>/gi) || []).length;
+          const cuentas = cuentaScriptsReales(codigo);
+          const abre = cuentas.abren;
+          const cierra = cuentas.cierran;
           if (abre <= cierra) continue;
           conScriptSinCerrar++;
           // El detector de la app tiene que verlo.

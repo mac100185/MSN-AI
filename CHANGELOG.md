@@ -11,6 +11,46 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 10/12/2026: la sala de expertos y el codigo grande (E76)
+
+La QA entrego una ronda nueva (`tmp_msn/logs_pruebas/`): tres chats (dos
+simuladores de Javascript grandes en un solo archivo y una sala de expertos
+cloud) con su consola del navegador, su HAR y los ficheros que descargo. Los
+registros de la consola son los que mas hablan: **20 avisos de "HILO
+PRINCIPAL BLOQUEADO" (de hasta 1 779 ms), 40 de "RENDER TOTAL MUY LENTO" y 59
+de "Limpieza del DOM lenta"**. Lo que fallaba:
+
+- **Un ">" a pelo en el TEXTO de un HTML lo hacia pasar por roto**. El
+  navegador lo acepta ("<td>Postquemador (AB) requiere gases > 90 %</td>" se
+  pinta tal cual) pero la gramatica de tree-sitter para HTML es mas estricta
+  y lo marca como ERROR. La app acusaba una respuesta CORRECTA, la marcaba
+  como INCOMPLETA y ofrecia un "Continuar" que no arreglaba nada: el modelo
+  reescribia el fichero entero y el usuario tenia que seguir pidiendo mas
+  codigo (en la sala: una correccion y dos continuaciones sobre el mismo
+  fichero). Es el mismo caso que el "&" suelto de la E73, con el mismo
+  remedio: si el nodo ERROR es el texto de un elemento (su padre es
+  "element"), no se acusa. Los errores de verdad se siguen viendo: un
+  "<script>" sin cerrar en el fichero de la QA (que no funcionaba) se sigue
+  acusando.
+
+- **La sala se re-pintaba ENTERA cada vez que un participante terminaba**.
+  Con 18 mensajes y varios bloques grandes (85 568 nodos del DOM y 4,6 MB
+  de HTML en la sala de la QA) ese render costaba 440 ms de JS y bloqueaba
+  el hilo principal mas de un segundo: la app se congelaba cada vez que un
+  participante acababa. Ahora la respuesta del participante se sustituye
+  **en su sitio** (el hueco esta en el mismo indice) y el hueco reservado se
+  **inserta** sin re-pintar nada mas: 5 ms en vez de 440 ms (medido con los
+  datos reales de la QA).
+
+- **El boton "Continuar" tambien re-pintaba el chat entero** (281,90 ms de
+  "Limpieza del DOM lenta" en el log de la QA). Ahora se repinta solo el
+  mensaje.
+
+Ademas, el criterio de la prueba que comprueba la evidencia de la QA
+cuenta los "<script>" de verdad (los que estan dentro de una cadena de
+Javascript no son etiquetas): con el criterio viejo daba por rotos dos
+ficheros de la QA que estan BIEN.
+
 ### 🐛 La ronda de QA del 09/12/2026, cuarta vuelta: el software GRANDE en un solo archivo (E75)
 
 La QA escribio lo mismo en las dos pruebas: "siempre pide construir software

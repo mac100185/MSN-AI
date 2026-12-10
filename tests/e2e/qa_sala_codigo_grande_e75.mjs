@@ -464,13 +464,15 @@ try {
   // minimax) y los dos entregaran codigo. Entonces la sala tiene DOS bloques
   // grandes y cada vez que uno termina se repinta el chat ENTERO (con los dos
   // bloques): el hilo principal tiene que aguantar.
-  const dos = await cdp.evaluate(`(async () => {
+  const antes = (cdp.consola || []).length;
+  // E75: primero se abre la sala (eso SI repinta el chat, normal) y luego se
+  // mide lo que pasa DURANTE la ronda (que es lo que se quiere evitar).
+  const apertura = await cdp.evaluate(`(async () => {
     const app = window.msnai;
     const modelos = app.availableModels
       .filter(m => app.isCloudModel(String(m.name || '')))
       .map(m => m.name).slice(0, 2);
     if (modelos.length < 2) return { error: 'hacen falta dos modelos cloud' };
-
     const id = 'qa-e75-sala-dos-' + Date.now();
     const chat = {
       id, type: 'expert-room', isExpertRoom: true, title: 'QA E75 sala de dos',
@@ -481,6 +483,18 @@ try {
     app.saveChats();
     app.selectChat(id);
     await new Promise(r => setTimeout(r, 500));
+    return { id };
+  })()`);
+  if (apertura && apertura.error) {
+    check("la sala con dos participantes", false, apertura.error);
+  }
+  const antesRonda = (cdp.consola || []).length;
+  const dos = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const id = ${JSON.stringify(apertura && apertura.id ? apertura.id : "")};
+    const chat = app.chats.find(c => c.id === id);
+    if (!chat) return { error: 'no hay la sala' };
+    const modelos = chat.models;
 
     const t0 = performance.now();
     document.getElementById('message-input').value = ${JSON.stringify(
@@ -534,6 +548,33 @@ try {
       "y ninguno tiene un <pre> anidado",
       dos.anidados === 0,
       `${dos.anidados} anidado(s)`,
+    );
+    // E75: la sala ya NO re-pinta el chat entero cuando un participante
+    // termina (eso era lo que bloqueaba el hilo principal mas de un segundo:
+    // medido el 10/12/2026 en los registros de la QA, 20 avisos de "HILO
+    // PRINCIPAL BLOQUEADO", de hasta 1 779 ms).
+    const consolaSala = (cdp.consola || []).slice(antesRonda);
+    if (process.env.E75_DEBUG) {
+      console.log(
+        "  (debug) renders:",
+        JSON.stringify(consolaSala.filter((c) => /render completo|RENDER TOTAL/.test(c))),
+      );
+    }
+    const rendersCompletos = consolaSala.filter((c) =>
+      /Iniciando render completo/.test(c),
+    ).length;
+    const rendersLentos = consolaSala.filter((c) =>
+      /RENDER TOTAL MUY LENTO|Renderizado de mensajes LENTO/.test(c),
+    ).length;
+    check(
+      "la sala NO re-pinta el chat entero al terminar un participante",
+      rendersCompletos === 0,
+      `${rendersCompletos} render(s) completo(s)`,
+    );
+    check(
+      "y no hay renders lentos",
+      rendersLentos === 0,
+      `${rendersLentos} aviso(s) de render lento`,
     );
     console.log(
       `  (turno: ${dos.segundos}s, ${dos.areaNodos} nodos, memoria ${dos.memoria} MB)`,

@@ -11479,9 +11479,68 @@ class MSNAI {
     const destino = inicioRonda + index + 1;
     chat.messages.splice(destino, 0, marcador);
     if (this.currentChatId === chat.id) {
-      this.renderMessages(chat);
+      // E75: se inserta SOLO el hueco, sin re-pintar la sala entera.
+      //
+      // Con la sala llena (18 mensajes y varios bloques de codigo grande:
+      // 85 568 nodos del DOM y 4,6 MB de HTML en la sala de la QA) ese
+      // render costaba 440 ms de JS y dejo el hilo principal bloqueado mas
+      // de un segundo (el log de la QA: 20 avisos de "HILO PRINCIPAL
+      // BLOQUEADO", de hasta 1 779 ms). La app parecia congelarse cada vez
+      // que un participante arrancaba.
+      const ok = this.insertarHuecoSalaEnDOM(chat, marcador, destino);
+      if (!ok) this.renderMessages(chat);
     }
     return destino;
+  }
+
+  /**
+   * E75: inserta el hueco reservado de un participante en su sitio, sin
+   * re-pintar la sala entera.
+   *
+   * El hueco se pinta igual que lo pinta el render completo (mismo marcado y
+   * mismo texto: "esta pensando..."), pero se inserta en el DOM donde
+   * corresponde y el resto de la sala no se toca (ni se vuelve a maquetar).
+   *
+   * @param {object} chat - La sala de expertos
+   * @param {object} marcador - El hueco reservado
+   * @param {number} destino - El indice del hueco en chat.messages
+   * @returns {boolean} true si se ha insertado
+   */
+  insertarHuecoSalaEnDOM(chat, marcador, destino) {
+    const area = document.getElementById("messages-area");
+    if (!area || !chat || !marcador) return false;
+    const elementos = area.querySelectorAll(":scope > .message");
+    // El DOM tiene que estar en sincronia con los mensajes (el hueco todavia
+    // no esta en el DOM): si no, se cae al render completo.
+    if (elementos.length !== chat.messages.length - 1) return false;
+    if (destino < 0 || destino > elementos.length) return false;
+
+    const time = new Date(marcador.timestamp).toLocaleTimeString("es-ES", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sender = `${this.t("chat.ai")} (${this.escapeHtml(
+      marcador.model || "",
+    )})`;
+    const esperando = this.t("chat.participant_thinking", {
+      model: marcador.model || "",
+    });
+
+    const elemento = document.createElement("div");
+    elemento.className = "message message-pending-slot";
+    if (marcador.slotId) {
+      elemento.setAttribute("data-slot-id", marcador.slotId);
+    }
+    elemento.innerHTML = `
+      <span class="message-ai"><strong>${sender}</strong></span>
+      <span class="message-timestamp">${time}</span>
+      <div class="message-content message-pending-content">${esperando}</div>
+    `;
+
+    const actual = elementos[destino];
+    if (actual) area.insertBefore(elemento, actual);
+    else area.appendChild(elemento);
+    return true;
   }
 
   /**
@@ -17721,6 +17780,33 @@ MSNAI.LENGUAJES_AMPERSAND_TOLERANTE = [
 ];
 
 /**
+ * E75: los lenguajes en los que un ">" a pelo en el TEXTO es valido.
+ *
+ * En HTML el ">" solo tiene significado DENTRO de una etiqueta (cierra el
+ * atributo o la propia etiqueta). En el texto es un caracter mas: el
+ * navegador pinta "<td>Postquemador (AB) requiere gases > 90%</td>" tal
+ * cual. La gramatica de tree-sitter para HTML es MAS ESTRICTA y lo marca
+ * como ERROR.
+ *
+ * Con eso, una respuesta CORRECTA se marcaba como INCOMPLETA y la app
+ * ofrecia un "Continuar" que no arregla nada (el modelo reescribia el
+ * fichero entero y el usuario tenia que seguir pulsando). Medido el
+ * 10/12/2026 en los registros de la QA: el fichero de la sala (la linea 40,
+ * columna 68) se acusaba por un ">" de un "90 %" y el participante
+ * devolvio el fichero tres veces (una correccion y dos continuaciones).
+ *
+ * @type {string[]}
+ */
+MSNAI.LENGUAJES_MAYOR_QUE_TOLERANTE = [
+  "html",
+  "htm",
+  "xhtml",
+  "vue",
+  "svelte",
+  "embedded_template",
+];
+
+/**
  * E75: a partir de este tamaño, un bloque de codigo se pinte SIN
  * RESALTAR mientras el modelo lo escribe.
  *
@@ -17994,6 +18080,46 @@ MSNAI.prototype.esErrorDeAmpersandSuelto = function (codigo, indice, lang) {
 };
 
 /**
+ * E75: el nodo ERROR empieza por un ">" que el lenguaje acepta.
+ *
+ * Un ">" a pelo en el TEXTO de un elemento ("gases > 90 %") es HTML
+ * VALIDO: el navegador lo pinta tal cual. La gramatica de tree-sitter para
+ * HTML es mas estricta y lo marca como ERROR, con lo que una respuesta
+ * correcta se marcaba como rota (medido el 10/12/2026 en los registros de
+ * la QA: la sala de expertos Deliverio un fichero con tres tablas de
+ * controles y "Postquemador (AB) - requiere gases > 90 %"; el parser lo
+ * acuso en la linea 40, columna 68, y la respuesta quedo marcada como
+ * INCOMPLETA con un "Continuar" que no arreglaba nada: el modelo reescribio
+ * el fichero entero y el usuario tuvo que seguir pidiendo mas codigo).
+ *
+ * El ">" DENTRO de una etiqueta si es un error de verdad (cierra el
+ * atributo): por eso solo se ignora cuando el nodo ERROR es el texto de un
+ * elemento (su padre es "element"), que es el unico sitio donde el
+ * navegador lo acepta.
+ *
+ * @param {string} codigo - El codigo analizado
+ * @param {number} indice - La posicion del nodo ERROR dentro del codigo
+ * @param {string} [lang] - El lenguaje del codigo
+ * @param {string} [tipoDelPadre] - El tipo del nodo padre del ERROR
+ * @returns {boolean} true si el error es solo el ">"
+ */
+MSNAI.prototype.esErrorDeMayorQueSuelto = function (
+  codigo,
+  indice,
+  lang,
+  tipoDelPadre,
+) {
+  const l = String(lang || "").toLowerCase();
+  if (MSNAI.LENGUAJES_MAYOR_QUE_TOLERANTE.indexOf(l) === -1) return false;
+  const texto = String(codigo || "");
+  if (!texto[indice] || texto[indice] !== ">") return false;
+  // Solo en el TEXTO de un elemento: dentro de una etiqueta el ">" cierra
+  // el atributo (y ahi si es un error de verdad).
+  if (tipoDelPadre !== "element") return false;
+  return true;
+};
+
+/**
  * E57: el nodo con el error de sintaxis (si hay) de un codigo.
  *
  * @param {object} parser - El parser del lenguaje
@@ -18024,11 +18150,16 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo, lang) {
   const faltantes = [];
   const errores = [];
   const rangos = [];
-  const recorrer = (nodo, profundidad) => {
+  const recorrer = (nodo, profundidad, tipoPadreEnElArbol, dentroDeFalsoPositivo) => {
     if (!nodo || profundidad > 200) return;
     if (nodo.isMissing) {
-      faltantes.push(nodo);
-      rangos.push([nodo.startIndex, nodo.endIndex]);
+      // E75: un simbolo que falta DENTRO de un nodo que ya se ha descartado
+      // como falso positivo es parte de la confusion de la gramatica, no un
+      // error real.
+      if (!dentroDeFalsoPositivo) {
+        faltantes.push(nodo);
+        rangos.push([nodo.startIndex, nodo.endIndex]);
+      }
       return;
     }
     if (nodo.type === "ERROR") {
@@ -18038,25 +18169,44 @@ MSNAI.prototype.buscarErrorSintaxis = function (parser, codigo, lang) {
       // nada (medido el 09/12/2026 en los registros de la QA: siete
       // pulsaciones seguidas sin resultado).
       //
+      // E75: lo mismo con un ">" a pelo en el texto ("gases > 90 %").
+      //
       // No se ignora el nodo entero: se sigue bajando a sus hijos (puede
-      // haber un error real dentro).
-      if (
-        typeof this.esErrorDeAmpersandSuelto === "function" &&
-        this.esErrorDeAmpersandSuelto(codigo, nodo.startIndex, lang)
-      ) {
-        for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+      // haber un error real dentro). Lo que NO se cuenta son los errores
+      // que hay DENTRO del nodo descartado: son parte de la misma confusion
+      // de la gramatica (el "> 90 %" produce un ERROR "90 %" dentro).
+      const esFalsoPositivo =
+        (typeof this.esErrorDeAmpersandSuelto === "function" &&
+          this.esErrorDeAmpersandSuelto(codigo, nodo.startIndex, lang)) ||
+        (typeof this.esErrorDeMayorQueSuelto === "function" &&
+          this.esErrorDeMayorQueSuelto(
+            codigo,
+            nodo.startIndex,
+            lang,
+            tipoPadreEnElArbol,
+          ));
+      if (esFalsoPositivo) {
+        for (const hijo of nodo.children || []) {
+          recorrer(hijo, profundidad + 1, nodo.type, true);
+        }
         return;
       }
-      errores.push(nodo);
-      rangos.push([nodo.startIndex, nodo.endIndex]);
+      if (!dentroDeFalsoPositivo) {
+        errores.push(nodo);
+        rangos.push([nodo.startIndex, nodo.endIndex]);
+      }
       // Dentro del ERROR puede estar el simbolo que falta: se sigue
       // bajando para encontrarlo.
-      for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+      for (const hijo of nodo.children || []) {
+        recorrer(hijo, profundidad + 1, nodo.type, dentroDeFalsoPositivo);
+      }
       return;
     }
-    for (const hijo of nodo.children || []) recorrer(hijo, profundidad + 1);
+    for (const hijo of nodo.children || []) {
+      recorrer(hijo, profundidad + 1, nodo.type, dentroDeFalsoPositivo);
+    }
   };
-  recorrer(arbol.rootNode, 0);
+  recorrer(arbol.rootNode, 0, null, false);
 
   if (!faltantes.length && !errores.length) return null;
 
@@ -22221,7 +22371,16 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
       // E53 (Fase 1): tambien va a SU hueco.
       const indiceAviso = this.placeRoundMessage(chat, aviso, indiceHueco);
       if (this.currentChatId === chat.id) {
-        this.renderMessages(chat);
+        // E75: se sustituye solo el hueco del participante (ver
+        // `actualizarMensajeDeSalaEnDOM`): re-pintar la sala entera
+        // bloqueaba el hilo principal mas de un segundo.
+        const ok = this.actualizarMensajeDeSalaEnDOM(
+          chat,
+          aviso,
+          indiceAviso,
+          slotId,
+        );
+        if (!ok) this.renderMessages(chat);
         this.saveChats();
         void indiceAviso;
       }
@@ -22334,7 +22493,21 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
         // E53 (Fase 1): como el mensaje puede no estar al final, hace
         // falta un render completo (appendMessageToDOM solo funciona si el
         // mensaje es el ultimo).
-        this.renderMessages(chat);
+        //
+        // E75: pero ese render completo es lo que CONGELA la app: con 18
+        // mensajes (y varios bloques de codigo grande) son 440 ms de JS y
+        // mas de un segundo de hilo principal bloqueado (medido el
+        // 10/12/2026 en los registros de la QA: 20 avisos de "HILO
+        // PRINCIPAL BLOQUEADO", de hasta 1 779 ms). La respuesta va a SU
+        // hueco (que esta en el mismo indice), asi que se sustituye solo
+        // ese elemento y el resto del chat se queda como esta.
+        const ok = this.actualizarMensajeDeSalaEnDOM(
+          chat,
+          aiMessage,
+          indiceFinal,
+          slotId,
+        );
+        if (!ok) this.renderMessages(chat);
         this.saveChats();
         void indiceFinal;
       }
@@ -24582,8 +24755,18 @@ MSNAI.prototype.continuarRespuesta = async function (
   // que vale.
   delete mensaje.errorNotice;
   this.saveChats();
-  if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
-    this.renderMessages(chat);
+  if (this.currentChatId === chatId) {
+    // E75: se repinta SOLO el mensaje, no el chat entero.
+    //
+    // Con 36 mensajes (y varios bloques de codigo grande) el render
+    // completo son 280 ms de DOM y el navegador se congela: el log de la
+    // QA del 10/12/2026 lo deja ver ("Limpieza del DOM lenta: 281.90ms"
+    // justo al pulsar "Continuar").
+    if (typeof this.actualizarMensajeEnDOM === "function") {
+      this.actualizarMensajeEnDOM(chat, mensaje);
+    } else if (typeof this.renderMessages === "function") {
+      this.renderMessages(chat);
+    }
   }
 
   const instruccion =
@@ -24730,8 +24913,14 @@ MSNAI.prototype.continuarRespuesta = async function (
     }
     this.renderChatList();
     this.saveChats();
-    if (this.currentChatId === chatId && typeof this.renderMessages === "function") {
-      this.renderMessages(chat);
+    if (this.currentChatId === chatId) {
+      // E75: igual que arriba, se repinta SOLO el mensaje (el render
+      // completo de un chat con bloques grandes bloquea el hilo principal).
+      if (typeof this.actualizarMensajeEnDOM === "function") {
+        this.actualizarMensajeEnDOM(chat, mensaje);
+      } else if (typeof this.renderMessages === "function") {
+        this.renderMessages(chat);
+      }
     }
   }
 };
@@ -27612,6 +27801,93 @@ MSNAI.prototype.continuarEnSala = async function (
       })
       .catch(() => {});
   }
+};
+
+/**
+ * E75: sustituye el HUECO de un participante por su respuesta FINAL, en su
+ * sitio, sin re-pintar el chat entero.
+ *
+ * Que por que (medido el 10/12/2026 en los registros de la QA): cuando un
+ * participante terminaba, la sala se repintaba ENTERA. Con 18 mensajes y
+ * varios bloques de codigo grande (85 568 nodos del DOM y 4,6 MB de HTML
+ * en la sala de la QA) ese repintado costaba 440 ms de JS y dejaba el hilo
+ * principal bloqueado mas de un segundo (el log de la QA: 20 avisos de
+ * "HILO PRINCIPAL BLOQUEADO", de hasta 1 779 ms, y 40 de "RENDER TOTAL MUY
+ * LENTO"). La app parecia congelada cada vez que un participante acababa.
+ *
+ * Aqui solo se sustituye el elemento del hueco (que esta en el mismo
+ * indice: `placeRoundMessage` reemplaza el hueco por la respuesta). El
+ * resto del chat se queda como esta, con su scroll y su resaltado.
+ *
+ * @param {object} chat - La sala de expertos
+ * @param {object} mensaje - El mensaje final del participante
+ * @param {number} indice - El indice del mensaje en chat.messages
+ * @param {string} slotId - El id del hueco que se sustituye
+ * @returns {boolean} true si se ha actualizado en su sitio
+ */
+MSNAI.prototype.actualizarMensajeDeSalaEnDOM = function (
+  chat,
+  mensaje,
+  indice,
+  slotId,
+) {
+  if (!chat || !mensaje || !Number.isInteger(indice) || indice < 0) {
+    return false;
+  }
+  const area = document.getElementById("messages-area");
+  if (!area) return false;
+  const elementos = area.querySelectorAll(":scope > .message");
+  const elemento = elementos[indice];
+  if (!elemento) return false;
+  //
+  // Solo se sustituye el HUECO de este participante: si el DOM no esta en
+  // sincronia con los mensajes (o el elemento no es el hueco), se cae al
+  // render completo (que lo deja como estaba).
+  if (slotId && elemento.getAttribute("data-slot-id") !== slotId) {
+    return false;
+  }
+
+  const time = new Date(mensaje.timestamp).toLocaleTimeString("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const senderClass = mensaje.type === "user" ? "message-user" : "message-ai";
+  let sender =
+    mensaje.type === "user" ? this.t("chat.you") : this.t("chat.ai");
+  if (chat.isExpertRoom && mensaje.type === "ai" && mensaje.model) {
+    sender = `${this.t("chat.ai")} (${this.escapeHtml(mensaje.model)})`;
+  }
+
+  // El nombre del fichero descargado puede salir del mensaje del USUARIO
+  // (mismo criterio que el render completo).
+  const textoUsuario =
+    typeof this.getTextoUsuarioParaNombres === "function"
+      ? this.getTextoUsuarioParaNombres(chat, indice)
+      : "";
+  const contenido = this.formatMessage(mensaje.content, textoUsuario);
+
+  elemento.classList.remove("message-pending-slot");
+  elemento.classList.remove("message-streaming");
+  if (elemento.removeAttribute) elemento.removeAttribute("data-slot-id");
+  elemento.innerHTML = `
+    <span class="${senderClass}"><strong>${sender}</strong></span>
+    <span class="message-timestamp">${time}</span>
+    <div class="message-content">${contenido}</div>
+  `;
+
+  // Los avisos que dependen del estado del mensaje (el boton de
+  // "Continuar", el de error, el de espera) y el bloque de razonamiento.
+  this.attachThinkingBlock(elemento, mensaje);
+  this.attachTruncatedNotice(elemento, mensaje, chat, indice);
+  this.attachErrorNotice(elemento, mensaje);
+  this.attachStoppedNotice(elemento, mensaje);
+  this.attachStatusNotice(elemento, mensaje);
+  this.attachPreviousVersions(elemento, mensaje);
+
+  if (typeof this.setupCodeBlockButtonsForElement === "function") {
+    this.setupCodeBlockButtonsForElement(elemento);
+  }
+  return true;
 };
 
 /**
