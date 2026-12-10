@@ -196,16 +196,19 @@ tests/
     qa_codigo_grande_e75.mjs     el software GRANDE en un solo archivo (E75):
                                con el prompt REAL de la QA del 09/12/2026
                                (el tunel de viento), el bloque se pinta
-                               entero, el render en vivo no se dispara, el
-                               fichero se descarga EXACTO, la exportacion no
-                               lo pierde, un HTML entregado SIN valla se ve
-                               como codigo y un fichero a medias se puede
-                               continuar sin perder nada
+                               entero, el render en vivo no se dispara, la
+                               respuesta NO desaparece, el fichero se
+                               descarga EXACTO, la exportacion no lo
+                               pierde, un HTML entregado SIN valla se ve
+                               como codigo, un fichero a medias se puede
+                               continuar sin perder nada, un fichero de otro
+                               lenguaje y un fichero que llega de una vez
     qa_sala_codigo_grande_e75.mjs  lo mismo en la SALA DE EXPERTOS (E75): con
                                el prompt REAL de la QA (prince of persia),
                                el bloque grande llega entero y resaltado, el
-                               pintado en vivo no se dispara y el bloque no
-                               queda anidado
+                               pintado en vivo no se dispara, el bloque no
+                               queda anidado y con DOS participantes los dos
+                               bloques se ven enteros
   tools/                 utilidades de mantenimiento
     update_*_i18n.py       scripts que añaden claves a los 22 idiomas
     medir_*.py             mediciones que documentan el comportamiento real

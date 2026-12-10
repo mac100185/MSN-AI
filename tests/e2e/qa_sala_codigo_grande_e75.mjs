@@ -200,6 +200,27 @@ try {
       return r;
     };
 
+    // E75: el sintoma de la QA ("se pintaba en el chat, pero luego esta
+    // desaparecia"). La sala REPINTA el chat entero cuando un participante
+    // termina: si ese repintado vacia el area, el usuario ve el chat
+    // vacio un instante.
+    let minVisto = Infinity;
+    let teniaTexto = false;
+    let desaparecio = false;
+    let raf = 0;
+    const medir = () => {
+      const a = document.getElementById('messages-area');
+      const len = a ? (a.textContent || '').length : 0;
+      if (len > 0) {
+        teniaTexto = true;
+        if (len < minVisto) minVisto = len;
+      } else if (teniaTexto) {
+        desaparecio = true;
+      }
+      raf = requestAnimationFrame(medir);
+    };
+    raf = requestAnimationFrame(medir);
+
     // Se mira el HUECO (el texto parcial del participante) mientras escribe:
     // un bloque GRANDE (> 20 000 caracteres) tiene que ir plano (sin "span"):
     // el HTML resaltado es 17 veces mas grande y el frame se dispara
@@ -247,6 +268,7 @@ try {
     const t1 = performance.now();
     await new Promise(r => setTimeout(r, 3000));
     clearInterval(mirar);
+    if (raf) cancelAnimationFrame(raf);
 
     const c = app.chats.find(x => x.id === id);
     const deIa = c ? c.messages.filter(m => m && m.type === 'ai' && !m.isPendingSlot && !m.isError) : [];
@@ -274,6 +296,8 @@ try {
       costeVivoMax: costesVivo.length ? Math.max(...costesVivo) : 0,
       pintadosVivo: costesVivo.length,
       maxBytesVivo,
+      desaparecio,
+      minVisto: minVisto === Infinity ? 0 : minVisto,
       pintadosGrandes,
       muestrasGrandes,
       truncado: !!(ultimo && ultimo.truncated),
@@ -310,6 +334,15 @@ try {
       "no queda ningun hueco de participante pensando",
       r.huecosVivos === 0,
       `${r.huecosVivos} hueco(s)`,
+    );
+    check(
+      "la respuesta NO desaparece nunca (el sintoma de la QA)",
+      r && !r.desaparecio,
+      r
+        ? r.desaparecio
+          ? "el chat se quedo vacio en algun frame"
+          : `el minimo visto: ${r.minVisto} caracteres`
+        : "",
     );
     console.log(
       `  (turno: ${r.segundos}s, ${r.pintadosVivo} pintados en vivo, ${r.areaNodos} nodos, memoria ${r.memoria} MB)`,

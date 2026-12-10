@@ -84,11 +84,19 @@ La ronda se ha replicado con los **prompts EXACTOS** de la QA (el simulador
 de tunel de viento en el chat individual y el "prince of persia" en la sala
 de expertos) en dos E2E nuevas (`qa_codigo_grande_e75.mjs` y
 `qa_sala_codigo_grande_e75.mjs`), con un fichero real de 173 KB, y se
-comprueba tambien el caso del **fichero a medias** (que ofrece el boton de
-"Continuar" y, al continuar, deja el bloque entero y resaltado) y el de la
-**sala con DOS participantes** (que es lo que paso en la QA: gemma4 y
-minimax entregando codigo a la vez: los dos bloques se ven enteros y
-resaltados).
+comprueban tambien:
+
+- El caso del **fichero a medias** (que ofrece el boton de "Continuar" y,
+  al continuar, deja el bloque entero y resaltado).
+- La **sala con DOS participantes** (que es lo que paso en la QA: gemma4 y
+  minimax entregando codigo a la vez: los dos bloques se ven enteros y
+  resaltados).
+- Un fichero grande de **otro lenguaje** (Python: el camino del resaltado
+  es distinto) y el fichero que llega **de una sola vez** (no en 24
+  fragmentos).
+- Que la respuesta **no desaparezca** (el sintoma de la QA: "se pintaba en
+  el chat, pero luego esta desaparecia"): se mide en cada frame y el chat
+  no puede quedarse vacio.
 
 ### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E74)
 

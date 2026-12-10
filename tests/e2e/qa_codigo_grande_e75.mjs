@@ -95,6 +95,32 @@ function ficheroGrande(kb = 120) {
 const CODIGO = ficheroGrande(120);
 console.log(`  (fichero de prueba: ${CODIGO.length} caracteres)`);
 
+/** Un fichero grande de otro lenguaje (Python), para el camino sin HTML. */
+function ficheroGrandePython(kb = 90) {
+  const lineas = ['#!/usr/bin/env python3', '"""Simulador de tunel de viento."""'];
+  lineas.push("import math");
+  lineas.push("");
+  for (let i = 0; i < 700; i++) {
+    lineas.push(
+      `def actualizar_${i}(tiempo, dx, dy):`,
+      `    """Actualiza la particula ${i}."""`,
+      `    n = math.hypot(dx, dy) or 1.0`,
+      `    estado[${i}]["vx"] = (dx / n) * ${(i % 17) + 1}`,
+      `    estado[${i}]["vy"] = (dy / n) * ${(i % 13) + 1}`,
+      `    return estado[${i}]`,
+      "",
+    );
+  }
+  lineas.push('if __name__ == "__main__":', "    print('listo')");
+  let texto = lineas.join("\n");
+  while (texto.length < kb * 1024) {
+    texto += `\n# relleno ${texto.length}\n`;
+  }
+  return texto;
+}
+
+const CODIGO_PY = ficheroGrandePython(90);
+
 // E75: el prompt REAL de la QA (ronda del 09/12/2026): "elabora con html,
 // css, javascript la simulacion de un tunel de viento ... Entrega tu
 // propuesta en un solo archivo llamado tunel.html".
@@ -207,6 +233,27 @@ try {
     });
     observer.observe(area, { childList: true, subtree: true });
 
+    // E75: el sintoma que reporto la QA: "se via por unos segundos que el
+    // llm terminaba su respuesta, se pintaba en el chat, pero luego esta
+    // desaparecia". Se mide en CADA frame: si el texto del chat se queda a
+    // cero DESPUES de haber tenido texto, la respuesta ha desaparecido.
+    let minVisto = Infinity;
+    let tenidoTexto = false;
+    let desaparecio = false;
+    let raf = 0;
+    const medir = () => {
+      const a = document.getElementById('messages-area');
+      const len = a ? (a.textContent || '').length : 0;
+      if (len > 0) {
+        tenidoTexto = true;
+        if (len < minVisto) minVisto = len;
+      } else if (tenidoTexto) {
+        desaparecio = true;
+      }
+      raf = requestAnimationFrame(medir);
+    };
+    raf = requestAnimationFrame(medir);
+
     const t0 = performance.now();
     // E75: el prompt es el REAL de la QA del 09/12/2026 (el chat
     // "elabora con html, css, javascript la simulacion de...").
@@ -220,6 +267,7 @@ try {
     }
     const t1 = performance.now();
     await new Promise(r => setTimeout(r, 3000));
+    if (raf) cancelAnimationFrame(raf);
 
     const c = app.chats.find(x => x.id === id);
     const ultimo = c.messages[c.messages.length - 1];
@@ -251,6 +299,8 @@ try {
       motivo: String(ultimo.truncatedReason || ''),
       botones: [...document.querySelectorAll('button')].filter(b => /continuar/i.test(b.textContent || '')).length,
       memoria: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1,
+      desaparecio,
+      minVisto: minVisto === Infinity ? 0 : minVisto,
       suspendido: app._resaltadoVivoSuspendido === true,
       motoresTS: app._resaltadoresTS ? [...app._resaltadoresTS.keys()] : [],
       // Se prueba el render final otra vez, SIN la cache de trozos: si asi
@@ -287,6 +337,13 @@ try {
       "no aparece un boton Continuar que no hace falta",
       r.botones === 0,
       `${r.botones} botones`,
+    );
+    check(
+      "la respuesta NO desaparece nunca (el sintoma de la QA)",
+      !r.desaparecio,
+      r.desaparecio
+        ? "el chat se quedo vacio en algun frame"
+        : `el minimo visto: ${r.minVisto} caracteres`,
     );
     check(
       "las palabras clave del JavaScript se pintan",
@@ -451,6 +508,110 @@ try {
     "y NO se ha renderizado como una pagina web",
     !sinValla.tieneScript,
     sinValla.tieneScript ? "hay un <script> en el DOM" : "",
+  );
+
+  console.log("\n=== H) un fichero grande que NO es HTML ===");
+  // La QA pide HTML/CSS/JS, pero la app tiene que aguantar cualquier
+  // lenguaje: el camino del resaltado es distinto (sin codigo incrustado)
+  // y el fallo del render final (el HTML plano del vivo) tambien.
+  const otro = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const py = ${JSON.stringify(CODIGO_PY)};
+    const md = 'Aqui tienes el script:\\n\\n\\\`\\\`\\\`python\\n' + py + '\\n\\\`\\\`\\\`';
+
+    // El render EN VIVO (el modelo escribiendo): sin resaltar.
+    app._resaltadoVivoSuspendido = true;
+    let vivo = "";
+    try { vivo = app.renderizarTrozos(md).join("\\n"); } finally { app._resaltadoVivoSuspendido = false; }
+    // El render FINAL (el turno terminado).
+    const final = app.renderMarkdownSafe(md, true);
+
+    const cuenta = (html) => {
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      const code = d.querySelector('pre > code');
+      if (!code) return { spans: -1, keywords: -1, len: 0 };
+      return {
+        spans: code.querySelectorAll('span').length,
+        keywords: code.querySelectorAll('.hljs-keyword').length,
+        len: (code.textContent || '').length,
+      };
+    };
+    return { vivo: cuenta(vivo), final: cuenta(final), largo: py.length };
+  })()`);
+  check(
+    "en la vista en vivo el bloque grande va SIN resaltar",
+    otro && otro.vivo.spans === 0,
+    otro ? `${otro.vivo.spans} "span"` : "",
+  );
+  check(
+    "pero el render FINAL lo pinta resaltado",
+    otro && otro.final.spans > 0,
+    otro ? `${otro.final.spans} "span"` : "",
+  );
+  check(
+    "con las palabras clave del lenguaje",
+    otro && otro.final.keywords > 0,
+    otro ? `${otro.final.keywords} palabras clave` : "",
+  );
+  check(
+    "y el codigo esta entero",
+    otro && otro.final.len >= otro.largo * 0.95,
+    otro ? `${otro.final.len} de ${otro.largo} caracteres` : "",
+  );
+
+  console.log("\n=== I) el fichero llega de una sola vez ===");
+  // El otro extremo: el modelo entrega el fichero ENTERO en un solo
+  // fragmento (no en 24). Es el caso en el que el render en vivo y el
+  // final tienen EXACTAMENTE el mismo texto: es justo donde la cache
+  // podia devolver el HTML plano del vivo.
+  const uno = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelo = (app.availableModels.find(m => app.isCloudModel(String(m.name || ''))) || {}).name;
+    if (!modelo) return { error: 'no hay ningun modelo cloud' };
+    window.__modo = 'entero';
+    window.__trozos = 1;
+    window.__peticiones = 0;
+    const id = 'qa-e75-uno-' + Date.now();
+    const chat = {
+      id, type: 'chat', isExpertRoom: false, title: 'QA E75 de una vez',
+      titleManuallySet: true, date: new Date().toISOString(),
+      model: modelo, messages: [], attachments: [],
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(id);
+    await new Promise(r => setTimeout(r, 500));
+
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_QA,
+    )};
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    await new Promise(r => setTimeout(r, 3500));
+
+    const c = app.chats.find(x => x.id === id);
+    const ultimo = c.messages[c.messages.length - 1];
+    const area = document.getElementById('messages-area');
+    const code = area ? area.querySelector('.message-content pre code') : null;
+    return {
+      len: String(ultimo.content || '').length,
+      enPantalla: code ? (code.textContent || '').length : 0,
+      keywords: area ? area.querySelectorAll('.message-content .hljs-keyword').length : 0,
+    };
+  })()`);
+  check(
+    "el bloque llega entero",
+    uno && uno.enPantalla >= CODIGO.length * 0.95,
+    uno ? `${uno.enPantalla} en pantalla` : "",
+  );
+  check(
+    "y con las palabras clave pintadas",
+    uno && uno.keywords > 0,
+    uno ? `${uno.keywords} palabras clave` : "",
   );
 
   console.log("\n=== G) el fichero truncado se puede CONTINUAR ===");
