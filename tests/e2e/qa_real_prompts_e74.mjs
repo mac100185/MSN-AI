@@ -117,7 +117,26 @@ const DOBLE = `
   window.__modo = 'roto';
   const CODIGO = ${JSON.stringify(
     CODIGO_ROTO ||
-      "<!DOCTYPE html>\n<html>\n<body>\n<script>\nconst a = 1;\n",
+      [
+        "<!DOCTYPE html>",
+        '<html lang="es">',
+        "<head>",
+        '<meta charset="utf-8">',
+        "<title>Simulador</title>",
+        "<style>",
+        "body { margin: 0; background: #000; color: #0f0; font-family: monospace; }",
+        "canvas { display: block; }",
+        "</style>",
+        "</head>",
+        "<body>",
+        "<canvas id='lienzo'></canvas>",
+        "<script>",
+        "// El <script> se queda ABIERTO: el resto del documento se come.",
+        "const lienzo = document.getElementById('lienzo');",
+        "const ctx = lienzo.getContext('2d');",
+        "function render(t) { ctx.fillRect(0, 0, 10, 10); requestAnimationFrame(render); }",
+        "requestAnimationFrame(render);",
+      ].join("\n"),
   )};
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';

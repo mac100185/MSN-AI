@@ -11,6 +11,34 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ## [No publicado]
 
+### 🐛 La ronda de QA del 10/12/2026 (tarde): sin fallos, y comprobado (E78)
+
+La QA no reporto ni un fallo en esta ronda (la maqueta del cerebro humano,
+la arquitectura de red de un centro de datos en .drawio y la sala de expertos
+del Hub del F22). Se ha revisado enteramente:
+
+- **Los 16 ficheros que descargo son IDENTICOS** a los bloques que entrego
+  el modelo (la maqueta del cerebro, las cuatro versiones del F22 y el XML
+  del diagrama). La app no toca el codigo.
+- **Las respuestas estan completas y son coherentes**: 14 respuestas, ninguna
+  cortada por longitud, ninguna vacia, ningun error HTTP y sin bucles de
+  continuacion. La sala coordina a los dos participantes (cada uno responde a
+  la mencion del otro) y los cuatro ficheros del F22 son versiones
+  sucesivas cada vez mejores.
+- **Las palabras clave se pintan** en todos los ficheros (276 en la maqueta
+  del cerebro, 186-317 en las del F22) y el XML se resalta con su propia
+  gramatica.
+- **Los errores de las rondas anteriores no han vuelto**: ni una respuesta
+  cortada por el detector de rachas, ni un ">" a pelado acusado, ni un
+  bloqueo del hilo principal (0 en esta ronda, frente a los 20 de la
+  anterior) ni un render lento (0, frente a 40).
+- **Los nombres de descarga son unicos** incluso cuando un mensaje lleva
+  varios bloques ("code.txt" y "code-completo.txt"), y el boton usa el
+  nombre que dijo el modelo ("cerebro.html", "data.xml", "f22.html").
+
+Se ha replificado la ronda con sus tres prompts EXACTOS en una E2E nueva
+(`qa_ronda_limpia_e78.mjs`).
+
 ### 🐛 La ronda de QA del 10/12/2026 (tarde): el detector de rachas cortaba el codigo bueno (E77)
 
 La QA entrego otra ronda (`tmp_msn/logs_pruebas/`): el simulador de vuelo del
