@@ -98,6 +98,13 @@ comprueban tambien:
   el chat, pero luego esta desaparecia"): se mide en cada frame y el chat
   no puede quedarse vacio.
 
+Lo que queda (y es el precio de pintar el bloque resaltado): al terminar
+el turno, el bloque de 173 KB se pinta **resaltado** y eso cuesta un frame
+lento (0,5-1 s: son 173 KB de codigo y 2,5 MB de HTML resaltado). Es UN
+frame, al final del turno, cuando el usuario ya esta leyendo el codigo;
+mientras el modelo escribe, los frames son agiles (86-107 ms medidos, con
+la comprobacion en la E2E).
+
 ### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E74)
 
 Los registros de la QA (`tmp_msn/logs_pruebas/`: el HAR, la consola del

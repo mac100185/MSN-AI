@@ -208,7 +208,19 @@ try {
     let teniaTexto = false;
     let desaparecio = false;
     let raf = 0;
+    let ultimoFrame = 0;
+    let peorFrame = 0;
+    let peorFrameVivo = 0;
     const medir = () => {
+      const ahora = performance.now();
+      if (ultimoFrame) {
+        const dt = ahora - ultimoFrame;
+        if (dt > peorFrame) peorFrame = dt;
+        if (app.respondingChats && app.respondingChats.size > 0 && dt > peorFrameVivo) {
+          peorFrameVivo = dt;
+        }
+      }
+      ultimoFrame = ahora;
       const a = document.getElementById('messages-area');
       const len = a ? (a.textContent || '').length : 0;
       if (len > 0) {
@@ -298,6 +310,8 @@ try {
       maxBytesVivo,
       desaparecio,
       minVisto: minVisto === Infinity ? 0 : minVisto,
+      peorFrame: Math.round(peorFrame),
+      peorFrameVivo: Math.round(peorFrameVivo),
       pintadosGrandes,
       muestrasGrandes,
       truncado: !!(ultimo && ultimo.truncated),
@@ -342,6 +356,13 @@ try {
         ? r.desaparecio
           ? "el chat se quedo vacio en algun frame"
           : `el minimo visto: ${r.minVisto} caracteres`
+        : "",
+    );
+    check(
+      "mientras el modelo escribe, el navegador pinta los frames AGILES",
+      r && r.peorFrameVivo < 150,
+      r
+        ? `el frame mas lento escribiendo: ${r.peorFrameVivo} ms (el peor de todo el turno: ${r.peorFrame} ms, que es el pintado final)`
         : "",
     );
     console.log(
