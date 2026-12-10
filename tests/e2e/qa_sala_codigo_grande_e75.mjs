@@ -405,6 +405,87 @@ try {
     exportacion ? `${exportacion.largo} caracteres exportados` : "",
   );
 
+  console.log("\n=== G) DOS participantes con un fichero grande cada uno ===");
+  // El caso REAL de la QA: en la sala de expertos hay DOS modelos (gemma4 y
+  // minimax) y los dos entregaran codigo. Entonces la sala tiene DOS bloques
+  // grandes y cada vez que uno termina se repinta el chat ENTERO (con los dos
+  // bloques): el hilo principal tiene que aguantar.
+  const dos = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    const modelos = app.availableModels
+      .filter(m => app.isCloudModel(String(m.name || '')))
+      .map(m => m.name).slice(0, 2);
+    if (modelos.length < 2) return { error: 'hacen falta dos modelos cloud' };
+
+    const id = 'qa-e75-sala-dos-' + Date.now();
+    const chat = {
+      id, type: 'expert-room', isExpertRoom: true, title: 'QA E75 sala de dos',
+      titleManuallySet: true, date: new Date().toISOString(),
+      models: modelos, model: modelos[0], messages: [], attachments: [],
+    };
+    app.chats.unshift(chat);
+    app.saveChats();
+    app.selectChat(id);
+    await new Promise(r => setTimeout(r, 500));
+
+    const t0 = performance.now();
+    document.getElementById('message-input').value = ${JSON.stringify(
+      PROMPT_QA,
+    )};
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 600; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    const t1 = performance.now();
+    await new Promise(r => setTimeout(r, 4000));
+
+    const c = app.chats.find(x => x.id === id);
+    const deIa = c ? c.messages.filter(m => m && m.type === 'ai' && !m.isPendingSlot && !m.isError) : [];
+    const area = document.getElementById('messages-area');
+    const codes = area ? [...area.querySelectorAll('.message-content pre code')] : [];
+    const largos = codes.filter(c2 => (c2.textContent || '').length > 1000);
+    const conKeywords = codes.filter(c2 => c2.querySelectorAll('.hljs-keyword').length > 0);
+    return {
+      participantes: deIa.length,
+      bloques: codes.length,
+      bloquesLargos: largos.length,
+      conPalabrasClave: conKeywords.length,
+      largos: largos.map(c2 => (c2.textContent || '').length),
+      anidados: codes.reduce((n, c2) => n + c2.querySelectorAll('pre').length, 0),
+      segundos: Math.round((t1 - t0) / 100) / 10,
+      areaNodos: area ? area.querySelectorAll('*').length : -1,
+      memoria: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1,
+    };
+  })()`);
+  if (dos && dos.error) {
+    check("la sala con dos participantes", false, dos.error);
+  } else {
+    check(
+      "los dos participantes responden",
+      dos.participantes >= 2,
+      `${dos.participantes} participante(s)`,
+    );
+    check(
+      "los dos bloques grandes se ven",
+      dos.bloquesLargos >= 2,
+      `${dos.bloquesLargos} bloque(s) largo(s): ${JSON.stringify(dos.largos)}`,
+    );
+    check(
+      "y los dos tienen las palabras clave pintadas",
+      dos.conPalabrasClave >= 2,
+      `${dos.conPalabrasClave} de ${dos.bloques} con palabras clave`,
+    );
+    check(
+      "y ninguno tiene un <pre> anidado",
+      dos.anidados === 0,
+      `${dos.anidados} anidado(s)`,
+    );
+    console.log(
+      `  (turno: ${dos.segundos}s, ${dos.areaNodos} nodos, memoria ${dos.memoria} MB)`,
+    );
+  }
+
   await cdp.send("Browser.close").catch(() => {});
 } catch (e) {
   fallos++;

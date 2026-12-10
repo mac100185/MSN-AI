@@ -426,6 +426,59 @@ seccion("E75.7: el reuso por prefijo solo se usa en la vista EN VIVO");
   );
 }
 
+// ===================================================================
+seccion("E75.8: el repintado no resalta un bloque grande mientras se escribe");
+
+{
+  // E75: el repintado es ASINCRONO (llega 120 ms despues, cuando el motor
+  // termina de cargar), asi que el flag del render ya esta quitado. Sin
+  // mirar si hay algun chat respondiendo, el repintado pintaba el bloque
+  // grande resaltado en mitad del streaming: un frame de ~1 s (el HTML
+  // resaltado es 17 veces mas grande).
+  montarConDependencias(app, ["resaltarBloquesEnPantalla"]);
+
+  const area = {
+    querySelectorAll: () => [codeEl],
+  };
+  const codeEl = {
+    classList: { clase: "language-html" },
+    textContent: "x".repeat(50000),
+    innerHTML: "",
+    parentElement: { scrollTop: 0 },
+    querySelectorAll: () => [],
+  };
+  // El classList del doble: solo hace falta "find" sobre un array.
+  codeEl.classList = ["language-html"];
+  codeEl.classList.find = undefined;
+
+  const domOriginal = global.document;
+  global.document = {
+    getElementById: (id) => (id === "messages-area" ? area : null),
+  };
+  try {
+    // 1) Mientras hay un chat respondiendo: el bloque grande se deja.
+    app.respondingChats = new Set(["chat-1"]);
+    app._resaltadoVivoSuspendido = false;
+    app.resaltarBloquesEnPantalla(new Set(["html"]));
+    check(
+      "con un turno en marcha, el bloque grande NO se repinta",
+      codeEl.innerHTML === "",
+      codeEl.innerHTML ? `se pintaron ${codeEl.innerHTML.length} caracteres` : "sigue plano",
+    );
+
+    // 2) Cuando no hay ningun turno: el bloque se repinta.
+    app.respondingChats = new Set();
+    app.resaltarBloquesEnPantalla(new Set(["html"]));
+    check(
+      "sin turno en marcha, el bloque se repinta",
+      codeEl.innerHTML !== "",
+      codeEl.innerHTML ? `${codeEl.innerHTML.length} caracteres` : "sigue plano",
+    );
+  } finally {
+    global.document = domOriginal;
+  }
+}
+
 const estado = resumen();
 process.exit(estado.failed ? 1 : 0);
 })().catch((e) => {

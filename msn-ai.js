@@ -19457,10 +19457,20 @@ MSNAI.prototype.resaltarBloquesEnPantalla = function (langs) {
     // veces mas grande). Al terminar el turno se pinta resaltado.
     const limiteVivo =
       (typeof MSNAI !== "undefined" && MSNAI.MAX_CHARS_RESALTADO_VIVO) || 20000;
-    if (
-      this._resaltadoVivoSuspendido === true &&
-      texto.length > limiteVivo
-    ) {
+    // E75: mientras el modelo esta escribiendo, un bloque grande se deja
+    // como esta (plano): resaltarlo aqui cuesta un frame de ~1 s (el HTML
+    // resaltado es 17 veces mas grande).
+    //
+    // El repintado es ASINCRONO (llega 120 ms despues, cuando el motor
+    // termina de cargar), asi que no basta con mirar el flag del render
+    // (ya esta quitado): se mira si hay algun chat respondiendo.
+    //
+    // Al terminar el turno, el bloque se pinta resaltado (es lo que el
+    // usuario va a leer).
+    const alguienEstaEscribiendo =
+      (this.respondingChats && this.respondingChats.size > 0) ||
+      this._resaltadoVivoSuspendido === true;
+    if (alguienEstaEscribiendo && texto.length > limiteVivo) {
       continue;
     }
 

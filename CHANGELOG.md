@@ -67,6 +67,12 @@ congela y el usuario ve el chat dar tirones. Los bugs encontrados:
   `<code>` que ya estaba en la pagina: el bloque se quedaba sin estilo ni
   barra de desplazamiento. Ahora solo se mete el contenido.
 
+- **El repintado resaltaba el bloque grande EN MITAD del streaming**. El
+  repintado es asincrono (llega 120 ms despues, cuando el motor termina de
+  cargar), asi que el flag del render ya estaba quitado y el bloque grande
+  se pintaba resaltado (un frame de ~1 s) mientras el modelo seguia
+  escribiendo. Ahora el repintado mira si hay algun turno en marcha.
+
 Ademas, las E2E se escapaban del navegador de la prueba ANTERIOR (que
 seguia vivo en el puerto del CDP): la prueba se conectaba a un navegador que
 se estaba muriendo y el fallo aparecia como "0 palabras clave" (que no
@@ -79,7 +85,10 @@ de tunel de viento en el chat individual y el "prince of persia" en la sala
 de expertos) en dos E2E nuevas (`qa_codigo_grande_e75.mjs` y
 `qa_sala_codigo_grande_e75.mjs`), con un fichero real de 173 KB, y se
 comprueba tambien el caso del **fichero a medias** (que ofrece el boton de
-"Continuar" y, al continuar, deja el bloque entero y resaltado).
+"Continuar" y, al continuar, deja el bloque entero y resaltado) y el de la
+**sala con DOS participantes** (que es lo que paso en la QA: gemma4 y
+minimax entregando codigo a la vez: los dos bloques se ven enteros y
+resaltados).
 
 ### 🐛 La ronda de QA del 09/12/2026, tercera vuelta (E74)
 
