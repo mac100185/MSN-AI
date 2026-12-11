@@ -4,11 +4,27 @@
 
 > *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
-**Versión 3.0.4** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
+**Versión 3.1.0** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
-  <img src="assets/screenshots/msn-ai-v3.0.4.png" alt="MSN-AI v3.0.4 - Interfaz principal" width="850"/>
+  <img src="assets/screenshots/msn-ai-v3.1.0.png" alt="MSN-AI v3.1.0 - Interfaz principal" width="850"/>
 </p>
+
+**Novedades en v3.1.0** (cinco rondas de QA con los modelos en la nube):
+
+- ✅ El **software grande en un solo archivo** se pinta sin que la app se
+  congele: en la vista en vivo el bloque va sin resaltar (el HTML resaltado
+  es 17 veces mas grande) y se resalta al terminar el turno.
+- ✅ El **codigo ya no se pierde** cuando el detector de rachas confundia el
+  banner de comentario de un fichero grande con una degeneracion del modelo
+  (se tiraba el 87 % del codigo bueno).
+- ✅ Un **">" a pelo** en el texto de un HTML ya no se acusa de error (el
+  navegador lo acepta): la respuesta correcta no ofrece un "Continuar"
+  que no arregla nada.
+- ✅ La **sala de expertos** ya no re-pinta el chat entero al terminar cada
+  participante (440 ms de JS y mas de un segundo de hilo principal
+  bloqueado).
+- ✅ Un **documento entregado sin valla** de markdown ya no se pierde.
 
 ---
 
@@ -1298,7 +1314,7 @@ MSN-AI/
 │   ├── ta.json, te.json, mr.json, pa.json
 │   └── qu.json, ay.json
 │
-├── 📁 assets/                  # Recursos multimedia (107 archivos)
+├── 📁 assets/                  # Recursos multimedia (108 archivos)
 │   ├── sounds/                 # 5 archivos WAV originales
 │   ├── background/             # Fondos de ventanas
 │   ├── chat-window/            # Elementos de chat
@@ -1417,9 +1433,9 @@ MSN-AI/
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
 ### Recursos Multimedia
-- **107 archivos** en carpeta assets/
+- **108 archivos** en carpeta assets/
   - 5 sonidos WAV originales de MSN
-  - 102 imágenes (iconos, fondos, capturas)
+  - 103 imágenes (iconos, fondos, capturas)
 
 ### Funcionalidades
 - **200+ métodos** en la clase `MSNAI` (`msn-ai.js`), más los módulos sueltos
@@ -1645,7 +1661,7 @@ Ver [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ---
 
-**MSN-AI v3.0.4** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
+**MSN-AI v3.1.0** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
 **Desarrollado con ❤️ por Alan Mac-Arthur García Díaz**
 

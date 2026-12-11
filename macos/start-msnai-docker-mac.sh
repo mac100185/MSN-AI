@@ -21,7 +21,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # La version se lee del fichero VERSION (fuente unica de verdad).
 MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
-[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.0"
 
 echo "🔍 Detectando directorio del proyecto..."
 echo "   Script ubicado en: $SCRIPT_DIR"

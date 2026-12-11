@@ -9,7 +9,29 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
-## [No publicado]
+## [3.1.0] - 2026-12-10
+
+Esta version cierra **cinco rondas de QA** (E73 a E78) contra los modelos en
+la nube, con los prompts EXACTOS que uso la QA: construir software grande en
+un solo archivo (el simulador de tunel de viento, el hub del F16, la maqueta
+del cerebro humano) y la sala de expertos.
+
+Lo que se arregla, en una linea cada cosa:
+
+- El **codigo con ">" a pelo** en el texto de un HTML ya no se acusa de
+  estar roto (el navegador lo acepta: tree-sitter no) → la respuesta
+  correcta ya no ofrece un "Continuar" que no arregla nada.
+- El **detector de rachas** ya no confunde el banner de comentario de un
+  fichero grande con una degeneracion del modelo → no se tira el 87 % del
+  codigo bueno.
+- La **sala de expertos** ya no re-pinta el chat entero cada vez que un
+  participante termina (440 ms de JS y mas de un segundo de hilo principal
+  bloqueado): se sustituye el mensaje en su sitio (1 ms).
+- El **codigo grande** se pinta sin resaltar mientras el modelo escribe (el
+  HTML resaltado es 17 veces mas grande y el frame se iba a 300-983 ms) y
+  se vuelve a pintar resaltado al terminar el turno.
+- Un **documento entregado sin valla** de markdown ya no se pierde (el
+  saneador se comia el `<script>`).
 
 ### 🐛 La ronda de QA del 10/12/2026 (tarde): sin fallos, y comprobado (E78)
 
@@ -4497,12 +4519,13 @@ Para más información sobre la licencia, consulta el archivo [LICENSE](LICENSE)
 
 | Versión | Fecha | Tipo | Descripción |
 |---------|-------|------|-------------|
+| 3.1.0 | 2026-12-10 | Minor | Cinco rondas de QA (E73-E78): el codigo grande en chats individuales y en la sala de expertos, el resaltado, los falsos positivos del parser y del detector de rachas |
 | 2.1.1 | 2025-10-23 | Minor | Generador de prompts + Gestor de biblioteca + Accesos directos |
 | 2.1.0 | 2025-01-19 | Minor | Instalación simplificada + Multi-idioma + Docker optimizado |
 | 1.0.0 | 2025-01-15 | Major | Primera versión estable |
 
 ---
 
-*Última actualización: 23 de octubre de 2025*
+*Última actualización: 10 de diciembre de 2026*
 
 *Este changelog se mantiene actualizado con cada versión.*

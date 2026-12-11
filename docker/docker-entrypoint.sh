@@ -22,7 +22,7 @@ MSN_AI_VERSION=${MSN_AI_VERSION:-}
 if [ -z "$MSN_AI_VERSION" ] && [ -f /app/VERSION ]; then
     MSN_AI_VERSION="$(head -1 /app/VERSION | tr -d ' \r\n')"
 fi
-[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.0.4"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.0"
 
 echo "🐳 MSN-AI v$MSN_AI_VERSION - Docker Container Starting..."
 echo "============================================="
