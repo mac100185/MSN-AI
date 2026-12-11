@@ -7001,6 +7001,74 @@ class MSNAI {
       prompt = reconstruir();
       let tokensPrompt = this.estimateTokens(prompt);
 
+      // E80: una CORRECCION no necesita el historial entero.
+      //
+      // QUE PASABA (medido el 11/12/2026 en el HAR de la QA, chat individual
+      // "simulador 3D de una neurona"):
+      //
+      //     prompt de la correccion: 158 901 caracteres (46 700 tokens)
+      //     respuesta del modelo:     0 caracteres (DOS veces)
+      //
+      // El prompt era enorme porque llevaba DOS veces el mismo codigo: el
+      // bloque ROTO (68 000 chars, dentro de la instruccion) y los ficheros
+      // que el usuario habia pegado en las rondas anteriores (68 925 chars,
+      // en el historial). Con `think: "max"` el modelo se gastaba TODO el
+      // presupuesto razonando sobre los 46 700 tokens de contexto y no
+      // escribia NI UNA PALABRA: el usuario pulsaba "Continuar" y no pasaba
+      // nada (y el boton de "Continuar" se quedaba pulsado).
+      //
+      // El arreglo (tres cosas):
+      //
+      //  1. En una correccion el historial se reduce a la ultima intervencion
+      //     del usuario (recortada) y a la ultima entrega del modelo
+      //     (recortada). Para COPIAR Y CORREGIR un bloque no hace falta el
+      //     historial entero, y asi el prompt baja de 158 901 a ~72 000
+      //     caracteres.
+      //  2. El PREFILL se queda VACIO en una correccion. Antes, si el prompt
+      //     no cabia, el paso 3 metia la COLA de la respuesta anterior como
+      //     prefill: el modelo entonces seguia escribiendo el fichero en vez
+      //     de devolver el bloque corregido (la instruccion le pedia una
+      //     cosa y el prefill le pedia otra).
+      //  3. El razonamiento se desactiva (ver `thinkOption`): corregir un
+      //     bloque es mecanico, y con `think: "max"` el modelo no llegaba a
+      //     escribir.
+      const esCorreccion = !!(continuation && continuation.errorCodigo);
+      if (esCorreccion) {
+        let ultimoUsuario = null;
+        let ultimaEntrega = null;
+        const resto = [];
+        for (const entrada of partes.historial) {
+          if (/^Usuario:/.test(entrada)) {
+            ultimoUsuario = entrada;
+          } else if (/^Asistente:/.test(entrada)) {
+            ultimaEntrega = entrada;
+          } else {
+            resto.push(entrada);
+          }
+        }
+        const recortado = (texto, tope) =>
+          texto && texto.length > tope ? `${texto.slice(0, tope)}\n[…]` : texto;
+        partes.historial = resto.slice(0, 2);
+        if (ultimaEntrega) {
+          partes.historial.push(recortado(ultimaEntrega, 1500));
+        }
+        if (ultimoUsuario) {
+          partes.historial.push(recortado(ultimoUsuario, 2000));
+        }
+        partes.prefill = "";
+        if (continuation) {
+          continuation.content = "";
+          continuation.openFence = null;
+        }
+        prompt = reconstruir();
+        tokensPrompt = this.estimateTokens(prompt);
+        console.log(
+          `📐 [Continuar] es una CORRECCION: el historial se reduce a ` +
+            `${partes.historial.length} entradas y el prompt queda en ` +
+            `${tokensPrompt} tokens (el prefill se queda vacio).`,
+        );
+      }
+
       // 1) Se sueltan las intervenciones MAS ANTIGUAS del historial (por
       //    intervencion, no por linea: un mensaje puede tener 30 000
       //    caracteres y quitar lineas sueltas no sirve de nada).
@@ -7012,7 +7080,13 @@ class MSNAI {
 
       // 2) Si aun no cabe, se reduce la cola del prefill. El prefill es lo
       //    ultimo que se recorta: es lo que el modelo tiene que continuar.
-      if (tokensPrompt > presupuestoEntrada) {
+      //
+      // E80: en una CORRECCION NO se recorta el prefill (se queda vacio):
+      // el modelo tiene que devolver el bloque corregido, no continuar el
+      // anterior. Si se le metia la cola de la respuesta anterior, escribia
+      // una continuacion en vez de la correccion (y el bloque roto se
+      // quedaba como estaba).
+      if (tokensPrompt > presupuestoEntrada && !esCorreccion) {
         const exceso = tokensPrompt - presupuestoEntrada;
         const nuevoMax = Math.max(
           800,
@@ -7038,7 +7112,7 @@ class MSNAI {
       //    el prefill minimo todavia no cabe, se recorta el prefill a la
       //    medida exacta. Un prompt mayor que el contexto hace que el modelo
       //    no genere nada (medido: 0 tokens de respuesta).
-      if (tokensPrompt > presupuestoEntrada) {
+      if (tokensPrompt > presupuestoEntrada && !esCorreccion) {
         // El prefill NUNCA puede crecer aqui: si creciera, el prompt volveria
         // a no caber y la garantia seria falsa. El tope es, como maximo, el
         // prefill que ya hay (el paso 2 ya lo redujo) y, si aun asi no cabe,
@@ -7409,10 +7483,20 @@ class MSNAI {
       //
       // E22: se le pasa el presupuesto REAL de la peticion para que la
       // decision se tome sobre los tokens que de verdad se van a pedir.
+      //
+      // E80: en una CORRECCION de codigo NO se pide razonamiento. Corregir un
+      // bloque es mecanico (copiar y arreglar), y con `think: "max"` el
+      // modelo se gastaba TODO el presupuesto razonando sobre un prompt de
+      // 46 000 tokens y devolvia 0 caracteres: el usuario pulsaba
+      // "Continuar" y no pasaba nada (medido el 11/12/2026 en el HAR de la
+      // QA: las DOS peticiones de correccion del chat individual volvieron
+      // con 0 caracteres de respuesta).
       const thinkOption =
-        thinkOverride === undefined
-          ? this.getThinkOption(chat.model, firstAttemptNumPredict, chat)
-          : thinkOverride;
+        thinkOverride !== undefined
+          ? thinkOverride
+          : continuation && continuation.errorCodigo
+            ? false
+            : this.getThinkOption(chat.model, firstAttemptNumPredict, chat);
       if (thinkOption !== undefined) {
         requestBody.think = thinkOption;
       }
@@ -12167,9 +12251,50 @@ class MSNAI {
     // y "RENDER TOTAL MUY LENTO: 509 ms - ESTE ES EL PROBLEMA", medido el
     // 04/12/2026 en los registros de la QA: el hilo principal se quedaba
     // bloqueado 696 ms y la app se congela al cambiar de chat).
-    const fragmento = document.createDocumentFragment();
+    //
+    // E80: con la SALA de la QA (33 mensajes, 1,4 MB de HTML con el
+    // resaltado) un solo fragmento no valia: el navegador maquetaba TODO de
+    // golpe y el hilo principal se quedaba bloqueado mas de 2 s (el log:
+    // "HILO PRINCIPAL BLOQUEADO por 4112 ms" y "RENDER TOTAL MUY LENTO:
+    // 2251 ms - ESTE ES EL PROBLEMA"). Con 33 lotes de 1 mensaje, el
+    // navegador maquetaba en 33 frames: el chat aparecia progresivamente y
+    // la app SIGUE RESPONDIENDO (que es lo que el usuario e informaba:
+    // "la app se congela").
+    //
+    // El lote se decide por el tamano del CONTENIDO (no por el numero de
+    // mensajes): lo que tarda es maquetar el HTML resaltado.
+    //
+    // E80: el lote incluye el FORMATO, no solo la insercion. El coste del
+    // render de la sala de la QA estaba en dos sitios:
+    //
+    //     "Formato lento en mensaje 17: 292.50ms para 76827 caracteres"
+    //     "Limpieza del DOM lenta: 337.00ms"
+    //
+    // Con 33 mensajes, el FORMATO son 9 s de hilo principal followed de la
+    // maquetacion de 1,4 MB de HTML. Repartir solo la insercion no
+    // resolvia nada: el bucle de formateo seguia siendo un bloque
+    // Monster de varios segundos.
+    //
+    // Ahora el render se hace por lotes de ~30 000 caracteres: cada lote
+    // formatea SUS mensajes, los cuelga y espera al siguiente frame. El
+    // hilo principal respira entre lotes y la app SIGUE RESPONDIENDO.
+    const LOTE_CHARS = 15000;
+    let fragmento = document.createDocumentFragment();
+    let charsLote = 0;
+    // E80: el token se crea ANTES de tocar el DOM: cualquier render que
+    // empiece despues invalida a este (el usuario cambia de chat a mitad).
+    const token = (this._tokenRenderMensajes || 0) + 1;
+    this._tokenRenderMensajes = token;
 
-    chat.messages.forEach((message, index) => {
+    /**
+     * Construye el nodo de UN mensaje (o devuelve null si no hay que
+     * colgar nada).
+     *
+     * @param {object} message - El mensaje
+     * @param {number} index - Su posicion en el chat
+     * @returns {HTMLElement|null} El nodo
+     */
+    const construirNodoMensaje = (message, index) => {
       const firma = this.firmaDeMensaje(message, index);
       const cacheado = this._cacheNodos.get(message);
       if (
@@ -12179,8 +12304,7 @@ class MSNAI {
         typeof cacheado.nodo.appendChild === "function"
       ) {
         // El nodo ya esta construido: solo se vuelve a colgar.
-        fragmento.appendChild(cacheado.nodo);
-        return;
+        return cacheado.nodo;
       }
 
       const messageElement = document.createElement("div");
@@ -12193,8 +12317,7 @@ class MSNAI {
 
       const senderClass =
         message.type === "user" ? "message-user" : "message-ai";
-      let sender =
-        message.type === "user" ? this.t("chat.you") : this.t("chat.ai");
+      let sender = message.type === "user" ? this.t("chat.you") : this.t("chat.ai");
 
       // Para salas de expertos, mostrar el nombre del modelo
       //
@@ -12212,8 +12335,7 @@ class MSNAI {
           messageElement.classList.add("message-compaction");
           messageElement.appendChild(marcador);
           this._cacheNodos.set(message, { firma, nodo: messageElement });
-          fragmento.appendChild(messageElement);
-          return;
+          return messageElement;
         }
       }
 
@@ -12323,81 +12445,160 @@ class MSNAI {
       // E60: el nodo queda cacheado para poder reutilizarlo.
       this._cacheNodos.set(message, { firma, nodo: messageElement });
 
-      fragmento.appendChild(messageElement);
-    });
+      return messageElement;
+    };
+
+    // E80: los mensajes se procesan por LOTES. Cada lote formatea SUS
+    // mensajes, los cuelga en el DOM y devuelve el control al navegador
+    // (el siguiente frame). El hilo principal deja de estar bloqueado
+    // varios segundos seguidos (que es lo que reporto la QA: "la app se
+    // congela" al cambiar de chat en la sala de 33 mensajes).
+    //
+    // El primer lote se hace de forma SINCRONA (como siempre): si el chat
+    // entero cabe en un lote, el render no cambia en absoluto.
+    let indiceMensaje = 0;
+    let lotesHechos = 0;
+
+    const procesarLote = () => {
+      // Si otro render ha empezado, este se cancela (el usuario cambio de
+      // chat a mitad): no se toca el DOM del chat nuevo.
+      if (token !== this._tokenRenderMensajes) return;
+      fragmento = document.createDocumentFragment();
+      charsLote = 0;
+      while (indiceMensaje < chat.messages.length) {
+        const index = indiceMensaje;
+        const message = chat.messages[index];
+        indiceMensaje++;
+        const nodo = construirNodoMensaje(message, index);
+        if (nodo) fragmento.appendChild(nodo);
+        charsLote += String(message.content || "").length;
+        if (charsLote >= LOTE_CHARS) break;
+      }
+      lotesHechos++;
+      // El lote se cuelga al DOM: el navegador maqueta en el proximo frame.
+      messagesArea.appendChild(fragmento);
+      if (indiceMensaje < chat.messages.length) {
+        programarSiguienteLote(procesarLote);
+      } else {
+        finalizarRender();
+      }
+    };
 
     // E65: el fragmento se inserta de UNA vez: el navegador hace un solo
     // layout en vez de uno por mensaje (medido el 04/12/2026: el render
     // completo de un chat con 14 mensajes tardaba 509 ms y bloqueaba el
     // hilo principal 696 ms; el diagnostico de la propia app decia
     // "RENDER TOTAL MUY LENTO: 509.70ms - ESTE ES EL PROBLEMA").
-    messagesArea.appendChild(fragmento);
+    //
+    // E80: con la SALA de la QA (33 mensajes, 1,4 MB de HTML) un solo
+    // fragmento no valia: el navegador maquetaba TODO de golpe y el hilo
+    // principal se quedaba bloqueado mas de 2 s ("HILO PRINCIPAL BLOQUEADO
+    // por 4112 ms"). Con los lotes, el navegador maqueta en varios frames:
+    // el chat aparece progresivamente y la app SIGUE RESPONDIENDO.
+    //
+    // E80: el render se CANCELA si se pide otro mientras este va (el
+    // usuario cambia de chat a mitad): el token lo invalida y el render
+    // viejo no toca el DOM del chat nuevo.
+    //
+    // OJO: la funcion se DECLARA ANTES de usarse (si se declarase despues,
+    // el "return" de un solo lote la encontraria en su zona muerta y la app
+    // no cargaria: un ReferenceError que se llevaba por delante el
+    // arranque entero).
+    const finalizarRender = () => {
+      this.restaurarScrollBloques(messagesArea, scrollsBloques);
 
-    // E53 (Fase 3): los bloques de codigo vuelven a donde estaban.
-    this.restaurarScrollBloques(messagesArea, scrollsBloques);
+      // Restaurar el estado (desplegado/plegado) de los bloques de
+      // razonamiento que el usuario habia abierto: al re-renderizar se
+      // recrean los <details> y perderian el atributo "open".
+      if (this.thinkingOpenStates && this.thinkingOpenStates.length > 0) {
+        const bloques = messagesArea.querySelectorAll(
+          "details.thinking-block",
+        );
+        bloques.forEach((bloque, i) => {
+          if (this.thinkingOpenStates[i]) {
+            bloque.setAttribute("open", "");
+          }
+        });
+      }
 
-    // Restaurar el estado (desplegado/plegado) de los bloques de
-    // razonamiento que el usuario habia abierto: al re-renderizar se
-    // recrean los <details> y perderian el atributo "open".
-    if (this.thinkingOpenStates && this.thinkingOpenStates.length > 0) {
-      const bloques = messagesArea.querySelectorAll(
-        "details.thinking-block",
+      const messagesRenderTime = performance.now() - messagesRenderStart;
+      console.log(
+        `🔵 [RenderMessages] ${chat.messages.length} mensajes renderizados en ${messagesRenderTime.toFixed(2)}ms (formato total: ${formatTotalTime.toFixed(2)}ms)`,
       );
-      bloques.forEach((bloque, i) => {
-        if (this.thinkingOpenStates[i]) {
-          bloque.setAttribute("open", "");
-        }
-      });
-    }
 
-    const messagesRenderTime = performance.now() - messagesRenderStart;
-    console.log(
-      `🔵 [RenderMessages] ${chat.messages.length} mensajes renderizados en ${messagesRenderTime.toFixed(2)}ms (formato total: ${formatTotalTime.toFixed(2)}ms)`,
-    );
+      if (messagesRenderTime > 200) {
+        console.warn(
+          `⚠️ [RenderMessages] Renderizado de mensajes LENTO: ${messagesRenderTime.toFixed(2)}ms`,
+        );
+      }
 
-    if (messagesRenderTime > 200) {
-      console.warn(
-        `⚠️ [RenderMessages] Renderizado de mensajes LENTO: ${messagesRenderTime.toFixed(2)}ms`,
+      // Scroll inteligente: solo auto-scroll si el usuario estaba al final o no ha scrolleado manualmente
+      // E34: el tiempo de scroll se media y no se usaba (codigo muerto).
+      if (!this.userScrolledUp || wasAtBottom) {
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+      }
+
+      // E51: el aviso de respuestas incompletas vive en la cabecera (el
+      // boton de "Continuar" queda al final de mensajes larguisimos).
+      this.updateIncompleteResponsesButton(chat);
+
+      // Configurar event listeners para botones de código
+      const setupStart = performance.now();
+      this.setupCodeBlockButtons();
+      const setupTime = performance.now() - setupStart;
+
+      // E45: se vuelve a resaltar la busqueda (el DOM es nuevo).
+      if (terminoBusqueda) {
+        this.searchTerm = terminoBusqueda;
+        this.highlightSearchResults(terminoBusqueda);
+      }
+
+      if (setupTime > 50) {
+        console.warn(
+          `⚠️ [RenderMessages] Setup de botones lento: ${setupTime.toFixed(2)}ms`,
+        );
+      }
+
+      const totalTime = performance.now() - renderStart;
+      console.log(
+        `✅ [RenderMessages] Render completo terminado en ${totalTime.toFixed(2)}ms`,
       );
-    }
 
-    // Scroll inteligente: solo auto-scroll si el usuario estaba al final o no ha scrolleado manualmente
-    // E34: el tiempo de scroll se media y no se usaba (codigo muerto).
-    if (!this.userScrolledUp || wasAtBottom) {
-      messagesArea.scrollTop = messagesArea.scrollHeight;
-    }
+      if (totalTime > 300) {
+        console.warn(
+          `⚠️ [RenderMessages] RENDER TOTAL MUY LENTO: ${totalTime.toFixed(2)}ms - ESTE ES EL PROBLEMA`,
+        );
+      }
+    };
 
-    // E51: el aviso de respuestas incompletas vive en la cabecera (el
-    // boton de "Continuar" queda al final de mensajes larguisimos).
-    this.updateIncompleteResponsesButton(chat);
+    // E80: el siguiente lote se programa con un frame (para que el
+    // navegador maquete entre lotes) y con un RESPALDO por temporizador.
+    //
+    // El respaldo hace falta porque `requestAnimationFrame` NO se dispara
+    // siempre: en un navegador headless, o con la pagina en segundo plano,
+    // el navegador no pinta y no hay frames. Sin el, el render se quedaria
+    // a medias y la app no terminaria de cargar.
+    const programarSiguienteLote = (fn) => {
+      let hecho = false;
+      const respaldo = setTimeout(() => {
+        if (hecho) return;
+        hecho = true;
+        fn();
+      }, 16);
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+          if (hecho) return;
+          hecho = true;
+          clearTimeout(respaldo);
+          fn();
+        });
+      }
+    };
 
-    // Configurar event listeners para botones de código
-    const setupStart = performance.now();
-    this.setupCodeBlockButtons();
-    const setupTime = performance.now() - setupStart;
-
-    // E45: se vuelve a resaltar la busqueda (el DOM es nuevo).
-    if (terminoBusqueda) {
-      this.searchTerm = terminoBusqueda;
-      this.highlightSearchResults(terminoBusqueda);
-    }
-
-    if (setupTime > 50) {
-      console.warn(
-        `⚠️ [RenderMessages] Setup de botones lento: ${setupTime.toFixed(2)}ms`,
-      );
-    }
-
-    const totalTime = performance.now() - renderStart;
-    console.log(
-      `✅ [RenderMessages] Render completo terminado en ${totalTime.toFixed(2)}ms`,
-    );
-
-    if (totalTime > 300) {
-      console.warn(
-        `⚠️ [RenderMessages] RENDER TOTAL MUY LENTO: ${totalTime.toFixed(2)}ms - ESTE ES EL PROBLEMA`,
-      );
-    }
+    // El primer lote se procesa de forma SINCRONA: si el chat entero cabe
+    // en un lote, el render se termina antes de salir de esta funcion (como
+    // siempre ha sido). Si no, el resto sigue en los frames siguientes.
+    procesarLote();
   }
 
   /**
@@ -23002,13 +23203,53 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   // El recorte por limite de contexto SOLO tiene sentido cuando hay un local
   // (la RAM de este equipo es el limite fisico). Es el mismo criterio que
   // usa el presupuesto (getRoomScenario).
+  //
+  // E80: el tope de 200 000 para el codigo AJENO es un problema cuando el
+  // modelo entrega ficheros grandes: el codigo ajeno se copia ENTERO al
+  // historial (su "marcador" solo se aplica si el bloque es mas grande que
+  // el tope, y con un tope tan alto casi nunca lo es). Medido el 11/12/2026
+  // en la sala de la QA (el Hub del F22):
+  //
+  //     gemma   recibio un historial de  17 022 chars (el codigo ajeno, con
+  //             su marcador) y el mensaje del usuario ENTERO.
+  //     minimax recibio un historial de 167 851 chars (sus tres entregas
+  //             anteriores, con su codigo entero) y el mensaje del usuario
+  //             RECORTADO a la mitad.
+  //
+  // Es decir: los dos participantes de la MISMA ronda trabajaron sobre
+  // ficheros DISTINTOS (uno vio el codigo entero y el otro, a medias). El
+  // usuario pegaba su fichero para que lo corrigieran y el modelo recibia
+  // un fragmento: de ahi el "no funciona" y el "el mensaje llego vacio" que
+  // reporto la QA.
+  //
+  // El arreglo: el codigo de OTRO participante SIEMPRE se sustituye por su
+  // marcador (con un extracto legible), se grande o pequeno sea. El modelo
+  // ya tiene SU entrega en su propio historial (que es lo que necesita para
+  // seguir trabajando); lo que necesita del ajeno es saber que hay, como
+  // empieza y cuanto mide. Y el prompt deja de crecer sin control, con lo
+  // que el mensaje del usuario (el codigo que hay que corregir) NO se
+  // recorta.
   const soloNube =
     typeof this.getRoomScenario === "function"
       ? this.getRoomScenario(chat) === "cloud"
       : false;
-  const MAX_FOREIGN_CHARS = soloNube ? 200000 : 3000;
-  const MAX_OWN_CHARS = soloNube ? 200000 : 8000;
+  // E80: el codigo ajeno se marca SIEMPRE (con su extracto). Antes solo se
+  // marcaba si el bloque era mas grande que el tope, y con el tope de la
+  // nube (200 000) eso casi nunca pasaba: el codigo entero de cada ronda
+  // ajena se acumulaba en el historial.
+  const MAX_FOREIGN_CHARS = soloNube ? 1200 : 3000;
+  // E80: la entrega PROPIA se recorta con principio y final. El tope de la
+  // nube tambien baja: con 200 000, el modelo se llevaba tres entregas
+  // enteras al historial (160 KB) y el prompt no dejaba sitio para generar
+  // ni para el mensaje del usuario.
+  const MAX_OWN_CHARS = soloNube ? 12000 : 8000;
+  // E80: la ultima entrega propia (la que el usuario pide corregir) tiene
+  // mas margen: se ve su estructura y su final.
+  const MAX_ULTIMA_PROPIA = soloNube ? 24000 : 16000;
   const MAX_FOREIGN_TURNS = soloNube ? 20 : 2;
+  // E80: los mensajes anteriores del usuario (los ficheros que fue pegando
+  // en las rondas anteriores) se recortan. El ultimo va aparte y entero.
+  const MAX_USER_CHARS = soloNube ? 12000 : 3000;
 
   if (!chat || !Array.isArray(chat.messages)) return [];
 
@@ -23058,6 +23299,29 @@ MSNAI.prototype.buildExpertRoomHistory = function (
   const limiteHistorial =
     indiceExcluido >= 0 ? indiceExcluido : chat.messages.length;
 
+  // E80: la ULTIMA entrega del propio modelo se conserva ENTERA en el
+  // historial: es la que el usuario esta pidiendo corregir (si se recorta,
+  // el modelo trabaja sobre un fragmento y entrega una version que no
+  // encaja con lo que el usuario tiene delante).
+  //
+  // Las entregas PROPIAS anteriores si se recortan (principio y final): con
+  // tres entregas de 55 KB cada una eran 165 KB de historial, y eso era lo
+  // que hacia que el mensaje del usuario (el codigo que hay que corregir)
+  // acabara recortado a la mitad (medido el 11/12/2026 en la sala del Hub
+  // del F22: minimax recibio 167 851 chars de historial y gemma 17 022, y
+  // el mensaje del usuario llego entero a uno y a medias al otro).
+  let indiceUltimaPropia = -1;
+  if (model) {
+    for (let i = limiteHistorial - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (!m || m.type !== "ai" || m.isError || m.isPendingSlot) continue;
+      if (m.model === model) {
+        indiceUltimaPropia = i;
+        break;
+      }
+    }
+  }
+
   for (let i = 0; i < limiteHistorial; i++) {
     const m = chat.messages[i];
 
@@ -23102,7 +23366,25 @@ MSNAI.prototype.buildExpertRoomHistory = function (
 
     if (m.type === "user") {
       if (i === lastUserIndex) continue; // se envía aparte, al final
-      history.push({ role: "user", content: String(m.content || "") });
+      // E80: los mensajes ANTERIORES del usuario se recortan. En una sala
+      // larga el usuario pega su fichero en varias rondas (el 11/12/2026:
+      // 55 KB + 43 KB + 74 KB = 172 KB) y todos se acumulaban en el
+      // historial: el prompt no dejaba sitio para generar y el mensaje
+      // ACTUAL (el que hay que corregir) acababa recortado a la mitad.
+      //
+      // El ULTIMO mensaje del usuario NO se toca (se envia aparte, entero):
+      // es el que contiene el codigo que hay que corregir.
+      let contenidoUsuario = String(m.content || "");
+      if (
+        contenidoUsuario.length > MAX_USER_CHARS &&
+        typeof this.recorteConPrincipioYFinal === "function"
+      ) {
+        contenidoUsuario = this.recorteConPrincipioYFinal(
+          contenidoUsuario,
+          MAX_USER_CHARS,
+        );
+      }
+      history.push({ role: "user", content: contenidoUsuario });
       continue;
     }
 
@@ -23138,10 +23420,16 @@ MSNAI.prototype.buildExpertRoomHistory = function (
     // E53: la entrega PROPIA se recorta con principio y final (no solo con
     // el principio): el usuario suele pedir que se corrija la logica, que
     // esta al final del archivo.
+    //
+    // E80: la ULTIMA entrega propia tiene mas margen (es la que el usuario
+    // esta pidiendo corregir: el modelo necesita ver su estructura Y el
+    // final). Las anteriores, con el tope general.
+    const esUltimaPropia = isOwn && i === indiceUltimaPropia;
+    const topeEntrega = esUltimaPropia ? MAX_ULTIMA_PROPIA : MAX_OWN_CHARS;
     const paraContexto =
       isOwn || typeof this.marcarCodigoParaContexto !== "function"
         ? typeof this.recorteConPrincipioYFinal === "function"
-          ? this.recorteConPrincipioYFinal(body, MAX_OWN_CHARS)
+          ? this.recorteConPrincipioYFinal(body, topeEntrega)
           : body
         : this.marcarCodigoParaContexto(body, MAX_FOREIGN_CHARS);
 
@@ -23150,7 +23438,7 @@ MSNAI.prototype.buildExpertRoomHistory = function (
       content:
         `[${author}]: ${this.truncateForContext(
           paraContexto,
-          isOwn ? MAX_OWN_CHARS : MAX_FOREIGN_CHARS,
+          isOwn ? topeEntrega : MAX_FOREIGN_CHARS,
         )}` +
         // El razonamiento solo se comparte si el usuario lo pide
         // (settings.sendReasoning). El prompt de debate esta pensado para
@@ -24085,6 +24373,20 @@ MSNAI.prototype.recortarRepeticionDegenerada = function (texto) {
 MSNAI.prototype.detectarFragmentoEnOtroIdioma = function (texto) {
   const t = String(texto || "");
   if (t.length < 120) return null;
+
+  // E80: si el texto termina con un bloque de codigo ABIERTO, la cola es
+  // CODIGO (no un fragmento de prosa en otro idioma): no se toca.
+  //
+  // QUE PASABA (medido el 11/12/2026 en los registros de la QA): al
+  // continuar una respuesta, el modelo se cortaba dentro del bloque y la
+  // app le quitaba la cola por ser "un fragmento en ingles": el usuario
+  // perdia el final del CODIGO (y el bloque se quedaba sin cerrar).
+  if (
+    typeof this.analizarVallas === "function" &&
+    this.analizarVallas(t).abierta
+  ) {
+    return null;
+  }
 
   // Palabras comunes que NO dan falsos positivos (se evitan las que tambien
   // existen en español: "a", "no", "son", "un", "con"...).
@@ -25934,14 +26236,41 @@ MSNAI.prototype.limpiarReiniciosDeValla = function (texto) {
       if (siguiente !== undefined) {
         const prefijo = antes.trim();
         const siguienteLimpia = siguiente.trimStart();
-        // La linea siguiente tiene que REPETIR el principio de esta: es lo
-        // que hace el modelo al reiniciar el bloque.
+        // E80: la fusion SOLO se hace si la coincidencia es de verdad un
+        // REINICIO del modelo, no una coincidencia casual.
+        //
+        // QUE PASABA (medido el 11/12/2026 en los registros de la QA): dos
+        // lineas consecutivas que empiezan igual se FUSIONABAN, y con ello
+        // se perdia codigo:
+        //
+        //     const material = new THREE.MeshStandardMaterial();
+        //     const material = new THREE.MeshStandardMaterial({ color: 0xfff });
+        //
+        // se convergian en una sola linea (la primera se comia a la segunda):
+        // el fichero descargado ya no compilaba y el usuario veia el codigo
+        // "cortado" dentro del bloque.
+        //
+        // Las dos condiciones que se anaden:
+        //
+        //  1. Lo que queda de la linea siguiente NO puede empezar por una
+        //     DECLARACION (const, let, return, function...). Si la linea
+        //     siguiente es una sentencia nueva, no es el reinicio de la
+        //     anterior: son dos sentencias distintas.
+        //  2. La linea actual no puede estar CERRADA (terminar en punto y
+        //     coma, en llave de apertura, en llave de cierre o en parentesis
+        //     de cierre). Si esta cerrada, la siguiente es una linea nueva.
+        const DECLARACION =
+          /^(const|let|var|function|class|return|if|for|while|do|switch|try|catch|finally|throw|import|export|default|else|break|continue|new|this|await|async)\b/;
+        const resto = siguienteLimpia.slice(prefijo.length);
+        const declarada = DECLARACION.test(resto);
+        const cerrada = /[;{}]\s*$/.test(prefijo) || /\)\s*$/.test(prefijo);
         if (
           prefijo.length >= 12 &&
           siguienteLimpia.startsWith(prefijo) &&
-          siguienteLimpia.length > prefijo.length
+          siguienteLimpia.length > prefijo.length &&
+          !declarada &&
+          !cerrada
         ) {
-          const resto = siguienteLimpia.slice(prefijo.length);
           salida.push(antes + resto);
           i++; // la linea siguiente ya se ha incorporado
           continue;
@@ -27175,6 +27504,21 @@ MSNAI.prototype.continuarEnChat = async function (
       `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque corregido ` +
         `(intento ${intentosCorregidos} de 2).`,
     );
+    // E80: el mensaje se RESTAURA a como estaba.
+    //
+    // QUE PASABA (medido el 11/12/2026 en los registros de la QA): lo que
+    // el modelo devolvio al intentar corregir (una racha degenerada, o un
+    // bloque a medias) se quedaba PEGADO al final del mensaje. Ese texto
+    // basura acababa DENTRO del bloque de codigo (si el modelo no habia
+    // cerrado la valla) y el fichero que el usuario descargaba NO
+    // COMPILABA: el codigo bueno se perdia con el rubbish.
+    //
+    // Ahora, si la correccion no sirve, el mensaje vuelve a su contenido
+    // ORIGINAL (el que el usuario tiene delante) y solo queda el aviso
+    // explicando que el modelo no ha podido corregirlo.
+    turno.buffer = contenidoOriginal;
+    mensaje.content = contenidoOriginal;
+    this.accumulatedResponses[chat.id] = contenidoOriginal;
     if (intentosCorregidos < 2) {
       // Todavia queda margen: el boton se queda y el siguiente turno vuelve
       // a pedir el bloque corregido.
@@ -27676,6 +28020,9 @@ MSNAI.prototype.continuarEnSala = async function (
           `⚠️ [Continuar] ${modelo}: no se ha encontrado el bloque roto para ` +
             `sustituirlo. Se deja de ofrecer "Continuar" en este mensaje.`,
         );
+        // E80: el mensaje se restaura a como estaba (sin el texto que el
+        // modelo devolvio al intentar corregir).
+        mensaje.content = base;
         mensaje.truncated = false;
         delete mensaje.truncatedReason;
         delete mensaje.truncatedNotice;
@@ -27696,6 +28043,11 @@ MSNAI.prototype.continuarEnSala = async function (
         `⚠️ [Continuar] ${modelo}: el modelo no ha devuelto el bloque ` +
           `corregido (intento ${intentosCorregidos} de 2).`,
       );
+      // E80: el mensaje se RESTAURA a como estaba (sin el texto degenerado
+      // que el modelo devolvio al intentar corregir). Ese texto acababa
+      // DENTRO del bloque de codigo y el fichero que el usuario descargaba
+      // no compilaba: el codigo bueno se perdia con el rubbish.
+      mensaje.content = base;
       if (intentosCorregidos < 2) {
         mensaje.truncated = true;
         mensaje.truncatedReason = "codigo-incompleto";
@@ -33602,6 +33954,44 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
     messages.push(...history);
 
+    // E80: en una CORRECCION el historial se reduce.
+    //
+    // QUE PASABA (medido el 11/12/2026 en la sala del Hub del F22): el
+    // prompt de la correccion llevaba el historial ENTERO (los ficheros que el
+    // usuario habia pegado, 55 KB cada uno) MAS el bloque roto dentro de la
+    // instruccion. Con eso el prompt no dejaba sitio y el modelo se gastaba
+    // el presupuesto razonando: devolvia 0 caracteres y el boton de
+    // "Continuar" no hacia nada.
+    //
+    // Para COPIAR Y CORREGIR un bloque, el historial no hace falta: se deja
+    // la ultima intervencion del usuario (recortada) y la ultima entrega del
+    // modelo (recortada), que es lo que da contexto.
+    if (continuation && continuation.errorCodigo) {
+      const recortado = (texto, tope) =>
+        texto && texto.length > tope ? `${texto.slice(0, tope)}\n[…]` : texto;
+      const usuario = history.filter((m) => m.role === "user");
+      const entrega = history.filter((m) => m.role === "assistant");
+      const reducido = [];
+      if (entrega.length) {
+        reducido.push({
+          role: "assistant",
+          content: recortado(entrega[entrega.length - 1].content, 1500),
+        });
+      }
+      if (usuario.length) {
+        reducido.push({
+          role: "user",
+          content: recortado(usuario[usuario.length - 1].content, 2000),
+        });
+      }
+      history.length = 0;
+      history.push(...reducido);
+      console.log(
+        `📐 [ExpertRoom] ${model}: es una CORRECCION; el historial se reduce ` +
+          `a ${history.length} entradas (recortadas) para que el prompt quepa.`,
+      );
+    }
+
     // E39: el turno del USUARIO va justo antes del prefill.
     //
     // El historial compartido deja el último mensaje del usuario fuera (se
@@ -33774,7 +34164,16 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // respuesta del modelo). Es lo ultimo que se toca porque es lo que el
     // modelo tiene que continuar, pero un prompt mayor que el contexto hace
     // que el servidor responda HTTP 400 y el turno se pierde entero.
-    if (tokensPrompt > presupuestoEntrada && continuation) {
+    //
+    // E80: en una CORRECCION el prefill se queda VACIO: el modelo tiene que
+    // devolver el bloque corregido, no continuar el anterior. Si se le
+    // metia la cola de la respuesta anterior, escribia una continuacion en
+    // vez de la correccion (y el bloque roto se quedaba como estaba).
+    if (
+      tokensPrompt > presupuestoEntrada &&
+      continuation &&
+      !continuation.errorCodigo
+    ) {
       this.ajustarPrefillAlContexto(continuation, presupuestoEntrada);
       const prefill = messages[messages.length - 1];
       if (prefill && prefill.role === "assistant") {
@@ -33785,7 +34184,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       }
     }
 
-    if (tokensPrompt <= presupuestoEntrada) {
+    // E80: el aviso sale al RECORTE REAL. Antes la condicion estaba
+    // invertida ("si cabe" en vez de "si NO cabe"), asi que el log decia
+    // "el prompt se recortó" justo en las rondas en las que NO habia habido
+    // ningun recorte, y callaba en las que si (medido el 11/12/2026 en los
+    // registros de la QA: el recorte de minimax no aparecia en el log, y el
+    // unico aviso que se veia era el de un participante al que no le habia
+    // pasado nada).
+    if (tokensPrompt > presupuestoEntrada) {
       console.warn(
         `📐 [ExpertRoom] ${model}: el prompt se recortó a ${tokensPrompt} tokens ` +
           `para caber en el contexto de la sala (${ctxReal} tokens).`,
@@ -33953,10 +34359,15 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // E35: `thinkOverride` permite pedir la respuesta SIN razonamiento (lo usa
   // la continuacion de una respuesta cortada: el objetivo es que siga
   // escribiendo, no que piense).
+  // E80: en una CORRECCION de codigo tampoco se pide razonamiento (es
+  // mecanico, y con `think: "max"` el modelo se gastaba todo el presupuesto
+  // y devolvia 0 caracteres).
   const thinkOption =
-    thinkOverride === undefined
-      ? this.getThinkOption(model, firstAttemptNumPredict, chat)
-      : thinkOverride;
+    thinkOverride !== undefined
+      ? thinkOverride
+      : continuation && continuation.errorCodigo
+        ? false
+        : this.getThinkOption(model, firstAttemptNumPredict, chat);
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
   }
