@@ -599,6 +599,19 @@ a {
     overflow-wrap: break-word;
 }
 
+/* E80: se probó la virtualización NATIVA del navegador
+ * (`content-visibility: auto` + `contain-intrinsic-size`, que es lo que
+ * hace Open WebUI) y se DESCARTA: en esta app EMPEORA el bloqueo.
+ *
+ * Medido el 11/12/2026 con 30 mensajes grandes: sin virtualización el
+ * hilo principal se bloqueaba 485 ms; con ella, 900-1 139 ms (el
+ * navegador recalcula el tamaño de cada mensaje fuera de pantalla en cada
+ * lote que se inserta).
+ *
+ * La solución que sí funciona es el render POR LOTES (msn-ai.js): el
+ * formateo y la inserción se reparten en varios frames.
+ */
+
 .message-user {
     color: #0066cc;
 }

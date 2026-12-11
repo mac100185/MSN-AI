@@ -351,7 +351,47 @@ try {
         avisoRecorte: ultimo.prompt.includes('AVISO DE RECORTE DE CONTEXTO'),
       } : null;
     }
-    return { id, modelos, resumen, entregas: entrega.length };
+
+    // E80: TERCERA ronda con OTRO fichero pegado (el caso EXACTO de la QA:
+    // el usuario fue pegando su fichero en tres rondas: 55 KB, 43 KB y
+    // 74 KB). Los mensajes del usuario ANTERIORES se acumulan en el
+    // historial: si no se recortan, el prompt no deja sitio y el mensaje
+    // ACTUAL (el que hay que corregir) acaba recortado.
+    const c2 = app.chats.find(x => x.id === id);
+    c2.messages.push({
+      type: 'user', timestamp: String(Date.now() + 20),
+      content: 'la propuesta es muy buena pero los controles son muy sensibles\\n' +
+        ${JSON.stringify(VUELO)} + '\\n\\n' + ${JSON.stringify(ANCLA)},
+    });
+    app.saveChats();
+    window.__prompts = [];
+    document.getElementById('message-input').value = 'la propuesta es muy buena pero los controles son muy sensibles';
+    document.getElementById('send-button').click();
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (!app.respondingChats.has(id)) break;
+    }
+    await new Promise(r => setTimeout(r, 2500));
+
+    const prompts3 = window.__prompts.slice();
+    const porModelo3 = {};
+    for (const p of prompts3) {
+      if (!p.model) continue;
+      porModelo3[p.model] = porModelo3[p.model] || [];
+      porModelo3[p.model].push(p);
+    }
+    const resumen3 = {};
+    for (const m of modelos) {
+      const lista = porModelo3[m] || [];
+      const ultimo = lista[lista.length - 1];
+      resumen3[m] = ultimo ? {
+        conAncla: ultimo.prompt.includes(${JSON.stringify(ANCLA)}),
+        lenPrompt: ultimo.prompt.length,
+        conPrincipio: ultimo.prompt.includes('MiG-29 Fulcrum — Simulador de Vuelo'),
+        avisoRecorte: ultimo.prompt.includes('AVISO DE RECORTE DE CONTEXTO'),
+      } : null;
+    }
+    return { id, modelos, resumen, resumen3, entregas: entrega.length };
   })()`);
 
   if (sala && sala.error) {
@@ -380,6 +420,29 @@ try {
       "LOS DOS participantes reciben el mismo mensaje (sin recortes asimetricos)",
       conAncla === (sala.modelos || []).length,
       `${conAncla} de ${(sala.modelos || []).length}`,
+    );
+
+    // Y la TERCERA ronda (el caso EXACTO de la QA: el usuario fue pegando
+    // su fichero en tres rondas).
+    for (const modelo of sala.modelos) {
+      const info = sala.resumen3[modelo];
+      check(
+        `${modelo}: la tercera ronda (otro fichero pegado) tambien llega ENTERA`,
+        !!info && info.conAncla && info.conPrincipio,
+        info ? `${info.lenPrompt} chars de prompt` : "no recibio nada",
+      );
+      check(
+        `${modelo}: y el prompt NO lleva el aviso de recorte`,
+        !!info && !info.avisoRecorte,
+      );
+    }
+    const conAncla3 = (sala.modelos || []).filter(
+      (m) => sala.resumen3[m] && sala.resumen3[m].conAncla,
+    ).length;
+    check(
+      "tras tres rondas con fichero pegado, los dos siguen recibiendo el mensaje entero",
+      conAncla3 === (sala.modelos || []).length,
+      `${conAncla3} de ${(sala.modelos || []).length}`,
     );
   }
 
