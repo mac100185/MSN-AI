@@ -128,6 +128,11 @@ seccion("E58.1: la carpeta vendor/ esta en el proyecto");
         // La documentacion de la carpeta (.md) no es una libreria: no va
         // en el manifiesto.
         if (e.name.endsWith(".md")) continue;
+        // E79: el ".DS_Store" es la metadata del Finder de macOS, no una
+        // libreria. macOS lo crea solo al abrir la carpeta en el Finder, asi
+        // que se IGNORA (como los ".md"): si no, el test falla sin motivo
+        // segun quien abriera la carpeta.
+        if (e.name === ".DS_Store") continue;
         if (e.isDirectory()) recorrer(path.join(dir, e.name), rel);
         else if (e.name !== "manifiesto.json") enDisco.push(rel);
       }

@@ -18,7 +18,7 @@ fi
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MSN_AI_VERSION="$(cat "$PROJECT_ROOT/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
-[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.0"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.1"
 
 echo "🧪 MSN-AI v$MSN_AI_VERSION - Test de componentes"
 echo "======================================="

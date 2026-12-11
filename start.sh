@@ -14,7 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
 [ -z "$SCRIPT_DIR" ] && SCRIPT_DIR="."
 
 MSN_AI_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null | head -1 | tr -d ' \r\n')"
-[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.0"
+[ -z "$MSN_AI_VERSION" ] && MSN_AI_VERSION="3.1.1"
 
 echo "🚀 MSN-AI v$MSN_AI_VERSION - Universal Launcher"
 echo "======================================"

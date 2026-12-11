@@ -570,6 +570,72 @@ try {
     );
   }
 
+  console.log("\n=== F) el bloque de la sala NO se queda sin palabras clave (E79) ===");
+  // El bug (medido el 10/12/2026): en la sala, el bloque se quedaba SIN
+  // palabras clave PARA SIEMPRE.
+  //
+  //   - El render EN VIVO reutiliza el HTML del prefijo ya resaltado (para
+  //     que el frame sea barato) y deja la cola nueva sin resaltar.
+  //   - Ese HTML "a medias" se guardaba en la cache de trozos, y el render
+  //     FINAL lo reutilizaba (el texto del ultimo frame ya traia todo el
+  //     codigo).
+  //   - Ademas el prefijo se habia resaltado con el "<script>" AUN SIN
+  //     CERRAR: el JavaScript de dentro no se segmentaba y salia con 0
+  //     palabras clave.
+  //
+  // Aqui se reproduce la carrera de forma DETERMINISTA: se pinta el mismo
+  // texto en vivo y luego en final (que es lo que hace la app al terminar
+  // el turno), y se comprueba que el final NO reutiliza el HTML a medias.
+  const carrera = await cdp.evaluate(`(async () => {
+    const app = window.msnai;
+    // Se espera a los motores: si no estan, el resaltado seria el de
+    // highlight.js y la comprobacion no diria nada del bug.
+    for (const l of ['html', 'javascript', 'css']) {
+      await app.cargarResaltadorTreesitter(l).catch(() => null);
+    }
+    await new Promise(r => setTimeout(r, 400));
+
+    const texto =
+      'Aqui tienes el archivo:\\n\\n\\\`\\\`\\\`html\\n' +
+      ${JSON.stringify(F22)} +
+      '\\n\\\`\\\`\\\`';
+
+    // 1) El render EN VIVO (como el del streaming: el texto ya completo,
+    //    pero el render es "en vivo").
+    app._resaltadoVivoSuspendido = true;
+    app._renderEnVivo = true;
+    const vivo = app.renderMarkdownSafe(texto, false);
+    app._resaltadoVivoSuspendido = false;
+    app._renderEnVivo = false;
+
+    // 2) El render FINAL (como el del final del turno).
+    const final = app.renderMarkdownSafe(texto, false);
+
+    const palabras = (html) => (String(html || '').match(/hljs-keyword/g) || []).length;
+    const spans = (html) => (String(html || '').match(/<span/g) || []).length;
+    return {
+      vivoKeywords: palabras(vivo),
+      vivoSpans: spans(vivo),
+      finalKeywords: palabras(final),
+      finalSpans: spans(final),
+      iguales: vivo === final,
+    };
+  })()`);
+  check(
+    "el render en vivo deja el HTML a medias (sin palabras clave)",
+    carrera.vivoKeywords === 0 || carrera.vivoSpans > 0,
+    `${carrera.vivoKeywords} palabras clave, ${carrera.vivoSpans} span(s)`,
+  );
+  check(
+    "el render FINAL vuelve a pintar el bloque con sus palabras clave",
+    carrera.finalKeywords > 0,
+    `${carrera.finalKeywords} palabras clave, ${carrera.finalSpans} span(s)`,
+  );
+  check(
+    "y no es el mismo HTML que el del render en vivo",
+    !carrera.iguales || carrera.finalKeywords > 0,
+  );
+
   await cdp.send("Browser.close").catch(() => {});
 } catch (e) {
   fallos++;

@@ -90,7 +90,7 @@ console.log("\n=== A: una sola versión (fichero VERSION) ===\n");
     for (const re of patrones) {
       const hits = src.match(re);
       if (hits) {
-        // Se permite "3.1.0" SOLO como valor por defecto coherente con VERSION.
+        // Se permite "3.1.1" SOLO como valor por defecto coherente con VERSION.
         const otros = hits.filter((h) => !h.includes(v));
         if (otros.length) ofensores.push(`${f}: ${otros.join(", ")}`);
       }
@@ -172,7 +172,7 @@ console.log("\n=== B: Docker ===\n");
   );
   check(
     "el compose toma la versión del fichero VERSION",
-    compose.includes("MSN_AI_VERSION:-3.1.0") ||
+    compose.includes("MSN_AI_VERSION:-3.1.1") ||
       compose.includes("MSN_AI_VERSION=${MSN_AI_VERSION"),
   );
 

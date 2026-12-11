@@ -7,14 +7,14 @@ FROM python:3.11-slim
 
 # Metadata
 LABEL maintainer="alan.mac.arthur.garcia.diaz@gmail.com"
-LABEL version="3.1.0"
+LABEL version="3.1.1"
 LABEL description="MSN-AI - Windows Live Messenger with Local AI"
 LABEL license="GPL-3.0"
 
 # Environment variables
 ENV PYTHONUNBUFFERED=1
 ENV DEBIAN_FRONTEND=noninteractive
-ENV MSN_AI_VERSION=3.1.0
+ENV MSN_AI_VERSION=3.1.1
 ENV MSN_AI_PORT=8000
 ENV OLLAMA_HOST=ollama:11434
 

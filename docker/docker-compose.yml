@@ -15,7 +15,7 @@ services:
     ports:
       - "${MSN_AI_PORT:-8000}:8000"
     environment:
-      - MSN_AI_VERSION=${MSN_AI_VERSION:-3.1.0}
+      - MSN_AI_VERSION=${MSN_AI_VERSION:-3.1.1}
       - OLLAMA_HOST=ollama:11434
       - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
       - MSN_AI_PORT=8000
@@ -48,7 +48,7 @@ services:
       start_period: 60s
     labels:
       - "com.msnai.service=web"
-      - "com.msnai.version=${MSN_AI_VERSION:-3.1.0}"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.1.1}"
       - "com.msnai.author=alan.mac.arthur.garcia.diaz@gmail.com"
 
   # Ollama AI Service
@@ -91,7 +91,7 @@ services:
       start_period: 180s
     labels:
       - "com.msnai.service=ai"
-      - "com.msnai.version=${MSN_AI_VERSION:-3.1.0}"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.1.1}"
     # GPU support (uncomment if you have NVIDIA GPU)
     # deploy:
     #   resources:
@@ -132,7 +132,7 @@ services:
           memory: 256M
     labels:
       - "com.msnai.service=setup"
-      - "com.msnai.version=${MSN_AI_VERSION:-3.1.0}"
+      - "com.msnai.version=${MSN_AI_VERSION:-3.1.1}"
 
 # Networks
 networks:

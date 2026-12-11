@@ -231,6 +231,12 @@ tests/
                                la sala no re-pinta el chat entero y que
                                cambiar de chat a mitad de la ronda no
                                pierde nada
+    qa_palabras_clave_e79.mjs  el bloque de codigo con un "<script>" NO se
+                               queda SIN palabras clave (E79): reproduce la
+                               carrera del bug (el render en vivo reutiliza
+                               el HTML del prefijo y deja la cola a medias;
+                               el render final lo reutilizaba y el bloque se
+                               quedaba plano PARA SIEMPRE)
   tools/                 utilidades de mantenimiento
     update_*_i18n.py       scripts que añaden claves a los 22 idiomas
     medir_*.py             mediciones que documentan el comportamiento real
@@ -337,6 +343,7 @@ tests/
 | `test_fixes_E74.js` | **La ronda de QA del 09/12/2026 (la tercera, con los arreglos de la E72 y la E73 ya instalados)**: que una **correccion fallida no deje un callejon sin salida** (el boton «Continuar» se queda mientras queden intentos y el intento fallido cuenta: el usuario tuvo que escribir a mano «tu codigo presenta errores corrigelo»), que un **`<script>` o un `<style>` sin cerrar** se avise (el fichero que entrega el modelo se come el resto del documento y no funciona: se mira el ARBOL de tree-sitter, sin falsos positivos con un `<script>` dentro de una cadena o de un comentario) y que se compruebe con la **evidencia real de la QA** (los dos mensajes con el `<script>` sin cerrar se detectan y los cuatro ficheros que la QA descargo estan bien; si la ronda de evidencia no trae ese caso, la comprobacion se omite) | 18-21 |
 | `test_fixes_E75.js` | **La ronda de QA del 09/12/2026 (la cuarta: el caso del software GRANDE en un solo archivo)**: que un **documento HTML entregado SIN valla** de markdown se envuelva en una valla (si no, el markdown lo renderiza como una pagina web y el saneador se come el `<script>`: el usuario pierde el codigo), que en la **vista en vivo** un bloque grande se pinte SIN resaltar (el HTML resaltado es unas 17 veces mas grande y el frame se va a 300 ms: 512 KB de codigo son 8,7 MB de HTML y 983 ms por frame) y que al terminar el turno se vuelva a pintar resaltado, que la **cache de trozos** no reutilice el HTML plano de la vista en vivo en el render FINAL (el bloque se quedaba SIN palabras clave para siempre: 0 "span"), que el **reuso por prefijo** (E69) no se use en el render final (era el que devolvia el prefijo plano de la vista en vivo), que el repintado **no anide** el `<pre>` dentro del `<code>` (el bloque se quedaba sin estilo ni barra de desplazamiento) y que el repintado **no resalte** un bloque grande mientras hay un turno en marcha (el repintado es asincrono: el flag del render ya estaba quitado). **E76** (la ronda del 10/12/2026): que el parser **no acuse un ">" a pelo en el texto** de un HTML (el navegador lo acepta, tree-sitter no: la respuesta se marcaba como INCOMPLETA y el modelo reescribia el fichero entero) y que **si** acuse el ">" que esta dentro de una etiqueta, que la sala **no re-pinta el chat entero** al terminar un participante (440 ms de JS y mas de un segundo de hilo principal bloqueado) y que el boton "Continuar" tampoco | 44 |
 | `test_fixes_E77.js` | **La ronda de QA del 10/12/2026 (tarde: el simulador de vuelo del f22)**: que un fichero grande con **BANNERS DE SECCION** no se acuse de degenerado (el detector de rachas tokenizaba el banner de comentario y creia que el modelo se habia enrollado: cortaba la respuesta en 9 306 de 73 355 caracteres, el 87 % del codigo bueno, y el usuario se quedaba con un fichero a medias que ademas salia sin palabras clave), y que las degeneraciones REALES se sigan detectando ("code present," x1 439, "invoke" pegado x524, "## 33. Many" x79) | 9 |
+| `test_fixes_E79.js` | **La sala de expertos: el bloque se quedaba SIN palabras clave para siempre**. El render EN VIVO reutiliza el HTML del prefijo ya resaltado (para que el frame sea barato) y deja la cola nueva sin resaltar; ese HTML "a medias" se guardaba en la cache de trozos y el render FINAL lo reutilizaba (el texto del ultimo frame del streaming ya traia todo el codigo). Ademas el prefijo se habia resaltado con el `<script>` AUN SIN CERRAR, asi que el JavaScript de dentro no se segmentaba y salia con 0 palabras clave. Ahora un trozo con codigo se marca en el render en vivo (el final lo vuelve a pintar) y un trozo **sin** codigo se sigue compartiendo (la prosa no se re-renderiza por gusto) | 6 |
 | `tools/revisar_codigo.js` | **La revision desde contexto fresco**: lee el cambio sin el contexto de quien lo escribio (el sesgo de «ya se que queria hacer y se lee como se queria hacer») y comprueba lo verificable: que las variables de los metodos tocados esten declaradas (**el bug de la ronda E69**: `index` en vez de `messageIndex`, un `ReferenceError` que abortaba la ronda entera), que las llamadas a metodos nuevos sean defensivas, que no haya referencias cruzadas nuevas, que las cifras del README cuadren y que ningun comentario tenga llaves desequilibradas (rompen los extractores). **No juzga el estilo**: una revision limpia con cero hallazgos es un resultado valido | 7 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -345,10 +352,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **87 grupos** numerados (del `1/87`
-> al `87/87`). Por defecto se ejecutan **86**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **94 grupos** numerados (del `1/94`
+> al `94/94`). Por defecto se ejecutan **93**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (52 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (63 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

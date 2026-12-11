@@ -1102,15 +1102,54 @@ class MSNAI {
     // cuando el usuario lo va a leer), asi que la entrada del render en vivo
     // se MARCA y el render final no la reutiliza.
     //
-    // El trozo solo se marca si es LARGO: un trozo corto no puede llevar un
+    // El trozo se marca si es LARGO: un trozo corto no puede llevar un
     // bloque de codigo grande dentro, asi que su HTML es el mismo en los dos
     // renders y se puede compartir (si no, el final volveria a renderizar
     // todos los trozos de un mensaje largo).
+    //
+    // E79: ademas, un trozo que lleva UN BLOQUE DE CODIGO se marca SIEMPRE
+    // que venga del render en vivo. Y no por su tamano, sino por su CONTENIDO.
+    //
+    // QUE PASABA (medido el 10/12/2026 en el navegador real, con el
+    // simulador del Hub del F22 que pide la QA en la SALA DE EXPERTOS):
+    //
+    //     render en vivo  ->  0 "hljs-keyword"  (60 "span" por bloque)
+    //     render final    ->  0 "hljs-keyword"  (60 "span" por bloque) <-- MAL
+    //     render final (sin cache) -> 38 "hljs-keyword" por bloque   <-- BIEN
+    //
+    // La causa: mientras el modelo escribe, el bloque de codigo CRECE. El
+    // render EN VIVO reutiliza el HTML del PREFIXO ya resaltado (el E69) y
+    // deja la cola nueva SIN resaltar: es lo que hace que el frame sea
+    // barato.
+    //
+    // Ese HTML a medias se guardaba en esta cache con la identidad del
+    // texto. Y el texto del ULTIMO frame del streaming ya traia todo el
+    // codigo, asi que el render FINAL encontraba esa entrada y devolvia el
+    // HTML a medias: el bloque se quedaba SIN palabras clave PARA SIEMPRE
+    // (hasta que se recargaba el chat).
+    //
+    // Y era peor de lo que parece: el prefijo se habia resaltado cuando el
+    // "<script>" AUN NO ESTABA CERRADO, asi que el JavaScript de dentro no
+    // se segmentaba (la segmentacion por "<script>...</script>" necesita el
+    // cierre) y salia con 0 palabras clave.
+    //
+    // El final tiene que rehacer el render de los trozos CON CODIGO: es la
+    // unica forma de que el "<script>" cerrado se segmente y el JavaScript se
+    // resalte con su motor. Los trozos SIN codigo (la prosa) se siguen
+    // compartiendo: el coste es de un solo render por mensaje.
     const limiteVivo =
       (typeof MSNAI !== "undefined" && MSNAI.MAX_CHARS_RESALTADO_VIVO) || 20000;
+    const esRenderVivo = this._resaltadoVivoSuspendido === true;
+    // Los bloques de codigo que CAEN dentro de este trozo (los globales
+    // son de todo el mensaje: el trozo es solo una parte).
+    const finTrozo = offsetTrozo + String(texto || "").length;
+    const llevaCodigo =
+      Array.isArray(bloquesGlobales) &&
+      bloquesGlobales.some(
+        (g) => g && g.posInicio >= offsetTrozo && g.posInicio < finTrozo,
+      );
     const marcaVivo =
-      this._resaltadoVivoSuspendido === true &&
-      String(texto).length > limiteVivo
+      esRenderVivo && (String(texto).length > limiteVivo || llevaCodigo)
         ? "|vivo-sin-resaltar"
         : "";
     const identidad = `${texto}|${sufijo}${marcaVivo}`;

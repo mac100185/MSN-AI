@@ -9,6 +9,50 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.1] - 2026-12-11
+
+Correccion del bug que la ronda de QA del 10/12/2026 no habia reportado
+(la QA no vio ningun fallo, pero la revision de las conversaciones de la
+sala de expertos si lo destapo).
+
+### 🐛 El bloque de codigo de la sala de expertos se quedaba SIN palabras clave
+
+**Sintoma**: en la sala de expertos, el bloque de codigo que entrega un
+participante se pintaba **sin palabras clave** (el texto plano, con el
+color del tema). En el chat individual el mismo bloque se pintaba bien.
+Era **intermitente** (dependia de si el ultimo frame del streaming habia
+llegado a pintarse antes de que terminara el turno).
+
+**Causa** (medida el 10/12/2026 en el navegador real, con el simulador del
+Hub del F22 que pide la QA):
+
+1. Mientras el modelo escribe, el render **en vivo** reutiliza el HTML del
+   prefijo ya resaltado (para que el frame sea barato) y deja la cola
+   nueva sin resaltar.
+2. Ese HTML "a medias" se guardaba en la cache de **trozos**.
+3. El render **final** (al terminar el turno) encontraba esa entrada y
+   devolvia su HTML a medias: el bloque se quedaba sin palabras clave
+   **para siempre** (hasta recargar el chat).
+4. Y era peor de lo que parecia: el prefijo se habia resaltado cuando el
+   `<script>` **aun no estaba cerrado**, asi que el JavaScript de dentro
+   no se segmentaba (la segmentacion por `<script>...</script>` necesita el
+   cierre) y salia con 0 palabras clave.
+
+**Arreglo**: un trozo que lleva codigo se marca en el render en vivo, asi
+que el render final lo vuelve a pintar (con el `<script>` ya cerrado y el
+JavaScript resaltado con su motor). Los trozos **sin** codigo (la prosa)
+se siguen compartiendo: el coste del final no cambia.
+
+Comprobado en el navegador real: antes 0 palabras clave en el render
+final, ahora 12-76 (segun que motor este listo). Y con el arreglo
+desactivado a proposito, la prueba nueva falla exactamente en eso.
+
+**Ademas**: el test del manifiesto de `vendor/` ya no falla porque macOS
+cree un `.DS_Store` al abrir la carpeta en el Finder (se ignora, como los
+`.md`).
+
+---
+
 ## [3.1.0] - 2026-12-10
 
 Esta version cierra **cinco rondas de QA** (E73 a E78) contra los modelos en
@@ -4519,6 +4563,7 @@ Para más información sobre la licencia, consulta el archivo [LICENSE](LICENSE)
 
 | Versión | Fecha | Tipo | Descripción |
 |---------|-------|------|-------------|
+| 3.1.1 | 2026-12-11 | Patch | El bloque de codigo de la sala de expertos se quedaba sin palabras clave (el render final reutilizaba el HTML a medias del render en vivo) |
 | 3.1.0 | 2026-12-10 | Minor | Cinco rondas de QA (E73-E78): el codigo grande en chats individuales y en la sala de expertos, el resaltado, los falsos positivos del parser y del detector de rachas |
 | 2.1.1 | 2025-10-23 | Minor | Generador de prompts + Gestor de biblioteca + Accesos directos |
 | 2.1.0 | 2025-01-19 | Minor | Instalación simplificada + Multi-idioma + Docker optimizado |
@@ -4526,6 +4571,6 @@ Para más información sobre la licencia, consulta el archivo [LICENSE](LICENSE)
 
 ---
 
-*Última actualización: 10 de diciembre de 2026*
+*Última actualización: 11 de diciembre de 2026*
 
 *Este changelog se mantiene actualizado con cada versión.*
