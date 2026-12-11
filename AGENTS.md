@@ -16,16 +16,23 @@ describen la app (eso está en `README.md`) ni el historial de correcciones
 
 ## 1. Reglas de git
 
-### 1.1 Solo commits locales. NUNCA hacer push
+### 1.1 Solo commits locales. El push, solo si el propietario pide una release
 
 ```bash
 GIT_EDITOR=true git commit -m "..."   # sí
-git push                                # NO, nunca
+git push                                # NO, nunca (salvo que lo pida)
 ```
 
 **Por qué:** el repositorio remoto es del usuario y cada ronda de QA se
 entrega como commits locales. Un push publicaría código sin revisar por
 el equipo de QA.
+
+**Excepción (la release):** cuando el propietario pide expresamente
+publicar una version, se hace el push. Entonces el proceso es el de
+siempre: comprobar que la suite esta en verde, subir la version del
+fichero `VERSION` (la fuente de verdad: ningun lanzador lleva su propia
+version escrita a mano), crear el tag `vX.Y.Z`, subir `main` y el tag, y
+publicar el Release de GitHub con las notas de la version.
 
 **Cómo comprobarlo antes de terminar una ronda:**
 
