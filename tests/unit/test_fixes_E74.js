@@ -258,7 +258,7 @@ seccion("E74.3: el render completo (el chat no desaparece)");
   const render = textoDeClase(SRC, "renderMessages");
   check(
     "el contenido se monta en un fragmento",
-    /const fragmento = document\.createDocumentFragment\(\)/.test(render),
+    /(const|let) fragmento = document\.createDocumentFragment\(\)/.test(render),
   );
   check(
     "y el fragmento se inserta de UNA vez",
@@ -267,6 +267,15 @@ seccion("E74.3: el render completo (el chat no desaparece)");
   check(
     "no se cuelga cada mensaje por separado (un layout por mensaje)",
     !/messagesArea\.appendChild\(messageElement\)/.test(render),
+  );
+  // E80: con la sala de la QA (33 mensajes, 1,4 MB de HTML) un solo
+  // fragmento bloqueaba el hilo principal mas de 2 s. Ahora el render se
+  // inserta por LOTES (un frame por lote) y un render posterior cancela al
+  // que va a medias.
+  check(
+    "E80: el render se inserta por lotes (el hilo principal no se bloquea)",
+    /programarSiguienteLote\(procesarLote\)/.test(render) &&
+      /_tokenRenderMensajes/.test(render),
   );
 }
 

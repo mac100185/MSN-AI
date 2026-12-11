@@ -308,8 +308,16 @@ seccion("E68.3: en la nube el historial de la sala NO se recorta");
   );
   check(
     "y en cloud los limites de recorte son mucho mas altos",
-    /MAX_FOREIGN_CHARS = soloNube \? 200000 : 3000/.test(SRC) &&
-      /MAX_OWN_CHARS = soloNube \? 200000 : 8000/.test(SRC) &&
+    // E80: en la nube los topes BAJAN: el codigo ajeno se marca siempre y
+    // el propio se recorta (12 000), con la ultima entrega propia con mas
+    // margen (24 000). Con los topes antiguos (200 000) el historial de una
+    // sala con tres entregas de 55 KB era de 165 KB y el mensaje del
+    // usuario (el codigo que hay que corregir) acababa recortado a la
+    // mitad para uno de los dos participantes (medido el 11/12/2026 en el
+    // HAR de la QA).
+    /MAX_FOREIGN_CHARS = soloNube \? 1200 : 3000/.test(SRC) &&
+      /MAX_OWN_CHARS = soloNube \? 12000 : 8000/.test(SRC) &&
+      /MAX_ULTIMA_PROPIA = soloNube \? 24000 : 16000/.test(SRC) &&
       /MAX_FOREIGN_TURNS = soloNube \? 20 : 2/.test(SRC),
   );
   check(

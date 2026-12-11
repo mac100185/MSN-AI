@@ -168,9 +168,18 @@ console.log("\n=== E51.1: el modelo ve su entrega entera (o sabe que es un recor
 
   check(
     "los limites del historial de la sala se han subido (el modelo ve mas)",
-    /MAX_FOREIGN_CHARS = soloNube \? 200000 : 3000/.test(src) &&
-      /MAX_OWN_CHARS = soloNube \? 200000 : 8000/.test(src) &&
-      /MAX_FOREIGN_TURNS = soloNube \? 20 : 2/.test(src),
+    // E80: en la nube los topes BAJAN (no suben): el codigo ajeno se marca
+    // siempre y el propio se recorta. Con los topes antiguos (200 000) el
+    // historial de una sala con tres entregas de 55 KB era de 165 KB y el
+    // mensaje del usuario (el codigo que hay que corregir) acababa
+    // recortado a la mitad para uno de los dos participantes (medido el
+    // 11/12/2026 en el HAR de la QA: gemma recibia el mensaje entero y
+    // minimax recibia 53 143 de 55 688 caracteres).
+    /MAX_FOREIGN_CHARS = soloNube \? 1200 : 3000/.test(src) &&
+      /MAX_OWN_CHARS = soloNube \? 12000 : 8000/.test(src) &&
+      /MAX_FOREIGN_TURNS = soloNube \? 20 : 2/.test(src) &&
+      // Y la ultima entrega propia tiene mas margen (es la que se corrige).
+      /MAX_ULTIMA_PROPIA = soloNube \? 24000 : 16000/.test(src),
   );
   // E68: en una sala SOLO NUBE no se recorta el historial: el recorte por
   // limite de contexto solo tiene sentido cuando hay un local (la RAM de

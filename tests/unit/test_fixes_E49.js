@@ -237,7 +237,14 @@ console.log("\n=== E49.3: el historial no se come el contexto ===\n");
   check(
     "y el recorte por turno se ha mantenido acotado",
     /MAX_FOREIGN_CHARS = soloNube \? \d+ : \d+/.test(src) &&
-      /MAX_FOREIGN_CHARS = soloNube \? 200000 : 3000/.test(src),
+      // E80: en la nube el codigo AJENO se marca SIEMPRE (con un extracto) y
+      // el PROPIO se recorta. Antes los dos topes de la nube eran de 200 000
+      // caracteres: con un fichero de 55 KB eso no se alcanzaba, el codigo
+      // propio se copiaba ENTERO y el mensaje del usuario (el que hay que
+      // corregir) acababa recortado para uno de los dos participantes
+      // (medido el 11/12/2026 en el HAR de la QA).
+      /MAX_FOREIGN_CHARS = soloNube \? 1200 : 3000/.test(src) &&
+      /MAX_OWN_CHARS = soloNube \? 12000 : 8000/.test(src),
   );
 }
 

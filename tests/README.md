@@ -237,6 +237,25 @@ tests/
                                el HTML del prefijo y deja la cola a medias;
                                el render final lo reutilizaba y el bloque se
                                quedaba plano PARA SIEMPRE)
+    qa_ronda_e80.mjs           la ronda de QA del 11/12/2026 (E80) con sus
+                               prompts EXACTOS: el simulador 3D de la
+                               neurona (188 KB de codigo), el simulador del
+                               ojo y la sala de expertos del Mig-29 con el
+                               fichero pegado. Se comprueba que los DOS
+                               participantes de la sala reciben el mensaje
+                               del usuario ENTERO (antes a uno le llegaba
+                               recortado y los dos trabajaban sobre ficheros
+                               DISTINTOS), que el chat individual con el
+                               fichero pegado lo recibe entero, que la
+                               correccion de un bloque roto NO se queda sin
+                               respuesta (sin razonamiento, sin prefill y
+                               con el historial reducido) y que el render de
+                               un chat de 30 mensajes NO bloquea el hilo
+                               principal (antes: 4 014 ms)
+    limpiar_caches.sh          limpia las cachés antes de las pruebas (los
+                               chats del servidor de pruebas, el perfil del
+                               navegador y las de la app): sin esto, una
+                               prueba puede leer lo que dejo otra
   tools/                 utilidades de mantenimiento
     update_*_i18n.py       scripts que añaden claves a los 22 idiomas
     medir_*.py             mediciones que documentan el comportamiento real
@@ -344,6 +363,7 @@ tests/
 | `test_fixes_E75.js` | **La ronda de QA del 09/12/2026 (la cuarta: el caso del software GRANDE en un solo archivo)**: que un **documento HTML entregado SIN valla** de markdown se envuelva en una valla (si no, el markdown lo renderiza como una pagina web y el saneador se come el `<script>`: el usuario pierde el codigo), que en la **vista en vivo** un bloque grande se pinte SIN resaltar (el HTML resaltado es unas 17 veces mas grande y el frame se va a 300 ms: 512 KB de codigo son 8,7 MB de HTML y 983 ms por frame) y que al terminar el turno se vuelva a pintar resaltado, que la **cache de trozos** no reutilice el HTML plano de la vista en vivo en el render FINAL (el bloque se quedaba SIN palabras clave para siempre: 0 "span"), que el **reuso por prefijo** (E69) no se use en el render final (era el que devolvia el prefijo plano de la vista en vivo), que el repintado **no anide** el `<pre>` dentro del `<code>` (el bloque se quedaba sin estilo ni barra de desplazamiento) y que el repintado **no resalte** un bloque grande mientras hay un turno en marcha (el repintado es asincrono: el flag del render ya estaba quitado). **E76** (la ronda del 10/12/2026): que el parser **no acuse un ">" a pelo en el texto** de un HTML (el navegador lo acepta, tree-sitter no: la respuesta se marcaba como INCOMPLETA y el modelo reescribia el fichero entero) y que **si** acuse el ">" que esta dentro de una etiqueta, que la sala **no re-pinta el chat entero** al terminar un participante (440 ms de JS y mas de un segundo de hilo principal bloqueado) y que el boton "Continuar" tampoco | 44 |
 | `test_fixes_E77.js` | **La ronda de QA del 10/12/2026 (tarde: el simulador de vuelo del f22)**: que un fichero grande con **BANNERS DE SECCION** no se acuse de degenerado (el detector de rachas tokenizaba el banner de comentario y creia que el modelo se habia enrollado: cortaba la respuesta en 9 306 de 73 355 caracteres, el 87 % del codigo bueno, y el usuario se quedaba con un fichero a medias que ademas salia sin palabras clave), y que las degeneraciones REALES se sigan detectando ("code present," x1 439, "invoke" pegado x524, "## 33. Many" x79) | 9 |
 | `test_fixes_E79.js` | **La sala de expertos: el bloque se quedaba SIN palabras clave para siempre**. El render EN VIVO reutiliza el HTML del prefijo ya resaltado (para que el frame sea barato) y deja la cola nueva sin resaltar; ese HTML "a medias" se guardaba en la cache de trozos y el render FINAL lo reutilizaba (el texto del ultimo frame del streaming ya traia todo el codigo). Ademas el prefijo se habia resaltado con el `<script>` AUN SIN CERRAR, asi que el JavaScript de dentro no se segmentaba y salia con 0 palabras clave. Ahora un trozo con codigo se marca en el render en vivo (el final lo vuelve a pintar) y un trozo **sin** codigo se sigue compartiendo (la prosa no se re-renderiza por gusto) | 6 |
+| `test_fixes_E80.js` | **La ronda de QA del 11/12/2026 (el Hub del f22, todo en la nube)**: que la sala **no recorte el mensaje del usuario para un participante y si para otro** (el codigo ajeno se marca siempre, el propio se recorta y la ultima entrega propia tiene mas margen: con los topes antiguos los dos participantes trabajaban sobre ficheros DISTINTOS y el propio modelo decia "el mensaje llego vacio"), que el **aviso de recorte del log diga la verdad** (la condicion estaba invertida: avisaba cuando el prompt cabia), que una **correccion de codigo no se quede sin respuesta** (el prompt llevaba el bloque roto Y los ficheros pegados, y con `think: "max"` el modelo devolvia 0 caracteres: ahora el historial se reduce, el prefill se queda vacio y no se pide razonamiento), que si la correccion **falla el mensaje vuelva a como estaba** (la basura del modelo se pegaba dentro del bloque y el fichero descargado no compilaba), que dos lineas de codigo que empiezan igual **no se fusionen** (la app "arreglaba" reinicios del modelo y se comia una declaracion), que el saneo **no corte el final de un bloque abierto** y que el render de un chat grande **no bloquee el hilo principal** (se inserta por lotes) | 24 |
 | `tools/revisar_codigo.js` | **La revision desde contexto fresco**: lee el cambio sin el contexto de quien lo escribio (el sesgo de «ya se que queria hacer y se lee como se queria hacer») y comprueba lo verificable: que las variables de los metodos tocados esten declaradas (**el bug de la ronda E69**: `index` en vez de `messageIndex`, un `ReferenceError` que abortaba la ronda entera), que las llamadas a metodos nuevos sean defensivas, que no haya referencias cruzadas nuevas, que las cifras del README cuadren y que ningun comentario tenga llaves desequilibradas (rompen los extractores). **No juzga el estilo**: una revision limpia con cero hallazgos es un resultado valido | 7 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -352,10 +372,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **94 grupos** numerados (del `1/94`
-> al `94/94`). Por defecto se ejecutan **93**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **95 grupos** numerados (del `1/95`
+> al `95/95`). Por defecto se ejecutan **94**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (63 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (64 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

@@ -167,9 +167,17 @@ seccion("E65.3: el render se hace en un fragmento (un solo layout)");
     !/messagesArea\.appendChild\(messageElement\)/.test(fuente),
     `${colgados.length} appendChild al area`,
   );
+  // E80: el render se inserta por LOTES cuando el chat es grande (el hilo
+  // principal no se bloquea mas de 2 s). Para un chat que cabe en un lote,
+  // el rendu sigue siendo sincrono (una sola insercion).
   check(
     "y el fragmento se inserta de UNA vez (un solo layout)",
     (fuente.match(/messagesArea\.appendChild\(fragmento\)/g) || []).length === 1,
+  );
+  check(
+    "E80: los chats grandes se insertan por lotes (un frame por lote)",
+    /programarSiguienteLote\(procesarLote\)/.test(fuente) &&
+      /_tokenRenderMensajes/.test(fuente),
   );
 }
 
