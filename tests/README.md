@@ -279,6 +279,19 @@ tests/
                                entrega casi nada se detecta (el turno
                                siguiente va sin razonamiento, que es lo que
                                evita perder la ronda)
+    qa_calidad_ronda.mjs        la PUERTA DE CALIDAD de la ronda: mira toda la
+                               evidencia que dejo la QA (los chats
+                               exportados y los ficheros que se descargo)
+                               y comprueba que cada mensaje se pinta
+                               como dice su texto (los bloques del DOM
+                               son los del texto, sin lineas perdidas),
+                               que cada fichero descargado es
+                               EXACTAMENTE un bloque del chat, que el
+                               codigo pegado va DENTRO de un bloque (no
+                               hecho pedazos), que los turnos
+                               desperdiciados se detectan (y solo
+                               ellos) y que pintar el chat no congela
+                               la app
     limpiar_caches.sh          limpia las cachés antes de las pruebas (los
                                chats del servidor de pruebas, el perfil del
                                navegador y las de la app): sin esto, una
@@ -405,7 +418,7 @@ Total de comprobaciones automáticas: **más de 1.600**.
 > **Cuántos grupos hay.** La suite tiene **98 grupos** numerados (del `1/98`
 > al `98/98`). Por defecto se ejecutan **97**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (67 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (68 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

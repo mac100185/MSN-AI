@@ -1235,7 +1235,7 @@ bash tests/run.sh --e2e
 
 Por defecto se ejecutan **97 grupos**: el último (el `98/98`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **67** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **68** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1307,7 +1307,7 @@ MSN-AI/
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
 │   ├── run.sh                  # Runner: 98 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
-│   ├── e2e/                    # 67 pruebas en navegador real
+│   ├── e2e/                    # 68 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
 │   ├── live/                   # Pruebas contra el Ollama real
 │   └── README.md               # Qué cubre cada grupo y cómo añadir pruebas
@@ -1473,7 +1473,7 @@ MSN-AI/
 
 ### Pruebas
 - **98 grupos** de comprobaciones automáticas (**97 grupos** por defecto; el último es
-  contra el Ollama real) y **67 E2E** de navegador (más 13 lentas con
+  contra el Ollama real) y **68 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
