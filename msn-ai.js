@@ -20252,8 +20252,15 @@ MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
  *
  * Solo se aplica si el texto NO parece markdown (si tiene titulos, listas,
  * citas o enlaces, es un documento de texto y se deja como esta). Un
- * fichero de codigo no tiene eso, y si tiene sangria de 4 espacios, es
- * codigo.
+ * fichero de codigo no tiene eso.
+ *
+ * INDICIO DE LAS APPS DE REFERENCIA: Open WebUI (una de las apps de
+ * ejemplo) distingue en su renderizador los bloques de codigo que vienen
+ * de una VALLA de los que salen de una racha INDENTADA
+ * (`token.codeBlockStyle !== 'indented'`): sabe que un bloque indentado
+ * puede estar PARTIDO en varios. Aqui el problema se resuelve antes (el
+ * fichero se envuelve en una valla y sale entero), pero el criterio es el
+ * mismo: un bloque indentado es de fiar menos que uno con valla.
  *
  * @param {string} texto - Texto del mensaje
  * @returns {string} El texto (con la valla puesta si hacia falta)
