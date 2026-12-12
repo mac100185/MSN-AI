@@ -386,7 +386,13 @@ const {
     // pulsaba "Continuar" y no pasaba nada.
     check(
       "en una correccion NO se pide razonamiento (es mecanico)",
-      /continuation && continuation\.errorCodigo\s*\?\s*false/.test(SRC),
+      // E81: la condicion se ampliaria a las continuaciones con un prompt
+      // enorme (`continuation.sinRazonamiento`), asi que el patron ya no es
+      // "continuation && continuation.errorCodigo ? false" sino la union de
+      // los dos casos.
+      /continuation\s*&&\s*\(\s*continuation\.errorCodigo\s*\|\|\s*continuation\.sinRazonamiento\s*\)/.test(
+        SRC,
+      ),
     );
     check(
       "y el historial se reduce (no hace falta para copiar y corregir)",

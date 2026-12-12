@@ -857,7 +857,7 @@ class MSNAI {
    *   nombre del fichero: E69)
    * @returns {string} HTML sanitizado
    */
-  renderMarkdownSafe(markdown, useCache = true, textoUsuario = "") {
+  renderMarkdownSafe(markdown, useCache = true, textoUsuario = "", opciones = null) {
     // E44: se normalizan los saltos de linea ANTES de nada.
     //
     // Un "\r" suelto (o un "\r\n" mezclado con "\n") rompe el markdown de
@@ -896,8 +896,11 @@ class MSNAI {
     // E69: la cache del markdown no puede ignorar el texto del usuario: el
     // MISMO texto con otra peticion de nombre da otro HTML (el nombre del
     // fichero cambia).
+    //
+    // E81: la cache tampoco puede ignorar si el mensaje es del USUARIO: su
+    // texto se protege (se envuelve en una valla) y el del modelo no.
     const claveCache =
-      textoUsuario ? `${markdown}\u0000${textoUsuario}` : markdown;
+      `${textoUsuario ? textoUsuario : ""}\u0000${opciones && opciones.esUsuario ? "u" : "m"}\u0000${markdown}`;
     if (useCache && this.markdownCache.has(claveCache)) {
       return this.markdownCache.get(claveCache);
     }
@@ -917,8 +920,12 @@ class MSNAI {
     // E75: antes de nada, un documento HTML entregado SIN valla de markdown
     // se envuelve en una valla (si no, se renderiza como una pagina web y el
     // usuario pierde el codigo: el JavaScript lo quita DOMPurify).
-    markdown = this.envolverHtmlSinValla
-      ? this.envolverHtmlSinValla(markdown)
+    //
+    // E81: se amplian las protecciones de codigo. El caso de la QA: el
+    // usuario pega su fichero (.drawio, .html, un .js) SIN vallas y el
+    // markdown lo DESTRUIA (16 bloques en vez de 2, y 5 lineas perdidas).
+    markdown = this.envolverParaMostrar
+      ? this.envolverParaMostrar(markdown, opciones && opciones.esUsuario)
       : markdown;
     const { bloques: bloquesGlobales } = this.protectCodeBlocks(
       markdown,
@@ -1016,8 +1023,12 @@ class MSNAI {
     // E75: un documento HTML entregado SIN valla de markdown se envuelve en
     // una valla (si no, se renderiza como una pagina web y el usuario
     // pierde el codigo: el JavaScript lo quita DOMPurify).
-    const texto = this.envolverHtmlSinValla
-      ? this.envolverHtmlSinValla(markdown)
+    //
+    // E81: se aplica la MISMA proteccion que en el render final
+    // (`envolverParaMostrar`), para que lo que se ve mientras el modelo
+    // escribe y lo que se ve al final sean lo mismo.
+    const texto = this.envolverParaMostrar
+      ? this.envolverParaMostrar(markdown, false)
       : markdown;
     const { bloques: bloquesGlobales } = this.protectCodeBlocks(texto);
     const mapaNombres = new Map();
@@ -7144,6 +7155,36 @@ class MSNAI {
             `(contexto ${ctxEfectivo}, prefill de ${partes.prefill.length} caracteres).`,
         );
       }
+
+      // E81: una CONTINUACION con un prompt ENORME no debe razonar.
+      //
+      // QUE PASABA (medido el 12/12/2026 en los registros de la QA, chat
+      // individual de la facultad de medicina):
+      //
+      //     se continua la respuesta (123 872 caracteres ya escritos)
+      //     prompt: 72 685 tokens (contexto 131 072, prefill de 119 937)
+      //     -> razonamiento: 34 776 caracteres
+      //     -> respuesta: 270 tokens (practicamente nada)
+      //
+      // El modelo se gastaba el presupuesto de SALIDA razonando sobre un
+      // prompt enorme, y el texto (que es lo que se continua) salia
+      // practicamente vacio: el usuario pulsaba "Continuar" y no advanced
+      // nada. Es el mismo problema que el de la CORRECCION (E80), pero en la
+      // continuacion NORMAL (sin `errorCodigo`), asi que el arreglo de E80 no
+      // la cubria.
+      //
+      // El objetivo de una continuacion es SEGUIR ESCRIBIENDO, no pensar: si
+      // el prompt ocupa mas de la mitad del contexto, el razonamiento se
+      // desactiva.
+      if (!esCorreccion && tokensPrompt > presupuestoEntrada * 0.5) {
+        continuation.sinRazonamiento = true;
+        console.warn(
+          `📐 [Continuar] el prompt ocupa ${Math.round(
+            (tokensPrompt / presupuestoEntrada) * 100,
+          )}% del contexto: se pide la respuesta SIN razonamiento ` +
+            `(si no, el modelo se lo gasta todo pensando y no escribe).`,
+        );
+      }
     } else if (this.estimateTokens(prompt) > presupuestoEntrada) {
       const tokensPrompt = this.estimateTokens(prompt);
       const excesoChars = Math.ceil((tokensPrompt - presupuestoEntrada) * 3.4);
@@ -7491,10 +7532,14 @@ class MSNAI {
       // "Continuar" y no pasaba nada (medido el 11/12/2026 en el HAR de la
       // QA: las DOS peticiones de correccion del chat individual volvieron
       // con 0 caracteres de respuesta).
+      //
+      // E81: lo mismo en una CONTINUACION con un prompt enorme (ver
+      // `continuation.sinRazonamiento`).
       const thinkOption =
         thinkOverride !== undefined
           ? thinkOverride
-          : continuation && continuation.errorCodigo
+          : continuation &&
+              (continuation.errorCodigo || continuation.sinRazonamiento)
             ? false
             : this.getThinkOption(chat.model, firstAttemptNumPredict, chat);
       if (thinkOption !== undefined) {
@@ -11871,7 +11916,13 @@ class MSNAI {
         ? this.getTextoUsuarioParaNombres(chat, messageIndex)
         : "";
 
-    const formattedContent = this.formatMessage(message.content, textoUsuario);
+    // E81: el mensaje del USUARIO se protege: su texto puede ser un
+    // FICHERO pegado (el .drawio, el .html) y el markdown lo destruiria.
+    const formattedContent = this.formatMessage(
+      message.content,
+      textoUsuario,
+      message.type === "user",
+    );
 
     // E53 (Fase 1): el HUECO RESERVADO de un participante que aun esta
     // pensando. Se pinta como un texto suave, no como un mensaje vacio (que
@@ -12345,7 +12396,14 @@ class MSNAI {
         : "";
 
       const formatStart = performance.now();
-      const formattedContent = this.formatMessage(message.content);
+      // E81: el mensaje del USUARIO se protege (su texto puede ser un
+      // fichero pegado). El del modelo no: sus trozos indentados son
+      // ejemplos de markdown legitimos.
+      const formattedContent = this.formatMessage(
+        message.content,
+        "",
+        message.type === "user",
+      );
       const formatTime = performance.now() - formatStart;
       formatTotalTime += formatTime;
 
@@ -12750,9 +12808,9 @@ class MSNAI {
    *   nombre del fichero: E69)
    * @returns {string} HTML sanitizado
    */
-  formatMessage(content, textoUsuario = "") {
+  formatMessage(content, textoUsuario = "", esUsuario = false) {
     // Usar el renderizador seguro de Markdown
-    return this.renderMarkdownSafe(content, true, textoUsuario);
+    return this.renderMarkdownSafe(content, true, textoUsuario, { esUsuario });
   }
 
   /**
@@ -20055,13 +20113,217 @@ MSNAI.prototype.resaltarConMotor = function (codigo, lang) {
 };
 
 /**
- * E44: devuelve el HTML de un bloque de codigo, con el resaltado de
- * sintaxis si el navegador y el lenguaje lo permiten.
+ * E81: envuelve en una valla cada DOCUMENTO DE MARCADO que se pega sin
+ * valla (XML, HTML, SVG...).
  *
- * @param {string} codigo - Codigo fuente
- * @param {string} lang - Lenguaje
- * @returns {string} HTML del bloque
+ * QUE PASABA (medido el 12/12/2026 con los chats de la QA):
+ *
+ *     mensaje del usuario: 15 211 chars con DOS documentos <mxfile> (el
+ *     .drawio) separados por una linea en blanco
+ *     -> se pintaban 16 bloques de codigo (en vez de 2)
+ *     -> se perdian 5 lineas (las etiquetas <mxfile>, <diagram>, ...)
+ *
+ * Es decir: el usuario pegaba su fichero y el chat lo DESTRUIA. La causa es
+ * el markdown de `marked`:
+ *
+ *   1) Las lineas INDENTADAS (4 espacios) son un "indented code block" de
+ *      CommonMark: cada racha de codigo indentado sale como un <pre> MAS
+ *      PEQUEÑO. Un .drawio (XML con 6 niveles de sangria) se rompia en 16.
+ *   2) Las etiquetas XML/HTML que quedan fuera son HTML CRUDO para marked:
+ *      DOMPurify las quita (no estan en ALLOWED_TAGS), asi que se perdian.
+ *
+ * QUE HACE ESTE: cada documento de marcado se envuelve en SU PROPIA valla
+ * (con su lenguaje), de modo que el markdown lo trate como texto literal:
+ * un bloque por documento, con el codigo ENTERO, resaltado y descargable.
+ *
+ * La prosa que hay antes y entre los documentos se conserva como prosa.
+ *
+ * @param {string} texto - Texto del mensaje
+ * @returns {string} El texto (con las vallas puestas si hacia falta)
  */
+MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
+  const t = String(texto || "");
+  if (!t || t.includes("```")) return t;
+  // E81: el minimo depende de quien pega el texto. En el mensaje del
+  // USUARIO vale un documento pequeno (lo que pega es un fichero, aunque
+  // sea corto). En el del modelo se mantiene el umbral de siempre, para no
+  // cambiar lo que se ve de una respuesta normal.
+  const minimo = opciones.minimo !== undefined ? opciones.minimo : 2000;
+  const esUsuario = opciones.esUsuario === true;
+
+  const lineas = t.split("\n");
+  const salida = [];
+  let i = 0;
+  let envueltos = 0;
+
+  while (i < lineas.length) {
+    const linea = lineas[i];
+    // La RAIZ de un documento de marcado: una etiqueta suelta en su propia
+    // linea, al principio de la linea (columna 0).
+    const m = /^<([a-zA-Z][\w:.-]*)(\s[^>]*?)?>\s*$/.exec(linea);
+    if (!m) {
+      salida.push(linea);
+      i++;
+      continue;
+    }
+    const etiqueta = m[1];
+    const reAbre = new RegExp("^<" + etiqueta + "(\\s[^>]*)?>$", "i");
+    const reCierra = new RegExp("^</" + etiqueta + "\\s*>$", "i");
+    // Se busca el cierre correspondiente (contando la anidacion).
+    let profundidad = 0;
+    let fin = -1;
+    for (let j = i; j < lineas.length; j++) {
+      const l = lineas[j];
+      if (reCierra.test(l)) {
+        profundidad--;
+        if (profundidad <= 0) {
+          fin = j;
+          break;
+        }
+      } else if (reAbre.test(l) && !/\/>\s*$/.test(l)) {
+        profundidad++;
+      }
+    }
+    if (fin < 0) {
+      salida.push(linea);
+      i++;
+      continue;
+    }
+    const cuerpo = lineas.slice(i, fin + 1);
+    const cuerpoTxt = cuerpo.join("\n");
+    // Un fragmento sueltos no es un fichero: se deja como estaba.
+    if (cuerpoTxt.length < minimo) {
+      salida.push(linea);
+      i++;
+      continue;
+    }
+    // E81: lo que ROMPE el texto son dos cosas concretas: las lineas
+    // INDENTADAS (marked las convierte en "indented code blocks", una por
+    // racha) y el <script>/<style> (DOMPurify los quita). Si el documento
+    // no tiene ninguna de las dos, no hay nada que arreglar y se deja como
+    // estaba (puede ser un fragmento de prosa con una etiqueta).
+    if (
+      esUsuario &&
+      !/^ {4,}\S/m.test(cuerpoTxt) &&
+      !/<script[\s>]/i.test(cuerpoTxt) &&
+      !/<style[\s>]/i.test(cuerpoTxt)
+    ) {
+      salida.push(linea);
+      i++;
+      continue;
+    }
+    // El "<!DOCTYPE ...>" (si lo hay) forma parte del documento.
+    let inicio = i;
+    if (
+      i > 0 &&
+      /^<!DOCTYPE\s+/i.test(lineas[i - 1]) &&
+      salida.length > 0 &&
+      salida[salida.length - 1] === lineas[i - 1]
+    ) {
+      inicio = i - 1;
+      salida.pop();
+    }
+    const lenguaje = /^(html|body|head|doctype)$/i.test(etiqueta)
+      ? "html"
+      : /^(svg)$/i.test(etiqueta)
+        ? "xml"
+        : "xml";
+    salida.push("```" + lenguaje);
+    for (const l of lineas.slice(inicio, fin + 1)) salida.push(l);
+    salida.push("```");
+    envueltos++;
+    i = fin + 1;
+  }
+
+  if (!envueltos) return t;
+  return salida.join("\n");
+};
+
+/**
+ * E81: envuelve en una valla un FICHERO DE CODIGO pegado sin valla.
+ *
+ * QUE PASABA (medido el 12/12/2026 con los chats de la QA): el usuario
+ * pegaba un fichero de codigo (el .drawio, el .html, un .js) SIN vallas de
+ * markdown. El markdown lo destrozaba: las lineas indentadas salian como
+ * "indented code blocks" (un <pre> por racha) y las etiquetas se perdian.
+ *
+ * `envolverDocumentosSinValla` arregla el caso del marcado (XML/HTML/SVG).
+ * Este es el caso general: un fichero de cualquier lenguaje.
+ *
+ * Solo se aplica si el texto NO parece markdown (si tiene titulos, listas,
+ * citas o enlaces, es un documento de texto y se deja como esta). Un
+ * fichero de codigo no tiene eso, y si tiene sangria de 4 espacios, es
+ * codigo.
+ *
+ * @param {string} texto - Texto del mensaje
+ * @returns {string} El texto (con la valla puesta si hacia falta)
+ */
+MSNAI.prototype.envolverCodigoPegado = function (texto) {
+  const t = String(texto || "");
+  if (!t || t.includes("```")) return t;
+  const lineas = t.split("\n");
+  const sangradas = lineas.filter((l) => /^ {4,}\S/.test(l));
+  if (sangradas.length < 2) return t;
+  // Y que el contenido indentado PAREZCA codigo (llaves, parentesis,
+  // punto y coma...). Una prosa sangrada (una cita, un bloque de texto
+  // tabulado) no se convierte en bloque de codigo.
+  const pareceCodigo = sangradas.filter((l) =>
+    /[{}()[\];=<>]|\b(function|const|let|var|def|class|import|return|if|for|while)\b/.test(l),
+  ).length;
+  if (pareceCodigo < 2) return t;
+  // Una lista markdown tambien sangra: es prosa, no codigo.
+  const pareceLista = lineas.some((l) => /^\s*([-*+]|\d+[.)])\s/.test(l));
+  if (pareceLista) return t;
+  // Y que NO sea prosa: si la mayoria de las lineas son frases, es un texto.
+  // Un fichero de codigo tiene la mayoria de sus lineas con sintaxis.
+  const RE_CODIGO =
+    /[{}();=<>]|=>|\b(function|const|let|var|def|class|import|export|return|if|for|while|public|private|void|new)\b/;
+  const conTexto = lineas.filter((l) => l.trim().length > 0);
+  const lineasCodigo = conTexto.filter((l) => RE_CODIGO.test(l)).length;
+  if (conTexto.length < 4) return t;
+  if (lineasCodigo / conTexto.length < 0.4) return t;
+  const cierre = t.replace(/\s+$/, "");
+  return `\`\`\`\n${cierre}\n\`\`\`\n`;
+};
+
+/**
+ * E81: prepara el texto de un mensaje para pintarlo.
+ *
+ * Reune las tres protecciones de codigo:
+ *   1. `envolverHtmlSinValla`: un documento HTML entregado sin valla.
+ *   2. `envolverDocumentosSinValla`: un documento de marcado (XML/HTML/SVG)
+ *      pegado sin valla (cada uno en su propia valla).
+ *   3. `envolverCodigoPegado`: un fichero de codigo de cualquier lenguaje
+ *      pegado sin valla.
+ *
+ * Se aplica en el MISMO sitio (el render) y no en el contenido guardado: el
+ * modelo tiene que recibir el texto TAL CUAL lo escribio el usuario.
+ *
+ * @param {string} texto - Texto del mensaje
+ * @param {boolean} [esUsuario] - true si el mensaje es del USUARIO
+ * @returns {string} El texto listo para el markdown
+ */
+MSNAI.prototype.envolverParaMostrar = function (texto, esUsuario = false) {
+  let t = String(texto || "");
+  if (!t) return t;
+  if (this.envolverHtmlSinValla) t = this.envolverHtmlSinValla(t);
+  // E81: el mensaje del USUARIO se protege con un umbral mas bajo: lo que
+  // pega el usuario es un fichero, aunque sea corto. En el del modelo se
+  // mantiene el umbral de siempre (2000 chars), para no cambiar lo que se
+  // ve de una respuesta normal.
+  if (this.envolverDocumentosSinValla) {
+    t = this.envolverDocumentosSinValla(t, {
+      minimo: esUsuario ? 120 : 2000,
+      esUsuario,
+    });
+  }
+  // E81: la proteccion generica de "fichero de codigo" solo se aplica al
+  // mensaje del USUARIO. En el del modelo, un trozo indentado es un
+  // ejemplo de markdown legitimo (y envolverlo cambia lo que el usuario ve).
+  if (esUsuario && this.envolverCodigoPegado) t = this.envolverCodigoPegado(t);
+  return t;
+};
+
 /**
  * E75: el HTML de un DOCUMENTO ENTREGADO SIN VALLA de markdown.
  *
@@ -24601,6 +24863,18 @@ MSNAI.prototype.reemplazarBloquePorCodigo = function (
  * @param {string} texto - Texto generado por el modelo
  * @returns {{texto: string, corrupto: boolean, detalles: string[]}}
  */
+MSNAI.prototype.sanearFueraDeCodigo = function (texto, sanea) {
+  const t = String(texto || "");
+  if (!t || typeof sanea !== "function") return t;
+  if (!t.includes("```")) return sanea(t, false);
+  // Se parte el texto en prosa y bloques de codigo: el saneo solo se aplica
+  // a la prosa. Un bloque de codigo es LITERAL: su texto no se toca.
+  const partes = t.split(/(`{3,}[^\n]*\n[\s\S]*?`{3,})/g);
+  return partes
+    .map((p, i) => (i % 2 === 1 ? p : sanea(p, false)))
+    .join("");
+};
+
 MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   const detalles = [];
   // E47: la corrupcion puede estar en MEDIO de una respuesta que ya estaba
@@ -24693,7 +24967,7 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
 
   // 3) Trozos de otro alfabeto pegados dentro de la frase.
   //
-  // E46: antes solo se quitaban si ademas havia una letra latina DESPUES
+  // E46: antes solo se quitaban si ademas habia una letra latina DESPUES
   // ("una特征villeza" -> "una villeza"), pero no si el fragmento acababa en
   // el texto ("se相对于"). Con el streaming, el modelo entrega la corrupcion
   // justo ahi (el trozo corrupto suele ir al final del chunk), asi que
@@ -24703,23 +24977,39 @@ MSNAI.prototype.sanearTextoCorrupto = function (texto) {
   // DETRAS (que es lo que delata que es basura: "una特征" no es una palabra
   // del documento). Un texto enteramente en otro idioma no tiene letras
   // latinas antes, asi que no se toca.
+  //
+  // E81: el saneo NO toca el codigo. Dentro de un bloque de codigo el texto
+  // es LITERAL: un identificador con un caracter de otro alfabeto
+  // ("total中文 = 1") es codigo VALIDO, y quitarlo rompia el fichero que el
+  // modelo habia entregado (y el usuario se llevaba). El saneo solo se aplica
+  // a la prosa que hay FUERA de los bloques.
+  //
+  // MEDIDO el 12/12/2026 con los chats de la QA: el fichero del simulador
+  // (122 852 chars) tenia un texto en chino pegado a una letra (";控制和
+  // musculatura"), y el saneo lo mutilaba.
   const patronRaros =
     /([A-Za-z0-9_])([　-〿㐀-䶿一-鿿가-힯！-｠]+)/g;
-  const sinRaros = out.replace(
-    patronRaros,
-    (todo, letraPrevia, fragmentoRaro, offset, textoCompleto) => {
-      // E47: si el trozo corrupto esta al FINAL del texto, la respuesta se
-      // corto ahi: hay que marcarla como incompleta. Si esta en medio, la
-      // respuesta ya estaba terminada.
-      if (textoCompleto.length - (offset + todo.length) < margenCola) {
-        enCola = true;
-      }
-      // Si lo que viene detras es una letra, el trozo se pegaria a la
-      // palabra: se deja un espacio ("una特征villeza" -> "una villeza").
-      const despues = textoCompleto.slice(offset + todo.length);
-      return /^[A-Za-z0-9]/.test(despues) ? `${letraPrevia} ` : letraPrevia;
-    },
-  );
+  const saneaProsa = (trozo, esCodigo) => {
+    if (esCodigo) return trozo;
+    return trozo.replace(
+      patronRaros,
+      (todo, letraPrevia, fragmentoRaro, offset, textoCompleto) => {
+        // E47: si el trozo corrupto esta al FINAL del texto, la respuesta se
+        // corto ahi: hay que marcarla como incompleta. Si esta en medio, la
+        // respuesta ya estaba terminada.
+        if (textoCompleto.length - (offset + todo.length) < margenCola) {
+          enCola = true;
+        }
+        // Si lo que viene detras es una letra, el trozo se pegaria a la
+        // palabra: se deja un espacio ("una特征villeza" -> "una villeza").
+        const despues = textoCompleto.slice(offset + todo.length);
+        return /^[A-Za-z0-9]/.test(despues) ? `${letraPrevia} ` : letraPrevia;
+      },
+    );
+  };
+  const sinRaros = this.sanearFueraDeCodigo
+    ? this.sanearFueraDeCodigo(out, saneaProsa)
+    : saneaProsa(out, false);
   if (sinRaros !== out) {
     detalles.push("fragmentos de otro alfabeto");
     out = sinRaros;
@@ -34197,6 +34487,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
           `para caber en el contexto de la sala (${ctxReal} tokens).`,
       );
     }
+
+    // E81: una CONTINUACION con un prompt ENORME no debe razonar (el modelo
+    // se lo gasta todo pensando y no escribe: ver el comentario en
+    // `sendToAI`).
+    if (
+      continuation &&
+      !continuation.errorCodigo &&
+      tokensPrompt > presupuestoEntrada * 0.5
+    ) {
+      continuation.sinRazonamiento = true;
+      console.warn(
+        `📐 [ExpertRoom] ${model}: el prompt ocupa ${Math.round(
+          (tokensPrompt / presupuestoEntrada) * 100,
+        )}% del contexto: se pide la respuesta SIN razonamiento.`,
+      );
+    }
   }
 
   // Preparar payload base según documentación de Ollama API
@@ -34362,10 +34668,13 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // E80: en una CORRECCION de codigo tampoco se pide razonamiento (es
   // mecanico, y con `think: "max"` el modelo se gastaba todo el presupuesto
   // y devolvia 0 caracteres).
+  // E81: lo mismo en una CONTINUACION con un prompt enorme (ver
+  // `continuation.sinRazonamiento`).
   const thinkOption =
     thinkOverride !== undefined
       ? thinkOverride
-      : continuation && continuation.errorCodigo
+      : continuation &&
+          (continuation.errorCodigo || continuation.sinRazonamiento)
         ? false
         : this.getThinkOption(model, firstAttemptNumPredict, chat);
   if (thinkOption !== undefined) {
