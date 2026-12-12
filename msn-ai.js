@@ -20262,26 +20262,45 @@ MSNAI.prototype.envolverCodigoPegado = function (texto) {
   const t = String(texto || "");
   if (!t || t.includes("```")) return t;
   const lineas = t.split("\n");
-  const sangradas = lineas.filter((l) => /^ {4,}\S/.test(l));
-  if (sangradas.length < 2) return t;
-  // Y que el contenido indentado PAREZCA codigo (llaves, parentesis,
-  // punto y coma...). Una prosa sangrada (una cita, un bloque de texto
-  // tabulado) no se convierte en bloque de codigo.
-  const pareceCodigo = sangradas.filter((l) =>
-    /[{}()[\];=<>]|\b(function|const|let|var|def|class|import|return|if|for|while)\b/.test(l),
-  ).length;
-  if (pareceCodigo < 2) return t;
-  // Una lista markdown tambien sangra: es prosa, no codigo.
-  const pareceLista = lineas.some((l) => /^\s*([-*+]|\d+[.)])\s/.test(l));
-  if (pareceLista) return t;
-  // Y que NO sea prosa: si la mayoria de las lineas son frases, es un texto.
-  // Un fichero de codigo tiene la mayoria de sus lineas con sintaxis.
-  const RE_CODIGO =
-    /[{}();=<>]|=>|\b(function|const|let|var|def|class|import|export|return|if|for|while|public|private|void|new)\b/;
   const conTexto = lineas.filter((l) => l.trim().length > 0);
-  const lineasCodigo = conTexto.filter((l) => RE_CODIGO.test(l)).length;
-  if (conTexto.length < 4) return t;
-  if (lineasCodigo / conTexto.length < 0.4) return t;
+  if (conTexto.length < 3) return t;
+
+  // ¿Que.lineas PARECEN codigo?
+  //
+  // E81: no basta con la sangria de 4 espacios (un .json o un .yaml se
+  // sangran con 2). Lo que distingue un FICHERO de codigo de un TEXTO es
+  // que sus lineas tienen SINTAXIS: llaves, punto y coma, dos puntos con
+  // valor, una palabra clave del lenguaje...
+  //
+  // Las palabras clave del SQL van EN MAYUSCULAS (para que una palabra
+  // inglesa suelta en la prosa no cuente como codigo).
+  const RE_CODIGO =
+    /[{}()\[\];=<>$]|=>|["']?\w+["']?\s*:\s*\S|\b(function|const|let|var|def|class|import|export|require|return|if|else|for|while|switch|try|catch|throw|typeof|public|private|protected|static|void|struct|enum|interface|impl|fn|pub|async|await|package|namespace|using|include|define|pragma|echo)\b/i;
+  const RE_SQL = /\b(SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|GROUP|ORDER|HAVING|VALUES|SET)\b/;
+  let nCodigo = 0;
+  for (const l of conTexto) {
+    if (RE_CODIGO.test(l) || RE_SQL.test(l)) nCodigo++;
+  }
+  // Un fichero de codigo tiene la mayoria de sus lineas con sintaxis.
+  if (nCodigo < 3) return t;
+  if (nCodigo / conTexto.length < 0.4) return t;
+
+  // Y que la PRIMERA linea sea la "firma" de un fichero (o que tenga
+  // suficientes lineas). Una frase suelta ("Nota: esto es importante")
+  // tiene sintaxis de codigo, pero no es un fichero.
+  const primera = conTexto[0].trim();
+  const esFirma =
+    /^(#!|[{<[(]|<\?xml|<!DOCTYPE|def |class |function |const |let |var |import |export |package |public |private |protected |@\w|\w+\s*\{)/.test(
+      primera,
+    ) || RE_SQL.test(primera);
+  if (!esFirma && conTexto.length < 5) return t;
+
+  // Y que NO sea un documento de markdown (con titulos, citas, tablas o
+  // enlaces): eso es un texto que el usuario quiere VER RENDERIZADO.
+  const RE_MARKDOWN =
+    /^\s*(#{1,6}\s|>\s|\|.*\||\[[^\]]*\]\([^)]*\)|!\[[^\]]*\]\([^)]*\))/;
+  if (lineas.some((l) => RE_MARKDOWN.test(l))) return t;
+
   const cierre = t.replace(/\s+$/, "");
   return `\`\`\`\n${cierre}\n\`\`\`\n`;
 };
