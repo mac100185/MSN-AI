@@ -8798,6 +8798,44 @@ class MSNAI {
         }
       }
 
+      // E82: el turno DESPERDICADO (pienso mucho y entregue casi nada).
+      //
+      // Es el mismo problema que el de arriba, pero con un tope mas
+      // realista: la respuesta puede tener 644 caracteres (o 1 000) y seguir
+      // siendo una entrega inutil, mientras que el razonamiento se lleva
+      // 84 522 caracteres.
+      //
+      // Medido el 12/12/2026 con los chats de la QA: minimax-m3.1-flash:cloud
+      // respondio con 644 caracteres tras 84 522 de razonamiento (paró por su
+      // cuenta), y el usuario tuvo que reclamar la entrega en la ronda
+      // siguiente. Con el tope de E49 (200 caracteres) eso no se detectaba.
+      //
+      // Aqui NO se marca el mensaje como incompleto (el modelo si entregó
+      // algo, y el usuario puede decidir si le vale): lo que se hace es
+      // dejar de pedirle razonamiento, para que el siguiente turno lo
+      // escriba entero.
+      const desperdiciado =
+        typeof this.turnoDesperdiciadoPorRazonamiento === "function"
+          ? this.turnoDesperdiciadoPorRazonamiento(
+              accumulatedThinking,
+              fullResponse,
+            )
+          : false;
+      if (desperdiciado) {
+        console.warn(
+          `⚠️ [Stream] ${chat.model}: el turno se ha desperdiciado: ` +
+            `${String(accumulatedThinking).trim().length} caracteres de ` +
+            `razonamiento para entregar ${String(fullResponse).trim().length}. ` +
+            `Los siguientes turnos iran sin razonamiento.`,
+        );
+        if (typeof this.noteReasoningBudgetEater === "function") {
+          this.noteReasoningBudgetEater(chat.model, true);
+        }
+        if (typeof this.notifyThinkingDisabled === "function") {
+          this.notifyThinkingDisabled(chat.model, "budget");
+        }
+      }
+
       // E38: el modelo se metio en un bucle de repeticion. La respuesta
       // se ha cortado en el punto donde empezaba la racha (lo anterior es
       // util) y se marca como incompleta para que el usuario pueda
@@ -12622,10 +12660,32 @@ class MSNAI {
         `✅ [RenderMessages] Render completo terminado en ${totalTime.toFixed(2)}ms`,
       );
 
+      // E82: el aviso de "RENDER TOTAL MUY LENTO" decia "ESTE ES EL
+      // PROBLEMA" con cualquier render que pasara de 300 ms. Pero desde el
+      // E80 el render va POR LOTES: el tiempo total incluye los frames en
+      // los que el navegador maqueta entre lote y lote, asi que un chat
+      // grande tarda mas (no se congela).
+      //
+      // Medido el 12/12/2026 con la sala de expertos de la QA (18
+      // mensajes, 1,4 MB de HTML): el render tardo 1 717 ms, pero el
+      // BLOQUEO del hilo principal fue de 394 ms (por debajo del tope de
+      // 700 ms del E69): la app NO se congelo. El aviso, en cambio, salia
+      // con "ESTE ES EL PROBLEMA", que hacia creer que si lo habia.
+      //
+      // Ahora el aviso dice lo que ha pasado de verdad: si el render se
+      // partio en lotes, el tiempo es esperable y no se avisa; si fue un
+      // solo bloque (ahi si se congela la app), se avisa como antes.
       if (totalTime > 300) {
-        console.warn(
-          `⚠️ [RenderMessages] RENDER TOTAL MUY LENTO: ${totalTime.toFixed(2)}ms - ESTE ES EL PROBLEMA`,
-        );
+        if (lotesHechos > 1) {
+          console.warn(
+            `⚠️ [RenderMessages] el render tardo ${totalTime.toFixed(2)}ms, ` +
+              `pero se partio en ${lotesHechos} lotes: la app no se congela.`,
+          );
+        } else {
+          console.warn(
+            `⚠️ [RenderMessages] RENDER TOTAL MUY LENTO: ${totalTime.toFixed(2)}ms - ESTE ES EL PROBLEMA`,
+          );
+        }
       }
     };
 
@@ -29809,6 +29869,62 @@ MSNAI.prototype.isReasoningBudgetEater = function (model) {
 };
 
 /**
+ * E82: ¿este turno se ha DESPERDICADO pensando?
+ *
+ * QUE PASABA (medido el 12/12/2026 con los chats de la QA, sala de
+ * expertos "Sala de Expertos Cloud"):
+ *
+ *     minimax-m3.1-flash:cloud: 84 522 caracteres de razonamiento
+ *                                644 caracteres de respuesta
+ *
+ * El modelo pensó 131 veces mas de lo que escribió, y encima PARÓ POR SU
+ * CUENTA ("done_reason: stop"): la respuesta no estaba cortada, asi que la
+ * app la daba por buena. El usuario se quedó sin la entrega que había
+ * pedido y tuvo que reclamar el código en la ronda siguiente ("no entregaste
+ * tu código...").
+ *
+ * POR QUE NO SE DETECTABA:
+ *
+ *  - La deteccion que ya habia (E51) solo se activa con "done_reason:
+ *    length" (la respuesta CORTA porque se agotó el presupuesto). Aqui el
+ *    modelo.paró solo: no hay nada que reintentar.
+ *  - Y la otra deteccion (E49, la del chat individual) exige una respuesta
+ *    de menos de 200 caracteres: aqui eran 644.
+ *  - Encima, un turno que "termina bien" BORRA la marca de "se come el
+ *    presupuesto" (E51), asi que el_modelo hacia lo que queria otra vez.
+ *
+ * QUE HACE ESTE: mira el RAZONAMIENTO frente a la RESPUESTA, sin mirar por
+ * que se cortó. Si el modelo pensó una barbaridad y entregó casi nada, el
+ * turno se ha perdido, y da igual que haya parado por su cuenta.
+ *
+ * Los topes son conservadora a proposito (para no castigar una respuesta
+ * corta pero MEDIANAMENTE pensada):
+ *
+ *  - el razonamiento tiene que ser >= 10 000 caracteres (pienso de verdad);
+ *  - la respuesta tiene que ser < 2 000 caracteres (no entrego nada);
+ *  - y el razonamiento tiene que ser >= 20 veces la respuesta.
+ *
+ * Con las cifras de la ronda del 12/12/2026 solo salta el turno perdido
+ * (84 522 / 644): los demas turnos del modelo delivering 16 578, 21 682,
+ * 33 002, 40 666, 50 070 y 51 254 caracteres NO se tocan.
+ *
+ * @param {string} razonamiento - El razonamiento del modelo
+ * @param {string} respuesta - La respuesta del modelo
+ * @returns {boolean} true si el turno se ha desperdiciado
+ */
+MSNAI.prototype.turnoDesperdiciadoPorRazonamiento = function (
+  razonamiento,
+  respuesta,
+) {
+  const r = String(razonamiento || "").trim();
+  const a = String(respuesta || "").trim();
+  if (!r || !a) return false;
+  if (r.length < 10000) return false;
+  if (a.length >= 2000) return false;
+  return r.length >= a.length * 20;
+};
+
+/**
  * E51: marca (o desmarca) que este modelo se come el presupuesto de
  * generacion pensando.
  *
@@ -35137,6 +35253,35 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // E17: la respuesta sin streaming tambien trae eval_count y
   // eval_duration: se guarda la velocidad para poder predecir si el
   // razonamiento cabe en el tiempo de espera.
+  //
+  // E82: el turno DESPERDICADO (pienso mucho y entregue casi nada) se
+  // detecta aqui, antes de nada: el modelo se ha comido el tiempo del
+  // usuario para nada, y hay que dejar de pedirle razonamiento en los
+  // turnos siguientes.
+  //
+  // Da igual por que se cortó (o si no se cortó): lo que se mira es el
+  // RAZONAMIENTO frente a la RESPUESTA. Medido el 12/12/2026 con la sala
+  // de expertos de la QA: minimax-m3.1-flash:cloud-thinking=84 522
+  // caracteres y respuesta=644 (paró por su cuenta, "done_reason: stop"),
+  // y el usuario se quedó sin la entrega que había pedido.
+  const turnoDesperdiciado =
+    typeof this.turnoDesperdiciadoPorRazonamiento === "function"
+      ? this.turnoDesperdiciadoPorRazonamiento(thinking, rawContent)
+      : false;
+  if (turnoDesperdiciado) {
+    console.warn(
+      `⚠️ [ExpertRoom] ${model}: el turno se ha desperdiciado: ` +
+        `${String(thinking).trim().length} caracteres de razonamiento para ` +
+        `entregar ${String(rawContent).trim().length}. Se le pedira la ` +
+        `respuesta SIN razonamiento en los siguientes turnos.`,
+    );
+    if (typeof this.noteReasoningBudgetEater === "function") {
+      this.noteReasoningBudgetEater(model, true);
+    }
+    if (typeof this.notifyThinkingDisabled === "function") {
+      this.notifyThinkingDisabled(model, "budget");
+    }
+  }
   {
     const evalCount = data.eval_count || 0;
     const evalDuration = (data.eval_duration || 0) / 1e9;
@@ -35146,7 +35291,11 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
     // E20: apuntar como se ha comportado este modelo para ajustar el
     // siguiente turno. Solo cuentan las respuestas COMPLETAS.
-    if (evalCount > 0 && data.done_reason !== "length") {
+    //
+    // E82: un turno DESPERDICADO no cuenta como "el modelo ya no se come
+    // el presupuesto": al reves, confirma que se lo come. Por eso aqui NO
+    // se borra la marca (E51) cuando el turno se ha desperdiciado.
+    if (evalCount > 0 && data.done_reason !== "length" && !turnoDesperdiciado) {
       this.noteModelProfile(model, evalCount, thinking, rawContent);
 
       // E51: si el modelo ha completado la respuesta CON razonamiento, ya
