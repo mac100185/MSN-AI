@@ -348,6 +348,168 @@ try {
     console.log("  ℹ️  no hay sala de expertos en esta ronda: se salta.");
   }
 
+  // ---------------------------------------------------------------
+  console.log("\n=== 6) los NOMBRES DE DESCARGA no se pisan entre mensajes ===");
+  //
+  // Lo que paso el 13/12/2026: la cuenta de nombres iba por nombre BASE,
+  // pero el nombre ENTREGADO no se apuntaba. Otro bloque que ya se llamaba
+  // "enciclopedia-2" lo recibia tal cual y el sistema ponia su "(1)".
+  //
+  // Aqui se hace lo que hace el usuario: se toman TODOS los bloques de los
+  // chats (en orden) y se pide el nombre de descarga de cada uno. Si dos
+  // nombres se repiten, el usuario recibiria "x.html" y "x (1).html".
+  const r6 = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const chats = ${JSON.stringify(ev.chats() || [])};
+    // Una app "fresca": la cuenta de nombres empieza de cero, como en una
+    // sesion nueva (es lo que ve el usuario).
+    const entregador = {
+      nombresDescargados: {},
+      nombresEntregados: new Set(),
+      nombreDescargaUnico: app.nombreDescargaUnico,
+      dividirNombreFichero: app.dividirNombreFichero,
+    };
+    const entregados = [];
+    const vistos = new Set();
+    const repetidos = [];
+    for (const c of chats) {
+      for (const m of c.messages || []) {
+        if (m.type !== 'ai') continue;
+        const t = String(m.content || '');
+        if (!t.includes(String.fromCharCode(96).repeat(3))) continue;
+        const info = app.protectCodeBlocks(t);
+        for (const b of info.bloques || []) {
+          const nf = app.dividirNombreFichero(b.nombre || '');
+          const nombre = app.nombreDescargaUnico.call(
+            entregador, nf.file, nf.extension
+          );
+          entregados.push(nombre);
+          if (vistos.has(nombre)) repetidos.push(nombre);
+          else vistos.add(nombre);
+        }
+      }
+    }
+    return { entregados, repetidos };
+  })()`);
+
+  if (r6.entregados.length) {
+    check(
+      "se han calculado los nombres de descarga de los bloques",
+      r6.entregados.length > 0,
+      `${r6.entregados.length} bloque(s)`,
+    );
+    check(
+      "NINGUN nombre de descarga se repite (el sistema no pondra '(1)')",
+      r6.repetidos.length === 0,
+      r6.repetidos.length
+        ? `repetidos: ${[...new Set(r6.repetidos)].join(", ")}`
+        : `${new Set(r6.entregados).size} nombres distintos`,
+    );
+    check(
+      "ningun nombre lleva el sufijo '(1)' del sistema",
+      !r6.entregados.some((n) => /\\(\\d+\\)/.test(n)),
+    );
+  } else {
+    console.log("  ℹ️  no hay bloques con nombre en esta ronda: se salta.");
+  }
+
+  // ---------------------------------------------------------------
+  console.log(
+    "\n=== 7) el historial de la sala NO lleva marcadores que confundan ===",
+  );
+  //
+  // El 13/12/2026 minimax leyo "la app recorta por el limite de contexto" en
+  // el mensaje de gemma, concluyo que el `enciclopedia.html` habia llegado
+  // cortado a mitad del `<script>` y REHIZO el proyecto entero.
+  //
+  // Aqui se reconstruye el historial de la sala REAL con la app de hoy y se
+  // comprueba que ningun mensaje ajeno lleva ese marcador.
+  if (sala) {
+    const r7 = await cdp.evaluate(`(() => {
+      const app = window.msnai;
+      const sala = ${JSON.stringify(sala)};
+      const chat = {
+        id: 'e83-calidad-' + Date.now(),
+        type: 'expert-room', isExpertRoom: true,
+        title: 'QA E83 calidad', titleManuallySet: true,
+        date: new Date().toISOString(),
+        models: sala.models || [], model: (sala.models || [])[0] || '',
+        messages: JSON.parse(JSON.stringify(sala.messages || [])),
+        attachments: [],
+      };
+      const out = [];
+      const modelos = chat.models.length ? chat.models : ['a', 'b'];
+      for (const modelo of modelos) {
+        const historial = app.buildExpertRoomHistory(chat, modelo) || [];
+        // Las participaciones de un autor se emparejan con SUS mensajes por
+        // ORDEN (el historial los recorre en el mismo orden que el chat).
+        const porAutor = new Map();
+        for (const e of historial) {
+          const t = String(e.content || '');
+          const m = /^\\[([a-z0-9.:_-]+)\\]:/.exec(t);
+          if (!m) continue; // no es un mensaje de participante
+          if (!porAutor.has(m[1])) porAutor.set(m[1], []);
+          porAutor.get(m[1]).push(t);
+        }
+        const mensajesPorAutor = new Map();
+        for (const x of chat.messages || []) {
+          if (x.type !== 'ai' || !x.model) continue;
+          if (!mensajesPorAutor.has(x.model)) mensajesPorAutor.set(x.model, []);
+          mensajesPorAutor.get(x.model).push(String(x.content || ''));
+        }
+        for (const [autor, entradas] of porAutor) {
+          const originales = mensajesPorAutor.get(autor) || [];
+          entradas.forEach((t, i) => {
+            const original = originales[i] || '';
+            out.push({
+              modelo,
+              autor,
+              propio: autor === modelo,
+              largoOriginal: original.length,
+              largoEnElHistorial: t.length,
+              marcadorEngañoso: /la app recorta por el limite de contexto/i.test(t),
+              marcaDeExtracto: /extracto del mensaje/i.test(t),
+            });
+          });
+        }
+      }
+      return out;
+    })()`);
+
+    if (r7.length) {
+      const ajenos = r7.filter((h) => !h.propio);
+      const conMarcador = ajenos.filter((h) => h.marcadorEngañoso);
+      check(
+        "ningun mensaje AJENO lleva el marcador 'la app recorta por el limite de contexto'",
+        conMarcador.length === 0,
+        conMarcador.length
+          ? `${conMarcador.length} de ${ajenos.length} participaciones ajenas lo llevan`
+          : `${ajenos.length} participaciones ajenas comprobadas`,
+      );
+      check(
+        "la entrega PROPIA recortada avisa de que la app la recorta (E51)",
+        r7
+          .filter((h) => h.propio && h.largoEnElHistorial < h.largoOriginal)
+          .every((h) => h.marcadorEngañoso),
+        `${r7.filter((h) => h.propio && h.largoEnElHistorial < h.largoOriginal).length} entrega(s) propia(s) recortada(s): ` +
+          JSON.stringify(
+            r7
+              .filter((h) => h.propio && h.largoEnElHistorial < h.largoOriginal)
+              .map((h) => ({
+                autor: h.autor,
+                original: h.largoOriginal,
+                historial: h.largoEnElHistorial,
+                aviso: h.marcadorEngañoso,
+              })),
+          ),
+      );
+    } else {
+      console.log("  ℹ️  no hay participaciones que comprobar: se salta.");
+    }
+  } else {
+    console.log("  ℹ️  no hay sala de expertos en esta ronda: se salta.");
+  }
+
   await cdp.send("Browser.close").catch(() => {});
   console.log("");
   if (fallos) {

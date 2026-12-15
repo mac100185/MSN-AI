@@ -303,8 +303,12 @@ tests/
                                codigo pegado va DENTRO de un bloque (no
                                hecho pedazos), que los turnos
                                desperdiciados se detectan (y solo
-                               ellos) y que pintar el chat no congela
-                               la app
+                               ellos), que pintar el chat no congela
+                               la app, que los NOMBRES DE DESCARGA no se
+                               pisan entre mensajes (el sistema no pondra
+                               su "(1)") y que el historial de la sala
+                               NO lleva el marcador que hace creer al
+                               modelo que su codigo esta cortado
     limpiar_caches.sh          limpia las cachés antes de las pruebas (los
                                chats del servidor de pruebas, el perfil del
                                navegador y las de la app): sin esto, una
