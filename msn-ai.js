@@ -32395,8 +32395,13 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
  * QUE SE HACE AQUI:
  *
  *   - El corte cae SIEMPRE en un salto de linea (nunca a media frase).
- *   - El marcador dice la verdad: es un EXTRACTO de un mensaje que esta en la
- *     sala. NO dice que la app haya roto nada, y no menciona el codigo.
+ *   - Se conservan el PRINCIPIO y el FINAL (como en open-webui, que hace
+ *     `content[:1000] + '...(truncated)...' + content[-400:]`): el final de
+ *     un mensaje suele ser su conclusion, que es lo que el modelo necesita.
+ *   - La marca dice CUANTOS caracteres se han quitado (como el
+ *     "[output truncated at N chars]" de open-webui) y que es un EXTRACTO
+ *     de un mensaje que esta en la sala. NO dice que la app haya roto nada,
+ *     y no menciona el codigo.
  *   - El codigo del otro participante sigue sin copiarse (lo pone
  *     `marcarCodigoParaContexto`, que ya dice cuantas lineas tiene).
  *
@@ -32408,15 +32413,24 @@ MSNAI.prototype.recorteParaMensajeAjeno = function (texto, maxChars) {
   const s = String(texto || "");
   if (!maxChars || s.length <= maxChars) return s;
 
-  const MARCA =
-    "\n[... extracto del mensaje: el historial compartido no cabe entero; " +
-    "el mensaje completo esta en la sala ...]\n";
-  const presupuesto = Math.max(200, maxChars - MARCA.length);
-  // El corte cae en un salto de linea: el modelo nunca lee media frase.
-  const corte = s.lastIndexOf("\n", presupuesto);
-  const base =
-    corte > presupuesto * 0.3 ? s.slice(0, corte) : s.slice(0, presupuesto);
-  return base + MARCA;
+  // La marca dice CUANTOS caracteres se han quitado, como hacen las apps de
+  // ejemplo (open-webui: "output truncated at N chars"): el modelo tiene el
+  // dato y no tiene que suponerlo.
+  const MARCA = (caracteresQuitados) =>
+    `\n[... extracto del mensaje (${s.length - caracteresQuitados} de ` +
+    `${s.length} caracteres): el historial compartido no cabe entero; el ` +
+    `mensaje completo esta en la sala ...]\n`;
+
+  const presupuesto = Math.max(200, maxChars - 110);
+  const mitad = Math.floor(presupuesto / 2);
+  const principio = s.slice(0, mitad);
+  const final = s.slice(s.length - mitad);
+  // Los dos extremos caen en un salto de linea: nunca a media frase.
+  const cortePrincipio = principio.lastIndexOf("\n");
+  const corteFinal = final.indexOf("\n");
+  const cabeza = cortePrincipio > 0 ? principio.slice(0, cortePrincipio) : principio;
+  const cola = corteFinal >= 0 ? final.slice(corteFinal + 1) : final;
+  return cabeza + MARCA(cabeza.length + cola.length) + cola;
 };
 
 /**

@@ -201,6 +201,15 @@ const {
     /extracto/i.test(recortado),
   );
   check(
+    "la marca dice CUANTOS caracteres se han quitado (como open-webui)",
+    /\d+ de \d+ caracteres/.test(recortado),
+    recortado.split("\n").find((l) => /extracto/i.test(l)) || "",
+  );
+  check(
+    "se conservan el PRINCIPIO y el FINAL del mensaje (como open-webui)",
+    recortado.includes("Punto 1:") && recortado.includes("Punto 40:"),
+  );
+  check(
     "el corte cae en un salto de linea (no a media frase)",
     recortado.split("\n").every((l) => prosa.includes(l) || l.includes("extracto")),
   );
