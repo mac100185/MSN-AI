@@ -279,6 +279,19 @@ tests/
                                entrega casi nada se detecta (el turno
                                siguiente va sin razonamiento, que es lo que
                                evita perder la ronda)
+    qa_ronda_e83.mjs           la ronda de QA del 13/12/2026 (E83) con los
+                               prompts EXACTOS que mando la QA (se sacan
+                               del export de chats, no se reescriben): los
+                               dos chats individuales y la sala de expertos
+                               "Enciclopedia 3D". Comprueba que el historial
+                               de la sala NO lleva el marcador "la app
+                               recorta por el limite de contexto" (el que
+                               hizo que minimax creyera que el
+                               `enciclopedia.html` habia llegado cortado a
+                               mitad del `<script>` y rehiciera el proyecto
+                               entero) y que los nombres de descarga NO se
+                               pisan entre mensajes (el sistema ponia
+                               "enciclopedia-2 (1).html")
     qa_calidad_ronda.mjs        la PUERTA DE CALIDAD de la ronda: mira toda la
                                evidencia que dejo la QA (los chats
                                exportados y los ficheros que se descargo)
@@ -407,6 +420,7 @@ tests/
 | `test_fixes_E81.js` | **La ronda de QA del 12/12/2026: el codigo pegado se DESTRUIA al pintarse**. Cuando el usuario pega su fichero (el .drawio, el .html, un .js) SIN vallas de markdown, el markdown lo destrozaba: las lineas INDENTADAS salen como "indented code blocks" (un `<pre>` por racha, asi que el .drawio de la QA se rompia en 16 bloques en vez de 2) y las etiquetas XML/HTML las quita DOMPurify (se perdian 5 lineas). Ahora el mensaje del usuario se protege: cada documento de marcado se envuelve en su propia valla y sale como un bloque con el codigo ENTERO; un fichero de codigo de cualquier lenguaje tambien; y la prosa normal del usuario no se toca nunca. Ademas el saneo de "texto corrupto" **no toca el codigo** (dentro de un bloque el texto es literal: `total中文` es un identificador VALIDO y se estaba mutilando) y una **continuacion con un prompt enorme** se pide SIN razonamiento (el modelo se lo gastaba todo pensando sobre 72 685 tokens y devolvia 270 tokens de texto) | 22 |
 | `test_fixes_E81_extra.js` | **La bateria de formas de pegado**: un `.json`, un `.yaml`, un `.sql`, un `.py`, un `.css`, un `.js` o un `.sh` pegados SIN vallas tienen que salir como UN bloque de codigo con el contenido ENTERO (el `.json` con un `<div>` dentro perdia la etiqueta: DOMPurify la quitaba), y la PROSA del usuario (lista, cita, tabla, titulos, enlaces, negritas) NO puede convertirse nunca en un bloque de codigo | 37 |
 | `test_fixes_E82.js` | **La sala de expertos perdia turnos**: un participante (`minimax-m3.1-flash:cloud`) respondio con **644 caracteres tras 84 522 de razonamiento** (medido el 12/12/2026 en los chats de la QA: la sala de expertos del F-117) y sin entregar el codigo que le habian pedido: el usuario tuvo que reclamarlo en la ronda siguiente. No se detectaba porque la deteccion que habia solo se activa con `done_reason: length` (la respuesta cortada) y aqui el modelo **paro por su cuenta**; ademas un turno que termina bien borra la marca de se come el presupuesto. Ahora se mira el **razonamiento frente a la respuesta** (sin mirar por que se corto): si el modelo penso 20 veces mas de lo que entrego, el turno se da por perdido, se marca el modelo para que el turno siguiente vaya sin razonamiento, y **no se borra la marca** en ese mismo turno. Los topes son conservadores: con las cifras de la ronda solo salta el turno perdido | 22 |
+| `test_fixes_E83.js` | **La ronda de QA del 13/12/2026: dos bugs**. (1) **Los nombres de descarga se pisaban entre mensajes del mismo chat** y el sistema ponia su "(1)" (`enciclopedia-2 (1).html`): la cuenta iba por nombre BASE pero el nombre ENTREGADO no se apuntaba, asi que otro bloque que ya se llamaba "enciclopedia-2" lo recibia tal cual. Ahora se apuntan los nombres entregados y el siguiente libre se busca en la FAMILIA ("enciclopedia-3.html", no "enciclopedia-2-2.html"), sin romper lo que ya funcionaba (E47: "index.html", "index-2.html", "index-3.html"). (2) **El mensaje de OTRO participante se recortaba a media frase con el marcador "la app recorta por el limite de contexto"**: el modelo lo leia como "el codigo que me han dado esta cortado", concluyo que el `enciclopedia.html` habia llegado cortado a mitad del `<script>` y **rehizo el proyecto entero** (42 093 caracteres) para "arreglar" un fichero que nunca estuvo roto. Ahora el recorte ajeno cae en un salto de linea y lleva una marca HONESTA ("extracto del mensaje"), y la entrega PROPIA conserva la suya (E51) | 35 |
 | `tools/revisar_codigo.js` | **La revision desde contexto fresco**: lee el cambio sin el contexto de quien lo escribio (el sesgo de «ya se que queria hacer y se lee como se queria hacer») y comprueba lo verificable: que las variables de los metodos tocados esten declaradas (**el bug de la ronda E69**: `index` en vez de `messageIndex`, un `ReferenceError` que abortaba la ronda entera), que las llamadas a metodos nuevos sean defensivas, que no haya referencias cruzadas nuevas, que las cifras del README cuadren y que ningun comentario tenga llaves desequilibradas (rompen los extractores). **No juzga el estilo**: una revision limpia con cero hallazgos es un resultado valido | 7 |
 | `verify_ambito.js` | Auditoría de referencias cruzadas entre métodos | 3 |
 | `verify_prompt_migration.js` | Migración del prompt de fábrica en los 22 idiomas | 1 |
@@ -415,10 +429,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **98 grupos** numerados (del `1/98`
-> al `98/98`). Por defecto se ejecutan **97**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **99 grupos** numerados (del `1/99`
+> al `99/99`). Por defecto se ejecutan **98**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (68 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (69 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

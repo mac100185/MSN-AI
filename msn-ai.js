@@ -17006,8 +17006,39 @@ MSNAI.prototype.nombreDescargaUnico = function (nombre, ext) {
   if (!this.nombresDescargados) this.nombresDescargados = {};
   const cuenta = (this.nombresDescargados[clave] || 0) + 1;
   this.nombresDescargados[clave] = cuenta;
-  if (cuenta === 1) return clave;
-  return `${base}-${cuenta}${sufijo}`;
+
+  // E83: el nombre que se ENTREGA se apunta, para no entregarlo dos veces.
+  //
+  // QUE PASABA (medido el 13/12/2026 con los ficheros que descargo la QA):
+  //
+  //     enciclopedia.html      <- descarga 1 de "enciclopedia"
+  //     enciclopedia-2.html    <- descarga 2 de "enciclopedia"
+  //     enciclopedia-2 (1).html <- OTRO bloque, que se llamaba "enciclopedia-2"
+  //
+  // El tercer fichero es un bloque DISTINTO (2 253 chars, no los 65 336 del
+  // segundo), pero se llamaba igual, y el sistema le puso el "(1)".
+  //
+  // La causa: el contador llevaba la cuenta por nombre BASE, pero el nombre
+  // que se entregaba ("enciclopedia-2.html") NO se apuntaba. Asi que otro
+  // bloque que ya se llamaba "enciclopedia-2" lo recibia tal cual y se
+  // chocaba con el que ya se habia entregado.
+  //
+  // Ademas, un nombre con sufijo numerico pertenece a la FAMILIA de su
+  // raiz: "enciclopedia-2.html" es de la familia "enciclopedia". Asi, si ya
+  // se entrego "enciclopedia-2.html", el siguiente de la familia es
+  // "enciclopedia-3.html" (y no "enciclopedia-2-2.html").
+  if (!this.nombresEntregados) this.nombresEntregados = new Set();
+  const entregados = this.nombresEntregados;
+  if (!entregados.has(clave)) {
+    entregados.add(clave);
+    return clave;
+  }
+  const familia = base.replace(/-\d+$/, "");
+  let n = 2;
+  while (entregados.has(`${familia}-${n}${sufijo}`)) n++;
+  const elegido = `${familia}-${n}${sufijo}`;
+  entregados.add(elegido);
+  return elegido;
 }
 
 /**
@@ -23781,13 +23812,22 @@ MSNAI.prototype.buildExpertRoomHistory = function (
           : body
         : this.marcarCodigoParaContexto(body, MAX_FOREIGN_CHARS);
 
+    // E83: el mensaje AJENO se recorta con SU recorte (por lineas y con una
+    // marca honesta: es un extracto). Antes se usaba `truncateForContext`, que
+    // cortaba a media frase y pegaba el marcador "la app recorta por el
+    // limite de contexto": el modelo lo leia como "el codigo que me han dado
+    // esta cortado" y rehacia el proyecto entero (medido el 13/12/2026 en la
+    // sala cloud de la QA).
+    const cuerpoParaElHistorial = isOwn
+      ? this.truncateForContext(paraContexto, topeEntrega)
+      : typeof this.recorteParaMensajeAjeno === "function"
+        ? this.recorteParaMensajeAjeno(paraContexto, MAX_FOREIGN_CHARS)
+        : this.truncateForContext(paraContexto, MAX_FOREIGN_CHARS);
+
     history.push({
       role: "assistant",
       content:
-        `[${author}]: ${this.truncateForContext(
-          paraContexto,
-          isOwn ? topeEntrega : MAX_FOREIGN_CHARS,
-        )}` +
+        `[${author}]: ${cuerpoParaElHistorial}` +
         // El razonamiento solo se comparte si el usuario lo pide
         // (settings.sendReasoning). El prompt de debate esta pensado para
         // compartir RESPUESTAS: compartir razonamientos romperia esa premisa
@@ -32321,6 +32361,62 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
   // limite de contexto y que el texto no esta roto. Sin esta nota, el
   // modelo se cree que su entrega llego mal y la rehace.
   return `${base}${NOTA}`;
+};
+
+/**
+ * E83: recorta el mensaje de OTRO participante para el historial compartido.
+ *
+ * QUE PASABA (medido el 13/12/2026 en la sala de expertos cloud de la QA):
+ *
+ *   El mensaje de gemma4:31b-cloud (2 312 caracteres, SOLO prosa: en esa
+ *   ronda no entrego codigo) se metio en el historial de minimax como:
+ *
+ *     [gemma4:31b-cloud]: 3.  **`<script>`**:  [la app recorta por el limite
+ *     de contexto; el texto NO esta roto]
+ *
+ * Tres cosas malas en una:
+ *
+ *   1. El mensaje se corto A MEDIA FRASE (en "3. **`<script>`**:"), y el
+ *      marcador quedo PEGADO a la frase rota.
+ *   2. El marcador dice "la app recorta por el limite de contexto", que es
+ *      exactamente lo que el modelo lee como "el CODIGO que me han dado
+ *      esta cortado". Asi que minimax concluyo (en su turno de las 23:15):
+ *
+ *        "En mis entregas anteriores aparece el aviso del sistema: *«»*.
+ *         Eso significa que el `enciclopedia.html` que recibiste quedo cortado
+ *         a mitad del `<script>`"
+ *
+ *      y REHIZO el proyecto entero (42 093 caracteres de respuesta) para
+ *      "arreglar" un fichero que NUNCA estuvo roto.
+ *   3. El marcador es FALSO: en la nube no hay limite fisico, y ademas el
+ *      codigo del otro participante ya va resumido aparte (con su propio
+ *      marcador, que dice cuantas lineas tiene).
+ *
+ * QUE SE HACE AQUI:
+ *
+ *   - El corte cae SIEMPRE en un salto de linea (nunca a media frase).
+ *   - El marcador dice la verdad: es un EXTRACTO de un mensaje que esta en la
+ *     sala. NO dice que la app haya roto nada, y no menciona el codigo.
+ *   - El codigo del otro participante sigue sin copiarse (lo pone
+ *     `marcarCodigoParaContexto`, que ya dice cuantas lineas tiene).
+ *
+ * @param {string} texto - Mensaje del otro participante
+ * @param {number} maxChars - Presupuesto de caracteres
+ * @returns {string} Texto recortado (con su marca) o el original si cabe
+ */
+MSNAI.prototype.recorteParaMensajeAjeno = function (texto, maxChars) {
+  const s = String(texto || "");
+  if (!maxChars || s.length <= maxChars) return s;
+
+  const MARCA =
+    "\n[... extracto del mensaje: el historial compartido no cabe entero; " +
+    "el mensaje completo esta en la sala ...]\n";
+  const presupuesto = Math.max(200, maxChars - MARCA.length);
+  // El corte cae en un salto de linea: el modelo nunca lee media frase.
+  const corte = s.lastIndexOf("\n", presupuesto);
+  const base =
+    corte > presupuesto * 0.3 ? s.slice(0, corte) : s.slice(0, presupuesto);
+  return base + MARCA;
 };
 
 /**
