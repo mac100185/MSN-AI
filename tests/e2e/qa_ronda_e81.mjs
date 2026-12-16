@@ -78,7 +78,14 @@ if (ev.hayEvidencia) {
     for (const m of chat.messages || []) {
       if (m.type !== "user") continue;
       const t = String(m.content || "");
-      if (t.includes("<mxfile") && t.length > 5000 && !PEGADO_DRAWI0) {
+      // E84: el .drawio es un XML con documentos <mxfile> SUELTOS (uno en
+      // cada linea, sin sangria). Un HTML que lleva los diagramas DENTRO
+      // (el "drawio.html" de la ronda del 15/12/2026) no vale: sus <mxfile>
+      // van dentro de un <script> y no son dos documentos.
+      const mxSueltos = t
+        .split("\n")
+        .filter((l) => l.trim().startsWith("<mxfile")).length;
+      if (t.includes("<mxfile") && t.length > 5000 && !PEGADO_DRAWI0 && mxSueltos >= 2) {
         PEGADO_DRAWI0 = t;
       }
       if (t.includes("<!DOCTYPE html>") && t.length > 20000 && !PEGADO_HTML) {

@@ -20204,6 +20204,83 @@ MSNAI.prototype.resaltarConMotor = function (codigo, lang) {
 };
 
 /**
+ * E84: mapa de las lineas que estan DENTRO de un bloque de codigo.
+ *
+ * Las protecciones de codigo (E75 `envolverHtmlSinValla`, E81
+ * `envolverDocumentosSinValla` y `envolverCodigoPegado`) abandonaban en
+ * cuanto el texto tenia una valla (`t.includes("```")`). Eso era una regla
+ * demasiado gruesa: un mensaje puede tener un bloque de codigo Y un
+ * documento de marcado FUERA de ese bloque (el modelo entrega el motor en
+ * un bloque y el visor aparte), y entonces el documento se quedaba SIN
+ * proteger: se pintaba como una PAGINA WEB (DOMPurify deja `<button>`,
+ * `<div>`, `<table>`...) y el usuario perdia el codigo.
+ *
+ * QUE PASABA (medido el 15/12/2026 con la captura de la QA):
+ *
+ *     Aqui tienes el codigo del motor:
+ *     ```js
+ *     const motor = { listo: false };
+ *     ```
+ *     Y este es el visor que he hecho:
+ *     <header id="topbar">
+ *       <button id="btnOpen">📂 Abrir</button>
+ *     </header>
+ *
+ * En la pantalla del chat: los botones "📂 Abrir" y "💾 Guardar .drawio"
+ * VIVOS (la barra de herramientas del visor del modelo, tal cual se ve en la
+ * captura de la QA) y el codigo del visor en NINGUN sitio: no se podia
+ * copiar ni descargar.
+ *
+ * Este mapa dice que lineas estan dentro de una valla, con los MISMOS
+ * criterios que usan `protectCodeBlocks` y `trocearTexto`:
+ *   - una valla al PRINCIPIO de la linea ("```sql"): abre o cierra;
+ *   - una valla al FINAL de una linea con codigo delante ("const a=1;```"):
+ *     en markdown cierra el bloque.
+ *
+ * @param {string} texto - Texto del mensaje
+ * @returns {{lineas: string[], dentro: boolean[]}} Lineas y mapa de vallas
+ */
+MSNAI.prototype.mapaDeVallas = function (texto) {
+  const t = String(texto == null ? "" : texto);
+  const lineas = t.split("\n");
+  const dentro = new Array(lineas.length).fill(false);
+  let dentroDeValla = false;
+  let largoValla = 0;
+
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+    const m = linea.match(/^(\s*)(`{3,})(.*)$/);
+    if (m) {
+      const largo = m[2].length;
+      if (!dentroDeValla) {
+        dentroDeValla = true;
+        largoValla = largo;
+      } else if (largo >= largoValla && !m[3].trim()) {
+        dentroDeValla = false;
+        largoValla = 0;
+      }
+      dentro[i] = true; // la linea de la valla es de la valla
+      continue;
+    }
+    const mFin = linea.match(/^(.*?)(`{3,})\s*$/);
+    if (mFin && mFin[1].trim()) {
+      if (dentroDeValla) {
+        dentroDeValla = false;
+        largoValla = 0;
+      } else {
+        dentroDeValla = true;
+        largoValla = mFin[2].length;
+      }
+      dentro[i] = true;
+      continue;
+    }
+    dentro[i] = dentroDeValla;
+  }
+
+  return { lineas, dentro };
+};
+
+/**
  * E81: envuelve en una valla cada DOCUMENTO DE MARCADO que se pega sin
  * valla (XML, HTML, SVG...).
  *
@@ -20234,7 +20311,14 @@ MSNAI.prototype.resaltarConMotor = function (codigo, lang) {
  */
 MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
   const t = String(texto || "");
-  if (!t || t.includes("```")) return t;
+  if (!t) return t;
+  // E84: la valla NO desactiva la proteccion. Antes se abandonaba en cuanto
+  // el texto tenia una valla, y entonces un documento de marcado FUERA del
+  // bloque se pintaba como una pagina web (con sus botones vivos) y su
+  // codigo se perdia (medido el 15/12/2026 con la captura de la QA).
+  // Ahora se recorre el texto saltando las lineas que estan dentro de una
+  // valla: esas son codigo y no se tocan.
+  const mapa = this.mapaDeVallas(t);
   // E81: el minimo depende de quien pega el texto. En el mensaje del
   // USUARIO vale un documento pequeno (lo que pega es un fichero, aunque
   // sea corto). En el del modelo se mantiene el umbral de siempre, para no
@@ -20242,13 +20326,19 @@ MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
   const minimo = opciones.minimo !== undefined ? opciones.minimo : 2000;
   const esUsuario = opciones.esUsuario === true;
 
-  const lineas = t.split("\n");
+  const lineas = mapa.lineas;
   const salida = [];
   let i = 0;
   let envueltos = 0;
 
   while (i < lineas.length) {
     const linea = lineas[i];
+    // E84: una linea DENTRO de una valla es codigo: no se toca.
+    if (mapa.dentro[i]) {
+      salida.push(linea);
+      i++;
+      continue;
+    }
     // La RAIZ de un documento de marcado: una etiqueta suelta en su propia
     // linea, al principio de la linea (columna 0).
     const m = /^<([a-zA-Z][\w:.-]*)(\s[^>]*?)?>\s*$/.exec(linea);
@@ -20260,10 +20350,14 @@ MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
     const etiqueta = m[1];
     const reAbre = new RegExp("^<" + etiqueta + "(\\s[^>]*)?>$", "i");
     const reCierra = new RegExp("^</" + etiqueta + "\\s*>$", "i");
-    // Se busca el cierre correspondiente (contando la anidacion).
+    // Se busca el cierre correspondiente (contando la anidacion). La busqueda
+    // NO entra en las vallas: si el documento no se cierra, no se envuelve
+    // (E84: si no, el cierre se busco dentro del bloque de codigo que
+    // venia despues y se envolvia la mitad del mensaje).
     let profundidad = 0;
     let fin = -1;
     for (let j = i; j < lineas.length; j++) {
+      if (mapa.dentro[j] && j > i) break; // el documento se acaba en la valla
       const l = lineas[j];
       if (reCierra.test(l)) {
         profundidad--;
@@ -20282,8 +20376,21 @@ MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
     }
     const cuerpo = lineas.slice(i, fin + 1);
     const cuerpoTxt = cuerpo.join("\n");
+    // E84: un documento con elementos INTERACTIVOS (botones, campos, un
+    // canvas) se pinta VIVO si no se protege: DOMPurify los deja pasar
+    // (`<button>` esta en su lista de tags permitidos) y el usuario ve la
+    // interfaz del modelo dentro del chat, con su codigo perdido en ninguna
+    // parte. Por eso, aunque sea pequeno, se envuelve.
+    const tieneInteractivo =
+      /<(button|input|select|textarea|form|canvas|video|audio)\b/i.test(
+        cuerpoTxt,
+      );
+    // Lo interactivo se envuelve SIEMPRE (sin umbral): un boton suelto en
+    // la prosa del modelo no es prosa, es el HTML de su visor, y pintado
+    // como prosa sale como un boton VIVO en el chat.
+    const minimoEfectivo = tieneInteractivo ? 1 : minimo;
     // Un fragmento sueltos no es un fichero: se deja como estaba.
-    if (cuerpoTxt.length < minimo) {
+    if (cuerpoTxt.length < minimoEfectivo) {
       salida.push(linea);
       i++;
       continue;
@@ -20295,6 +20402,7 @@ MSNAI.prototype.envolverDocumentosSinValla = function (texto, opciones = {}) {
     // estaba (puede ser un fragmento de prosa con una etiqueta).
     if (
       esUsuario &&
+      !tieneInteractivo &&
       !/^ {4,}\S/m.test(cuerpoTxt) &&
       !/<script[\s>]/i.test(cuerpoTxt) &&
       !/<style[\s>]/i.test(cuerpoTxt)
@@ -32404,6 +32512,17 @@ MSNAI.prototype.truncateForContext = function (text, maxChars) {
  *     y no menciona el codigo.
  *   - El codigo del otro participante sigue sin copiarse (lo pone
  *     `marcarCodigoParaContexto`, que ya dice cuantas lineas tiene).
+ *
+ * INDICIO DE LAS APPS DE REFERENCIA: Open WebUI (una de las apps de
+ * `tmp_msn/bases/`) trata el HTML crudo del modelo como TEXTO, nunca como
+ * una pagina web: en su renderizador (`HTMLToken.svelte`) el token HTML se
+ * sanea con DOMPurify y solo se pinta en el modo "documento" explicito;
+ * para el resto de HTML muestra el texto tal cual, y solo tiene un
+ * whitelist de `<video>`, `<audio>` y YouTube.
+ *
+ * Es lo mismo que se hace aqui: el documento se envuelve en una valla y sale
+ * como un bloque de codigo (con su boton de copiar y de descargar). Ni se
+ * pierde ni se ejecuta.
  *
  * @param {string} texto - Mensaje del otro participante
  * @param {number} maxChars - Presupuesto de caracteres

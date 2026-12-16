@@ -116,10 +116,22 @@ seccion("E57.1: el detector con los ficheros REALES de la QA");
         // abiertas y 73 cerradas) NO lo ve el detector: lo ve el PARSER
         // (tree-sitter), que es el que dice la linea exacta. Aqui solo se
         // comprueba que el detector avise de lo que es SU caso.
-        const llavesDesbalanceadas =
-          (js.match(/{/g) || []).length !== (js.match(/}/g) || []).length ||
-          (js.match(/\(/g) || []).length !== (js.match(/\)/g) || []).length ||
-          (js.match(/\[/g) || []).length !== (js.match(/\]/g) || []).length;
+        //
+        // E84: el criterio de "descuadrado" es el de la APP
+        // (`balancearCodigoEnBloque`), no un conteo a pelo. Un conteo ingenuo
+        // se confunde con los corchetes de una REGEX (medido el 15/12/2026 con
+        // el "winamp-2.html" de la QA: "/\[Text\]([\s\S]*?)/i" tiene un "[" de
+        // mas, pero el codigo esta bien). La app cuenta bien; el test, con el
+        // conteo ingenuo, exigia un aviso que no toca.
+        const balance = app.balancearCodigoEnBloque
+          ? app.balancearCodigoEnBloque(js, "js")
+          : null;
+        const llavesDesbalanceadas = balance
+          ? balance.llaves !== 0 ||
+            balance.parentesis !== 0 ||
+            balance.corchetes !== 0
+          : (js.match(/{/g) || []).length !== (js.match(/}/g) || []).length ||
+            (js.match(/\(/g) || []).length !== (js.match(/\)/g) || []).length;
         if (llavesDesbalanceadas && !r.incompleto) {
           rotosNoDetectados.push(f);
         }

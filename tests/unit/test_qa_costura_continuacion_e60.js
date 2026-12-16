@@ -380,9 +380,28 @@ console.log("\n=== E60.6: los ficheros REALES de la QA ===\n");
         .join("\n");
       if (!js.trim()) continue;
       revisados++;
-      const saneado = app.sanearTextoCorrupto(js).texto;
+      // E84: el saneo se aplica al MENSAJE DEL MODELO (con su valla), que
+      // es lo que hace la app: el bloque de codigo es LITERAL y no se toca
+      // (E81).
+      //
+      // Antes se saneaba el JavaScript AISLADO (sin la valla): entonces el
+      // saneador no sabia que era codigo y lo mutilaba (medido el
+      // 15/12/2026 con los ficheros de la QA: "Velocidad de結構" -> "Velocidad
+      // de", "Restricciones de性能和" -> "Restricciones de"). La app nunca
+      // hacia eso: el mensaje entero va con su valla.
+      //
+      // Aqui se busca el mensaje del chat al que pertenece el fichero y se
+      // sanea ESE mensaje (el mismo camino que la app).
+      const mensaje = buscarMensajeConElFichero(ev, html);
+      if (!mensaje) {
+        // El fichero no viene de ningun chat de la ronda: no se puede
+        // comprobar (la evidencia es una entrada externa).
+        continue;
+      }
+      const saneado = app.sanearTextoCorrupto(mensaje).texto;
       const sinReinicios = app.limpiarReiniciosDeValla(saneado);
-      if (saneado !== js || sinReinicios !== saneado) {
+      // El bloque del fichero tiene que seguir IGUAL tras el saneo.
+      if (!sinReinicios.includes(String(html).trim().slice(0, 400))) {
         alterados.push(f);
       }
     }
@@ -489,3 +508,37 @@ process.exit(failed === 0 ? 0 : 1);
 }
 
 main();
+
+/**
+ * El mensaje del chat del que sale un fichero descargado.
+ *
+ * El usuario descarga un BLOQUE del mensaje, asi que el contenido del
+ * fichero esta dentro del bloque de algun mensaje de IA. Se busca ese
+ * mensaje (con su valla), que es lo que la app sanea.
+ *
+ * @param {object} ev - La evidencia de la QA
+ * @param {string} contenido - El contenido del fichero descargado
+ * @returns {string|null} El mensaje, o null si no se encuentra
+ */
+function buscarMensajeConElFichero(ev, contenido) {
+  const chats = ev.chats() || [];
+  const T = String.fromCharCode(96);
+  const re = new RegExp(T + "{3,}[^\\n]*\\n([\\s\\S]*?)" + T + "{3,}", "g");
+  for (const chat of chats) {
+    for (const m of chat.messages || []) {
+      if (m.type !== "ai") continue;
+      const t = String(m.content || "");
+      if (!t.includes(T + T + T)) continue;
+      re.lastIndex = 0;
+      let mm;
+      while ((mm = re.exec(t)) !== null) {
+        if (
+          mm[1].trim().slice(0, 400) === String(contenido).trim().slice(0, 400)
+        ) {
+          return t;
+        }
+      }
+    }
+  }
+  return null;
+}

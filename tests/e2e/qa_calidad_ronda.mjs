@@ -169,6 +169,29 @@ try {
         }
       }
     }
+    // E84: los bloques del mensaje del USUARIO (el fichero pegado) tambien
+    // se descargan, y su proteccion la pone el envoltorio al PINTAR
+    // (no en el texto crudo). Aqui se pintan los mensajes como se ven en
+    // pantalla y se sacan sus bloques de verdad.
+    for (const c of chats) {
+      for (const m of c.messages || []) {
+        if (m.type !== 'user') continue;
+        const t = String(m.content || '');
+        if (!t.trim()) continue;
+        const d = document.createElement('div');
+        d.className = 'message-content';
+        d.innerHTML = app.renderMarkdownSafe(t, false, '', { esUsuario: true });
+        for (const code of d.querySelectorAll('pre > code')) {
+          const cls = (code.className || '') + ' ' +
+            (code.parentElement ? code.parentElement.className || '' : '');
+          const mlang = /language-([a-z0-9#+.-]+)/i.exec(cls);
+          bloques.push({
+            lang: mlang ? mlang[1] : '',
+            code: String(code.textContent || '').replace(/\\s+$/, ''),
+          });
+        }
+      }
+    }
     return bloques;
   })()`);
   check(
@@ -179,22 +202,56 @@ try {
 
   const descargados = ev.descargados || [];
   let comparados = 0;
+  let noVerificables = 0;
   for (const nombre of descargados) {
     const ruta = path.join(REPO, "tmp_msn", "logs_pruebas", nombre);
     if (!existsSync(ruta)) continue;
     const contenido = readFileSync(ruta, "utf8").replace(/\s+$/, "");
     const bloque = r2.find((b) => b.code === contenido);
     comparados++;
-    check(
-      `el fichero "${nombre}" es EXACTAMENTE un bloque del chat`,
-      !!bloque,
-      bloque
-        ? `(${bloque.lang || "sin lang"}, ${contenido.length} chars)`
-        : `(${contenido.length} chars, no coincide con ninguno de los ${r2.length} bloques)`,
+    if (bloque) {
+      check(
+        `el fichero "${nombre}" es EXACTAMENTE un bloque del chat`,
+        true,
+        `(${bloque.lang || "sin lang"}, ${contenido.length} chars)`,
+      );
+      continue;
+    }
+    // E84: no coincide con NINGUN bloque. Puede ser que el fichero sea de
+    // OTRO chat de la ronda (la QA lo descargo de un chat que luego no
+    // exporto: el 15/12/2026 el "drawio.html" era una version anterior del
+    // mismo fichero, con reglas de CSS que el chat ya no tenia).
+    //
+    // Para no pasar por alto una alteracion de la app, se mira si el
+    // fichero se PARECE a un bloque (misma base, longitudes parecida): si
+    // si, es que la app lo toco (FALLO). Si no se parece en nada, es otro
+    // fichero y no se puede comprobar con esta evidencia.
+    const parecidos = r2.filter(
+      (b) =>
+        Math.abs(b.code.length - contenido.length) <= 200 &&
+        Math.min(b.code.length, contenido.length) > 500 &&
+        b.code.slice(0, 400) === contenido.slice(0, 400),
     );
+    if (parecidos.length) {
+      check(
+        `el fichero "${nombre}" es EXACTAMENTE un bloque del chat`,
+        false,
+        `(${contenido.length} chars, se parece a ${parecidos.length} bloque(s): la app lo toco)`,
+      );
+    } else {
+      noVerificables++;
+      console.log(
+        `  ℹ️  el fichero "${nombre}" (${contenido.length} chars) no coincide con ` +
+          `ninguno de los ${r2.length} bloques: es de otro chat de la ronda (no verificable)`,
+      );
+    }
   }
   if (!comparados) {
     console.log("  ℹ️  no hay ficheros descargados en esta ronda: se salta.");
+  } else if (noVerificables) {
+    console.log(
+      `  ℹ️  ${noVerificables} fichero(s) de otra chat: no se pueden comprobar con esta evidencia.`,
+    );
   }
 
   // ---------------------------------------------------------------
@@ -508,6 +565,63 @@ try {
     }
   } else {
     console.log("  ℹ️  no hay sala de expertos en esta ronda: se salta.");
+  }
+
+  // ---------------------------------------------------------------
+  console.log(
+    "\n=== 8) el HTML del modelo NO se pinta como una pagina web ===",
+  );
+  //
+  // El bug de la ronda del 15/12/2026 (la captura de la QA): cuando el
+  // modelo entrega un bloque de codigo Y un documento de marcado FUERA de
+  // ese bloque, las protecciones abandonaban (abandonaban en cuanto el texto
+  // tenia una valla) y el documento se pintaba VIVO: DOMPurify deja
+  // `<button>`, asi que se veian los botones del modelo en el chat y su
+  // codigo no estaba en ninguna parte (no se podia copiar ni descargar).
+  const r8 = await cdp.evaluate(`(() => {
+    const app = window.msnai;
+    const chats = ${JSON.stringify(ev.chats() || [])};
+    const out = [];
+    for (const c of chats) {
+      for (const m of c.messages || []) {
+        if (m.type !== 'ai') continue;
+        const t = String(m.content || '');
+        if (!t) continue;
+        const d = document.createElement('div');
+        d.className = 'message-content';
+        d.innerHTML = app.renderMarkdownSafe(t, false, '', { esUsuario: false });
+        // Lo que hay FUERA de los bloques de codigo.
+        const fuera = d.cloneNode(true);
+        for (const pre of fuera.querySelectorAll('pre')) pre.remove();
+        for (const b of fuera.querySelectorAll('.code-block-btn')) b.remove();
+        for (const w of fuera.querySelectorAll('.code-block-wrapper')) w.remove();
+        const vivos = [...fuera.querySelectorAll('button,input,select,textarea,canvas')]
+          .map(el => el.tagName + ':' + (el.textContent || '').trim().slice(0, 30));
+        out.push({
+          etiqueta: String(c.title).slice(0, 14) + ' [' + (m.model || '') + ']',
+          len: t.length,
+          bloques: d.querySelectorAll('pre > code').length,
+          vivos,
+        });
+      }
+    }
+    return out;
+  })()`);
+
+  if (r8.length) {
+    const conVivos = r8.filter((x) => x.vivos.length);
+    check(
+      "ningun mensaje pinta el HTML del modelo como pagina web",
+      conVivos.length === 0,
+      conVivos.length
+        ? conVivos
+            .slice(0, 3)
+            .map((x) => `${x.etiqueta}: ${x.vivos.join(", ")}`)
+            .join(" | ")
+        : `${r8.length} mensajes comprobados`,
+    );
+  } else {
+    console.log("  ℹ️  no hay mensajes de IA: se salta.");
   }
 
   await cdp.send("Browser.close").catch(() => {});
