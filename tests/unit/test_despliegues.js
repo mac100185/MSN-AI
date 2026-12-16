@@ -82,6 +82,14 @@ console.log("\n=== A: una sola versión (fichero VERSION) ===\n");
     /MSN_AI_VERSION=\d+\.\d+\.\d+/g,
     /version:\s*"\d+\.\d+\.\d+"/g,
     /VERSION=\d+\.\d+\.\d+/g,
+    // E84: la version de RESERVA (la que se usa cuando no se puede leer el
+    // fichero VERSION) tambien es una version escrita a mano. Las formas con
+    // comillas se colaban: `MSN_AI_VERSION="3.1.1"` (sh) y
+    // `$MSN_AI_VERSION = "3.1.1"` (PowerShell) no los cubria ningun patron.
+    // Con 18 lanzadores, una version que se queda atrasada se ve durante
+    // meses (la v3.1.1 seguia puesta con la v3.1.2 ya publicada).
+    /MSN_AI_VERSION\s*=\s*"?\d+\.\d+\.\d+/g,
+    /\$\s*MSN_AI_VERSION\s*=\s*"?\d+\.\d+\.\d+/g,
   ];
   const ofensores = [];
   for (const f of [...LANZADORES_SHELL, ...LANZADORES_PS]) {

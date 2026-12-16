@@ -1648,7 +1648,7 @@ Ver [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ---
 
-**MSN-AI v3.1.1** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
+**MSN-AI v3.1.2** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
 **Desarrollado con ❤️ por Alan Mac-Arthur García Díaz**
 
