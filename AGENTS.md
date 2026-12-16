@@ -5,7 +5,7 @@ repositorio.
 
 **Por qué existe este fichero.** Estas reglas vivían solo en la conversación:
 cada vez que la sesión se compactaba o que otro agente retomaba el proyecto,
-se perdían. Un repositorio con 188 commits locales, 84 grupos de pruebas y
+se perdían. Un repositorio con 346 commits, 99 grupos de pruebas y
 reglas no obvias necesita que sus reglas estén **versionadas junto al código**.
 
 **Alcance.** Estas reglas son para el trabajo *en* este repositorio. No
@@ -345,7 +345,40 @@ fichero se llama como se pidió…
 se comporte mal. La prueba de QA es la que se parece a lo que hará el
 equipo de pruebas.
 
-### 5.6 Limpiar el entorno al terminar
+### 5.6 El CHANGELOG se actualiza en CADA ronda
+
+**Es obligatorio.** Una ronda que arregla algo y no lo escribe en el
+`CHANGELOG.md` esta a medias: el CHANGELOG es el registro de por que se
+arreglo cada cosa, y sin el la correccion se pierde en cuanto se compacta
+la sesion.
+
+Al cerrar cada ronda:
+
+1. Se escribe la entrada de la ronda en `CHANGELOG.md`, con el **sintoma**
+   (lo que ve el usuario), la **causa** (medida, no supuesta) y el
+   **arreglo**, citando la evidencia (`tmp_msn/logs_pruebas/`).
+2. Si la ronda cambia la version, se suben `VERSION` (la fuente unica de
+   verdad), el pie de `msn-ai.html`, el `docker-compose.yml` y la cabecera
+   del `README.md`. Un test (`test_despliegues.js`) comprueba que ningun
+   lanzador lleva su propia version escrita a mano.
+3. El README **no** lleva un bloque de novedades en la cabecera: esa
+   informacion vive en el CHANGELOG. En el README solo va una linea que
+   apunte a el.
+
+```bash
+# Al terminar la ronda, antes de dar por cerrada:
+node tools/actualizar_cifras_readme.js     # las cifras del README
+node tests/unit/test_readme_cifras.js      # que cuadran
+node tests/unit/test_despliegues.js       # que la version es coherente
+```
+
+**Por qué**: el CHANGELOG es lo que lee el usuario para saber qué ha
+cambiado entre versiones. Con las rondas E80 a E84 se acumularon 15
+commits sin una sola linea en el CHANGELOG: el README anunciaba novedades
+de la v3.1.1 y el CHANGELOG se quedaba en la v3.1.1 mientras el codigo
+llevaba cinco rondas por delante.
+
+### 5.7 Limpiar el entorno al terminar
 
 Las pruebas dejan basura en el disco y en la memoria:
 
@@ -366,7 +399,7 @@ no reconocía en su monitor.
   comprueba `test_readme_cifras.js`.
 - `tests/README.md`: qué prueba cada grupo y cuántos hay.
 - `CHANGELOG.md`: una entrada por ronda, con el **porqué** de cada cambio
-  (no solo el qué).
+  (no solo el qué). **Se actualiza en cada ronda** (ver 5.6).
 - `.zed/settings.json`: los servidores de lenguaje que se desactivan en este
   proyecto, **con el motivo medido** (246 MB de RAM entre Tailwind y ESLint
   que no aportan nada aquí).

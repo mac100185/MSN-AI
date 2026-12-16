@@ -9,6 +9,158 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.2] - 2026-12-15
+
+Cinco rondas de QA (E80 a E84) contra los modelos **en la nube** (salas
+individuales y sala de expertos), con los prompts EXACTOS que uso la QA:
+construir software grande en un solo archivo (una novela en formato de libro
+de 20 paginas, un visor de diagramas `.drawio`, un reproductor de MP3) y la
+sala de expertos.
+
+Lo que se arregla, en una linea cada cosa:
+
+- El **codigo pegado por el usuario** ya no se destruye al pintarse (antes:
+  16 bloques en vez de 2, y 5 lineas perdidas).
+- La **sala de expertos** ya no recorta el mensaje del usuario para un
+  participante y si para otro.
+- La **sala** ya no pierde turnos: un participante que piensa una barbaridad
+  y entrega casi nada se detecta.
+- Los **nombres de descarga** ya no se pisan entre mensajes (el sistema
+  ponia su "(1)") y el historial ya no hace creer al modelo que su codigo
+  esta cortado.
+- El **HTML del modelo** ya no se pinta como una pagina web dentro del chat.
+
+### 🐛 La sala recortaba el mensaje del usuario para un solo participante (E80)
+
+**Sintoma**: en la sala de expertos, los dos participantes recibian el
+mensaje del usuario de forma distinta: uno entero y otro a la mitad. Los
+Los dos trabajaban sobre ficheros DISTINTOS, y el que recibia el fragmento
+entrego un codigo que no encajaba con lo que el usuario tenia delante.
+
+**Causa** (medida el 11/12/2026 en la sala del Hub del F22): el historial
+compartido se recortaba con topes distintos segun quien lo leia, y el
+mensaje del usuario (el codigo que hay que corregir) era lo primero que
+se comia el presupuesto.
+
+**Arreglo**: el codigo de OTRO participante se marca SIEMPRE (con un
+extracto legible), el ultimo va aparte y entero, y la entrega propia se
+recorta con principio y final (la estructura y la logica que hay que
+arreglar estan en los dos extremos).
+
+### 🐛 El codigo pegado por el usuario se destruia al pintarse (E81)
+
+**Sintoma**: el usuario pegaba su fichero (el `.drawio`, el `.html`, un
+`.js`) SIN vallas de markdown y el chat lo destrozaba: las lineas
+**indentadas** salian como "indented code blocks" (un `<pre>` por racha, asi
+que el `.drawio` de la QA se rompia en **16 bloques** en vez de 2) y las
+etiquetas XML/HTML las quitaba DOMPurify (se perdian **5 lineas**).
+
+**Arreglo**: cada documento de marcado pegado se envuelve en su propia
+valla y sale como un bloque con el codigo ENTERO; un fichero de codigo de
+cualquier lenguaje tambien; y la prosa normal del usuario no se toca
+nunca. Ademas el saneo de "texto corrupto" ya no toca el codigo (dentro de
+un bloque el texto es literal: `total中文` es un identificador VALIDO y se
+estaba mutilando).
+
+**INDICIO DE LAS APPS DE REFERENCIA**: Open WebUI (una de las apps de
+`tmp_msn/bases/`) distingue en su renderizador los bloques de codigo que
+vienen de una VALLA de los que salen de una racha INDENTADA
+(`token.codeBlockStyle !== 'indented'`): sabe que un bloque indentado
+puede estar PARTIDO en varios, que es justo lo que rompia el chat.
+
+### 🐛 La sala de expertos perdia turnos (E82)
+
+**Sintoma**: un participante (`minimax-m3.1-flash:cloud`) respondio con **644
+caracteres tras 84 522 de razonamiento**, sin entregar el codigo que le
+habian pedido: el usuario tuvo que reclamarlo en la ronda siguiente
+("no entregaste tu codigo...").
+
+**Por que no se detectaba**: la deteccion que ya habia solo se activa con
+`done_reason: length` (la respuesta cortada) y aqui el modelo **paro por su
+cuenta**; ademas un turno que termina bien borra la marca de "se come el
+presupuesto", asi que hacia lo que queria otra vez.
+
+**Arreglo**: se mira el **razonamiento frente a la respuesta** (sin mirar
+por que se corto): si el modelo penso 20 veces mas de lo que entrego, el
+turno se da por perdido, se marca el modelo para que el turno siguiente
+vaya sin razonamiento, y **no se borra la marca** en ese mismo turno.
+
+### 🐛 Los nombres de descarga y el historial que confundia al modelo (E83)
+
+**Sintoma 1 (los nombres)**: la cuenta de nombres iba por nombre BASE, pero
+el nombre que se **entregaba** no se apuntaba. Otro bloque que ya se
+llamaba `enciclopedia-2` lo recibia tal cual y se chocaba con el que ya se
+habia entregado: la QA se llevo un `enciclopedia-2 (1).html` (un fichero
+distinto, de 2 253 caracteres, no los 65 336 del segundo).
+
+**Sintoma 2 (el historial)**: el mensaje de un participante se recortaba a
+media frase con el marcador *"la app recorta por el limite de contexto"*.
+Ese marcador es justo lo que el modelo lee como "el CODIGO que me han dado
+esta cortado". Consecuencia medida (turno de las 23:15 de minimax):
+
+> "En mis entregas anteriores aparece el aviso del sistema: *«»*. Eso
+> significa que el `enciclopedia.html` que recibiste quedo cortado a mitad
+> del `<script>`"
+
+y minimax **rehizo el proyecto entero** (42 093 caracteres) para "arreglar"
+un fichero que nunca estuvo roto.
+
+**Arreglo**: los nombres entregados se apuntan y el siguiente libre se
+busca en la FAMILIA (`enciclopedia-2.html` es de la familia `enciclopedia`,
+asi que el siguiente es `enciclopedia-3.html` y no `enciclopedia-2-2.html`);
+y el mensaje ajeno se recorta por lineas, con principio y final, con una
+marca HONESTA ("extracto del mensaje: N de M caracteres"), que no dice que
+la app haya roto nada. La entrega PROPIA conserva su aviso (E51): el
+modelo tiene que saber que SU entrega esta recortada.
+
+### 🐛 El HTML del modelo se pintaba como una pagina web dentro del chat (E84)
+
+**Sintoma** (en la captura de pantalla de la QA): dentro del chat, debajo
+del bloque de codigo, se veia la barra de herramientas del visor del
+modelo ("Abrir", "Biblioteca", "Guardar .drawio", "PNG", "Presentar") como
+HTML **VIVO**, con sus botones pulsables y sin su estilo.
+
+**Causa**: las tres protecciones de codigo abandonaban en cuanto el texto
+tenia una valla (`if (!t || t.includes("```")) return t;`). Un mensaje
+puede tener un bloque de codigo Y un documento de marcado FUERA de ese
+bloque (el modelo entrega el motor en un bloque y el visor aparte), y
+entonces el documento se quedaba SIN proteger: DOMPurify deja pasar
+`<button>` (esta en su lista de tags permitidos) y veta `<style>`, y el
+codigo de ese visor no estaba en **ningun** sitio (no se podia copiar ni
+descargar).
+
+**Arreglo**: `mapaDeVallas` dice que lineas estan dentro de una valla (con
+los mismos criterios que `protectCodeBlocks`) y la proteccion trabaja
+**fuera** de ellas; ademas, un documento con elementos INTERACTIVOS
+(`<button>`, `<input>`, `<canvas>`...) se envuelve siempre, aunque sea
+pequeno.
+
+**INDICIO DE LAS APPS DE REFERENCIA**: Open WebUI trata el HTML crudo del
+modelo como **TEXTO**, nunca como una pagina web: en su renderizador
+(`HTMLToken.svelte`) el token HTML se sanea con DOMPurify y solo se pinta
+en el modo "documento" explicito.
+
+### 🧪 Verificado
+
+- **99 grupos** de comprobaciones (antes 84) y **70 E2E** de navegador real
+  (antes 68), todos en verde, y la suite completa se pasa **dos veces**.
+- Cada ronda replica los **prompts EXACTO** de la QA (se sacan del export de
+  chats, no se reescriben) y comprueba, en el navegador de verdad, que lo
+  que se pinta es lo que dice el texto, que el HTML del modelo no se pinta
+  vivo, y que el historial no lleva marcadores que confundan al modelo.
+- La **puerta de calidad** revisa toda la evidencia de la ronda (los tres
+  chats, el HAR, la consola y los ficheros descargados): los bloques del DOM
+  son los del texto, los ficheros descargados son byte a byte un bloque del
+  chat, los nombres no se repiten y el render no congela el hilo principal.
+
+### 📚 Documentación
+
+- El README ya no lleva el bloque de novedades en la cabecera: esa
+  informacion vive en el CHANGELOG (que es donde se escribe una entrada por
+  ronda, con el **porque** de cada cambio).
+
+---
+
 ## [3.1.1] - 2026-12-11
 
 Correccion del bug que la ronda de QA del 10/12/2026 no habia reportado

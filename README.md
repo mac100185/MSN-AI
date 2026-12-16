@@ -4,7 +4,7 @@
 
 > *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
-**Versión 3.1.1** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
+**Versión 3.1.2** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
   <img src="assets/screenshots/msn-ai-v3.1.0.png" alt="MSN-AI v3.1.0 - Interfaz principal" width="850"/>
@@ -1515,7 +1515,7 @@ la leen de ahí, así que nunca pueden desincronizarse entre sí.
 Al publicar una versión nueva:
 
 ```bash
-echo "3.1.1" > VERSION
+echo "3.1.2" > VERSION
 ```
 
 y se actualiza la cabecera correspondiente del `CHANGELOG.md`.
