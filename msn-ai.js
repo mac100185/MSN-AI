@@ -6030,25 +6030,64 @@ class MSNAI {
           aiMessage.truncated = true;
           aiMessage.truncatedReason = "length";
         } else if (aiMessage.content) {
-          // E38: el aviso de error NO se pega al contenido.
+          // E85: el turno puede acabar en ERROR con el contenido A MEDIAS
+          // (una valla de codigo abierta). En ese caso la respuesta esta
+          // incompleta y el usuario necesita el boton de "Continuar": si no,
+          // se queda con un fichero roto a media linea y sin forma de pedir
+          // el resto.
           //
-          // Antes se hacia "contenido += '\n\n---\n\n' + errorMsg". Eso
-          // contaminaba tres cosas: lo que veia el usuario (la respuesta
-          // terminaba en un aviso de la app), lo que se exportaba y lo que
-          // el modelo receive en los turnos siguientes (leeria su propio
-          // aviso de error como parte de su respuesta).
-          //
-          // Medido el 26/11/2026 con qwen3.5:0.8b: la respuesta del modelo
-          // (6 766 caracteres)acababa con "⚠️ qwen3.5:0.8b: No se pudo
-          // obtener respuesta en este momento." pegado al final.
-          //
-          // El aviso se guarda aparte (message.errorNotice) y se pinta como
-          // bloque independiente, DEBAJO del contenido.
-          aiMessage.errorNotice = errorMsg;
-          console.warn(
-            `⚠️ [SendMessage] ${chat.model}: el turno termino con error pero ` +
-              `hay ${aiMessage.content.length} caracteres escritos: se conservan.`,
-          );
+          // Medido el 16/12/2026 en los chats de la QA (Windows): la
+          // respuesta de qwen3.5:0.8b se corto en "// Calculamos deriv"
+          // porque la peticion agoto el tiempo. El mensaje solo llevaba el
+          // aviso de error (sin "Continuar"), con un bloque de codigo
+          // abierto y el codigo a medias.
+          let vallaAbierta = false;
+          if (typeof this.turnoIncompletoPorCodigoAbierto === "function") {
+            vallaAbierta = !!this.turnoIncompletoPorCodigoAbierto(
+              String(aiMessage.content || ""),
+            );
+          } else if (typeof this.analizarVallas === "function") {
+            try {
+              vallaAbierta = !!(
+                (this.analizarVallas(String(aiMessage.content || "")) || {})
+                  .abierta
+              );
+            } catch (e) {
+              vallaAbierta = false;
+            }
+          }
+          if (vallaAbierta) {
+            aiMessage.truncated = true;
+            aiMessage.truncatedReason = "length";
+            // El aviso de error se conserva APARTE (E38): no se pega al
+            // contenido, que es lo que el modelo recibe en los turnos
+            // siguientes.
+            aiMessage.errorNotice = errorMsg;
+            console.warn(
+              `⚠️ [SendMessage] ${chat.model}: el turno termino con error y el ` +
+                `codigo quedo a medias: se ofrece "Continuar".`,
+            );
+          } else {
+            // E38: el aviso de error NO se pega al contenido.
+            //
+            // Antes se hacia "contenido += '\n\n---\n\n' + errorMsg". Eso
+            // contaminaba tres cosas: lo que veia el usuario (la respuesta
+            // terminaba en un aviso de la app), lo que se exportaba y lo que
+            // el modelo receive en los turnos siguientes (leeria su propio
+            // aviso de error como parte de su respuesta).
+            //
+            // Medido el 26/11/2026 con qwen3.5:0.8b: la respuesta del modelo
+            // (6 766 caracteres)acababa con "⚠️ qwen3.5:0.8b: No se pudo
+            // obtener respuesta en este momento." pegado al final.
+            //
+            // El aviso se guarda aparte (message.errorNotice) y se pinta como
+            // bloque independiente, DEBAJO del contenido.
+            aiMessage.errorNotice = errorMsg;
+            console.warn(
+              `⚠️ [SendMessage] ${chat.model}: el turno termino con error pero ` +
+                `hay ${aiMessage.content.length} caracteres escritos: se conservan.`,
+            );
+          }
         } else {
           aiMessage.content = errorMsg;
 
@@ -20584,12 +20623,59 @@ MSNAI.prototype.envolverHtmlSinValla = function (texto) {
     t.match(/<!DOCTYPE\s+html/i) || t.match(/<html[\s>]/i) || null;
   if (!m) return t;
   const inicio = m.index;
+  // E85: el ancla tiene que estar al PRINCIPIO de una linea.
+  //
+  // Antes se buscaba el "<html>" (o el "<!DOCTYPE html>") en CUALQUIER punto
+  // del texto, incluso dentro de una frase o de un codigo en linea. Con una
+  // respuesta que EXPLICA un HTML ("...con la etiqueta `<html>` y define el
+  // lenguaje...") el lanzador creia que el modelo habia entregado un
+  // documento entero, y envolvia TODO lo que venia despues en una valla.
+  //
+  // Lo que veia el usuario (medido el 16/12/2026 en los chats de la QA en
+  // Windows, con la respuesta de llama3.2 sobre el visor de imagenes):
+  //
+  //   - la primera mitad de la respuesta, como prosa;
+  //   - y la segunda mitad, como un bloque de codigo GIGANTE, con el texto
+  //     del modelo dentro pero **sin palabras clave** (no es codigo: es
+  //     prosa con marcas de markdown).
+  //
+  // El ancla de un documento real esta al principio de una linea (lo escribe
+  // el modelo asi: "<!DOCTYPE html>" o "<html lang="es">"). Si no lo esta, no
+  // es un documento: es una frase que habla de HTML.
+  const antes = t.slice(0, inicio);
+  const desdeLinea = antes.lastIndexOf("\n") + 1;
+  if (antes.slice(desdeLinea).trim() !== "") return t;
   const cuerpo = t.slice(inicio);
   // Un documento entero: por debajo de esto es un fragmento, no un fichero.
   if (cuerpo.length < 2000) return t;
-  const antes = t.slice(0, inicio).replace(/\s+$/, "");
+  const antesDoc = antes.replace(/\s+$/, "");
   const cierre = cuerpo.replace(/\s+$/, "");
-  return `${antes}\n\n\`\`\`html\n${cierre}\n\`\`\`\n`;
+  return `${antesDoc}\n\n\`\`\`html\n${cierre}\n\`\`\`\n`;
+};
+
+/**
+ * E85: ¿el turno se quedo A MEDIAS, con una valla de codigo abierta?
+ *
+ * Cuando la peticion se agota (tiempo, presupuesto) el modelo puede
+ * quedarse a media linea dentro de un bloque de codigo. El mensaje esta
+ * incompleto aunque no haya llegado ningun aviso de "respuesta cortada":
+ * sin esto, el usuario se queda con un fichero roto y sin boton de
+ * "Continuar" (medido el 16/12/2026 en los chats de la QA en Windows: la
+ * respuesta de qwen3.5:0.8b se corto en "// Calculamos deriv").
+ *
+ * @param {string} texto - Contenido del turno
+ * @returns {boolean} true si hay una valla abierta
+ */
+MSNAI.prototype.turnoIncompletoPorCodigoAbierto = function (texto) {
+  const s = String(texto || "");
+  if (!s.trim()) return false;
+  if (typeof this.analizarVallas !== "function") return false;
+  try {
+    const vallas = this.analizarVallas(s) || {};
+    return !!vallas.abierta;
+  } catch (e) {
+    return false;
+  }
 };
 
 /**

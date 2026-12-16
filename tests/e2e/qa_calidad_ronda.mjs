@@ -597,11 +597,28 @@ try {
         for (const w of fuera.querySelectorAll('.code-block-wrapper')) w.remove();
         const vivos = [...fuera.querySelectorAll('button,input,select,textarea,canvas')]
           .map(el => el.tagName + ':' + (el.textContent || '').trim().slice(0, 30));
+        // E85: prosa dentro de un bloque de codigo (un bloque SIN palabras
+        // clave y con marcas de markdown no es codigo: es prosa metida en
+        // una valla).
+        let prosaEnCodigo = false;
+        let resumenCodigo = '';
+        for (const code of d.querySelectorAll('pre > code')) {
+          const texto = code.textContent || '';
+          const marcas = (texto.match(/^\\s*\\*\\*\\S+/gm) || []).length;
+          const kw = code.querySelectorAll('.hljs-keyword').length;
+          if (marcas >= 2 && kw === 0) {
+            prosaEnCodigo = true;
+            resumenCodigo = texto.slice(0, 70).replace(/\\s+/g, ' ');
+            break;
+          }
+        }
         out.push({
           etiqueta: String(c.title).slice(0, 14) + ' [' + (m.model || '') + ']',
           len: t.length,
           bloques: d.querySelectorAll('pre > code').length,
           vivos,
+          prosaEnCodigo,
+          resumenCodigo,
         });
       }
     }
@@ -617,6 +634,23 @@ try {
         ? conVivos
             .slice(0, 3)
             .map((x) => `${x.etiqueta}: ${x.vivos.join(", ")}`)
+            .join(" | ")
+        : `${r8.length} mensajes comprobados`,
+    );
+    // E85: la PROSA dentro de un bloque de codigo.
+    //
+    // Un bloque de codigo SIN palabras clave y con marcas de markdown ("**")
+    // no es codigo: es prosa que el app metio en una valla. Asi se veia la
+    // respuesta de llama3.2 sobre el visor (la mitad de la respuesta como un
+    // bloque gigante, en vez de prosa).
+    const prosaEnCodigo = r8.filter((x) => x.prosaEnCodigo);
+    check(
+      "ningun bloque de codigo contiene prosa del modelo",
+      prosaEnCodigo.length === 0,
+      prosaEnCodigo.length
+        ? prosaEnCodigo
+            .slice(0, 3)
+            .map((x) => `${x.etiqueta}: ${x.resumenCodigo}`)
             .join(" | ")
         : `${r8.length} mensajes comprobados`,
     );

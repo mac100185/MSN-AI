@@ -9,6 +9,107 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.3] - 2026-12-16
+
+Ronda de QA en **Windows** (con modelos locales y de nube, chats individuales
+y las dos salas de expertos), con los prompts EXACTO que usa la QA: una
+enciclopedia 3D, un visor de imagenes, un reproductor de MP3, un visor de
+diagramas `.drawio` y el analisis de una imagen y de un PDF.
+
+Lo que se arregla, en una linea cada cosa:
+
+- Una respuesta que **habla de HTML** ya no se parte: el usuario veia media
+  respuesta como un bloque de codigo gigante y **sin palabras clave**.
+- Un turno que se agota con el codigo **a medias** ya ofrece «Continuar».
+- El lanzador de **Windows** ya no avisa de que el servidor esta caido
+  cuando esta perfecto (y ya no vuelca el HTML de la pagina de error).
+
+### 🐛 Una respuesta que habla de HTML se partia en dos (E85)
+
+**Sintoma** (medido el 16/12/2026 en los chats de la QA): la respuesta de
+`llama3.2:latest` que analizaba un visor de imagenes se partia. La primera
+mitad se veia como prosa y la segunda, como un **bloque de codigo gigante**,
+sin palabras clave (no era codigo: era la prosa del modelo con sus marcas de
+markdown dentro).
+
+**Causa**: `envolverHtmlSinValla` (E75) busca el `<!DOCTYPE html>` o el
+`<html>` en **cualquier punto** del texto, incluso dentro de una frase o de
+un codigo en linea. Con una respuesta que explica un HTML («...con la
+etiqueta `<html>` y define el lenguaje...») el lanzador creia que el modelo
+habia entregado un documento entero y envolvia **todo lo que venia
+despues** en una valla.
+
+**Arreglo**: el ancla tiene que estar al **principio de una linea** (lo
+escribe el modelo asi cuando entrega un documento: `<!DOCTYPE html>` o
+`<html lang="es">`). Si no lo esta, no es un documento: es una frase que
+habla de HTML. Un documento de verdad sigue protegiéndose igual.
+
+### 🐛 Un turno agotado con el codigo a medias no ofrecia «Continuar» (E85)
+
+**Sintoma**: la respuesta de `qwen3.5:0.8b` al pedir un ejemplo de
+funciones cuadraticas se corto en `// Calculamos deriv` (la peticion agoto
+el tiempo). El mensaje llevaba el aviso de error, pero **no** el boton de
+«Continuar»: el usuario se quedaba con un fichero roto a media linea y sin
+forma de pedir el resto.
+
+**Arreglo**: si el turno acaba en error pero el contenido tiene una **valla
+de codigo abierta**, la respuesta esta incompleta y se marca como tal (con
+su boton de «Continuar»). El aviso de error se conserva **aparte**, como ya
+hacia E38: no se pega al contenido, que es lo que el modelo recibe en los
+turnos siguientes.
+
+### 🐛 El lanzador de Windows avisaba de que el servidor estaba caido (E85)
+
+**Sintoma** (medido el 16/12/2026 en el informe de la QA, Windows): al
+arrancar, el lanzador decia
+
+```
+Advertencia: El servidor puede no estar respondiendo correctamente
+Error: <!DOCTYPE html> ... :root { color-scheme: light dark; } ...
+```
+
+y a continuacion voluaba por pantalla el **HTML de la pagina de error** (con
+su CSS). El servidor estaba **perfecto**: la app funciono toda la sesion.
+
+**Causa**: la comprobacion de salud pedia la **raiz** (`/`). Los dos
+servidores del proyecto responden 404 a proposito en `/` (por seguridad no se
+sirve el proyecto entero, y el de Node convierte `/` en `/index.html`, que no
+existe). Con la raiz, `Invoke-WebRequest` fallaba siempre.
+
+Lo de mas: cuando el servidor se detiene de verdad, el lanzador acababa
+anunciando «esta ejecutandose!» con la URL **a medias** (`/msn-ai.html` sin
+host) y dejava un `False` suelto en la consola.
+
+**Arreglo**:
+- la comprobacion pide la **pagina de la app** (`/msn-ai.html`);
+- el aviso de error imprime solo el mensaje de la excepcion (no el cuerpo
+  de la respuesta);
+- la URL base se deja puesta siempre, y el valor de retorno del navegador
+  se descarta (para que no salga un `False` suelto);
+- y hay una comprobacion nueva en `test_despliegues.js` que falla si algún
+  lanzador vuelve a pedir la raiz.
+
+### 🧪 Verificado
+
+- **101 grupos** de comprobaciones (antes 99) y **71 E2E** de navegador real
+  (antes 70), todos en verde, y la suite completa se pasa **dos veces**.
+- La puerta de calidad revisa toda la evidencia de la ronda (los 8 chats, el
+  HAR, la consola y los ficheros descargados): los bloques del DOM son los
+  del texto, los ficheros descargados son byte a byte un bloque del chat, los
+  nombres no se repiten, ningun mensaje pinta el HTML del modelo como pagina
+  web, ningun bloque de codigo contiene prosa y el render no congela el hilo
+  principal.
+- Cada ronda replica los **prompts EXACTO** de la QA (se sacan del export de
+  chats, no se reescriben), en los chats individuales y en las dos salas.
+
+### 📚 Documentación
+
+- El `CHANGELOG.md` lleva una entrada por ronda, con el **porque** de cada
+  cambio (y ahora la regla es explicita en `AGENTS.md`: el CHANGELOG se
+  actualiza en cada ronda).
+
+---
+
 ## [3.1.2] - 2026-12-15
 
 Cinco rondas de QA (E80 a E84) contra los modelos **en la nube** (salas

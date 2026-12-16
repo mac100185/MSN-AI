@@ -52,7 +52,7 @@ if (Test-Path $versionFile) {
     $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
                         Select-Object -First 1)
 }
-if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.2" }
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.3" }
 $MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
 
 Write-Host "============================================" -ForegroundColor Cyan
@@ -464,26 +464,62 @@ function Start-WebServer {
             # Verificar que el servidor no se haya detenido
             if ($null -ne $script:ServerProcess -and -not $script:ServerProcess.HasExited) {
                 # Intentar hacer una conexion de prueba al servidor
+                #
+                # E85: se pide la PAGINA DE LA APP, no la raiz.
+                #
+                # Los dos servidores del proyecto responden 404 en "/" a
+                # proposito (por seguridad no se sirve el proyecto entero, y
+                # el de Node convierte "/" en "/index.html", que no existe).
+                # Con la raiz, `Invoke-WebRequest` fallaba SIEMPRE y el
+                # lanzador decia "El servidor puede no estar respondiendo
+                # correctamente" y volcaba por pantalla el HTML de la pagina
+                # de error (con su CSS), aunque el servidor estuviese
+                # PERFECTO.
+                #
+                # Medido el 16/12/2026 en el informe de la QA (Windows): el
+                # servidor arranco bien y la app funciono toda la sesion, pero
+                # el lanzador mostro el aviso y el error de arriba.
+                $testUrl = "http://localhost:$script:ServerPort/msn-ai.html"
+                $script:ServerUrl = "http://localhost:$script:ServerPort"
                 try {
-                    $testUrl = "http://localhost:$script:ServerPort"
                     $response = Invoke-WebRequest -Uri $testUrl -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
 
                     if ($response.StatusCode -eq 200) {
-                        $script:ServerUrl = $testUrl
                         Write-Host "Servidor HTTP verificado y funcionando correctamente" -ForegroundColor Green
                         return $true
                     }
                 }
                 catch {
-                    Write-Host "Advertencia: El servidor puede no estar respondiendo correctamente" -ForegroundColor Yellow
-                    Write-Host "Error: $_" -ForegroundColor Gray
+                    # Si HAY respuesta, el servidor esta vivo: lo que falla es
+                    # la pagina, no el servidor. Solo se avisa si no hay
+                    # respuesta (el servidor no esta escuchando).
+                    #
+                    # La excepcion se copia ANTES del try anidado: dentro de
+                    # el, "$_" es el error del try anidado, no el de la
+                    # peticion.
+                    $excepcion = $_.Exception
+                    $conRespuesta = $false
+                    try {
+                        if ($null -ne $excepcion.Response) { $conRespuesta = $true }
+                    }
+                    catch { $conRespuesta = $false }
+                    if (-not $conRespuesta) {
+                        Write-Host "Advertencia: El servidor no responde en $testUrl" -ForegroundColor Yellow
+                        # Solo el mensaje de la excepcion: con $_ se imprime
+                        # TODO el cuerpo de la respuesta (el HTML de la pagina
+                        # de error, con su CSS) por pantalla.
+                        Write-Host "Error: $($excepcion.Message)" -ForegroundColor Gray
+                    }
                     # Aun asi, intentamos continuar
-                    $script:ServerUrl = "http://localhost:$script:ServerPort"
                     return $true
                 }
             }
             else {
                 Write-Host "El servidor se detuvo inesperadamente" -ForegroundColor Red
+                # E85: la URL se deja puesta igualmente, para que el mensaje
+                # de abajo (y el navegador) no acaben con una URL a medias
+                # ("/msn-ai.html" sin host).
+                $script:ServerUrl = "http://localhost:$script:ServerPort"
                 return $false
             }
         }
@@ -518,7 +554,7 @@ function Start-WebServer {
                 # levanta (Node atado a otra direccion, puerto ocupado por
                 # otra cosa) el navegador abre una pestaña en blanco y el
                 # usuario no sabe que paso.
-                $testUrl = "http://localhost:$script:ServerPort"
+                $testUrl = "http://localhost:$script:ServerPort/msn-ai.html"
                 $ok = $false
                 for ($i = 0; $i -lt 10; $i++) {
                     Start-Sleep -Milliseconds 500
@@ -529,13 +565,16 @@ function Start-WebServer {
                     catch { }
                 }
                 if ($ok) {
-                    $script:ServerUrl = $testUrl
+                    $script:ServerUrl = "http://localhost:$script:ServerPort"
                     Write-Host "Servidor HTTP verificado y funcionando correctamente" -ForegroundColor Green
                     return $true
                 }
                 else {
                     Write-Host "El servidor arranco pero no responde en $testUrl" -ForegroundColor Red
                     Write-Host "Prueba a cerrar la terminal y volver a ejecutar el script" -ForegroundColor Yellow
+                    # E85: la URL se deja puesta, para que el mensaje de abajo
+                    # no muestre una URL a medias.
+                    $script:ServerUrl = "http://localhost:$script:ServerPort"
                     return $false
                 }
             }
@@ -684,7 +723,10 @@ switch ($method) {
         if ($serverStarted -and $null -ne $script:ServerProcess) {
             Write-Host ""
             $fullUrl = "$script:ServerUrl/msn-ai.html"
-            Open-Application $fullUrl
+            # E85: el valor de retorno se descarta a proposito. Si no, PowerShell
+            # lo IMPRIME por pantalla (un "False" suelto en medio del informe
+            # de la QA, medido el 16/12/2026 en Windows).
+            $null = Open-Application $fullUrl
 
             Write-Host ""
             Write-Host "============================================" -ForegroundColor Cyan
@@ -729,6 +771,9 @@ switch ($method) {
         else {
             Write-Host ""
             Write-Host "No se pudo iniciar el servidor web" -ForegroundColor Red
+            Write-Host ""
+            Write-Host "Lo que ha pasado:" -ForegroundColor Yellow
+            Write-Host "  - el servidor se detuvo al arrancar (mira mas arriba el motivo)" -ForegroundColor White
             Write-Host ""
             Write-Host "Soluciones:" -ForegroundColor Yellow
             Write-Host "  1. Instala Python: https://www.python.org/downloads/" -ForegroundColor White

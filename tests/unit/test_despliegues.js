@@ -110,6 +110,37 @@ console.log("\n=== A: una sola versión (fichero VERSION) ===\n");
     ofensores.join(" | "),
   );
 
+  // E85: la comprobacion de salud del servidor pide la PAGINA DE LA APP, no
+  // la raiz.
+  //
+  // Los dos servidores del proyecto responden 404 en "/" a proposito (por
+  // seguridad no se sirve el proyecto entero; el de Node convierte "/" en
+  // "/index.html", que no existe). Con la raiz, la comprobacion fallaba
+  // SIEMPRE: el lanzador decia "El servidor puede no estar respondiendo
+  // correctamente" y volcaba por pantalla el HTML de la pagina de error (con
+  // su CSS), aunque el servidor estuviese perfecto.
+  //
+  // Medido el 16/12/2026 en el informe de la QA (Windows).
+  const raizEnLosLanzadores = [];
+  for (const f of [...LANZADORES_SHELL, ...LANZADORES_PS]) {
+    if (!exists(f)) continue;
+    const src = read(f);
+    // La COMPROBACION DE SALUD pide la raiz (la variable que se usa para
+    // la peticion). La URL base del servidor ("$script:ServerUrl = ...") si
+    // es correcta: la app se sirve en "$ServerUrl/msn-ai.html".
+    if (/\$testUrl\s*=\s*["'`]https?:\/\/localhost:[^"'`\/\s]*["'`]/i.test(src)) {
+      raizEnLosLanzadores.push(f);
+    }
+    if (/curl[^\n]*\shttp:\/\/localhost:[0-9]+(["'`\s]|$)/i.test(src)) {
+      raizEnLosLanzadores.push(f);
+    }
+  }
+  check(
+    "ningún lanzador comprueba la salud del servidor en la raiz (da 404)",
+    raizEnLosLanzadores.length === 0,
+    raizEnLosLanzadores.join(", "),
+  );
+
   // Y todos deben LEER el fichero VERSION.
   const sinLeer = [];
   for (const f of [...LANZADORES_SHELL, ...LANZADORES_PS]) {
