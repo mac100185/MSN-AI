@@ -10,28 +10,8 @@
   <img src="assets/screenshots/msn-ai-v3.1.0.png" alt="MSN-AI v3.1.0 - Interfaz principal" width="850"/>
 </p>
 
-**Novedades en v3.1.1**:
-
-- ✅ El **bloque de codigo de la sala de expertos** ya no se queda **sin
-  palabras clave**: el render final reutilizaba el HTML a medias del render
-  en vivo (y el JavaScript de dentro no se resaltaba porque el `<script>`
-  aun no estaba cerrado).
-
-**Novedades en v3.1.0** (cinco rondas de QA con los modelos en la nube):
-
-- ✅ El **software grande en un solo archivo** se pinta sin que la app se
-  congele: en la vista en vivo el bloque va sin resaltar (el HTML resaltado
-  es 17 veces mas grande) y se resalta al terminar el turno.
-- ✅ El **codigo ya no se pierde** cuando el detector de rachas confundia el
-  banner de comentario de un fichero grande con una degeneracion del modelo
-  (se tiraba el 87 % del codigo bueno).
-- ✅ Un **">" a pelo** en el texto de un HTML ya no se acusa de error (el
-  navegador lo acepta): la respuesta correcta no ofrece un "Continuar"
-  que no arregla nada.
-- ✅ La **sala de expertos** ya no re-pinta el chat entero al terminar cada
-  participante (440 ms de JS y mas de un segundo de hilo principal
-  bloqueado).
-- ✅ Un **documento entregado sin valla** de markdown ya no se pierde.
+Las novedades de cada versión están en el
+[CHANGELOG.md](CHANGELOG.md).
 
 ---
 
