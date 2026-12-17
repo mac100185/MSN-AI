@@ -69,6 +69,10 @@ final.
   turno va sin herramientas.
 - Tope de **4 rondas** por turno: un modelo que pide la misma herramienta
   sin parar se corta (y se avisa en la consola).
+- **El chat muestra lo que hizo la app** - Bajo la llamada a la
+  herramienta se ve su **resultado** (lo que se le devolvio al modelo),
+  para que el usuario sepa que hizo la app en su nombre. Es lo que hace
+  Open WebUI (el bloque de la llamada muestra el resultado al lado).
 
 **Herramientas de la app** (todas locales y de solo lectura):
 
@@ -130,6 +134,12 @@ la "x" solo se cambia cuando separa numeros.
   comprueba que la imagen se pinta, que la llamada se ve, que la app
   devuelve el resultado con un turno `tool` y que la respuesta final llega
   — en el chat individual y en la sala.
+- **Una prueba contra el servidor de verdad**
+  (`tests/e2e/qa_herramientas_reales_e86.mjs`): con un modelo real que
+  declara la capacidad `tools`, el modelo pide la herramienta, la app la
+  ejecuta, le devuelve el resultado y el modelo contesta. Comprobado con
+  `gemma4:31b-cloud`: «La hora actual es la 1:48 a.m. del 17 de diciembre
+  de 2026». La prueba se salta si no hay ningun modelo con esa capacidad.
 - **Suite completa en verde dos veces**: 102 grupos (1 omitida, el de Ollama
   real) + 72 E2E.
 

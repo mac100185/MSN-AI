@@ -1230,7 +1230,7 @@ bash tests/run.sh --e2e
 
 Por defecto se ejecutan **101 grupos**: el último (el `102/102`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **72** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **72** (más 14 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1258,8 +1258,8 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.309 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (39.512 líneas) - Lógica
-├── 📄 styles.css               # CSS (2.648 líneas) - Estilos
+├── 📄 msn-ai.js                # JavaScript (39.566 líneas) - Lógica
+├── 📄 styles.css               # CSS (2.669 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1416,10 +1416,10 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **43.469 líneas totales** de código frontend
+- **43.544 líneas totales** de código frontend
   - HTML: 1.309 líneas
-  - JavaScript: 39.512 líneas
-  - CSS: 2.648 líneas
+  - JavaScript: 39.566 líneas
+  - CSS: 2.669 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
@@ -1468,7 +1468,7 @@ MSN-AI/
 
 ### Pruebas
 - **102 grupos** de comprobaciones automáticas (**101 grupos** por defecto; el último es
-  contra el Ollama real) y **72 E2E** de navegador (más 13 lentas con
+  contra el Ollama real) y **72 E2E** de navegador (más 14 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
