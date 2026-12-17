@@ -931,6 +931,27 @@ a {
     padding: 6px;
 }
 
+/* E86: el resultado de la herramienta (lo que la app le devolvio al
+   modelo). El usuario tiene que ver que hizo la app en su nombre. */
+.message-toolcall-result {
+    margin: 4px 0 0 0;
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 0.9em;
+    background-color: #f0fff4;
+    border: 1px solid #34a853;
+    border-radius: 4px;
+    padding: 6px;
+}
+
+.message-toolcall-result.error {
+    background-color: #fff5f5;
+    border-color: #d93025;
+}
+
 .message-content del {
     text-decoration: line-through;
 }

@@ -8401,6 +8401,20 @@ class MSNAI {
                     pedidas,
                     { chat, chatId: chat.id },
                   );
+                  // E86: el resultado se pinta en el mensaje (el usuario ve
+                  // que hizo la app en su nombre).
+                  this.anadirResultadosHerramientas(pedidas, resultados);
+                  if (turno && turno.aiMessage && Array.isArray(turno.aiMessage.toolCalls)) {
+                    for (const c of pedidas) {
+                      const ya = turno.aiMessage.toolCalls.find(
+                        (x) => x && x.id === c.id,
+                      );
+                      if (ya) {
+                        ya.ok = c.ok;
+                        ya.resultado = c.resultado;
+                      }
+                    }
+                  }
                   requestBody.messages.push({
                     role: "assistant",
                     content: "",
@@ -24717,6 +24731,14 @@ MSNAI.prototype.attachToolCallsBlock = function (elemento, mensaje) {
     args.className = "message-toolcall-args";
     args.textContent = JSON.stringify(c.argumentos || {}, null, 2);
     item.appendChild(args);
+    // E86: el resultado de la herramienta (lo que la app le devolvio al
+    // modelo). El usuario tiene que ver que hizo la app en su nombre.
+    if (c.resultado !== undefined && c.resultado !== null) {
+      const res = document.createElement("pre");
+      res.className = c.ok ? "message-toolcall-result" : "message-toolcall-result error";
+      res.textContent = String(c.resultado).slice(0, 4000);
+      item.appendChild(res);
+    }
     det.appendChild(item);
   }
   const contenido = elemento.querySelector(".message-content");
@@ -25458,6 +25480,36 @@ MSNAI.prototype.ejecutarHerramientasPedidas = async function (
     );
   }
   return resultados;
+};
+
+/**
+ * E86: anade el RESULTADO de cada herramienta a las llamadas que se pintan.
+ *
+ * Por que: el usuario tiene que ver QUE ha hecho la app en su nombre (y
+ * que le devolvio), no solo que el modelo pidio algo. Es lo que hace
+ * Open WebUI (el bloque de la llamada muestra el resultado al lado).
+ *
+ * @param {Array} llamadas - Las llamadas (se modifican)
+ * @param {Array} resultados - Los resultados de la ejecucion
+ * @returns {Array} Las llamadas con el resultado puesto
+ */
+MSNAI.prototype.anadirResultadosHerramientas = function (
+  llamadas,
+  resultados,
+) {
+  const lista = Array.isArray(llamadas) ? llamadas : [];
+  const porId = new Map();
+  for (const r of Array.isArray(resultados) ? resultados : []) {
+    if (r && r.id) porId.set(r.id, r);
+  }
+  for (const c of lista) {
+    if (!c) continue;
+    const r = porId.get(String(c.id || ""));
+    if (!r) continue;
+    c.ok = r.ok;
+    c.resultado = r.resultado;
+  }
+  return lista;
 };
 
 /**
@@ -36966,6 +37018,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         chat,
         chatId: chat.id,
       });
+      // E86: el resultado de cada herramienta se pinta en el mensaje.
+      this.anadirResultadosHerramientas(pedidas, resultados);
       // El turno del modelo (con sus llamadas) y, detras, los resultados.
       messages.push({
         role: "assistant",

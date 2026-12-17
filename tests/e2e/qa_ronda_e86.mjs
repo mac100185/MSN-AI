@@ -224,6 +224,11 @@ try {
     String(r.textoHerramientas || "").includes("herramienta"),
     r.textoHerramientas,
   );
+  check(
+    "el bloque de herramientas muestra el RESULTADO (lo que hizo la app)",
+    String(r.textoHerramientas || "").includes("iso"),
+    r.textoHerramientas,
+  );
 
   check(
     "la respuesta final llega tras el resultado de la herramienta",

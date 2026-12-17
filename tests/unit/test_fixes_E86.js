@@ -72,6 +72,7 @@ const {
     "getContenidoParaHistorial",
     "attachMediaBlock",
     "attachToolCallsBlock",
+    "anadirResultadosHerramientas",
     "stripMetrics",
   ]);
 
@@ -455,6 +456,23 @@ const {
   check(
     "cada resultado lleva el id de la llamada (para emparejarla)",
     resultados[1].id === "c2",
+  );
+
+  // E86: el resultado se anade a la llamada que se pinta (el usuario tiene
+  // que ver que hizo la app en su nombre).
+  const llamadas = [
+    { id: "c1", nombre: "hora_actual", argumentos: {} },
+    { id: "c2", nombre: "calcular", argumentos: { expresion: "1+1" } },
+  ];
+  app.anadirResultadosHerramientas(llamadas, resultados);
+  check(
+    "la llamada recibe su resultado",
+    llamadas[0].resultado && llamadas[0].resultado.includes("iso"),
+    String(llamadas[0].resultado).slice(0, 40),
+  );
+  check(
+    "la llamada recibe si la herramienta fue bien",
+    llamadas[0].ok === true && llamadas[1].ok === true,
   );
 
   // ---------------------------------------------------------------

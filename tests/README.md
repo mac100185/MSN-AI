@@ -279,6 +279,18 @@ tests/
                                entrega casi nada se detecta (el turno
                                siguiente va sin razonamiento, que es lo que
                                evita perder la ronda)
+    qa_ronda_e86.mjs           el MULTIMEDIA y las HERRAMIENTAS (E86) contra un
+                               modelo de mentira: la imagen que entrega el
+                               modelo se PINTA, la llamada a la herramienta se
+                               ve, la app devuelve el resultado con un turno
+                               "tool" y la respuesta final llega — en el chat
+                               individual y en la sala
+    qa_herramientas_reales_e86.mjs  (LENTA) el ciclo de herramientas contra el
+                               servidor Ollama DE VERDAD (un modelo que
+                               declare la capacidad "tools"): el modelo pide
+                               la herramienta, la app la ejecuta, le devuelve
+                               el resultado y el modelo contesta. Se salta si
+                               no hay ningun modelo con esa capacidad
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones
@@ -458,7 +470,7 @@ Total de comprobaciones automáticas: **más de 1.600**.
 > **Cuántos grupos hay.** La suite tiene **102 grupos** numerados (del `1/102`
 > al `102/102`). Por defecto se ejecutan **101**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (71 con `--e2e`, más las 13 lentas con `--e2e-all`)
+> se cuentan aparte (71 con `--e2e`, más las 14 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
