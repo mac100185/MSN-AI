@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "极高（比平常思考更多，更慢）",
     "reasoning_effort_xhigh_short": "极高",
     "reasoning_effort_ultra": "超强（尽可能多）",
-    "reasoning_effort_ultra_short": "超强"
+    "reasoning_effort_ultra_short": "超强",
+    "tools_enabled": "允许模型使用工具",
+    "tools_enabled_off": "否(推荐)",
+    "tools_enabled_on": "是",
+    "tools_enabled_description": "模型可以在回答前索取数据(时间、计算、附件内容)。只有服务器声明支持的模型才会被声明这些工具,适用于个人聊天和专家房间。",
+    "custom_tools": "自定义工具(JSON)",
+    "custom_tools_description": "可以交给模型的额外工具。\"kind\": \"text\" 时返回固定回答;\"kind\": \"http\" 时调用你给出的 URL(参数在 POST 时放入请求体,在 GET 时放入查询串)并返回响应。它们会原样声明在模型的工具列表中。",
+    "custom_tools_invalid": "自定义工具不是有效的 JSON,未保存。"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -441,7 +448,11 @@
     "clear_confirm": "要清除此聊天中的所有消息吗？此操作无法撤销。",
     "long_wait_generic": "该模型回答可能需要一点时间。您可以用红色按钮停止。",
     "continue_instruction_open_comment": "另外：你打开了一个块注释（用 /* 开始）但没有关闭它。应用已在回答末尾将其关闭，使文本保持有效，因此请不要再次打开它。请直接继续编写代码。",
-    "continue_fix_failed_retry": "这次模型没有修正代码。你可以点击「继续」再让它修一次。"
+    "continue_fix_failed_retry": "这次模型没有修正代码。你可以点击「继续」再让它修一次。",
+    "tool_calls_one": "🔧 模型请求了 1 个工具",
+    "tool_calls_many": "🔧 模型请求了 {n} 个工具",
+    "media_image_alt": "模型生成的图片",
+    "media_download": "⬇ 下载"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

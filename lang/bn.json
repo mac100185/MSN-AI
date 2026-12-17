@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "খুব উচ্চ (স্বাভাবিকের চেয়ে বেশি ভাবে, ধীর)",
     "reasoning_effort_xhigh_short": "খুব উচ্চ",
     "reasoning_effort_ultra": "চরম (যতটা সম্ভব)",
-    "reasoning_effort_ultra_short": "চরম"
+    "reasoning_effort_ultra_short": "চরম",
+    "tools_enabled": "মডেলগুলোকে টুল ব্যবহার করতে দিন",
+    "tools_enabled_off": "না (প্রস্তাবিত)",
+    "tools_enabled_on": "হ্যাঁ",
+    "tools_enabled_description": "মডেল উত্তর দেওয়ার আগে ডেটা চাইতে পারে (সময়, হিসাব, সংযুক্তির বিষয়বস্তু)। সার্ভার যেসব মডেলকে সমর্থিত বলে, কেবল তাদের কাছেই টুল ঘোষণা করা হয়; একক চ্যাট ও বিশেষজ্ঞ ঘরে।",
+    "custom_tools": "নিজের টুল (JSON)",
+    "custom_tools_description": "অতিরিক্ত টুল যা আপনি মডেলকে দিতে পারেন। \"kind\": \"text\" হলে একটি নির্দিষ্ট উত্তর ফেরত দেয়; \"kind\": \"http\" হলে আপনার দেওয়া URL-এ কল করে (POST-এ আর্গুমেন্ট বডিতে, GET-এ কোয়েরিতে যায়) এবং উত্তর ফেরত দেয়। মডেলের টুল তালিকায় হুবহু এভাবেই ঘোষণা করা হয়।",
+    "custom_tools_invalid": "আপনার নিজের টুলগুলো বৈধ JSON নয়: সেগুলো সংরক্ষণ করা হয়নি।"
   },
   "export_import": {
     "export_title": "চ্যাট রপ্তানি করুন",
@@ -357,7 +364,11 @@
     "clear_confirm": "আপনি কি এই চ্যাটের সব বার্তা মুছে ফেলতে চান? এটি ফেরানো যাবে না।",
     "long_wait_generic": "এই মডেলটি উত্তর দিতে কিছুক্ষণ সময় নিতে পারে। আপনি লাল বোতাম দিয়ে এটি থামাতে পারেন।",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "এবার মডেল কোডটি সংশোধন করতে পারেনি। আবার অনুরোধ করতে «চালিয়ে যান» চাপতে পারেন।"
+    "continue_fix_failed_retry": "এবার মডেল কোডটি সংশোধন করতে পারেনি। আবার অনুরোধ করতে «চালিয়ে যান» চাপতে পারেন।",
+    "tool_calls_one": "🔧 মডেল ১টি টুল চেয়েছে",
+    "tool_calls_many": "🔧 মডেল {n}টি টুল চেয়েছে",
+    "media_image_alt": "মডেল দ্বারা তৈরি ছবি",
+    "media_download": "⬇ ডাউনলোড"
   },
   "messages": {
     "status_changed": "আমি আমার স্ট্যাটাস {status} এ পরিবর্তন করেছি। {message}",

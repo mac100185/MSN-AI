@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "अत्यंत उच्च (नेहमीपेक्षा जास्त विचार करतो, हळू)",
     "reasoning_effort_xhigh_short": "अत्यंत उच्च",
     "reasoning_effort_ultra": "अति उच्च (जितक��� शक्य)",
-    "reasoning_effort_ultra_short": "अति उच्च"
+    "reasoning_effort_ultra_short": "अति उच्च",
+    "tools_enabled": "मॉडेल्सना साधने वापरू द्या",
+    "tools_enabled_off": "नाही (शिफारस केलेले)",
+    "tools_enabled_on": "हो",
+    "tools_enabled_description": "उत्तर देण्यापूर्वी मॉडेल माहिती मागू शकते (वेळ, गणना, संलग्नकाची सामग्री). सर्व्हरने पाठवलेल्या मॉडेल्सनाच टूल जाहीर केली जातात; वैयक्तिक चॅटमध्ये आणि तज्ञ खोलींमध्ये.",
+    "custom_tools": "तुमची साधने (JSON)",
+    "custom_tools_description": "तुम्ही मॉडेलला देऊ शकणारी अतिरिक्त साधने. \"kind\": \"text\" मध्ये स्थिर उत्तर परत; \"kind\": \"http\" मध्ये तुम्ही दिलेली URL वर बोलावले जाते (POST मध्ये आर्ग्युमेंट्स बॉडीमध्ये, GET मध्ये क्वेरीमध्ये जातात) आणि उत्तर परत येते. मॉडेलच्या साधन यादीत तसेच घोषित केले जातात.",
+    "custom_tools_invalid": "तुमची स्वतःची साधने वैध JSON नाहीत: ती सेव्ह करण्यात आली नाहीत."
   },
   "export_import": {
     "export_title": "चॅट निर्यात करा",
@@ -357,7 +364,11 @@
     "clear_confirm": "या आपण हा चॅटचे सर्व संदेश पुसायचे आहात का? हे पूर्ववत करता येणार नाही.",
     "long_wait_generic": "हे मॉडेल उत्तर देण्यासाठी थोडा वेळ घेऊ शकतो. तुम्ही लाल बटणने थांबवू शकता.",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "या वेळी मॉडेलने कोड दुरुस्त केला नाही. पुन्हा विनंती करण्यासाठी «पुढे» दाबा."
+    "continue_fix_failed_retry": "या वेळी मॉडेलने कोड दुरुस्त केला नाही. पुन्हा विनंती करण्यासाठी «पुढे» दाबा.",
+    "tool_calls_one": "🔧 मॉडेलने 1 साधन मागितले",
+    "tool_calls_many": "🔧 मॉडेलने {n} साधने मागितली",
+    "media_image_alt": "मॉडेलने तयार केलेले प्रतिमे",
+    "media_download": "⬇ डाउनलोड"
   },
   "messages": {
     "status_changed": "मी माझी स्थिती {status} मध्ये बदलली आहे. {message}",

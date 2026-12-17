@@ -1149,7 +1149,7 @@ function room(models, messages) {
     //    fuera: ReferenceError al terminar el stream y el chat entero
     //    fallaba con "No se pudo obtener respuesta".
     const iDecl = src.indexOf("let contentChars = 0;");
-    const iReader = src.indexOf("const reader = response.body.getReader();");
+    const iReader = src.indexOf("reader = response.body.getReader();");
     const iUso = src.indexOf("if (contentChars === 0");
     check(
       "contentChars se declara ANTES del bloque try del streaming",

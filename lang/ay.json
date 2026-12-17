@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Jachʼu hatta yachqa (achka yuyaschi, más lento)",
     "reasoning_effort_xhigh_short": "Jachʼu hatta",
     "reasoning_effort_ultra": "Ulta (maypi ati)",
-    "reasoning_effort_ultra_short": "Ulta"
+    "reasoning_effort_ultra_short": "Ulta",
+    "tools_enabled": "Modelokunaka utakunakullaykta kichayta",
+    "tools_enabled_off": "Mana (mana)",
+    "tools_enabled_on": "Arí",
+    "tools_enabled_description": "Mamaqtañ yachaytaq qichapamanta mana yuyayni qichaytaq sut'ichk'a utaq rurqsimiytaq. Herramientasllata huk iskaynin llapanamanta kullarin hina llamk'achisqa mamapas kichaytaq llamk'achisqa.",
+    "custom_tools": "Herramientas markaq (JSON)",
+    "custom_tools_description": "Herramientas yupaychaq mana tarispaqtaqtaqtaqta. \"kind\": \"text\" nispa qhawaytaq rikuchiytaqtaqta; \"kind\": \"http\" nispa llapanan URLtaqtaqta rikuchiytaqta (POSTpi ariykuna chawpi, GETpi mane rikuchiytaqta) chaymanta rikuchiytaqta. Modelpa kikinmanta achka rikuchisqa.",
+    "custom_tools_invalid": "Kikinmanta mana chiqap JSON mana karqan: mana waqaychasqachu."
   },
   "export_import": {
     "export_title": "Aruskipawinaka Mistsuña",
@@ -357,7 +364,11 @@
     "clear_confirm": "¿Qallarin q'illta chata? Mana q'ayllayku ati.",
     "long_wait_generic": "Kay 模型uta maki achka maki unakuyta. Q'illu p'itachkana ch'ink'ata chirqi.",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "Kay manu modelu huntʼuchata chaymanta. Walpa «Continuar» nisqta chayta manta utaq aski."
+    "continue_fix_failed_retry": "Kay manu modelu huntʼuchata chaymanta. Walpa «Continuar» nisqta chayta manta utaq aski.",
+    "tool_calls_one": "🔧 Modeloq hunk'ay utaqtaq rikuchisqa",
+    "tool_calls_many": "🔧 Modeloq {n} herramiento rikuchisqa",
+    "media_image_alt": "Rikchaynin waqaychasqan modelo",
+    "media_download": "⬇ Descargar"
   },
   "messages": {
     "status_changed": "Estado {status}-ru mayjt'aytha. {message}",

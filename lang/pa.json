@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "ਬਹੁਤ ਉੱਚਾ (ਆਮ ਨਾਲੋਂ ਵੱਧ ਸੋਚਦਾ, ਹੌਲੀਆ)",
     "reasoning_effort_xhigh_short": "ਬਹੁਤ ਉੱਚਾ",
     "reasoning_effort_ultra": "ਅਤਿ ਉੱਚਾ (ਜਿੰਦਾ ਹੋ ਸਕੇ)",
-    "reasoning_effort_ultra_short": "ਅਤਿ ਉੱਚਾ"
+    "reasoning_effort_ultra_short": "ਅਤਿ ਉੱਚਾ",
+    "tools_enabled": "ਮਾਡਲਾਂ ਨੂੰ ਸੱਧਨ ਵਰਤਣ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ",
+    "tools_enabled_off": "ਨਹੀਂ (ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀ)",
+    "tools_enabled_on": "ਹਾਂ",
+    "tools_enabled_description": "ਮਾਡਲ ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਡਾਟਾ ਮੰਗ ਸਕਦਾ ਹੈ (ਸਮਾਂ, ਗਣਤੀ, ਸਾਮਗ੍ਰੀ ਦੀ ਸਮੱਗਰੀ)। ਸਰਵਰ ਜਿਨ੍ਹਾਂ ਨੂੰ ਸਮਰਥਿਤ ਦੱਸਦਾ ਹੈ, ਸਿਰਫ਼ ਉਹਨੀਂ ਨੂੰ ਹੀ ਟੂਲ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ; ਵਿਅਕਤੀ ਚੈਟ ਅਤੇ ਮਾਹਰ ਕਮਰਾਂ ਵਿੱਚ।",
+    "custom_tools": "ਤੁਹਾਡੇ ਸੱਧਨ (JSON)",
+    "custom_tools_description": "ਵਾਧੂ ਸੱਧਨ ਜੋ ਤੁਸੀਂ ਮਾਡਲ ਨੂੰ ਦੇ ਸਕਦੇ ਹੋ। \"kind\": \"text\" ਨਾਲ ਇਹ ਸਥਿਰ ਜਵਾਬ ਦਿੰਦਾ ਹੈ; \"kind\": \"http\" ਨਾਲ ਇਹ ਤੁਹਾਡੀ ਦਿੱਤੀ URL ਕੰਲਾਉਂਦਾ ਹੈ (POST ਵਿੱਚ ਆਰਗੂਮੈਂਟ ਬੋਡੀ ਵਿੱਚ, GET ਵਿੱਚ ਕੁਇਰੀ ਵਿੱਚ ਜਾਂਦੇ ਹਨ) ਅਤੇ ਜਵਾਬ ਦਿੰਦਾ ਹੈ। ਇਹ ਮਾਡਲ ਦੀ ਸੱਧਨ ਸੂਚੀ ਵਿੱਚ ਜਿਵੇਂ ਦੀ ਘੋਸ਼ਣਾ ਕੀਤੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।",
+    "custom_tools_invalid": "ਤੁਹਾਡੇ ਆਪਣੇ ਸੱਧਨ ਵੈਧ JSON ਨਹੀਂ ਹਨ: ਸੰਭਾਲੇ ਨਹੀਂ ਗਏ."
   },
   "export_import": {
     "export_title": "ਚੈਟਾਂ ਐਕਸਪੋਰਟ ਕਰੋ",
@@ -357,7 +364,11 @@
     "clear_confirm": "ਕੀ ਚੈਟ ਦੇ ਸਾਰੇ ਸੁਨੇਹੇ ਮਿਟਾਉਣੇ ਚਾਹੁੰਦੇ ਹੋ? ਇਹ ਵਾਪਸ ਨਹੀਂ ਲਿਆ ਜਾ ਸਕਦਾ.",
     "long_wait_generic": "ਇਹ ਮਾਡਲ ਨੂੰ ਜਵਾਬ ਦੇਣ ਵਿੱਚ ਥੋੜ ਸਮਾਂ ਲੱਗ ਸਕਦਾ ਹੈ। ਤੁਸੀਂ ਲਾਲ ਬਟਨ ਨਾਲ ਇਸਤੇ ਰੋਕ ਸਕਦੇ ਹੋ।",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "ਇਸ ਵਾਰ ਮਾਡਲ ਨੇ ਕੋਡ ਠੀਕ ਨਹੀਂ ਕੀਤਾ. ਤੁਸੀਂ ਦੁਬਾਰਾ ਮੰਗਣ ਲਈ «ਜਾਰੀ ਰੱਖੋ» ਦਬਾ ਸਕਦੇ ਹੋ."
+    "continue_fix_failed_retry": "ਇਸ ਵਾਰ ਮਾਡਲ ਨੇ ਕੋਡ ਠੀਕ ਨਹੀਂ ਕੀਤਾ. ਤੁਸੀਂ ਦੁਬਾਰਾ ਮੰਗਣ ਲਈ «ਜਾਰੀ ਰੱਖੋ» ਦਬਾ ਸਕਦੇ ਹੋ.",
+    "tool_calls_one": "🔧 ਮਾਡਲ ਨੇ 1 ਸੱਧਨ ਮੰਗਿਆ",
+    "tool_calls_many": "🔧 ਮਾਡਲ ਨੇ {n} ਸੱਧਨ ਮੰਗੇ",
+    "media_image_alt": "ਚਿੱਤਰ ਜੋ ਮਾਡਲ ਨੇ ਬਣਾਇਆ",
+    "media_download": "⬇ ਡਾਊਨਲੋਡ"
   },
   "messages": {
     "status_changed": "ਮੈਂ ਆਪਣੀ ਸਥਿਤੀ {status} ਵਿੱਚ ਬਦਲੀ ਹੈ। {message}",

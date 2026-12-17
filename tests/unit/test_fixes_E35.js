@@ -151,10 +151,18 @@ console.log("\n=== E35.2: la sala tampoco lo tira ===\n");
   //
   // E53 (Fase 3): la funcion ha vuelto a crecer (la lectura del stream va
   // DENTRO del slot del limiter), asi que la ventana se amplia otra vez.
+  // E86: la ventana ya NO es fija: la funcion ha vuelto a crecer (el ciclo
+  // de herramientas), asi que se recorta hasta la siguiente definicion de
+  // la clase. Con una ventana de 75 000 caracteres, los "return" del final
+  // (con el contenido y la marca de incompleta) se quedaban FUERA y la
+  // prueba fallaba sin que hubiera ningun fallo de verdad.
+  const inicioSala = src.indexOf(
+    "MSNAI.prototype.sendToAIWithoutStreaming = async function",
+  );
+  const finSala = src.indexOf("\nMSNAI.prototype.", inicioSala + 10);
   const sala = src.slice(
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      75000,
+    inicioSala,
+    finSala > inicioSala ? finSala : inicioSala + 75000,
   );
 
   check(

@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Sehr hoch (denkt mehr als üblich, langsamer)",
     "reasoning_effort_xhigh_short": "Sehr hoch",
     "reasoning_effort_ultra": "Ultra (so viel wie möglich)",
-    "reasoning_effort_ultra_short": "Ultra"
+    "reasoning_effort_ultra_short": "Ultra",
+    "tools_enabled": "Modelle Werkzeuge verwenden lassen",
+    "tools_enabled_off": "Nein (empfohlen)",
+    "tools_enabled_on": "Ja",
+    "tools_enabled_description": "Das Modell kann vor der Antwort Daten anfordern (Uhrzeit, Berechnung, Inhalt eines Anhangs). Werkzeuge werden nur den Modellen angeboten, die der Server als unterstützend meldet; im Einzelchat und in Expertenräumen.",
+    "custom_tools": "Eigene Werkzeuge (JSON)",
+    "custom_tools_description": "Zusätzliche Werkzeuge für das Modell. Mit \"kind\": \"text\" wird eine feste Antwort geliefert; mit \"kind\": \"http\" wird die angegebene URL aufgerufen (die Argumente gehen bei POST in den Body, bei GET in die Query) und die Antwort zurückgegeben. Sie werden unverändert in der Werkzeugliste des Modells deklariert.",
+    "custom_tools_invalid": "Die eigenen Werkzeuge sind kein gültiges JSON: sie wurden nicht gespeichert."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -441,7 +448,11 @@
     "clear_confirm": "Möchtest du alle Nachrichten in diesem Chat löschen? Das lässt sich nicht rückgängig machen.",
     "long_wait_generic": "Dieses Modell braucht möglicherweise etwas Zeit. Du kannst es mit dem roten Knopf stoppen.",
     "continue_instruction_open_comment": "Außerdem: Du hast einen Blockkommentar (mit /*) geöffnet und ihn NICHT geschlossen. Die App hat ihn am Ende de deiner Antwort geschlossen, damit der Text gültig bleibt, öffne ihn also nicht noch einmal. Fahre direkt mit dem Code fort.",
-    "continue_fix_failed_retry": "Das Modell hat den Code diesmal nicht korrigiert. Du kannst «Weiter» drücken, um es noch einmal zu fragen."
+    "continue_fix_failed_retry": "Das Modell hat den Code diesmal nicht korrigiert. Du kannst «Weiter» drücken, um es noch einmal zu fragen.",
+    "tool_calls_one": "🔧 Das Modell hat 1 Werkzeug angefordert",
+    "tool_calls_many": "🔧 Das Modell hat {n} Werkzeuge angefordert",
+    "media_image_alt": "Vom Modell erzeugtes Bild",
+    "media_download": "⬇ Herunterladen"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

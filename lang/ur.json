@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "بہت زیادہ (عام سے زیادہ سوچتا ہے، سست)",
     "reasoning_effort_xhigh_short": "بہت زیادہ",
     "reasoning_effort_ultra": "ایکسٹرم (جتنی ممکن ہو)",
-    "reasoning_effort_ultra_short": "ایکسٹرم"
+    "reasoning_effort_ultra_short": "ایکسٹرم",
+    "tools_enabled": "ماڈلز کو ٹولز استعمال کرنے کی اجازت دیں",
+    "tools_enabled_off": "نہیں (تجویز کردہ)",
+    "tools_enabled_on": "ہاں",
+    "tools_enabled_description": "جواب دینے سے پہلے ماڈل ڈیٹا مانگ سکتا ہے (وقت، گنائی، منسلک فائل کا مواد)۔ سرور کے مطابق مدعوم کہے جانے والے ماڈلز کو ہی ٹولز دیے جاتے ہیں؛ ذاتی چیٹ اور ماہران کے کمروں میں۔",
+    "custom_tools": "اپنے ٹولز (JSON)",
+    "custom_tools_description": "ایسے اضافی ٹولز جو آپ ماڈل کو دے سکتے ہیں۔ \"kind\": \"text\" کے ساتھ یہ مقررہ جواب دیتا ہے؛ \"kind\": \"http\" کے ساتھ آپ کا دیا ہوا URL بلاتا ہے (POST میں پیمانے 请求 کے جسم میں، GET میں استعلام میں جاتے ہیں) اور جواب واپس کرتا ہے۔ یہ ماڈل کی ٹول فہرست میں بطورِ خود اعلان کیے جاتے ہیں۔",
+    "custom_tools_invalid": "آپ کے اپنے ٹولز درست JSON نہیں ہیں: محفوظ نہیں کیے گئے۔"
   },
   "export_import": {
     "export_title": "چیٹس برآمد کریں",
@@ -357,7 +364,11 @@
     "clear_confirm": "کیا آپ اس چیٹ کے تمام پیغامات صاف کرنا چاہتے ہیں؟ اسے واپس نہیں کیا جا سکتا۔",
     "long_wait_generic": "یہ ماڈل جواب دینے میں کچھ وقت لے سکتا ہے۔ آپ اسے سرخ بٹن سے روک سکتے ہیں۔",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "اس بار ماڈل کوڈ درست نہیں کر سکا. دوبارہ منگوانے کے لیے «جاری رکھیں» دبائیں."
+    "continue_fix_failed_retry": "اس بار ماڈل کوڈ درست نہیں کر سکا. دوبارہ منگوانے کے لیے «جاری رکھیں» دبائیں.",
+    "tool_calls_one": "🔧 ماڈل نے 1 ٹول مانگا",
+    "tool_calls_many": "🔧 ماڈل نے {n} ٹولز مانگے",
+    "media_image_alt": "ماڈل کی تیار کردہ تصویر",
+    "media_download": "⬇ ڈاؤن لوڈ"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

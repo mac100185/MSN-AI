@@ -843,6 +843,94 @@ a {
     font-style: italic;
 }
 
+/* E86: el MULTIMEDIA que entrega el modelo (una imagen generada, un audio, un
+   video) y las herramientas que pide.
+   Antes DOMPurify quitaba estas etiquetas y la entrega se perdia entera: el
+   usuario recibia un mensaje de texto donde deberia haber un dibujo. */
+.message-content img,
+.message-media-image {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid #d0d7de;
+    background-color: #ffffff;
+}
+
+.message-media {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 8px 0 4px 0;
+}
+
+.message-media-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 100%;
+}
+
+.message-media-descarga {
+    font-size: 0.75em;
+    color: #0066cc;
+    text-decoration: none;
+    align-self: flex-start;
+}
+
+.message-media-descarga:hover {
+    text-decoration: underline;
+}
+
+.message-media-player {
+    max-width: 100%;
+    border-radius: 6px;
+    border: 1px solid #d0d7de;
+    background-color: #ffffff;
+}
+
+.message-toolcalls {
+    margin: 8px 0 4px 0;
+    padding: 6px 8px;
+    border: 1px solid #d0d7de;
+    border-left: 3px solid #6f42c1;
+    border-radius: 6px;
+    background-color: #f6f8fa;
+    font-size: 0.85em;
+}
+
+.message-toolcalls > summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #6f42c1;
+}
+
+.message-toolcall {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #e1e4e8;
+}
+
+.message-toolcall-name {
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    background-color: #eaeef2;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.message-toolcall-args {
+    margin: 4px 0 0 0;
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 0.9em;
+    background-color: #ffffff;
+    border: 1px solid #e1e4e8;
+    border-radius: 4px;
+    padding: 6px;
+}
+
 .message-content del {
     text-decoration: line-through;
 }

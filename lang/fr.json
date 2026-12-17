@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Très élevé (pense plus que d'habitude, plus lent)",
     "reasoning_effort_xhigh_short": "Très élevé",
     "reasoning_effort_ultra": "Ultra (autant que possible)",
-    "reasoning_effort_ultra_short": "Ultra"
+    "reasoning_effort_ultra_short": "Ultra",
+    "tools_enabled": "Autoriser les modèles à utiliser des outils",
+    "tools_enabled_off": "Non (recommandé)",
+    "tools_enabled_on": "Oui",
+    "tools_enabled_description": "Le modèle peut demander des données (l'heure, un calcul, le contenu d'une pièce jointe) avant de répondre. Les outils ne sont proposés qu'aux modèles que le serveur déclare compatibles ; dans le chat individuel et dans les salons d'experts.",
+    "custom_tools": "Outils personnalisés (JSON)",
+    "custom_tools_description": "Des outils supplémentaires que vous pouvez donner au modèle. Avec \"kind\": \"text\" il renvoie une réponse fixe ; avec \"kind\": \"http\" il appelle l'URL indiquée (les arguments vont dans le corps pour POST, dans la query pour GET) et renvoie la réponse. Ils sont déclarés tels quels dans la liste d'outils du modèle.",
+    "custom_tools_invalid": "Vos outils personnalisés ne sont pas du JSON valide : ils n'ont pas été enregistrés."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -441,7 +448,11 @@
     "clear_confirm": "Voulez-vous effacer tous les messages de cette discussion ? C'est irréversible.",
     "long_wait_generic": "Ce modèle peut mettre un peu de temps à répondre. Vous pouvez l'arrêter avec le bouton rouge.",
     "continue_instruction_open_comment": "De plus : tu as ouvert un commentaire de bloc (avec /*) sans le fermer. L'application l'a fermé à la fin de ta réponse pour que le texte reste valide, donc ne l'ouvre pas à nouveau. Continue directement avec le code.",
-    "continue_fix_failed_retry": "Le modèle n'a pas corrigé le code cette fois. Tu peux appuyer sur Continuer pour le lui redemander."
+    "continue_fix_failed_retry": "Le modèle n'a pas corrigé le code cette fois. Tu peux appuyer sur Continuer pour le lui redemander.",
+    "tool_calls_one": "🔧 Le modèle a demandé 1 outil",
+    "tool_calls_many": "🔧 Le modèle a demandé {n} outils",
+    "media_image_alt": "Image générée par le modèle",
+    "media_download": "⬇ Télécharger"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

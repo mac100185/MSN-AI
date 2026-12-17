@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Rất cao (suy nghĩ nhiều hơn bình thường, chậm hơn)",
     "reasoning_effort_xhigh_short": "Rất cao",
     "reasoning_effort_ultra": "Cực đại (nhiều nhất có thể)",
-    "reasoning_effort_ultra_short": "Cực đại"
+    "reasoning_effort_ultra_short": "Cực đại",
+    "tools_enabled": "Cho phép mô hình dùng công cụ",
+    "tools_enabled_off": "Không (khuyến nghị)",
+    "tools_enabled_on": "Có",
+    "tools_enabled_description": "Mô hình có thể yêu cầu dữ liệu (thời gian, phép tính, nội dung tệp đính kèm) trước khi trả lời. Công cụ chỉ được khai báo cho các mô hình mà máy chủ xác nhận hỗ trợ; trong trò chuyện cá nhân và phòng chuyên gia.",
+    "custom_tools": "Công cụ riêng (JSON)",
+    "custom_tools_description": "Các công cụ bổ sung mà bạn có thể đưa cho mô hình. Với \"kind\": \"text\" nó trả về câu trả lời cố định; với \"kind\": \"http\" nó gọi URL bạn đưa (đối số nằm trong thân yêu cầu nếu là POST, hoặc trong query nếu là GET) và trả về phản hồi. Chúng được khai báo nguyên trạng trong danh sách công cụ của mô hình.",
+    "custom_tools_invalid": "Công cụ riêng của bạn không phải JSON hợp lệ: chúng chưa được lưu."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -357,7 +364,11 @@
     "clear_confirm": "Bạn có muốn xóa tất cả tin nhắn trong cuộc trò chuyện này không? Không thể hoàn tác.",
     "long_wait_generic": "Mô hình này có thể mất một lúc để trả lời. Bạn có thể dừng nó bằng nút đỏ.",
     "continue_instruction_open_comment": "Ngoài ra: bạn đã mở một khối chú thích (bằng /*) và KHÔNG đóng nó. Ứng dụng đã đóng nó ở cuối câu trả lời để văn bản vẫn hợp lệ, vì vậy đừng mở lại. Hãy viết tiếp mã ngay.",
-    "continue_fix_failed_retry": "Lần này mô hình không sửa được mã. Bạn có thể nhấn «Tiếp tục» để yêu cầu lại."
+    "continue_fix_failed_retry": "Lần này mô hình không sửa được mã. Bạn có thể nhấn «Tiếp tục» để yêu cầu lại.",
+    "tool_calls_one": "🔧 Mô hình đã yêu cầu 1 công cụ",
+    "tool_calls_many": "🔧 Mô hình đã yêu cầu {n} công cụ",
+    "media_image_alt": "Hình ảnh do mô hình tạo ra",
+    "media_download": "⬇ Tải xuống"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

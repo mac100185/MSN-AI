@@ -149,6 +149,12 @@
     "parallel-local-models-select": {
       "testeado_por": "tests/unit/test_qa_ajustes.js"
     },
+    "tools-enabled-select": {
+      "testeado_por": "tests/unit/test_fixes_E86.js"
+    },
+    "custom-tools-input": {
+      "testeado_por": "tests/unit/test_fixes_E86.js"
+    },
     "api-timeout-input": {
       "testeado_por": "tests/unit/test_qa_ajustes.js"
     },

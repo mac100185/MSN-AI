@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "மிக உயர்ந்த (வழக்கத்தை விட அதிகம் சிந்திக்கும், மெதுவானது)",
     "reasoning_effort_xhigh_short": "மிக உயர்ந்த",
     "reasoning_effort_ultra": "அல்ட்ரா (முடியும்படி)",
-    "reasoning_effort_ultra_short": "அல்ட்ரா"
+    "reasoning_effort_ultra_short": "அல்ட்ரா",
+    "tools_enabled": "மாடல்கள் கருவிகளைப் பயன்படுத்த அனுமதிக்கவும்",
+    "tools_enabled_off": "இல்லை (பரிந்துரைக்கப்படுகிறது)",
+    "tools_enabled_on": "ஆம்",
+    "tools_enabled_description": "பதிலளப்பதற்கு முன் மாடல் தரவைக் கேட்கலாம் (நேரம், கணக்கீடு, இணைப்பின் உள்ளடக்கம்). சர்வர் ஆதரவு எனக் கூறும் மாடல்களுக்கே கருவிகள் அறிவிக்கப்படுகின்றன; தனிப்பட்ட சாட்டில் மற்றும் நிபுணர்கள் அறைகளில்.",
+    "custom_tools": "உங்கள் கருவிகள் (JSON)",
+    "custom_tools_description": "மாடலுக்கு வழங்கக்கூடிய கூடிய கருவிகள். \"kind\": \"text\" என்றால் ஒரு நிலையான பதிலைத் தரும்; \"kind\": \"http\" என்றால் நீ கொடுத்த URL-ஐ அழைக்கும் (POST-இல் அளவுகள் உடலில், GET-இல் வினாவில் செல்கின்றன) மற்றும் பதிலைத் தரும். மாடலின் கருவிப் பட்டியலில் அப்படியே அறிவிக்கப்படுகின்றன.",
+    "custom_tools_invalid": "உங்கள் கருவிகள் சரியான JSON அல்ல: அவை சேமிக்கப்படவில்லை."
   },
   "export_import": {
     "export_title": "அரட்டைகளை ஏற்றுமதி செய்",
@@ -357,7 +364,11 @@
     "clear_confirm": "இந்த அரைவாதலின் அனைத்து செய்திகளையும் அழிக்க விரும்புகிறீர்களா? இதைச் செயலாக மாட்ட முடியாது.",
     "long_wait_generic": "இந்த மாடலுக்கு பதிலளிக்க சிறிது நேரம் ஆகலாம். சிவப்புப் பொத்தானால் நிறுத்தலாம்.",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "இந்த முறை மாடல் கோடைத் திருத்தவில்லை. மீண்டும் கேட்க «தொடர்க» என்பதை அழுத்தலாம்."
+    "continue_fix_failed_retry": "இந்த முறை மாடல் கோடைத் திருத்தவில்லை. மீண்டும் கேட்க «தொடர்க» என்பதை அழுத்தலாம்.",
+    "tool_calls_one": "🔧 மாடல் 1 கருவியைக் கேட்டது",
+    "tool_calls_many": "🔧 மாடல் {n} கருவிகளைக் கேட்டது",
+    "media_image_alt": "மாடல் உருவாக்கிய படம்",
+    "media_download": "⬇ பதிவிற்கு"
   },
   "messages": {
     "status_changed": "நான் என் நிலையை {status} க்கு மாற்றியுள்ளேன். {message}",

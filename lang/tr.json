@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Çok yüksek (normalden fazla düşünür, daha yavaş)",
     "reasoning_effort_xhigh_short": "Çok yüksek",
     "reasoning_effort_ultra": "Ultra ( mümkün olan en fazla)",
-    "reasoning_effort_ultra_short": "Ultra"
+    "reasoning_effort_ultra_short": "Ultra",
+    "tools_enabled": "Modellerin araç kullanmasına izin ver",
+    "tools_enabled_off": "Hayır (önerilir)",
+    "tools_enabled_on": "Evet",
+    "tools_enabled_description": "Model yanıt vermeden önce veri isteyebilir (saat, hesaplama, ek içeriği). Araçlar yalnızca sunucunun desteklediğini bildirdiği modellere bildirilir; bireysel sohbette ve uzman odalarında.",
+    "custom_tools": "Özel araçlar (JSON)",
+    "custom_tools_description": "Modele verebileceğiniz ek araçlar. \"kind\": \"text\" sabit bir yanıt döndürür; \"kind\": \"http\" belirttiğiniz URL'yi çağırır (POST'ta argümanlar gövdeye, GET'te sorguya gider) ve yanıtı döndürür. Modelin araç listesine olduğu gibi bildirilir.",
+    "custom_tools_invalid": "Özel araçlarınız geçerli bir JSON değil: kaydedilmedi."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -357,7 +364,11 @@
     "clear_confirm": "Bu sohbetteki tüm mesajları temizlemek istiyor musun? Bu geri alınamaz.",
     "long_wait_generic": "Bu model yanıtlamak için biraz zaman alabilir. Kırmızı düğmeyle durdurabilirsiniz.",
     "continue_instruction_open_comment": "Ayrıca: bir blok yorumu (/* ile) açtın ve KAPATMADIN. Uygulama, metnin geçerli kalması için yanıtının sonunda onu kapattı, bu yüzden yeniden açma. Doğrudan kodla devam et.",
-    "continue_fix_failed_retry": "Model bu kez kodu düzeltmedi. Tekrar istemek için «Devam et»e basabilirsin."
+    "continue_fix_failed_retry": "Model bu kez kodu düzeltmedi. Tekrar istemek için «Devam et»e basabilirsin.",
+    "tool_calls_one": "🔧 Model 1 araç istedi",
+    "tool_calls_many": "🔧 Model {n} araç istedi",
+    "media_image_alt": "Model tarafından üretilen görsel",
+    "media_download": "⬇ İndir"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

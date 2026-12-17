@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Muito alto (pensa mais que o normal, mais lento)",
     "reasoning_effort_xhigh_short": "Muito alto",
     "reasoning_effort_ultra": "Extremo (o máximo que puder)",
-    "reasoning_effort_ultra_short": "Extremo"
+    "reasoning_effort_ultra_short": "Extremo",
+    "tools_enabled": "Permitir que os modelos usem ferramentas",
+    "tools_enabled_off": "Não (recomendado)",
+    "tools_enabled_on": "Sim",
+    "tools_enabled_description": "O modelo pode pedir dados (a hora, um cálculo, o conteúdo de um anexo) antes de responder. As ferramentas só são declaradas aos modelos que o servidor diz suportar; no chat individual e nas salas de especialistas.",
+    "custom_tools": "Ferramentas próprias (JSON)",
+    "custom_tools_description": "Ferramentas adicionais que pode dar ao modelo. Com \"kind\": \"text\" devolve uma resposta fixa; com \"kind\": \"http\" chama o URL indicado (os argumentos vão no corpo se for POST, ou na query se for GET) e devolve a resposta. São declaradas tal e qual na lista de ferramentas do modelo.",
+    "custom_tools_invalid": "As suas ferramentas próprias não são JSON válido: não foram guardadas."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -441,7 +448,11 @@
     "clear_confirm": "Queres limpar todas as mensagens desta conversa? Não é possível desfazer.",
     "long_wait_generic": "Este modelo pode demorar um pouco a responder. Pode interrompê-lo com o botão vermelho.",
     "continue_instruction_open_comment": "Além disso: abriste um comentário de bloco (com /*) e NÃO o fechaste. A app fechou-o no fim da tua resposta para que o texto continue válido, por isso NÃO o abras outra vez. Continua diretamente com o código.",
-    "continue_fix_failed_retry": "O modelo não corrigiu o código desta vez. Podes carregar Continuar para lha pedir outra vez."
+    "continue_fix_failed_retry": "O modelo não corrigiu o código desta vez. Podes carregar Continuar para lha pedir outra vez.",
+    "tool_calls_one": "🔧 O modelo pediu 1 ferramenta",
+    "tool_calls_many": "🔧 O modelo pediu {n} ferramentas",
+    "media_image_alt": "Imagem gerada pelo modelo",
+    "media_download": "⬇ Transferir"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

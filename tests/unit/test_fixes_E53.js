@@ -369,9 +369,16 @@ console.log("\n=== E53.7: el modelo ve su propia entrega para poder corregirla =
     "el ultimo mensaje del modelo se localiza",
     /ultimoDelModelo/.test(historial),
   );
+  // E86: la regla ("el ultimo mensaje del modelo conserva su codigo") vive
+  // ahora en un metodo propio (getContenidoParaHistorial), al que el
+  // historial llama. Se miran los dos sitios.
+  const metodoHistorial = src.slice(
+    src.indexOf("MSNAI.prototype.getContenidoParaHistorial"),
+    src.indexOf("MSNAI.prototype.getContenidoParaHistorial") + 2000,
+  );
   check(
     "y su codigo NO se sustituye por una marca",
-    /msg !== ultimoDelModelo/.test(historial),
+    /msg !== ultimoDelModelo/.test(historial + metodoHistorial),
   );
 
   // Y el recorte del historial suelta INTERVENCIONES completas, no lineas

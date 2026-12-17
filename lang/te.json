@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "చాలా ఎక్కువ (సాధారణంగా కంటే ఎక్కువగా ఆలోచిస్తుంది, నెమ్మైనది)",
     "reasoning_effort_xhigh_short": "చాలా ఎక్కువ",
     "reasoning_effort_ultra": "అల్ట్రా (వీలైనంతా)",
-    "reasoning_effort_ultra_short": "అల్ట్రా"
+    "reasoning_effort_ultra_short": "అల్ట్రా",
+    "tools_enabled": "మోడల్స్‌కు సాధనాలను ఉపయోగించే అనుమతి ఇవ్వండి",
+    "tools_enabled_off": "కాదు (సిఫారసు చేయబడింది)",
+    "tools_enabled_on": "అవును",
+    "tools_enabled_description": "సమాధానం ఇవ్వే ముందు మోడల్ డేటాను అడగొన్నగలదు (సమయం, లెక్క, జతచేసిన విషయం). సర్వర్ మద్దతు ఉందని చెప్పే మోడల్స్‌కే టూల్స్ ప్రకటిస్తారు; వ్యక్తిగత చాట్ మరియు నిపుణుల గదులలో.",
+    "custom_tools": "మీ సాధనాలు (JSON)",
+    "custom_tools_description": "మోడల్‌కు ఇవ్వగల మరియు సాధనాలు. \"kind\": \"text\" అయితే నిర్ధిరమైన సమాధానం ఇస్తుంది; \"kind\": \"http\" అయితే మీరు ఇచ్చిన URL‌ను పిలుస్తుంది (POST‌లో వాదాలు శరీరంలోకి, GET‌లో queryలోకి వెళ్తాయి) మరియు సమాధానం ఇస్తుంది. ఇవి మోడల్ టూల్ జాబితాలో అలాగే ప్రకటించబడతాయి.",
+    "custom_tools_invalid": "మీ సాధనాలు సరైన JSON కాదు: అవి సేవ్ కాలేదు."
   },
   "export_import": {
     "export_title": "చాట్‌లను ఎగుమతి చేయండి",
@@ -357,7 +364,11 @@
     "clear_confirm": "ఈ చాట్‌లోని అన్ని సందేశాలను తొలగించాలనుకుంటున్నారా? దీన్ని తిరిగి చేయలేం.",
     "long_wait_generic": "ఈ మోడల్ సమాధానం ఇవ్వడానికి కొంచెం సమయం తీసుకోవచ్చు. ఎరుపు బటన్‌తో ఆపగలరు.",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "ఈసారి మోడల్ కోడ్‌ను సరిచేయలేదు. మళ్లీ అడగడానికి «కొనసాగించు» నొక్కండి."
+    "continue_fix_failed_retry": "ఈసారి మోడల్ కోడ్‌ను సరిచేయలేదు. మళ్లీ అడగడానికి «కొనసాగించు» నొక్కండి.",
+    "tool_calls_one": "🔧 మోడల్ 1 సాధనాన్ని అడిగింది",
+    "tool_calls_many": "🔧 మోడల్ {n} సాధనాలను అడిగింది",
+    "media_image_alt": "మోడల్ రూపొందించిన చిత్రం",
+    "media_download": "⬇ డౌన్‌లోడ్"
   },
   "messages": {
     "status_changed": "నేను నా స్థితిని {status} కు మార్చాను. {message}",

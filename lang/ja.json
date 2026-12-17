@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "非常に高い (通常より多く考え、遅くなる)",
     "reasoning_effort_xhigh_short": "非常に高い",
     "reasoning_effort_ultra": "ウルトラ (可能な限り)",
-    "reasoning_effort_ultra_short": "ウルトラ"
+    "reasoning_effort_ultra_short": "ウルトラ",
+    "tools_enabled": "モデルにツールを使用させる",
+    "tools_enabled_off": "いいえ（推奨）",
+    "tools_enabled_on": "はい",
+    "tools_enabled_description": "応答の前に、モデルはデータ（時刻、計算、添付ファイルの内容）を要求できます。ツールが宣言されるのは、サーバーが対応と宣言したモデルだけです（個人チャットとエキスパートルームの両方）。",
+    "custom_tools": "独自のツール (JSON)",
+    "custom_tools_description": "モデルに追加できるツールです。\"kind\": \"text\" なら固定の応答を返し、\"kind\": \"http\" なら指定した URL を呼び出します(引数は POST なら本体、GET ならクエリに入ります) その応答を返します。モデルに宣言される際はそのまま宣言されます。",
+    "custom_tools_invalid": "独自のツールが正しい JSON ではありません: 保存されませんでした。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -357,7 +364,11 @@
     "clear_confirm": "このチャットのすべてのメッセージを消去しますか？元に戻せません。",
     "long_wait_generic": "このモデルの応答には少し時間がかかるかもしれません。赤いボタンで停止できます。",
     "continue_instruction_open_comment": "さらに: ブロックコメント（/* で開始）を開いたまま閉じ ていません。応答の末尾でアプリが閉じたので、テキストが有効な ままになります。もう一度開かないでください。コードの続きを直接 書いてください。",
-    "continue_fix_failed_retry": "今回はモデルがコードを直しませんでした。もう一度 요청するには「続ける」を押してください。"
+    "continue_fix_failed_retry": "今回はモデルがコードを直しませんでした。もう一度 요청するには「続ける」を押してください。",
+    "tool_calls_one": "🔧 モデルが 1 つのツールを求めました",
+    "tool_calls_many": "🔧 モデルが {n} 個のツールを求めました",
+    "media_image_alt": "モデルが生成した画像",
+    "media_download": "⬇ ダウンロード"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

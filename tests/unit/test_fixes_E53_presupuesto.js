@@ -261,7 +261,7 @@ console.log("\n=== E53.4: el corte esta conectado al streaming ===\n");
 {
   // 1) Se llama al evaluador DENTRO del bucle de streaming, al acumular el
   //    razonamiento (no solo al final del turno).
-  const iStream = src.indexOf("const reader = response.body.getReader();");
+  const iStream = src.indexOf("reader = response.body.getReader();");
   const iFinStream = src.indexOf("const textoEnElTurno =", iStream);
   check("el bloque de streaming existe", iStream > 0 && iFinStream > iStream);
 
@@ -445,7 +445,7 @@ console.log("\n=== E53.7: la calibracion de chars/token del razonamiento ===\n")
   }
 
   // Y el streaming USA ese factor para el razonamiento.
-  const iStream = src.indexOf("const reader = response.body.getReader();");
+  const iStream = src.indexOf("reader = response.body.getReader();");
   const iFinStream = src.indexOf("const textoEnElTurno =", iStream);
   const bloque = src.slice(iStream, iFinStream);
   check(
@@ -569,7 +569,7 @@ console.log("\n=== E53.9: el suelo del presupuesto NO se infla por el razonamien
   }
 
   // 2) El chat individual pasa el motivo correcto.
-  const iStream = src.indexOf("const reader = response.body.getReader();");
+  const iStream = src.indexOf("reader = response.body.getReader();");
   const iFin = src.indexOf("const textoEnElTurno =", iStream);
   const bloque = src.slice(iStream, iFin);
   check(

@@ -455,8 +455,8 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **101 grupos** numerados (del `1/101`
-> al `101/101`). Por defecto se ejecutan **100**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **102 grupos** numerados (del `1/102`
+> al `102/102`). Por defecto se ejecutan **101**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
 > se cuentan aparte (71 con `--e2e`, más las 13 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.

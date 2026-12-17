@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "Sangat tinggi (berpikir lebih dari biasa, lebih lambat)",
     "reasoning_effort_xhigh_short": "Sangat tinggi",
     "reasoning_effort_ultra": "Ultra (sebanyak mungkin)",
-    "reasoning_effort_ultra_short": "Ultra"
+    "reasoning_effort_ultra_short": "Ultra",
+    "tools_enabled": "Izinkan model menggunakan alat",
+    "tools_enabled_off": "Tidak (disarankan)",
+    "tools_enabled_on": "Ya",
+    "tools_enabled_description": "Model dapat meminta data (waktu, perhitungan, isi lampiran) sebelum menjawab. Alat hanya dideklarasikan kepada model yang didukung server; di chat individual dan ruang ahli.",
+    "custom_tools": "Alat sendiri (JSON)",
+    "custom_tools_description": "Alat tambahan yang bisa Anda berikan ke model. Dengan \"kind\": \"text\" mengembalikan jawaban tetap; dengan \"kind\": \"http\" memanggil URL yang Anda berikan (argumen dikirim di body untuk POST, atau di query untuk GET) dan mengembalikan responsnya. Mereka dideklarasikan apa adanya di daftar alat model.",
+    "custom_tools_invalid": "Alat Anda sendiri bukan JSON yang valid: tidak disimpan."
   },
   "export_import": {
     "export_title": "Ekspor Obrolan",
@@ -357,7 +364,11 @@
     "clear_confirm": "Apakah Anda ingin menghapus semua pesan di obrolan ini? Tindakan ini tidak dapat dibatalkan.",
     "long_wait_generic": "Model ini mungkin memerlukan waktu untuk menjawab. Anda bisa menghentikannya dengan tombol merah.",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "Model kali ini tidak memperbaiki kodenya. Anda bisa menekan Lanjutkan untuk memintanya lagi."
+    "continue_fix_failed_retry": "Model kali ini tidak memperbaiki kodenya. Anda bisa menekan Lanjutkan untuk memintanya lagi.",
+    "tool_calls_one": "🔧 Model meminta 1 alat",
+    "tool_calls_many": "🔧 Model meminta {n} alat",
+    "media_image_alt": "Gambar yang dihasilkan model",
+    "media_download": "⬇ Unduh"
   },
   "messages": {
     "status_changed": "Saya telah mengubah status saya menjadi {status}. {message}",

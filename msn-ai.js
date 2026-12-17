@@ -435,6 +435,20 @@ class MSNAI {
       // superaban el limite, y Ollama descartaba tokens del historial en
       // silencio, provocando respuestas cortadas y texto corrupto.
       numCtx: 0,
+      // E86: las HERRAMIENTAS que puede usar el modelo.
+      //
+      // Por defecto NO: es una capacidad nueva y no se activa sola (un
+      // modelo con herramientas cambia de comportamiento: pide datos en vez
+      // de responder de una vez).
+      //
+      // Cuando se enciende, se le declaran al modelo las herramientas que
+      // admita (las declara el servidor en /api/show, en el campo
+      // "capabilities"): las de la app (hora, calculadora, adjuntos...) y las
+      // que haya definido el usuario en "customTools".
+      toolsEnabled: false,
+      // E86: las herramientas PROPIAS del usuario, en JSON. Ver
+      // getConfiguracionHerramientasPropias.
+      customTools: "",
       minContextSize: 8192, // Contexto minimo garantizado (evita truncar cualquier prompt)
       maxContextSize: 32768, // Tope del contexto automatico (equilibrio RAM/velocidad)
       seed: 0, // Semilla para reproducibilidad (0 = aleatorio)
@@ -1504,12 +1518,39 @@ class MSNAI {
           // DOMPurify las eliminaba y las formulas se veian sin subir ni bajar.
           "sup",
           "sub",
+          // E86: el MULTIMEDIA que entrega el modelo (una imagen generada, un
+          // audio, un video). Sin estas etiquetas, DOMPurify las quitaba y la
+          // entrega se perdia entera: el usuario recibia un mensaje de texto
+          // donde deberia haber un dibujo (medido el 16/12/2026 en los chats
+          // de la QA: el modelo entrega imagenes y la app las tiraba).
+          "img",
+          "audio",
+          "video",
+          "source",
+          "figure",
+          "figcaption",
         ],
         // E45: "title" ya NO se permite. Los titulos de los botones los pone
         // la app DESPUES de sanear (addCodeBlockButtons), asi que quitarlo de
         // la lista no rompe nada; y evita que un modelo que escriba HTML
         // crudo meta un texto arbitrario en los titulos del chat.
-        ALLOWED_ATTR: ["class", "href", "target", "data-code"],
+        ALLOWED_ATTR: [
+          "class",
+          "href",
+          "target",
+          "data-code",
+          // E86: los atributos del multimedia (el "src" de la imagen, el
+          // "controls" del reproductor...). Sin ellos, las etiquetas
+          // nouvelles estaban permitidas pero inertes (una imagen sin "src").
+          "src",
+          "alt",
+          "controls",
+          "type",
+          "poster",
+          "preload",
+          "width",
+          "height",
+        ],
         FORBID_TAGS: [
           "form",
           "input",
@@ -3217,6 +3258,17 @@ class MSNAI {
           // El razonamiento va en su campo propio (E5), no dentro del texto.
           if (thinking) {
             aiMessage.thinking = thinking;
+          }
+          // E86: el multimedia y las herramientas que entregue el modelo.
+          const multimediaNudge =
+            typeof this.extraerMultimodalDeRespuesta === "function"
+              ? this.extraerMultimodalDeRespuesta(result)
+              : { media: [], toolCalls: [] };
+          if (multimediaNudge.media.length) {
+            aiMessage.media = multimediaNudge.media;
+          }
+          if (multimediaNudge.toolCalls.length) {
+            aiMessage.toolCalls = multimediaNudge.toolCalls;
           }
           chat.messages.push(aiMessage);
 
@@ -6735,21 +6787,7 @@ class MSNAI {
         // E53: salvo el ULTIMO, que se envia con su codigo (recortado con
         // principio y final, como hace la sala): es el que el usuario esta
         // pidiendo corregir. Ver arriba.
-        let contenido;
-        if (msg.type === "ai" && msg !== ultimoDelModelo) {
-          contenido =
-            typeof this.marcarCodigoParaContexto === "function"
-              ? this.marcarCodigoParaContexto(msg.content)
-              : msg.content;
-        } else if (msg.type === "ai") {
-          // El ultimo: con su codigo, recortado con principio y final.
-          contenido =
-            typeof this.recorteConPrincipioYFinal === "function"
-              ? this.recorteConPrincipioYFinal(msg.content, 8000)
-              : msg.content;
-        } else {
-          contenido = msg.content;
-        }
+        let contenido = this.getContenidoParaHistorial(msg, ultimoDelModelo);
         return (
           `${msg.type === "user" ? "Usuario" : "Asistente"}: ${this.stripMetrics(contenido)}` +
           // El razonamiento solo se reenvia si el usuario lo pide
@@ -7511,6 +7549,30 @@ class MSNAI {
         }
       }
 
+      // E86: las herramientas que se le declaran al modelo en el chat
+      // INDIVIDUAL.
+      //
+      // /api/generate NO tiene campo "tools" (ver api/types.go de Ollama:
+      // GenerateRequest no lo declara): para que el modelo pueda pedir
+      // herramientas hay que ir por /api/chat, que si las admite.
+      //
+      // En una CONTINUACION no se cambia el endpoint: la continuacion se
+      // apoya en el PREFILL (el final de la respuesta del modelo), y
+      // /api/chat no admite prefill. Ahi se sigue por /api/generate y el
+      // turno va sin herramientas.
+      //
+      // Las capacidades solo se consultan si las herramientas estan
+      // ENCENDIDAS: /api/show es una peticion extra que no hace falta si
+      // el usuario no las quiere.
+      let herramientasIndividuales = [];
+      if (this.settings?.toolsEnabled) {
+        await this.asegurarCapacidades(chat.model);
+        herramientasIndividuales = continuation
+          ? []
+          : this.getHerramientasParaElModelo(chat.model, chat);
+      }
+      const usarChatApi = herramientasIndividuales.length > 0;
+
       const requestBody = {
         model: chat.model,
         prompt: prompt,
@@ -7550,13 +7612,48 @@ class MSNAI {
         requestBody.format = this.settings.responseFormat;
       }
 
+      // E86: con herramientas, el turno va por /api/chat (turnos con rol).
+      if (usarChatApi) {
+        delete requestBody.prompt;
+        requestBody.messages = this.construirTurnosParaChatApi(
+          historyWindow,
+          message,
+          {
+            idioma: prefijoIdioma,
+            adjuntos: attachmentsContext,
+            pdf: pdfContext,
+          },
+        );
+        requestBody.tools = herramientasIndividuales;
+        // E86: /api/chat no tiene campo "stop" de primer nivel: van en las
+        // opciones (que es donde Ollama los lee).
+        if (requestBody.stop) {
+          requestBody.options.stop = requestBody.stop;
+          delete requestBody.stop;
+        }
+        console.log(
+          `🔧 [SendMessage] ${chat.model}: turno con herramientas por /api/chat ` +
+            `(${herramientasIndividuales.length} declaradas)`,
+        );
+      }
+
       // Si el contexto de imagen o imágenes de attachments, agregarlas
       // Ollama requiere que las imágenes estén en el array 'images' como base64 puro (sin prefijo data:image)
       if (imageContext && imageContext.base64Data) {
-        requestBody.images = [imageContext.base64Data];
+        if (usarChatApi) {
+          const ultimo = requestBody.messages[requestBody.messages.length - 1];
+          if (ultimo) ultimo.images = [imageContext.base64Data];
+        } else {
+          requestBody.images = [imageContext.base64Data];
+        }
       } else if (attachmentImages.length > 0) {
         // Usar solo la primera imagen de los attachments para no saturar
-        requestBody.images = [attachmentImages[0]];
+        if (usarChatApi) {
+          const ultimo = requestBody.messages[requestBody.messages.length - 1];
+          if (ultimo) ultimo.images = [attachmentImages[0]];
+        } else {
+          requestBody.images = [attachmentImages[0]];
+        }
       }
 
       // Control del razonamiento del modelo (ver getThinkOption).
@@ -7690,7 +7787,12 @@ class MSNAI {
               this.abortControllers[chatId].signal,
               timeoutSignal,
             ]);
-            return await fetch(`${this.settings.ollamaServer}/api/generate`, {
+            // E86: el endpoint depende de si el turno lleva herramientas
+            // (necesitan /api/chat, que es la unica que admite "tools").
+            const endpointE86 = usarChatApi
+              ? `${this.settings.ollamaServer}/api/chat`
+              : `${this.settings.ollamaServer}/api/generate`;
+            return await fetch(endpointE86, {
               method: "POST",
               headers: this.getOllamaHeaders(),
               body: JSON.stringify(requestBody),
@@ -7827,7 +7929,9 @@ class MSNAI {
         );
       }
 
-      const reader = response.body.getReader();
+      // E86: el lector se puede REEMPLAZAR (cuando el modelo pide
+      // herramientas, se abre una segunda peticion con el resultado).
+      let reader = response.body.getReader();
       const decoder = new TextDecoder();
 
       console.log(`🔵 [Stream] Iniciando streaming para chat ${chatId}`);
@@ -7866,6 +7970,15 @@ class MSNAI {
         let batchCount = 0;
         const BATCH_SIZE = 1; // Cambiado a 1 para enviar cada token inmediatamente sin batching
         let totalTokensSent = 0;
+        // E86: las herramientas que el modelo ha pedido en ESTE turno, y el
+        // numero de rondas ya hechas (el tope evita el bucle infinito).
+        const toolCallsPendientesE86 = [];
+        const MAX_RONDAS_HERRAMIENTAS = 4;
+        let rondaHerramientasE86 = 0;
+        // E86: se pone a true cuando el modelo ha pedido herramientas: el
+        // bucle de lineas se corta y el bucle de lectura sigue con la
+        // respuesta nueva.
+        let continuarConHerramientas = false;
 
         while (true) {
           const readStart = performance.now();
@@ -8039,6 +8152,44 @@ class MSNAI {
                       /* si no se puede abortar, sigue: el corte ya esta hecho */
                     }
                     break;
+                  }
+                }
+              }
+
+              // E86: el modelo puede entregar ALGO MAS QUE TEXTO: una imagen
+              // generada, un audio, un video, o pedir una herramienta.
+              //
+              // /api/generate los manda en la raiz del objeto ("images") y
+              // /api/chat dentro del mensaje ("message.images"). Antes esto se
+              // ignoraba: la imagen se perdia y el usuario recibia un mensaje
+              // de texto donde deberia haber un dibujo.
+              const multimediaE86 =
+                typeof this.extraerMultimodalDeRespuesta === "function"
+                  ? this.extraerMultimodalDeRespuesta(json)
+                  : { media: [], toolCalls: [] };
+              // E86: las llamadas a herramientas se acumulan aparte (para
+              // ejecutarlas al terminar el turno) y tambien van al mensaje.
+              if (multimediaE86.toolCalls.length) {
+                toolCallsPendientesE86.push(...multimediaE86.toolCalls);
+              }
+              if (multimediaE86.media.length || multimediaE86.toolCalls.length) {
+                if (turno && turno.aiMessage) {
+                  const ya = Array.isArray(turno.aiMessage.media)
+                    ? turno.aiMessage.media
+                    : [];
+                  const vistas = new Set(ya.map((m) => m && m.url));
+                  for (const m of multimediaE86.media) {
+                    if (!m || !m.url || vistas.has(m.url)) continue;
+                    vistas.add(m.url);
+                    ya.push(m);
+                  }
+                  turno.aiMessage.media = ya;
+                  if (multimediaE86.toolCalls.length) {
+                    turno.aiMessage.toolCalls = (
+                      Array.isArray(turno.aiMessage.toolCalls)
+                        ? turno.aiMessage.toolCalls
+                        : []
+                    ).concat(multimediaE86.toolCalls);
                   }
                 }
               }
@@ -8232,6 +8383,81 @@ class MSNAI {
                   tokenBatch = "";
                 }
 
+                // E86: el modelo ha PEDIDO HERRAMIENTAS.
+                //
+                // Se ejecutan, se le devuelve el resultado (un turno "tool" por
+                // llamada) y se abre una segunda peticion con ese resultado:
+                // el modelo continua y da la respuesta final.
+                //
+                // El tope de rondas evita el bucle infinito (un modelo que
+                // pide la misma herramienta sin parar).
+                if (
+                  usarChatApi &&
+                  toolCallsPendientesE86.length > 0 &&
+                  rondaHerramientasE86 < MAX_RONDAS_HERRAMIENTAS
+                ) {
+                  const pedidas = toolCallsPendientesE86.splice(0);
+                  const resultados = await this.ejecutarHerramientasPedidas(
+                    pedidas,
+                    { chat, chatId: chat.id },
+                  );
+                  requestBody.messages.push({
+                    role: "assistant",
+                    content: "",
+                    tool_calls: pedidas.map((c) => ({
+                      id: String(c.id || ""),
+                      function: {
+                        name: String(c.nombre || ""),
+                        arguments: c.argumentos || {},
+                      },
+                    })),
+                  });
+                  for (const r of resultados) {
+                    requestBody.messages.push({
+                      role: "tool",
+                      content: String(r.resultado || ""),
+                      tool_name: r.nombre,
+                      tool_call_id: r.id,
+                    });
+                  }
+                  rondaHerramientasE86++;
+                  // E86: si el modelo dijo algo ANTES de pedir la
+                  // herramienta, esa frase y la respuesta final se pegarian
+                  // ("...consultar la hora.La hora son las 10:30"). Se separan
+                  // con un salto de parrafo.
+                  if (fullResponse && !fullResponse.endsWith("\n")) {
+                    fullResponse += "\n\n";
+                    onToken("\n\n");
+                  }
+                  try {
+                    const nuevaRespuesta = await fetchAttempt();
+                    if (!nuevaRespuesta || !nuevaRespuesta.ok) {
+                      console.warn(
+                        `⚠️ [Stream] La ronda de herramientas ${rondaHerramientasE86} ` +
+                          `no devolvio una respuesta valida: se entrega lo que hay.`,
+                      );
+                    } else {
+                      try {
+                        reader.releaseLock();
+                      } catch (e) {
+                        /* el lector viejo ya estaba cerrado */
+                      }
+                      reader = nuevaRespuesta.body.getReader();
+                      continuarConHerramientas = true;
+                      console.log(
+                        `🔧 [Stream] Ronda de herramientas ${rondaHerramientasE86}: ` +
+                          `se sigue leyendo la respuesta del modelo.`,
+                      );
+                    }
+                  } catch (e) {
+                    console.warn(
+                      `⚠️ [Stream] La ronda de herramientas ${rondaHerramientasE86} ` +
+                        `fallo: ${e?.message || e}. Se entrega lo que hay.`,
+                    );
+                  }
+                  if (continuarConHerramientas) break;
+                }
+
                 // E38: repeticion degenerada. Si el modelo se ha metido en un
                 // bucle (la misma palabra cientos de veces), se corta la
                 // respuesta en ese punto: lo de antes es util, lo de despues
@@ -8420,6 +8646,19 @@ class MSNAI {
               }
               console.warn("⚠️ [Stream] Línea no JSON:", line);
             }
+          }
+
+          // E86: el modelo ha pedido herramientas y ya se le ha devuelto el
+          // resultado: se sigue leyendo (ahora la respuesta del modelo con
+          // el resultado de la herramienta delante).
+          if (continuarConHerramientas) {
+            // OJO: la bandera se REINICIA aqui. Si no, el bucle de lectura
+            // entraba en un bucle infinito: en cada vuelta hacia "continue"
+            // y nunca llegaba al "if (done)", asi que el turno se quedaba
+            // colgado para siempre (medido el 16/12/2026 en la E2E de E86:
+            // el chat leia 111 950 veces un stream ya cerrado).
+            continuarConHerramientas = false;
+            continue;
           }
 
           // E40: la repeticion degenerada se ha detectado: se para el bucle
@@ -10937,6 +11176,10 @@ class MSNAI {
     // El mensaje ya está completo: el bloque pasa a llamarse "Razonamiento".
     this.syncThinkingBlock(lastMessageElement, lastMessage);
 
+    // E86: el multimedia que entrega el modelo y las herramientas que pide.
+    this.attachMediaBlock(lastMessageElement, lastMessage);
+    this.attachToolCallsBlock(lastMessageElement, lastMessage);
+
     // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
     this.attachTruncatedNotice(
       lastMessageElement,
@@ -11068,6 +11311,11 @@ class MSNAI {
       const data = await response.json();
       const contenido = String(data?.message?.content || data?.response || "");
       const razonamiento = String(data?.message?.thinking || "");
+      // E86: el multimedia y las herramientas (el camino sin streaming).
+      const multimediaE86 =
+        typeof this.extraerMultimodalDeRespuesta === "function"
+          ? this.extraerMultimodalDeRespuesta(data)
+          : { media: [], toolCalls: [] };
       if (alProgresar) alProgresar(contenido, razonamiento);
       return {
         model: model || data?.model || "",
@@ -11077,6 +11325,8 @@ class MSNAI {
           thinking: razonamiento,
         },
         response: contenido,
+        media: multimediaE86.media,
+        toolCalls: multimediaE86.toolCalls,
         done: true,
         done_reason: data?.done_reason ?? null,
         eval_count: data?.eval_count || 0,
@@ -11098,6 +11348,9 @@ class MSNAI {
     let totalDuration = 0;
     let promptEvalCount = 0;
     let errorServidor = null;
+    // E86: lo que el modelo entrega ademas del texto.
+    const mediaAcumulada = [];
+    const toolCallsAcumulados = [];
 
     const procesarLinea = (linea) => {
       if (!linea.trim()) return;
@@ -11114,6 +11367,21 @@ class MSNAI {
         return;
       }
       const msg = d.message || {};
+      // E86: el modelo puede entregar una imagen, un audio o un video, y
+      // puede pedir una herramienta. En la sala, la respuesta llega por
+      // /api/chat, asi que todo esto va en "message".
+      const multimediaE86 =
+        typeof this.extraerMultimodalDeRespuesta === "function"
+          ? this.extraerMultimodalDeRespuesta(d)
+          : { media: [], toolCalls: [] };
+      for (const m of multimediaE86.media) {
+        if (!m || !m.url) continue;
+        if (mediaAcumulada.some((x) => x && x.url === m.url)) continue;
+        mediaAcumulada.push(m);
+      }
+      if (multimediaE86.toolCalls.length) {
+        toolCallsAcumulados.push(...multimediaE86.toolCalls);
+      }
       // E53 (Fase 3): se aceptan las DOS formas del NDJSON de Ollama.
       //
       //   - /api/chat  -> "message": { "content": ..., "thinking": ... }
@@ -11202,6 +11470,8 @@ class MSNAI {
         thinking: razonamiento,
       },
       response: contenido,
+      media: mediaAcumulada,
+      toolCalls: toolCallsAcumulados,
       done: true,
       done_reason: doneReason,
       eval_count: evalCount,
@@ -12052,6 +12322,11 @@ class MSNAI {
     // muestra minimizado y el texto del modelo no se malformatea.
     this.attachThinkingBlock(messageElement, message);
 
+    // E86: lo que el modelo ENTREGA ademas del texto (una imagen generada, un
+    // audio, un video) y las herramientas que ha pedido.
+    this.attachMediaBlock(messageElement, message);
+    this.attachToolCallsBlock(messageElement, message);
+
     // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
     this.attachTruncatedNotice(messageElement, message, chat, messageIndex);
 
@@ -12564,6 +12839,10 @@ class MSNAI {
 
       // Bloque de razonamiento plegado, fuera del pipeline de Markdown.
       this.attachThinkingBlock(messageElement, message);
+
+      // E86: el multimedia que entrega el modelo y las herramientas que pide.
+      this.attachMediaBlock(messageElement, message);
+      this.attachToolCallsBlock(messageElement, message);
 
       // E35: aviso de "respuesta incompleta" con el boton de "Continuar".
       this.attachTruncatedNotice(messageElement, message, chat, index);
@@ -13229,6 +13508,16 @@ class MSNAI {
     const sendReasoningEl = document.getElementById("send-reasoning-select");
     if (sendReasoningEl) {
       sendReasoningEl.value = this.settings.sendReasoning ? "true" : "false";
+    }
+
+    // E86: las herramientas del modelo.
+    const toolsEnabledEl = document.getElementById("tools-enabled-select");
+    if (toolsEnabledEl) {
+      toolsEnabledEl.value = this.settings.toolsEnabled ? "true" : "false";
+    }
+    const customToolsEl = document.getElementById("custom-tools-input");
+    if (customToolsEl) {
+      customToolsEl.value = String(this.settings.customTools || "");
     }
 
     // Actualizar la RAM del servidor (0 = deteccion automatica)
@@ -14969,6 +15258,43 @@ class MSNAI {
             this.settings.sendReasoning ? "sí" : "no"
           }`,
         );
+      }
+
+      // E86: guardar las herramientas del modelo.
+      const toolsEnabledEl = document.getElementById("tools-enabled-select");
+      if (toolsEnabledEl) {
+        this.settings.toolsEnabled = toolsEnabledEl.value === "true";
+        console.log(
+          `⚙️ [Settings] Herramientas del modelo: ${
+            this.settings.toolsEnabled ? "sí" : "no"
+          }`,
+        );
+      }
+      const customToolsEl = document.getElementById("custom-tools-input");
+      if (customToolsEl) {
+        const bruto = String(customToolsEl.value || "").trim();
+        // E86: si el JSON no vale, NO se guarda (se avisa): un JSON roto
+        // haria que las herramientas propias no se declararan nunca y el
+        // usuario no sabria por que.
+        if (!bruto) {
+          this.settings.customTools = "";
+        } else {
+          try {
+            JSON.parse(bruto);
+            this.settings.customTools = bruto;
+          } catch (e) {
+            console.warn(
+              "⚠️ [Settings] Las herramientas propias no son JSON válido: " +
+                "no se guardan.",
+            );
+            this.showNotification?.(
+              this.t
+                ? this.t("settings.custom_tools_invalid")
+                : "Las herramientas propias no son JSON válido: no se han guardado.",
+              "error",
+            );
+          }
+        }
       }
 
       // Guardar la RAM del servidor de Ollama (0 = deteccion automatica).
@@ -23292,6 +23618,14 @@ MSNAI.prototype.sendExpertRoomMessage = async function () {
           `🧠 [ExpertRoom] Razonamiento de ${model} separado del mensaje (${thinking.length} caracteres)`,
         );
       }
+      // E86: el multimedia que entrega el modelo (una imagen generada, un
+      // audio, un video) y las herramientas que ha pedido. Antes se perdian.
+      if (Array.isArray(result.media) && result.media.length) {
+        aiMessage.media = result.media;
+      }
+      if (Array.isArray(result.toolCalls) && result.toolCalls.length) {
+        aiMessage.toolCalls = result.toolCalls;
+      }
       // E53 (Fase 1): la respuesta va a SU hueco (el que se reservo al
       // despacharla), no al final. Asi el orden en pantalla es el de la
       // sala, no el de llegada.
@@ -24118,6 +24452,1012 @@ MSNAI.prototype.stripMetrics = function (texto) {
       .replace(/[ \t]+$/, "")
       .replace(/\n+$/, "\n")
   );
+};
+
+/**
+ * E86: el tipo de un fichero multimedia a partir de sus primeros bytes.
+ *
+ * Ollama entrega las imagenes (y el audio) en base64 PURO, sin la cabecera
+ * "data:mime;base64,". Para saber si es una imagen o un audio hay que
+ * mirar los bytes magicos (lo mismo que hace el servidor).
+ *
+ * @param {string} b64 - Base64 (o una data: URI, que se respeta tal cual)
+ * @returns {string} El MIME, o "" si no se reconoce
+ */
+MSNAI.prototype.detectarMimeMultimodal = function (b64) {
+  const s = String(b64 || "");
+  if (!s) return "";
+  // Si ya viene como data: URI, se respeta el tipo que traiga.
+  if (s.startsWith("data:")) {
+    const m = /^data:([^;,]+)/i.exec(s);
+    return m ? m[1] : "";
+  }
+  let cab = "";
+  try {
+    cab = atob(s.slice(0, 32));
+  } catch (e) {
+    return "";
+  }
+  const b = [];
+  for (let i = 0; i < cab.length; i++) b.push(cab.charCodeAt(i));
+  // Imagenes
+  if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (cab.slice(0, 4) === "GIF8") return "image/gif";
+  if (cab.slice(0, 4) === "RIFF" && cab.slice(8, 12) === "WEBP")
+    return "image/webp";
+  // Audio (Ollama lo manda en el mismo campo "images": el servidor lo
+  // clasifica por los bytes magicos).
+  if (cab.slice(0, 4) === "RIFF" && cab.slice(8, 12) === "WAVE")
+    return "audio/wav";
+  if (cab.slice(0, 3) === "ID3") return "audio/mpeg";
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return "audio/mpeg";
+  if (cab.slice(0, 4) === "OggS") return "audio/ogg";
+  if (cab.slice(0, 4) === "fLaC") return "audio/flac";
+  // Video
+  if (cab.slice(4, 8) === "ftyp") return "video/mp4";
+  if (cab.slice(0, 4) === "\x1a\x45\xdf\xa3") return "video/webm";
+  return "";
+};
+
+/**
+ * E86: lo que el modelo ENTREGA ademas del texto.
+ *
+ * La API de Ollama puede mandar en la respuesta:
+ *
+ *   - "images": el modelo ha generado imagenes (o audio). Van en base64
+ *     PURO (sin la cabecera "data:"), y el servidor las clasifica por los
+ *     bytes magicos (por eso aqui tambien).
+ *   - "tool_calls": el modelo quiere llamar a una herramienta.
+ *
+ * Antes esto se ignoraba: la imagen (o el audio) se perdia, y la llamada a
+ * la herramienta no se veia nunca.
+ *
+ * @param {object} respuesta - Respuesta cruda de Ollama
+ * @returns {{media: Array, toolCalls: Array}} Lo que hay que mostrar
+ */
+MSNAI.prototype.extraerMultimodalDeRespuesta = function (respuesta) {
+  const salida = { media: [], toolCalls: [] };
+  if (!respuesta || typeof respuesta !== "object") return salida;
+  // E86: se miran las DOS raices.
+  //
+  //   - "message": la forma de /api/chat (el texto, las imagenes y las
+  //     llamadas a herramientas van dentro del mensaje).
+  //   - la raiz: la forma de /api/generate (las imagenes van en la raiz) y la
+  //     que devuelve el lector de la sala (que acumula el multimedia en la
+  //     raiz y el texto en "message").
+  const raices = [];
+  if (respuesta.message && typeof respuesta.message === "object") {
+    raices.push(respuesta.message);
+  }
+  raices.push(respuesta);
+
+  // --- Imagenes y audio --------------------------------------------------
+  for (const raiz of raices) {
+    const crudos = Array.isArray(raiz.images)
+      ? raiz.images
+      : raiz.image
+        ? [raiz.image]
+        : [];
+    for (const item of crudos) {
+      const datos =
+        typeof item === "string"
+          ? item
+          : (item && (item.data || item.b64_json || item.base64)) || "";
+      if (!datos) continue;
+      const mime = this.detectarMimeMultimodal(datos);
+      if (!mime) continue;
+      const url = datos.startsWith("data:")
+        ? datos
+        : `data:${mime};base64,${datos}`;
+      if (salida.media.some((x) => x.url === url)) continue;
+      salida.media.push({
+        mime,
+        tipo: mime.startsWith("audio/")
+          ? "audio"
+          : mime.startsWith("video/")
+            ? "video"
+            : "image",
+        url,
+      });
+    }
+    // E86: la forma YA NORMALIZADA (la que devuelve el lector de la sala, que
+    // acumula el multimedia a lo largo del stream). Se acepta tal cual.
+    if (Array.isArray(raiz.media)) {
+      for (const m of raiz.media) {
+        if (!m || !m.url) continue;
+        if (salida.media.some((x) => x.url === m.url)) continue;
+        salida.media.push(m);
+      }
+    }
+  }
+
+  // --- Llamadas a herramientas -------------------------------------------
+  const llamadas = [];
+  for (const raiz of raices) {
+    if (Array.isArray(raiz.tool_calls)) {
+      llamadas.push(...raiz.tool_calls);
+    } else if (Array.isArray(raiz.toolCalls)) {
+      for (const c of raiz.toolCalls) {
+        llamadas.push({
+          id: c?.id || "",
+          function: { name: c?.nombre || "", arguments: c?.argumentos || {} },
+        });
+      }
+    }
+  }
+  for (const c of llamadas) {
+    if (!c) continue;
+    const fn = c.function || {};
+    let args = fn.arguments;
+    if (typeof args === "string") {
+      try {
+        args = JSON.parse(args);
+      } catch (e) {
+        args = { texto: args };
+      }
+    }
+    if (!args || typeof args !== "object") args = {};
+    salida.toolCalls.push({
+      id: String(c.id || ""),
+      nombre: String(fn.name || ""),
+      argumentos: args,
+    });
+  }
+
+  return salida;
+};
+
+/**
+ * E86: el bloque de MEDIA de un mensaje (las imagenes y el audio que entrega
+ * el modelo), debajo del texto.
+ *
+ * @param {HTMLElement} elemento - Elemento del mensaje
+ * @param {object} mensaje - Mensaje (usa message.media)
+ */
+MSNAI.prototype.attachMediaBlock = function (elemento, mensaje) {
+  if (!elemento || !mensaje) return;
+  const anterior = elemento.querySelector(".message-media");
+  if (anterior) anterior.remove();
+  const media = Array.isArray(mensaje.media) ? mensaje.media : [];
+  if (!media.length) return;
+
+  const cont = document.createElement("div");
+  cont.className = "message-media";
+  let pintados = 0;
+  for (const m of media) {
+    if (!m || !m.url) continue;
+    if (m.tipo === "audio" || m.tipo === "video") {
+      const repro = document.createElement(m.tipo);
+      repro.src = m.url;
+      repro.controls = true;
+      repro.preload = "metadata";
+      repro.className = "message-media-player";
+      cont.appendChild(repro);
+      pintados++;
+      continue;
+    }
+    const img = document.createElement("img");
+    img.src = m.url;
+    // E86: el texto alternativo va traducido (lo lee un lector de pantalla).
+    const altTraducido = this.t ? this.t("chat.media_image_alt") : "";
+    img.alt =
+      m.alt ||
+      (altTraducido && !altTraducido.includes("chat.media_image_alt")
+        ? altTraducido
+        : "Imagen generada por el modelo");
+    img.className = "message-media-image";
+    img.loading = "lazy";
+    const enlace = document.createElement("a");
+    enlace.href = m.url;
+    enlace.download = m.nombre || "imagen-del-modelo";
+    enlace.className = "message-media-descarga";
+    const descargaTraducida = this.t ? this.t("chat.media_download") : "";
+    enlace.textContent =
+      descargaTraducida && !descargaTraducida.includes("chat.media_download")
+        ? descargaTraducida
+        : "⬇ Descargar";
+    const figura = document.createElement("div");
+    figura.className = "message-media-item";
+    figura.appendChild(img);
+    figura.appendChild(enlace);
+    cont.appendChild(figura);
+    pintados++;
+  }
+  if (!pintados) return;
+  // Se pone DESPUES del contenido, pero ANTES de los avisos (que van
+  // debajo de la respuesta).
+  const contenido = elemento.querySelector(".message-content");
+  if (contenido && contenido.parentNode === elemento) {
+    elemento.insertBefore(cont, contenido.nextSibling);
+  } else {
+    elemento.appendChild(cont);
+  }
+};
+
+/**
+ * E86: el bloque de LLAMADAS A HERRAMIENTAS de un mensaje.
+ *
+ * @param {HTMLElement} elemento - Elemento del mensaje
+ * @param {object} mensaje - Mensaje (usa message.toolCalls)
+ */
+MSNAI.prototype.attachToolCallsBlock = function (elemento, mensaje) {
+  if (!elemento || !mensaje) return;
+  const anterior = elemento.querySelector(".message-toolcalls");
+  if (anterior) anterior.remove();
+  const llamadas = Array.isArray(mensaje.toolCalls) ? mensaje.toolCalls : [];
+  if (!llamadas.length) return;
+
+  const det = document.createElement("details");
+  det.className = "message-toolcalls";
+  const sum = document.createElement("summary");
+  const n = llamadas.length;
+  // E86: el texto va traduzido (la app tiene 22 idiomas).
+  const textoUno = this.t
+    ? this.t("chat.tool_calls_one", { n })
+    : "";
+  const textoVarios = this.t ? this.t("chat.tool_calls_many", { n }) : "";
+  sum.textContent =
+    n === 1
+      ? textoUno && !textoUno.includes("chat.tool_calls")
+        ? textoUno
+        : `🔧 El modelo pidió 1 herramienta`
+      : textoVarios && !textoVarios.includes("chat.tool_calls")
+        ? textoVarios
+        : `🔧 El modelo pidió ${n} herramientas`;
+  det.appendChild(sum);
+  for (const c of llamadas) {
+    const item = document.createElement("div");
+    item.className = "message-toolcall";
+    const nombre = document.createElement("code");
+    nombre.className = "message-toolcall-name";
+    nombre.textContent = c.nombre || "(sin nombre)";
+    item.appendChild(nombre);
+    const args = document.createElement("pre");
+    args.className = "message-toolcall-args";
+    args.textContent = JSON.stringify(c.argumentos || {}, null, 2);
+    item.appendChild(args);
+    det.appendChild(item);
+  }
+  const contenido = elemento.querySelector(".message-content");
+  if (contenido && contenido.parentNode === elemento) {
+    elemento.insertBefore(det, contenido.nextSibling);
+  } else {
+    elemento.appendChild(det);
+  }
+};
+
+/**
+ * E86: el contenido de un mensaje tal como va al HISTORIAL del modelo.
+ *
+ * El codigo de los turnos viejos NO se copia entero (son decenas de KB por
+ * turno y el modelo se queda sin sitio para generar): se deja una marca con
+ * su tamano. El ULTIMO turno del modelo si va con su codigo (recortado con
+ * principio y final), que es el que el usuario esta pidiendo corregir.
+ *
+ * @param {object} msg - Mensaje
+ * @param {object} ultimoDelModelo - El ultimo mensaje del modelo
+ * @returns {string} El contenido
+ */
+MSNAI.prototype.getContenidoParaHistorial = function (msg, ultimoDelModelo) {
+  if (!msg) return "";
+  if (msg.type === "ai" && msg !== ultimoDelModelo) {
+    return typeof this.marcarCodigoParaContexto === "function"
+      ? this.marcarCodigoParaContexto(msg.content)
+      : msg.content;
+  }
+  if (msg.type === "ai") {
+    // El ultimo: con su codigo, recortado con principio y final.
+    return typeof this.recorteConPrincipioYFinal === "function"
+      ? this.recorteConPrincipioYFinal(msg.content, 8000)
+      : msg.content;
+  }
+  return msg.content;
+};
+
+/**
+ * E86: construye los TURNOS (role/content) que necesita /api/chat.
+ *
+ * El chat individual normal va por /api/generate, con un prompt de texto
+ * plano. Cuando el modelo puede usar herramientas hay que ir por /api/chat,
+ * que habla en turnos (y es la unica API que admite declarar "tools").
+ *
+ * @param {Array} historyWindow - Historial (sin el ultimo turno del
+ *   usuario: ese va aparte, al final)
+ * @param {string} message - Lo que ha escrito el usuario
+ * @param {object} extra - { idioma, adjuntos, pdf }
+ * @returns {Array} Turnos
+ */
+MSNAI.prototype.construirTurnosParaChatApi = function (
+  historyWindow,
+  message,
+  extra = {},
+) {
+  const turnos = [];
+  const sistema = `${extra.idioma || ""}${extra.adjuntos || ""}${
+    extra.pdf ? extra.pdf + "\n\n---\n\n" : ""
+  }`.trim();
+  if (sistema) turnos.push({ role: "system", content: sistema });
+
+  const lista = Array.isArray(historyWindow) ? historyWindow : [];
+  // El ultimo mensaje del modelo es el que va con su codigo (ver
+  // getContenidoParaHistorial).
+  const ultimoDelModelo = (() => {
+    for (let i = lista.length - 1; i >= 0; i--) {
+      const m = lista[i];
+      if (m && m.type === "ai") return m;
+      if (m && m.type === "user") return null;
+    }
+    return null;
+  })();
+
+  for (const msg of lista) {
+    if (!msg || msg.isError) continue;
+    if (msg.isCompaction) {
+      const aviso =
+        typeof this.getCompactionContextNotice === "function"
+          ? this.getCompactionContextNotice()
+          : "Contexto heredado: lo que sigue es un RESUMEN de la " +
+            "conversacion anterior (los mensajes concretos ya no estan).";
+      turnos.push({
+        role: "user",
+        content: `${aviso}\n\n${this.stripMetrics(msg.content)}`,
+      });
+      continue;
+    }
+    const contenido = String(
+      this.getContenidoParaHistorial(msg, ultimoDelModelo) || "",
+    );
+    if (!contenido.trim()) continue;
+    turnos.push({
+      role: msg.type === "user" ? "user" : "assistant",
+      content: this.stripMetrics(contenido),
+    });
+  }
+
+  turnos.push({ role: "user", content: String(message || "") });
+  return turnos;
+};
+
+/**
+ * E86: el CATALOGO de herramientas que la app ofrece a los modelos.
+ *
+ * Todas son LOCALES y de solo LECTURA (no tocan el disco ni la red): el
+ * modelo puede consultarlas, pero no puede hacer nada destructivo.
+ *
+ * Se declaran al modelo SOLO si el modelo dice que admite herramientas
+ * (capacidad "tools" del servidor): si se las declaran a un modelo que no
+ * las admite, las ignora (o se equivoca), asi que no se le mandan.
+ *
+ * @returns {Array} Lista de herramientas en el formato que espera Ollama
+ */
+MSNAI.prototype.getHerramientasIntegradas = function () {
+  return [
+    {
+      type: "function",
+      function: {
+        name: "hora_actual",
+        description:
+          "Devuelve la fecha y la hora de ahora: en ISO 8601 (UTC) y en " +
+          "hora local. Usala cuando la pregunta dependa del momento actual.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "calcular",
+        description:
+          "Calcula una expresion matematica (por ejemplo \"(12+3)*4/2\"). " +
+          "Admite + - * / % ^ y parentesis, y las funciones sqrt, abs, " +
+          "round, floor, ceil, min, max, pow, log, ln, exp, sin, cos y tan.",
+        parameters: {
+          type: "object",
+          properties: {
+            expresion: {
+              type: "string",
+              description: "La expresion a calcular.",
+            },
+          },
+          required: ["expresion"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "listar_modelos",
+        description:
+          "Devuelve la lista de modelos disponibles en el servidor, con su " +
+          "tamano y sus capacidades declaradas.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "listar_adjuntos",
+        description:
+          "Devuelve los archivos adjuntos de esta conversacion (nombre, " +
+          "tipo y tamano).",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "leer_adjunto",
+        description:
+          "Lee el contenido de un archivo de TEXTO adjunto a esta " +
+          "conversacion y devuelve el texto (recortado si es muy largo).",
+        parameters: {
+          type: "object",
+          properties: {
+            nombre: {
+              type: "string",
+              description:
+                "El nombre exacto del adjunto (el que devuelve listar_adjuntos).",
+            },
+            max_caracteres: {
+              type: "number",
+              description:
+                "Cuantos caracteres devolver como maximo (por defecto 20000).",
+            },
+          },
+          required: ["nombre"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "buscar_en_adjuntos",
+        description:
+          "Busca un texto en los archivos adjuntos de esta conversacion y " +
+          "devuelve las coincidencias con su numero de linea.",
+        parameters: {
+          type: "object",
+          properties: {
+            texto: {
+              type: "string",
+              description: "Lo que se busca (no distingue mayusculas).",
+            },
+            max_coincidencias: {
+              type: "number",
+              description:
+                "Cuantas coincidencias devolver como maximo (por defecto 40).",
+            },
+          },
+          required: ["texto"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "resumen_conversacion",
+        description:
+          "Devuelve un resumen de la conversacion: cuantos mensajes hay, " +
+          "cuantos son del usuario y cuantos del modelo, y cuantos " +
+          "caracteres lleva en total.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+  ];
+};
+
+/**
+ * E86: las herramientas PROPIAS del usuario (las que escribe en los ajustes).
+ *
+ * Cada una es un objeto JSON:
+ *
+ *   {
+ *     "name": "mi_api",
+ *     "description": "Lo que hace",
+ *     "parameters": { "type": "object", "properties": {...} },
+ *     "kind": "texto" | "http",
+ *     "respuesta": "texto fijo"          (kind = "texto")
+ *     "url": "https://...", "method": "POST"   (kind = "http")
+ *   }
+ *
+ * @returns {Array} Definiciones (las que se mandan al modelo)
+ */
+MSNAI.prototype.getHerramientasPropias = function () {
+  const salida = [];
+  for (const t of this.getConfiguracionHerramientasPropias()) {
+    salida.push({
+      type: "function",
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: t.parameters,
+      },
+    });
+  }
+  return salida;
+};
+
+/**
+ * E86: la configuracion de las herramientas propias del usuario (con lo que
+ * la app necesita para ejecutarlas).
+ *
+ * @returns {Array} Configuraciones
+ */
+MSNAI.prototype.getConfiguracionHerramientasPropias = function () {
+  const bruto = String(this.settings?.customTools || "").trim();
+  if (!bruto) return [];
+  let datos = null;
+  try {
+    datos = JSON.parse(bruto);
+  } catch (e) {
+    console.warn(
+      "⚠️ [E86] Las herramientas propias no son JSON valido: se ignoran.",
+      e?.message || e,
+    );
+    return [];
+  }
+  const lista = Array.isArray(datos)
+    ? datos
+    : Array.isArray(datos?.herramientas)
+      ? datos.herramientas
+      : [];
+  const salida = [];
+  for (const t of lista) {
+    if (!t || typeof t !== "object") continue;
+    const nombre = String(t.name || t.nombre || "").trim();
+    // El nombre va al modelo como una funcion: solo letras, digitos y "_".
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(nombre)) {
+      console.warn(
+        `⚠️ [E86] La herramienta "${nombre}" tiene un nombre no valido: se ignora.`,
+      );
+      continue;
+    }
+    const parametros =
+      t.parameters || t.parametros || { type: "object", properties: {} };
+    salida.push({
+      name: nombre,
+      description: String(t.description || t.descripcion || ""),
+      parameters:
+        parametros && typeof parametros === "object"
+          ? parametros
+          : { type: "object", properties: {} },
+      kind: String(t.kind || t.tipo || "texto").toLowerCase(),
+      url: String(t.url || ""),
+      method: String(t.method || "GET").toUpperCase(),
+      respuesta: String(t.respuesta || t.response || ""),
+    });
+  }
+  return salida;
+};
+
+/**
+ * E86: las herramientas que se le declaran a un modelo en este turno.
+ *
+ * Solo si el usuario las ha habilitado Y el modelo declara la capacidad
+ * "tools" (el servidor la publica en /api/show). Si el modelo no la declara,
+ * no se le mandan: se las ignoraria.
+ *
+ * @param {string} model - Modelo
+ * @param {object} chat - Chat (el ajuste puede estar por chat)
+ * @returns {Array} Definiciones de herramientas
+ */
+MSNAI.prototype.getHerramientasParaElModelo = function (model, chat) {
+  // E86: el interruptor maestro (los ajustes) y el del chat.
+  const globalOn = this.settings?.toolsEnabled === true;
+  const chatOn = !chat || chat.toolsEnabled !== false;
+  if (!globalOn || !chatOn) return [];
+  if (!this.modelAdmiteHerramientas(model)) return [];
+  const herramientas = [...this.getHerramientasIntegradas()];
+  for (const t of this.getHerramientasPropias()) {
+    // Una herramienta propia no puede pisar el nombre de una integrada.
+    if (herramientas.some((h) => h.function.name === t.function.name)) continue;
+    herramientas.push(t);
+  }
+  return herramientas;
+};
+
+/**
+ * E86: ¿el modelo declara la capacidad "tools"?
+ *
+ * La capacidad la publica el servidor en /api/show (campo "capabilities").
+ * Sin ese dato NO se le declaran herramientas: mandárselas a un modelo que
+ * no las admite solo gasta contexto.
+ *
+ * @param {string} model - Modelo
+ * @returns {boolean} true si el modelo admite herramientas
+ */
+MSNAI.prototype.modelAdmiteHerramientas = function (model) {
+  if (!model) return false;
+  return this.getModelCapabilities(model).includes("tools");
+};
+
+/**
+ * E86: se asegura de saber las CAPACIDADES de un modelo (preguntando a
+ * /api/show si hace falta).
+ *
+ * Sin esto, el primer turno con herramientas Enabled se iria sin ellas (las
+ * capacidades todavia no se han consultado) y el usuario creeria que el
+ * modelo no las usa.
+ *
+ * @param {string} model - Modelo
+ * @returns {Promise<Array>} Capacidades
+ */
+MSNAI.prototype.asegurarCapacidades = async function (model) {
+  if (!model) return [];
+  if (!this.modelCapabilities) this.modelCapabilities = {};
+  if (Object.prototype.hasOwnProperty.call(this.modelCapabilities, model)) {
+    return this.modelCapabilities[model] || [];
+  }
+  try {
+    await this.fetchThinkingContract(model);
+  } catch (e) {
+    /* si el servidor no responde, se sigue sin capacidades */
+  }
+  return this.modelCapabilities?.[model] || [];
+};
+
+/**
+ * E86: evalua una expresion matematica SIN usar eval.
+ *
+ * Por que no `eval`: el texto de la expresion viene del modelo (o del
+ * usuario) y `eval` ejecutaria codigo arbitrario. Aqui hay un analizador
+ * propio, que solo sabe hacer cuentas.
+ *
+ * @param {string} expresion - La expresion
+ * @returns {number} El resultado
+ */
+MSNAI.prototype.evaluarExpresionMatematica = function (expresion) {
+  const src = String(expresion || "")
+    .replace(/\s+/g, "")
+    .replace(/[×]/g, "*")
+    .replace(/[÷]/g, "/")
+    .replace(/[−–]/g, "-")
+    // La "x" como signo de multiplicar SOLO se cambia cuando separa
+    // numeros ("3x4"): si no, "max(3,9)" se volveria "ma*(3,9)" (medido el
+    // 16/12/2026 en la prueba de la calculadora).
+    .replace(/(\d|\))\s*[xX]\s*(\d|\()/g, "$1*$2");
+  if (!src) throw new Error("La expresion esta vacia");
+  if (src.length > 400) throw new Error("La expresion es demasiado larga");
+  if (!/^[0-9A-Za-z_+\-*/%^().,]*$/.test(src)) {
+    throw new Error("La expresion solo admite numeros y operadores");
+  }
+
+  const CONSTANTES = { PI: Math.PI, E: Math.E };
+  const FUNCIONES = {
+    sqrt: Math.sqrt,
+    abs: Math.abs,
+    round: Math.round,
+    floor: Math.floor,
+    ceil: Math.ceil,
+    min: Math.min,
+    max: Math.max,
+    pow: Math.pow,
+    log: Math.log,
+    log10: Math.log10,
+    ln: Math.log,
+    exp: Math.exp,
+    sin: Math.sin,
+    cos: Math.cos,
+    tan: Math.tan,
+  };
+
+  let i = 0;
+  const peek = () => src[i];
+  const eat = (ch) => {
+    if (src[i] === ch) {
+      i++;
+      return true;
+    }
+    return false;
+  };
+  const numero = () => {
+    const m = /^[0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?/i.exec(src.slice(i));
+    if (!m) throw new Error(`No se esperaba "${src[i] || "fin"}"`);
+    i += m[0].length;
+    return parseFloat(m[0]);
+  };
+  const identificador = () => {
+    const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i));
+    if (!m) return "";
+    i += m[0].length;
+    return m[0];
+  };
+
+  // OJO: las funciones del parser NO pueden llamarse como el parametro
+  // ("expresion"): una declaracion de funcion la tapa y el parametro deja de
+  // ser visible (medido el 16/12/2026: el parser recibia el codigo de la
+  // funcion en vez de la cuenta).
+  // expresion := termino (('+'|'-') termino)*
+  function parseExpresion() {
+    let v = parseTermino();
+    for (;;) {
+      if (eat("+")) v += parseTermino();
+      else if (eat("-")) v -= parseTermino();
+      else return v;
+    }
+  }
+  // termino := factor (('*'|'/'|'%') factor)*
+  function parseTermino() {
+    let v = parseFactor();
+    for (;;) {
+      if (eat("*")) v *= parseFactor();
+      else if (eat("/")) v /= parseFactor();
+      else if (eat("%")) v %= parseFactor();
+      else return v;
+    }
+  }
+  // factor := unario ('^' factor)?     (asociatividad a la derecha)
+  function parseFactor() {
+    const base = parseUnario();
+    if (eat("^")) return Math.pow(base, parseFactor());
+    return base;
+  }
+  // unario := ('+'|'-') unario | primario
+  function parseUnario() {
+    if (eat("+")) return parseUnario();
+    if (eat("-")) return -parseUnario();
+    return parsePrimario();
+  }
+  // primario := numero | '(' expresion ')' | nombre '(' args ')' | nombre
+  function parsePrimario() {
+    if (eat("(")) {
+      const v = parseExpresion();
+      if (!eat(")")) throw new Error("Falta un parentesis de cierre");
+      return v;
+    }
+    if (/[0-9.]/.test(peek() || "")) return numero();
+    const nombre = identificador();
+    if (!nombre) throw new Error(`No se esperaba "${peek() || "fin"}"`);
+    const clave = nombre.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(CONSTANTES, clave)) {
+      return CONSTANTES[clave];
+    }
+    if (FUNCIONES[nombre]) {
+      if (!eat("(")) throw new Error(`La funcion ${nombre} necesita parentesis`);
+      const args = [];
+      if (!eat(")")) {
+        for (;;) {
+          args.push(parseExpresion());
+          if (eat(",")) continue;
+          if (eat(")")) break;
+          throw new Error("Falta un parentesis de cierre");
+        }
+      }
+      return FUNCIONES[nombre](...args);
+    }
+    throw new Error(`No se conoce "${nombre}"`);
+  }
+
+  const resultado = parseExpresion();
+  if (i < src.length) {
+    throw new Error(`Sobra texto: "${src.slice(i)}"`);
+  }
+  if (!Number.isFinite(resultado)) {
+    throw new Error("El resultado no es un numero finito");
+  }
+  // Redondeo para que 0.1+0.2 no salga como 0.30000000000000004.
+  return Math.round(resultado * 1e10) / 1e10;
+};
+
+/**
+ * E86: ejecuta UNA herramienta del modelo.
+ *
+ * Devuelve SIEMPRE un texto (el resultado que se le devuelve al modelo) y
+ * nunca lanza: una herramienta que falla no puede tirar el turno entero
+ * (el modelo recibe el error y puede explicarlo).
+ *
+ * @param {string} nombre - Nombre de la herramienta
+ * @param {object} argumentos - Argumentos
+ * @param {object} contexto - { chat, chatId }
+ * @returns {Promise<{ok: boolean, resultado: string}>}
+ */
+MSNAI.prototype.ejecutarHerramienta = async function (
+  nombre,
+  argumentos,
+  contexto = {},
+) {
+  const args = argumentos && typeof argumentos === "object" ? argumentos : {};
+  const chat = contexto.chat || null;
+  try {
+    switch (String(nombre || "")) {
+      case "hora_actual": {
+        const ahora = new Date();
+        return {
+          ok: true,
+          resultado: JSON.stringify({
+            iso: ahora.toISOString(),
+            local: ahora.toLocaleString(),
+            zona: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+          }),
+        };
+      }
+      case "calcular": {
+        const valor = this.evaluarExpresionMatematica(args.expresion);
+        return { ok: true, resultado: String(valor) };
+      }
+      case "listar_modelos": {
+        const modelos = (this.availableModels || []).map((m) => ({
+          nombre: m.name || m.model || "",
+          tamano: m.size ?? m.details?.parameter_size ?? null,
+          capacidades: m.capabilities || [],
+        }));
+        return { ok: true, resultado: JSON.stringify(modelos) };
+      }
+      case "listar_adjuntos": {
+        const lista = (chat?.attachments || []).map((a) => ({
+          nombre: a.name || "",
+          tipo: a.type || "",
+          tamano: a.size ?? null,
+        }));
+        return { ok: true, resultado: JSON.stringify(lista) };
+      }
+      case "leer_adjunto": {
+        const nombreBuscado = String(args.nombre || "");
+        const adjunto = (chat?.attachments || []).find(
+          (a) => a && a.name === nombreBuscado,
+        );
+        if (!adjunto) {
+          return {
+            ok: false,
+            resultado: `No hay ningun adjunto llamado "${nombreBuscado}".`,
+          };
+        }
+        const maximo = Math.min(
+          Math.max(Number(args.max_caracteres) || 20000, 100),
+          200000,
+        );
+        const datos = await this.getAttachment(adjunto.id);
+        const texto = String(datos?.content || "");
+        const recortado = texto.length > maximo;
+        return {
+          ok: true,
+          resultado:
+            (recortado ? texto.slice(0, maximo) : texto) +
+            (recortado
+              ? `\n\n[recortado: ${texto.length} caracteres en total]`
+              : ""),
+        };
+      }
+      case "buscar_en_adjuntos": {
+        const texto = String(args.texto || "");
+        if (!texto) return { ok: false, resultado: "No se indico que buscar." };
+        const maximo = Math.min(
+          Math.max(Number(args.max_coincidencias) || 40, 1),
+          200,
+        );
+        const coincidencias = [];
+        for (const a of chat?.attachments || []) {
+          if (!a || !a.id) continue;
+          let contenido = "";
+          try {
+            const datos = await this.getAttachment(a.id);
+            contenido = String(datos?.content || "");
+          } catch (e) {
+            continue;
+          }
+          const lineas = contenido.split("\n");
+          for (let n = 0; n < lineas.length; n++) {
+            if (lineas[n].toLowerCase().includes(texto.toLowerCase())) {
+              coincidencias.push({
+                archivo: a.name || "",
+                linea: n + 1,
+                texto: lineas[n].slice(0, 300),
+              });
+              if (coincidencias.length >= maximo) break;
+            }
+          }
+          if (coincidencias.length >= maximo) break;
+        }
+        return { ok: true, resultado: JSON.stringify(coincidencias) };
+      }
+      case "resumen_conversacion": {
+        const mensajes = chat?.messages || [];
+        let delUsuario = 0;
+        let delModelo = 0;
+        let caracteres = 0;
+        for (const m of mensajes) {
+          if (!m) continue;
+          caracteres += String(m.content || "").length;
+          if (m.type === "user") delUsuario++;
+          else if (m.type === "ai") delModelo++;
+        }
+        return {
+          ok: true,
+          resultado: JSON.stringify({
+            mensajes: mensajes.length,
+            del_usuario: delUsuario,
+            del_modelo: delModelo,
+            caracteres: caracteres,
+          }),
+        };
+      }
+      default:
+        break;
+    }
+
+    // Herramienta PROPIA del usuario.
+    const propia = this.getConfiguracionHerramientasPropias().find(
+      (t) => t.name === String(nombre || ""),
+    );
+    if (propia) {
+      if (propia.kind === "http") {
+        if (!propia.url) {
+          return { ok: false, resultado: "La herramienta no tiene URL." };
+        }
+        const metodo = propia.method === "GET" ? "GET" : "POST";
+        let url = propia.url;
+        const opciones = { method: metodo, headers: {} };
+        if (metodo === "POST") {
+          // En POST los argumentos van en el cuerpo.
+          opciones.headers["Content-Type"] = "application/json";
+          opciones.body = JSON.stringify(args);
+        } else {
+          // En GET van en la query.
+          try {
+            const u = new URL(propia.url);
+            for (const [k, v] of Object.entries(args)) {
+              u.searchParams.set(k, String(v));
+            }
+            url = u.toString();
+          } catch (e) {
+            return {
+              ok: false,
+              resultado: `La URL de la herramienta no es valida: ${propia.url}`,
+            };
+          }
+        }
+        const resp = await fetch(url, opciones);
+        const cuerpo = await resp.text().catch(() => "");
+        return {
+          ok: resp.ok,
+          resultado: `[HTTP ${resp.status}] ${cuerpo.slice(0, 20000)}`,
+        };
+      }
+      return { ok: true, resultado: propia.respuesta || "" };
+    }
+
+    return {
+      ok: false,
+      resultado: `La herramienta "${nombre}" no existe.`,
+    };
+  } catch (e) {
+    console.warn(`⚠️ [E86] La herramienta "${nombre}" fallo:`, e);
+    return {
+      ok: false,
+      resultado: `La herramienta "${nombre}" fallo: ${e?.message || e}`,
+    };
+  }
+};
+
+/**
+ * E86: ejecuta las herramientas que el modelo ha pedido y devuelve la lista
+ * de resultados (en el formato que espera el servidor: un turno "tool" por
+ * llamada).
+ *
+ * @param {Array} llamadas - Las llamadas (ya normalizadas)
+ * @param {object} contexto - { chat, chatId }
+ * @returns {Promise<Array>} Resultados
+ */
+MSNAI.prototype.ejecutarHerramientasPedidas = async function (
+  llamadas,
+  contexto = {},
+) {
+  const resultados = [];
+  for (const c of Array.isArray(llamadas) ? llamadas : []) {
+    if (!c) continue;
+    const nombre = String(c.nombre || "");
+    const salida = await this.ejecutarHerramienta(nombre, c.argumentos, contexto);
+    resultados.push({
+      id: String(c.id || ""),
+      nombre,
+      ok: salida.ok,
+      resultado: String(salida.resultado ?? ""),
+    });
+    console.log(
+      `🔧 [E86] Herramienta "${nombre}": ${salida.ok ? "ok" : "error"}`,
+    );
+  }
+  return resultados;
 };
 
 /**
@@ -28569,6 +29909,23 @@ MSNAI.prototype.continuarEnSala = async function (
 
   mensaje.content = this.appendWithOverlap(base, res.content);
 
+  // E86: si la continuacion trae multimedia (una imagen, un audio) o una
+  // llamada a herramienta, se anade al mensaje (no se pierde).
+  if (Array.isArray(res.media) && res.media.length) {
+    const ya = Array.isArray(mensaje.media) ? mensaje.media : [];
+    for (const m of res.media) {
+      if (!m || !m.url) continue;
+      if (ya.some((x) => x && x.url === m.url)) continue;
+      ya.push(m);
+    }
+    mensaje.media = ya;
+  }
+  if (Array.isArray(res.toolCalls) && res.toolCalls.length) {
+    mensaje.toolCalls = (
+      Array.isArray(mensaje.toolCalls) ? mensaje.toolCalls : []
+    ).concat(res.toolCalls);
+  }
+
   // E68: si el modelo REESCRIBIO su respuesta, la marca de codigo roto de
   // la version anterior queda obsoleta: apunta a un bloque que ya no esta en
   // el mensaje (el usuario ve "error de sintaxis en la linea 480" sobre un
@@ -28922,6 +30279,9 @@ MSNAI.prototype.actualizarMensajeDeSalaEnDOM = function (
   // Los avisos que dependen del estado del mensaje (el boton de
   // "Continuar", el de error, el de espera) y el bloque de razonamiento.
   this.attachThinkingBlock(elemento, mensaje);
+  // E86: el multimedia que entrega el modelo y las herramientas que pide.
+  this.attachMediaBlock(elemento, mensaje);
+  this.attachToolCallsBlock(elemento, mensaje);
   this.attachTruncatedNotice(elemento, mensaje, chat, indice);
   this.attachErrorNotice(elemento, mensaje);
   this.attachStoppedNotice(elemento, mensaje);
@@ -29246,7 +30606,15 @@ MSNAI.prototype.getModelCapabilities = function (model) {
   const info = (this.availableModels || []).find(
     (m) => m.name === model || m.model === model,
   );
-  return info?.capabilities || [];
+  const desdeTags = info?.capabilities || [];
+  // E86: las capacidades de verdad las publica el servidor en /api/show
+  // (completion, tools, vision, thinking, ...). /api/tags no las trae.
+  const desdeShow = this.modelCapabilities?.[model] || [];
+  const todas = [...(Array.isArray(desdeTags) ? desdeTags : [])];
+  for (const c of Array.isArray(desdeShow) ? desdeShow : []) {
+    if (!todas.includes(c)) todas.push(c);
+  }
+  return todas;
 };
 
 /** Indica si el modelo genera razonamiento antes de responder. */
@@ -29653,6 +31021,16 @@ MSNAI.prototype.fetchThinkingContract = async function (model) {
     if (!res.ok) return null;
     const data = await res.json();
     const thinking = data?.thinking;
+    // E86: el servidor tambien publica aqui las CAPACIDADES del modelo
+    // ("tools", "vision", "completion"...). Se guardan para saber si se le
+    // pueden declarar herramientas.
+    //
+    // Si el servidor no las publica, se guarda una lista vacia (no "sin
+    // saber"): asi no se vuelve a preguntar en cada turno.
+    if (!this.modelCapabilities) this.modelCapabilities = {};
+    this.modelCapabilities[model] = Array.isArray(data?.capabilities)
+      ? data.capabilities
+      : [];
     if (!this.modelThinkingContract) this.modelThinkingContract = {};
     if (!thinking || !Array.isArray(thinking.values) || !thinking.values.length) {
       // E34: el servidor NO publica descriptor ("thinking" nulo). Se guarda la
@@ -35080,6 +36458,17 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
   }
 
+  // E86: las herramientas que se le declaran al modelo.
+  //
+  // Solo si el usuario las ha habilitado Y el modelo declara la capacidad
+  // "tools" (el servidor la publica en /api/show). Preguntar por las
+  // capacidades es barato (~0,1 s) y se cachea por modelo.
+  let herramientasE86 = [];
+  if (this.settings?.toolsEnabled) {
+    await this.asegurarCapacidades(model);
+    herramientasE86 = this.getHerramientasParaElModelo(model, chat);
+  }
+
   const payload = {
     model: model,
     messages: messages,
@@ -35136,6 +36525,14 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         : this.getThinkOption(model, firstAttemptNumPredict, chat);
   if (thinkOption !== undefined) {
     payload.think = thinkOption;
+  }
+
+  // E86: se le declaran las herramientas (si las hay).
+  if (herramientasE86.length) {
+    payload.tools = herramientasE86;
+    console.log(
+      `🔧 [ExpertRoom] ${model}: se le declaran ${herramientasE86.length} herramientas`,
+    );
   }
 
   // Agregar stop sequences si están configuradas
@@ -35539,6 +36936,83 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       throw firstError;
     }
   }
+
+  // E86: el CICLO DE HERRAMIENTAS.
+  //
+  // El modelo puede pedir una herramienta ("dime la hora", "busca esto en los
+  // adjuntos"). La app la ejecuta y le devuelve el resultado con un turno
+  // "tool"; el modelo continua y da la respuesta final.
+  //
+  // El tope de rondas evita el bucle infinito: un modelo que pide la misma
+  // herramienta sin parar se corta (y se avisa en la consola).
+  const toolCallsE86 = [];
+  // E86: el multimedia de CADA ronda se acumula (una imagen que el modelo
+  // entrega junto con la llamada a la herramienta se pierde si solo se mira
+  // la ultima respuesta: la de la ronda final no la trae).
+  const mediaE86Acumulada = [];
+  if (herramientasE86.length) {
+    let ronda = 0;
+    const maxRondas = 4;
+    while (ronda < maxRondas) {
+      const pedidas = this.extraerMultimodalDeRespuesta(data).toolCalls;
+      if (!pedidas.length) break;
+      toolCallsE86.push(...pedidas);
+      for (const m of this.extraerMultimodalDeRespuesta(data).media) {
+        if (!m || !m.url) continue;
+        if (mediaE86Acumulada.some((x) => x.url === m.url)) continue;
+        mediaE86Acumulada.push(m);
+      }
+      const resultados = await this.ejecutarHerramientasPedidas(pedidas, {
+        chat,
+        chatId: chat.id,
+      });
+      // El turno del modelo (con sus llamadas) y, detras, los resultados.
+      messages.push({
+        role: "assistant",
+        content: String(data?.message?.content || ""),
+        tool_calls: pedidas.map((c) => ({
+          id: String(c.id || ""),
+          function: {
+            name: String(c.nombre || ""),
+            arguments: c.argumentos || {},
+          },
+        })),
+      });
+      for (const r of resultados) {
+        messages.push({
+          role: "tool",
+          content: String(r.resultado || ""),
+          tool_name: r.nombre,
+          tool_call_id: r.id,
+        });
+      }
+      ronda++;
+      try {
+        const nueva = await requestOnce(firstAttemptNumPredict);
+        if (!nueva) {
+          console.warn(
+            `⚠️ [ExpertRoom] ${model}: la ronda de herramientas ${ronda} ` +
+              `no devolvio respuesta: se entrega lo que hay.`,
+          );
+          break;
+        }
+        data = nueva;
+      } catch (e) {
+        console.warn(
+          `⚠️ [ExpertRoom] ${model}: la ronda de herramientas ${ronda} fallo: ` +
+            `${e?.message || e}. Se entrega lo que hay.`,
+        );
+        break;
+      }
+    }
+    if (ronda >= maxRondas) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: se ha alcanzado el tope de rondas de ` +
+          `herramientas (${maxRondas}). Se entrega la respuesta actual.`,
+      );
+    }
+  }
+
   console.log(`✅ [ExpertRoom] Respuesta de ${model} recibida`);
 
   // Cronometrar la primera llamada a este modelo. Sirve para estimar el
@@ -35554,6 +37028,30 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // asi que no se descarta: se devuelve para que la sala pueda mostrarlo.
   let thinking = data.message?.thinking || "";
   let rawContent = data.message?.content || data.response || "";
+
+  // E86: lo que el modelo ENTREGA ademas del texto (una imagen generada, un
+  // audio, un video) y las herramientas que ha pedido.
+  //
+  // Antes esto se ignoraba: en la sala de expertos, un modelo que generaba
+  // una imagen la entregaba y la app la tiraba (el usuario recibia un
+  // mensaje de texto donde deberia haber un dibujo).
+  const multimediaE86 =
+    typeof this.extraerMultimodalDeRespuesta === "function"
+      ? this.extraerMultimodalDeRespuesta(data)
+      : { media: [], toolCalls: [] };
+  // E86: las llamadas a herramientas que se han ejecutado en este turno (las
+  // de las rondas intermedias + las de la respuesta final).
+  multimediaE86.toolCalls = [
+    ...toolCallsE86,
+    ...multimediaE86.toolCalls.filter(
+      (c) => !toolCallsE86.some((x) => x && x.id && x.id === c.id),
+    ),
+  ];
+  // E86: el multimedia de las rondas intermedias + el de la final.
+  for (const m of mediaE86Acumulada) {
+    if (multimediaE86.media.some((x) => x.url === m.url)) continue;
+    multimediaE86.media.push(m);
+  }
 
   // Registrar cuanto tardo el razonamiento de este modelo: si no cabe en el
   // presupuesto, el modo automatico deja de pedirselo (ver getThinkOption).
@@ -36058,6 +37556,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinking,
       truncated: true,
       truncatedReason: "repetition",
+      media: multimediaE86.media,
+      toolCalls: multimediaE86.toolCalls,
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }
@@ -36077,6 +37577,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       content: contenidoFinal,
       thinking,
       truncated: true,
+      media: multimediaE86.media,
+      toolCalls: multimediaE86.toolCalls,
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }
@@ -36098,6 +37600,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       thinking,
       truncated: true,
       truncatedReason: "corrupted",
+      media: multimediaE86.media,
+      toolCalls: multimediaE86.toolCalls,
       adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
     };
   }
@@ -36109,6 +37613,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   return {
     content: contenidoFinal,
     thinking,
+    media: multimediaE86.media,
+    toolCalls: multimediaE86.toolCalls,
     adjuntosEnviados: this.adjuntosEnviadosTurno?.[chatId] || new Set(),
   };
 };

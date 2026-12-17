@@ -90,7 +90,7 @@
             </ul>
 
             <div id="chats-footer">
-                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.1.3 </span>
+                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.1.4 </span>
                 <div>
                     <span class="connection-status" id="connection-indicator"></span>
                     <span style="font-size: 7pt;" id="connection-text">Desconectado</span>
@@ -492,6 +492,36 @@
                         </select>
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
                             <span data-i18n="settings.send_reasoning_description">El razonamiento se muestra siempre al usuario, pero no se le reenvía al modelo en los turnos siguientes. Ollama no admite razón como entrada: reenviarlo llega como texto plano y el modelo no puede continuar su razonamiento, así que solo se gasta contexto. Actívalo si quieres que el modelo vea también sus propios razonamientos.</span>
+                        </p>
+                    </div>
+
+                    <!-- HERRAMIENTAS DEL MODELO (E86) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.tools_enabled">Permitir que los modelos usen herramientas</span>:
+                        </label>
+                        <select id="tools-enabled-select" style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; font-family: Tahoma;">
+                            <option value="false" data-i18n="settings.tools_enabled_off">No (recomendado)</option>
+                            <option value="true" data-i18n="settings.tools_enabled_on">Sí</option>
+                        </select>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.tools_enabled_description">El modelo puede pedir datos (la hora, una cuenta, el contenido de un adjunto) antes de responder. Solo se le declaran las herramientas a los modelos que el servidor dice que las admiten; en el chat individual y en las salas de expertos.</span>
+                        </p>
+                    </div>
+
+                    <!-- HERRAMIENTAS PROPIAS (E86) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.custom_tools">Herramientas propias (JSON)</span>:
+                        </label>
+                        <textarea
+                            id="custom-tools-input"
+                            rows="6"
+                            placeholder='[{"name":"mi_api","description":"...","parameters":{"type":"object","properties":{}},"kind":"http","url":"https://...","method":"POST"}]'
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Consolas, Monaco, monospace;"
+                        ></textarea>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.custom_tools_description">Herramientas adicionales que puedes darle al modelo. Con "kind": "texto" devuelve una respuesta fija; con "kind": "http" llama a la URL que indiques (los argumentos van en el cuerpo si es POST, o en la query si es GET) y devuelve la respuesta. Se declaran tal cual en la lista de herramientas del modelo.</span>
                         </p>
                     </div>
 

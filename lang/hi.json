@@ -173,7 +173,14 @@
     "reasoning_effort_xhigh": "बहुत उच्च (सामान्य से ज़्यादा सोचता है, धीमा)",
     "reasoning_effort_xhigh_short": "बहुत उच्च",
     "reasoning_effort_ultra": "अति उच्च (जितना संभव हो)",
-    "reasoning_effort_ultra_short": "अति उच्च"
+    "reasoning_effort_ultra_short": "अति उच्च",
+    "tools_enabled": "मॉडलों को टूल का उपयोग करने दें",
+    "tools_enabled_off": "नहीं (अनुशंसित)",
+    "tools_enabled_on": "हाँ",
+    "tools_enabled_description": "मॉडल उत्तर से पहले डेटा माँग सकता है (समय, गणना, अटैचमेंट की सामग्री)। सर्वर द्वारा समर्थित बताए गए मॉडलों को ही टूल दिए जाते हैं; एकल चैट और विशेषज्ञ कक्षों में।",
+    "custom_tools": "अपने उपकरण (JSON)",
+    "custom_tools_description": "ऐसे अतिरिक्त उपकरण जो आप मॉडल को दे सकते हैं। \"kind\": \"text\" होने पर एक निश्चित उत्तर लौटाता है; \"kind\": \"http\" होने पर आपका दिया गया URL बुलाता है (POST में तर्क अनुरोध-शरीर में और GET में क्वेरी में जाते हैं) और उत्तर लौटाता है। ये मॉडल की उपकरण-सूची में ज्यों के त्यों घोषित होते हैं।",
+    "custom_tools_invalid": "आपके अपने उपकरण मान्य JSON नहीं हैं: वे सहेजे नहीं गए।"
   },
   "export_import": {
     "export_title": "चैट निर्यात करें",
@@ -357,7 +364,11 @@
     "clear_confirm": "क्या आप इस चैट के सभी संदेश मिटाना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।",
     "long_wait_generic": "यह मॉडल जवाब देने में कुछ समय ले सकता है। आप इसे लाल बटन से रोक सकते हैं।",
     "continue_instruction_open_comment": "Además: abriste un comentario de bloque (con /*) y NO lo cerraste. La app lo ha cerrado al final de tu respuesta para que el texto siga siendo válido, así que NO lo vuelvas a abrir. Continúa directamente con el código.",
-    "continue_fix_failed_retry": "इस बार मॉडल ने कोड ठीक नहीं किया। आप इसे दोबारा माँगने के लिए «जारी रखें» दबा सकते हैं।"
+    "continue_fix_failed_retry": "इस बार मॉडल ने कोड ठीक नहीं किया। आप इसे दोबारा माँगने के लिए «जारी रखें» दबा सकते हैं।",
+    "tool_calls_one": "🔧 मॉडल ने 1 टूल माँगा",
+    "tool_calls_many": "🔧 मॉडल ने {n} टूल माँगे",
+    "media_image_alt": "मॉडल द्वारा बनाया गया चित्र",
+    "media_download": "⬇ डाउनलोड"
   },
   "messages": {
     "status_changed": "मैंने अपनी स्थिति {status} में बदल दी है। {message}",
