@@ -23,6 +23,8 @@ Lo que se arregla, en una linea cada cosa:
 - Un turno que se agota con el codigo **a medias** ya ofrece «Continuar».
 - El lanzador de **Windows** ya no avisa de que el servidor esta caido
   cuando esta perfecto (y ya no vuelca el HTML de la pagina de error).
+- El **informe de entorno** ya dice si Ollama va a usar la GPU (con una
+  Intel en Windows, va por CPU: es la causa de los tiempos de espera).
 
 ### 🐛 Una respuesta que habla de HTML se partia en dos (E85)
 
@@ -88,6 +90,41 @@ host) y dejava un `False` suelto en la consola.
   se descarta (para que no salga un `False` suelto);
 - y hay una comprobacion nueva en `test_despliegues.js` que falla si algún
   lanzador vuelve a pedir la raiz.
+
+### 📋 El informe de entorno dice si Ollama va a usar la GPU (E85)
+
+**Lo que faltaba** (medido el 16/12/2026 en el informe de la QA, Windows): el
+equipo tenia una **Intel Arc 140T** (4 GB de VRAM, 15 GB de memoria
+compartida) y el informe solo decia el modelo de la GPU. Se leia como «tiene
+GPU, todo bien», cuando en realidad **esa GPU no la usa Ollama en Windows**.
+
+En Windows, Ollama solo acelera con **NVIDIA (CUDA)** o **AMD (ROCm)**; con
+Intel no hay backend estable (el de SYCL es de Linux y experimental). Con
+una GPU Intel, **todos los modelos locales van por CPU**: tardan muchisimo
+mas y se agotan los tiempos de espera. Y eso fue exactamente lo que se vio
+en los chats de la QA: la respuesta de `qwen3.5:0.8b` cortada a media
+linea y un participante de la sala local con «el modelo agoto el tiempo
+pensando antes de responder».
+
+Sin ese dato no se puede distinguir «el equipo va lento» de «la app va
+lento».
+
+Ahora el informe anade una linea **«Aceleracion de Ollama»**:
+
+- Windows con NVIDIA → «si (NVIDIA/CUDA)»; con AMD → «si (AMD/ROCm, si el
+  driver esta instalado)»; con **Intel** → «**NO**: los modelos iran por
+  CPU».
+- En un portatil con la Intel integrada **y** la NVIDIA dedicada, se mira
+  **todas** las GPU y se describe la que Ollama usaria (si no, el informe
+  diria «va por CPU» cuando en realidad va por GPU: igual de engañoso).
+- macOS: «si» solo en Apple Silicon. En un Mac con chip **Intel** → «NO»,
+  que es justo lo que la app ya sabe (medido en la maquina de desarrollo:
+  cargar `qwen3.5:4b` tardo 905 s).
+
+Ademas, la comprobacion de que Ollama responde se **reintenta** (3 intentos):
+antes bastaba un fallo de 2 s para que el informe dijera «Ollama no
+responde» en un equipo que estaba perfecto (el lanzador veia los 9 modelos y
+la app funciono toda la sesion).
 
 ### 🧪 Verificado
 

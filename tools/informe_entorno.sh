@@ -262,6 +262,47 @@ else
     fi
 fi
 
+# E85: QUE VA A HACER OLLAMA CON ESA GPU.
+#
+# Esto es lo que faltaba en el informe del 16/12/2026 (QA, Windows): el
+# equipo tenia una Intel Arc 140T y el informe daba la impresion de que la
+# GPU se estaba usando. NO se usa: Ollama en Windows solo acelera con NVIDIA
+# (CUDA) o AMD (ROCm); Intel no tiene backend estable en Windows.
+#
+# Sin este dato, quien lee el informe no puede distinguir "el equipo va
+# lento" de "la app va lento" (con una GPU Intel, los modelos locales van
+# por CPU y se agotan los tiempos de espera).
+emitir ""
+if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    # E85: en macOS, Ollama SOLO usa la GPU en los Mac con Apple Silicon. En
+    # un Mac con chip INTEL el backend de Metal no funciona (medido en la
+    # maquina de desarrollo: "Mac con chip Intel, Ollama en CPU"; cargar
+    # qwen3.5:4b tardo 905 s). La app ya lo sabe (serverIsKnownToRunOnCpu).
+    case "$(uname -m 2>/dev/null)" in
+        arm64|aarch64)
+            campo "Aceleracion de Ollama" "si (Apple Silicon + Metal: Ollama la usara)" ;;
+        x86_64)
+            campo "Aceleracion de Ollama" "NO (Mac con chip INTEL: Ollama no puede usar la GPU, va POR CPU y tardara mucho mas)" ;;
+        *)
+            [ -n "$METAL" ] \
+                && campo "Aceleracion de Ollama" "si (Metal: Ollama la usara)" \
+                || campo "Aceleracion de Ollama" "no se sabe (arquitectura desconocida)" ;;
+    esac
+else
+    case "$GPU_MODEL$PCI_GPU" in
+        *NVIDIA*|*GeForce*|*RTX*|*Tesla*)
+            campo "Aceleracion de Ollama" "si (NVIDIA/CUDA: Ollama la usara)" ;;
+        *AMD*|*Radeon*)
+            campo "Aceleracion de Ollama" "si (AMD/ROCm: Ollama la usara si el driver ROCm esta instalado)" ;;
+        *Intel*|*Arc*|*Iris*)
+            campo "Aceleracion de Ollama" "NO (Ollama no acelera con Intel: los modelos locales iran POR CPU y tardaran mucho mas)" ;;
+        "")
+            campo "Aceleracion de Ollama" "no se sabe (sin GPU detectable: los modelos iran por CPU)" ;;
+        *)
+            campo "Aceleracion de Ollama" "no se sabe (GPU no reconocida: si no es NVIDIA ni AMD, los modelos iran por CPU)" ;;
+    esac
+fi
+
 # ==============================================================================
 # DISCO
 # ==============================================================================
@@ -320,8 +361,16 @@ PY_V="$(python3 --version 2>/dev/null | awk '{print $2}')"
 [ -n "$PY_V" ] && campo "Python" "$PY_V"
 
 OLLAMA_URL="${OLLAMA_URL:-http://localhost:11434}"
-OLLAMA_V="$(curl -s --max-time 2 "$OLLAMA_URL/api/version" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
-[ -n "$OLLAMA_V" ] && campo "Ollama" "$OLLAMA_V ($OLLAMA_URL)" || campo "Ollama" "no responde en $OLLAMA_URL"
+# E85: se reintenta. Ollama puede estar ocupado (sirviendo un modelo) o
+# justo arrancando: un solo intento de 2 s daba "no responde" en un equipo
+# que estaba PERFECTO (medido el 16/12/2026 en el informe de la QA).
+OLLAMA_V=""
+for _intento in 1 2 3; do
+    OLLAMA_V="$(curl -s --max-time 5 "$OLLAMA_URL/api/version" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
+    [ -n "$OLLAMA_V" ] && break
+    [ "$_intento" -lt 3 ] && sleep 2
+done
+[ -n "$OLLAMA_V" ] && campo "Ollama" "$OLLAMA_V ($OLLAMA_URL)" || campo "Ollama" "no responde en $OLLAMA_URL (tras 3 intentos)"
 
 # Modelos cargados en RAM (importa: es lo que ocupa la memoria).
 if [ -n "$OLLAMA_V" ]; then
@@ -351,6 +400,7 @@ emitir ""
 titulo "Notas"
 emitir "  · La RAM disponible es la que puede usar Ollama para los modelos locales."
 emitir "  · Si Ollama va por CPU (sin GPU o sin el driver), las respuestas tardan mucho más."
+emitir "  · Mira la linea \"Aceleracion de Ollama\": dice si esta GPU se usa o no."
 if [ "$CONTENEDOR" != "no" ]; then
     # En un contenedor lo que se ve NO es el equipo del usuario: es la maquina
     # virtual o el limite del contenedor. Sin esta nota, QA podria leer "8 GB"

@@ -162,20 +162,82 @@ try {
 # ==============================================================================
 Titulo "GPU"
 $hayGpu = $false
+$gpuNombre = ""
+$gpusVistas = @()
 try {
     $gpus = Get-CimInstance Win32_VideoController
     foreach ($g in $gpus) {
         # La Microsoft Basic Render Driver es la de por defecto: no informa nada.
         if ($g.Name -match "Basic Render|Basic Display|Remote Display") { continue }
         $hayGpu = $true
-        Campo "Modelo" $g.Name
-        if ($g.AdapterRAM) { Campo "VRAM" (Human-Bytes ([double]$g.AdapterRAM)) }
-        if ($g.DriverVersion) { Campo "Driver" $g.DriverVersion }
-        break
+        $gpusVistas += $g
+        if (-not $gpuNombre) { $gpuNombre = $g.Name }
     }
 } catch {}
 if (-not $hayGpu) {
     Campo "GPU" "no detectada (o sin permisos para verla)"
+}
+
+# E85: QUE VA A HACER OLLAMA CON ESA GPU.
+#
+# Esto es lo que faltaba en el informe del 16/12/2026 (QA): el equipo
+# tenia una Intel Arc 140T (4 GB de VRAM, 15 GB de memoria compartida) y el
+# informe daba la impresion de que la GPU se estaba usando. NO se usa:
+#
+#   - Ollama en WINDOWS solo acelera con NVIDIA (CUDA) o AMD (ROCm).
+#   - Intel NO tiene backend estable en Windows (el de SYCL es de Linux y
+#     experimental).
+#
+# Con una GPU Intel, TODOS los modelos locales van por CPU: las respuestas
+# tardan muchisimo mas y se agotan los tiempos de espera (en la ronda del
+# 16/12/2026 la respuesta de qwen3.5:0.8b se corto a media linea por
+# eso, y un participante de la sala local devolvio "el modelo agoto el
+# tiempo pensando antes de responder").
+#
+# Sin este dato, quien lee el informe no puede distinguir "el equipo va
+# lento" de "la app va lenta".
+#
+# OJO: se miran TODAS las GPU, no solo la primera. En un portatil con la
+# Intel integrada y la NVIDIA dedicada (lo mas comun), Ollama usa la NVIDIA:
+# si se mirase solo la Intel, el informe diria "va por CPU" cuando en
+# realidad va por GPU (al reves, igual de engañoso).
+if ($hayGpu) {
+    $gpuAceleradora = $null
+    foreach ($g in $gpusVistas) {
+        if ($g.Name -match "NVIDIA|GeForce|RTX|Quadro|Tesla") { $gpuAceleradora = $g; break }
+    }
+    if (-not $gpuAceleradora) {
+        foreach ($g in $gpusVistas) {
+            if ($g.Name -match "AMD|Radeon|RX ") { $gpuAceleradora = $g; break }
+        }
+    }
+
+    # La GPU que se describe es la que Ollama usaria (si la hay); si no, la
+    # primera (que es la integrada, y ya se avisara de que no sirve).
+    $gpuDescrita = $gpuAceleradora
+    if (-not $gpuDescrita) { $gpuDescrita = $gpusVistas[0] }
+    Campo "Modelo" $gpuDescrita.Name
+    if ($gpuDescrita.AdapterRAM) { Campo "VRAM" (Human-Bytes ([double]$gpuDescrita.AdapterRAM)) }
+    if ($gpuDescrita.DriverVersion) { Campo "Driver" $gpuDescrita.DriverVersion }
+    if ($gpusVistas.Count -gt 1) {
+        Campo "Otras GPU" (($gpusVistas | ForEach-Object { $_.Name }) -join "; ")
+    }
+
+    if ($gpuAceleradora) {
+        if ($gpuAceleradora.Name -match "NVIDIA|GeForce|RTX|Quadro|Tesla") {
+            $aceleracion = "si (NVIDIA/CUDA: Ollama la usara)"
+        }
+        else {
+            $aceleracion = "si (AMD/ROCm: Ollama la usara si el driver ROCm esta instalado)"
+        }
+    }
+    elseif ($gpuNombre -match "Intel|Arc |Iris|UHD|Iris Xe") {
+        $aceleracion = "NO (Ollama en Windows solo acelera con NVIDIA o AMD: esta GPU es INTEL, asi que los modelos locales iran POR CPU y tardaran mucho mas)"
+    }
+    else {
+        $aceleracion = "no se sabe (GPU no reconocida; si no es NVIDIA ni AMD, los modelos iran por CPU)"
+    }
+    Campo "Aceleracion de Ollama" $aceleracion
 }
 
 # ==============================================================================
@@ -268,14 +330,23 @@ try {
 } catch {}
 
 $ollamaVersion = $null
-try {
-    $ver = Invoke-RestMethod -Uri "$OllamaUrl/api/version" -TimeoutSec 2
-    if ($ver.version) { $ollamaVersion = [string]$ver.version }
-} catch {}
+# E85: se reintenta. Ollama puede estar ocupado (sirviendo un modelo) o
+# justo arrancando: un solo intento de 2 s daba "no responde" en un equipo
+# que estaba PERFECTO (medido el 16/12/2026 en el informe de la QA: el
+# lanzador veia los 9 modelos y la app funciono toda la sesion, pero el
+# informe decia que Ollama no respondia).
+for ($intento = 1; $intento -le 3 -and -not $ollamaVersion; $intento++) {
+    try {
+        $ver = Invoke-RestMethod -Uri "$OllamaUrl/api/version" -TimeoutSec 5
+        if ($ver.version) { $ollamaVersion = [string]$ver.version }
+    } catch {
+        if ($intento -lt 3) { Start-Sleep -Seconds 2 }
+    }
+}
 if ($ollamaVersion) {
     Campo "Ollama" ("$ollamaVersion ($OllamaUrl)")
 } else {
-    Campo "Ollama" "no responde en $OllamaUrl"
+    Campo "Ollama" "no responde en $OllamaUrl (tras 3 intentos)"
 }
 
 # Modelos cargados en RAM (importa: es lo que ocupa la memoria).
@@ -308,6 +379,7 @@ if ($ollamaVersion) {
 Titulo "Notas"
 Add-Line "  - La RAM disponible es la que puede usar Ollama para los modelos locales."
 Add-Line "  - Si Ollama va por CPU (sin GPU o sin el driver), las respuestas tardan mucho mas."
+Add-Line "  - Mira la linea 'Aceleracion de Ollama': dice si esta GPU se usa o no."
 Add-Line "  - Copia este bloque en el reporte del error: con el se sabe si el problema"
 Add-Line "    es del equipo (sin RAM, sin GPU) o de la app."
 Add-Line ""

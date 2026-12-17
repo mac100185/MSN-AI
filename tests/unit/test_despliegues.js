@@ -298,6 +298,41 @@ console.log("\n=== D: host_info.sh ===\n");
     h.includes('node -e "JSON.parse') &&
       h.includes("Sin Python ni Node no se puede VALIDAR"),
   );
+
+  // E85: el informe de entorno tiene que decir si OLLAMA va a usar la GPU.
+  //
+  // Medido el 16/12/2026 en el informe de la QA (Windows): el equipo tenia
+  // una Intel Arc 140T (4 GB de VRAM) y el informe no decia nada de como
+  // se usaria. En Windows, Ollama SOLO acelera con NVIDIA (CUDA) o AMD
+  // (ROCm): con Intel, todos los modelos locales van por CPU y tardan
+  // muchisimo mas (la respuesta de qwen3.5:0.8b se corto a media linea
+  // por el tiempo de espera).
+  const informes = ["tools/informe_entorno.sh", "tools/informe_entorno.ps1"];
+  const sinAceleracion = [];
+  const sinIntel = [];
+  const sinReintentos = [];
+  for (const f of informes) {
+    if (!exists(f)) continue;
+    const src = read(f);
+    if (!src.includes("Aceleracion de Ollama")) sinAceleracion.push(f);
+    if (!/Intel/.test(src)) sinIntel.push(f);
+    if (!/intento/i.test(src)) sinReintentos.push(f);
+  }
+  check(
+    "el informe de entorno dice si Ollama va a usar la GPU",
+    sinAceleracion.length === 0,
+    sinAceleracion.join(", "),
+  );
+  check(
+    "y avisa de que con una GPU INTEL los modelos van por CPU",
+    sinIntel.length === 0,
+    sinIntel.join(", "),
+  );
+  check(
+    "el informe reintenta la comprobacion de Ollama (no basta un instante)",
+    sinReintentos.length === 0,
+    sinReintentos.join(", "),
+  );
   check(
     "escapa los valores al serializar el JSON",
     h.includes("json_escape"),
