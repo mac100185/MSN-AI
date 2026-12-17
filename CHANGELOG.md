@@ -9,6 +9,132 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.4] - 2026-12-16
+
+Ronda E86: **los modelos pueden entregar multimedia y usar herramientas**, en
+el chat individual y en las salas de expertos, con modelos locales y de la
+nube.
+
+Lo que se arregla, en una linea cada cosa:
+
+- Una **imagen (o un audio, o un video)** que entrega el modelo ya se
+  **pinta** en el chat: antes la app la recibia y la tiraba.
+- El modelo puede **pedir herramientas** (la hora, una cuenta, el contenido
+  de un adjunto) y la app se las **ejecuta** y le devuelve el resultado.
+- El HTML con `<img>`, `<audio>` o `<video>` que escribe el modelo ya no
+  lo borra el saneador de la app.
+
+### ✨ El multimedia que entrega el modelo ya no se pierde (E86)
+
+**Sintoma**: un modelo que genera una imagen (o un audio) la entrega en el
+campo `images` de la respuesta de la API (en base64 PURO, sin la cabecera
+`data:`). La app **ignoraba ese campo**: el usuario recibia un mensaje de
+texto donde deberia haber un dibujo. Y si el modelo escribia la imagen en
+markdown (`![...](...)`), el saneador de HTML (DOMPurify) le quitaba la
+etiqueta `img` y sus atributos: tambien se perdia.
+
+**Arreglo**:
+
+- El multimedia se extrae de las TRES formas de respuesta que hay
+  (`/api/chat` con `message.images`, `/api/generate` con `images` en la raiz
+  y la forma que devuelve el lector de la sala) y se pinta debajo del texto,
+  con su enlace de descarga.
+- El tipo se deduce de los **bytes magicos** (lo mismo que hace el
+  servidor): asi un audio en el campo `images` se reproduce como audio y no
+  se intenta pintar como imagen.
+- El saneador permite `img`, `audio`, `video`, `source`, `figure` y
+  `figcaption`, y sus atributos (`src`, `controls`, `type`, `poster`...).
+  Antes las etiquetas estaban en la lista y **sus atributos no**: una
+  imagen sin `src` no pinta nada.
+
+### ✨ El modelo puede usar herramientas (E86)
+
+**Que es**: el modelo pide datos antes de responder ("dime la hora",
+"calcula esto", "busca esta palabra en los adjuntos"), la app los pide y
+se lo devuelve con un turno `tool`; el modelo continua y da la respuesta
+final.
+
+**Como funciona**:
+
+- Las herramientas se declaran al modelo **solo si el modelo las admite**
+  (lo publica el servidor en `/api/show`, en el campo `capabilities`) y
+  solo si el usuario las ha encendido en los ajustes. A un modelo que no
+  las admite no se le mandan.
+- La sala de expertos ya usaba `/api/chat`, asi que alli el ciclo es
+  directo. El **chat individual usaba `/api/generate`, que NO tiene campo
+  `tools`** (ver `api/types.go` de Ollama): con herramientas el turno va por
+  `/api/chat`, con los turnos (`role`, `content`)equivalent al prompt de
+  texto plano. En una **continuacion** no se cambia el endpoint (la
+  continuacion se apoya en el prefill y `/api/chat` no lo admite): ahi el
+  turno va sin herramientas.
+- Tope de **4 rondas** por turno: un modelo que pide la misma herramienta
+  sin parar se corta (y se avisa en la consola).
+
+**Herramientas de la app** (todas locales y de solo lectura):
+
+| Herramienta | Que hace |
+| --- | --- |
+| `hora_actual` | La fecha y la hora de ahora (ISO 8601 y hora local) |
+| `calcular` | Una expresion matematica (`+ - * / % ^`, parentesis y 15 funciones) |
+| `listar_modelos` | Los modelos del servidor, con su tamano y sus capacidades |
+| `listar_adjuntos` | Los adjuntos de la conversacion |
+| `leer_adjunto` | El contenido de un adjunto de texto |
+| `buscar_en_adjuntos` | Una palabra en los adjuntos, con su linea |
+| `resumen_conversacion` | Cuantos mensajes hay y cuantos caracteres |
+
+Ademas, el usuario puede definir **las suyas** en los ajustes (JSON): una
+que devuelve un texto fijo o una que llama a una URL (`GET` o `POST`).
+
+La calculadora **no usa `eval`**: el texto viene del modelo y con `eval`
+ejecutaria codigo arbitrario. Hay un analizador propio que solo sabe
+hacer cuentas.
+
+### 🐛 La app se colgaba al terminar una ronda de herramientas (E86)
+
+**Sintoma**: en el chat individual, en cuanto el modelo pedia una
+herramienta, el turno **se quedaba colgado para siempre**: el chat leia
+un stream ya cerrado **111 950 veces** seguidas (medido el 16/12/2026 en la
+prueba de navegador de esta ronda).
+
+**Causa**: la bandera que dice "sigue leyendo la respuesta del modelo"
+(`continuarConHerramientas`) se ponia a `true` al pedir la herramienta y
+**nunca se reiniciaba**: en cada vuelta del bucle de lectura hacia
+`continue` y nunca llegaba a la comprobacion de "el stream ha terminado".
+
+**Arreglo**: la bandera se reinicia al usarla.
+
+### 🐛 La calculadora recibia el codigo en vez de la cuenta (E86)
+
+**Sintoma**: `evaluarExpresionMatematica("(12+3)*4/2")` fallaba con "La
+expresion solo admite numeros y operadores", y `max(3,9)` decia que no
+conoce `ma`.
+
+**Causa**: dos, las dos en el mismo sitio. La funcion interna del parser
+se llamaba `expresion`, **el mismo nombre que el parametro**: una
+declaracion de funcion tapa al parametro y el parser recibia el codigo de
+la funcion en vez de la cuenta. Y la "x" de multiplicar se cambiaba por
+"*" en todo el texto, turningo `max` en `ma*`.
+
+**Arreglo**: las funciones del parser se renombran (`parseExpresion`...) y
+la "x" solo se cambia cuando separa numeros.
+
+### 🧪 Verificado (E86)
+
+- **69 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E86.js`):
+  el tipo del multimedia por bytes magicos, la extraccion de imagenes y
+  llamadas a herramientas, el pintado, la calculadora (y que no use
+  `eval`), la ejecucion de las herramientas, el catalogo, la paridad de los
+  22 idiomas y los ajustes.
+- **Una prueba de navegador** nueva (`tests/e2e/qa_ronda_e86.mjs`): un
+  modelo de mentira que entrega una imagen y pide una herramienta; se
+  comprueba que la imagen se pinta, que la llamada se ve, que la app
+  devuelve el resultado con un turno `tool` y que la respuesta final llega
+  — en el chat individual y en la sala.
+- **Suite completa en verde dos veces**: 102 grupos (1 omitida, el de Ollama
+  real) + 72 E2E.
+
+---
+
 ## [3.1.3] - 2026-12-16
 
 Ronda de QA en **Windows** (con modelos locales y de nube, chats individuales

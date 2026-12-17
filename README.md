@@ -4,7 +4,7 @@
 
 > *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
-**Versión 3.1.3** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
+**Versión 3.1.4** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
   <img src="assets/screenshots/msn-ai-v3.1.0.png" alt="MSN-AI v3.1.0 - Interfaz principal" width="850"/>
@@ -118,6 +118,14 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Todo en local** - Las gramáticas de tree-sitter, sus **consultas de resaltado** (las de Neovim) y el módulo de shiki van dentro de `vendor/`: funciona sin internet.
 - **Se carga en segundo plano** - El primer pintado usa el resaltado que ya está; cuando el motor bueno llega, el chat se repinta solo. No se nota.
 - **La comprobación de sintaxis y el resaltado usan el mismo motor** - Si el código está mal, el aviso y el resaltado coinciden (antes eran dos motores distintos).
+
+### 🖼️ Multimedia y herramientas
+- **El modelo puede entregar imágenes, audio y video** 🖼️ - Si el modelo genera una imagen (o un audio), la app la **pinta** en el chat, con su enlace de descarga. Antes la imagen se recibia y se tiraba: el usuario leia un mensaje de texto donde deberia haber un dibujo. El tipo se deduce de los **bytes** (lo mismo que hace el servidor), asi que un audio se reproduce como audio.
+- **El HTML con `<img>`, `<audio>` o `<video>` no lo borra la app** - El saneador de HTML permitia las etiquetas pero **no sus atributos**: una imagen sin `src` no pintaba nada. Ahora `src`, `controls`, `type` y `poster` pasan el filtro.
+- **El modelo puede pedir herramientas** 🔧 - La app declara al modelo lo que puede pedir (la hora, una cuenta, el contenido de un adjunto) **solo si el modelo las admite** (lo declara el servidor) y solo si lo has encendido en los ajustes. La app ejecuta la herramienta, le devuelve el resultado y el modelo contesta con la respuesta final.
+- **Herramientas de la app** - `hora_actual`, `calcular` (sin `eval`: hay un analizador propio que solo hace cuentas), `listar_modelos`, `listar_adjuntos`, `leer_adjunto`, `buscar_en_adjuntos` y `resumen_conversacion`. Todas son locales y de solo lectura.
+- **Tus propias herramientas** - En los ajustes (JSON) puedes añadir herramientas que devuelven un texto fijo o que llaman a una URL.
+- **En el chat individual y en la sala** - El ciclo completo funciona en los dos sitios, con modelos locales y de la nube.
 
 ### 🗺️ Hoja de ruta
 - **CodeMirror 6 en los bloques de código** - Poder abrir un bloque en un editor de verdad (con números de línea, edición y copiado) en vez de solo leerlo. Queda para una versión posterior: es un *editor*, no un resaltador, y necesita un `EditorView` por bloque con su ciclo de vida (sobre todo mientras el modelo escribe).
@@ -1109,7 +1117,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 572 claves de traducción por idioma
+- ✅ 585 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1153,6 +1161,13 @@ pestañas:
 - 🔁 **Enviar el razonamiento en el historial** - Desactivado por defecto:
   Ollama no tiene canal de entrada de reasoning, así que reenviarlo solo
   gasta contexto.
+- 🔧 **Permitir que los modelos usen herramientas** - Desactivado por defecto.
+  Cuando está encendido, se le declaran al modelo las herramientas que
+  admite (el servidor lo publica en `/api/show`): la hora, una cuenta, el
+  contenido de un adjunto… La app las ejecuta y le devuelve el resultado.
+- 🧰 **Herramientas propias (JSON)** - Herramientas adicionales: una que
+  devuelve un texto fijo (`"kind": "texto"`) o una que llama a una URL
+  (`"kind": "http"`, con `GET` o `POST`).
 - 📊 **Mostrar estadísticas** - Tokens, tiempo y velocidad al final de cada
   respuesta
 - 🧮 **RAM del servidor de Ollama** - `0` = detección automática (la publica
@@ -1179,7 +1194,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**101 grupos** de comprobaciones automáticas que cubren el limitador de
+**102 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1213,9 +1228,9 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **100 grupos**: el último (el `101/101`) es la prueba
+Por defecto se ejecutan **101 grupos**: el último (el `102/102`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **68** (más 13 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **72** (más 13 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
@@ -1242,9 +1257,9 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 
 ```
 MSN-AI/
-├── 📄 msn-ai.html              # HTML (1.279 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (38.006 líneas) - Lógica
-├── 📄 styles.css               # CSS (2.560 líneas) - Estilos
+├── 📄 msn-ai.html              # HTML (1.309 líneas) - Estructura
+├── 📄 msn-ai.js                # JavaScript (39.512 líneas) - Lógica
+├── 📄 styles.css               # CSS (2.648 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1401,10 +1416,10 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **41.845 líneas totales** de código frontend
-  - HTML: 1.279 líneas
-  - JavaScript: 38.006 líneas
-  - CSS: 2.560 líneas
+- **43.469 líneas totales** de código frontend
+  - HTML: 1.309 líneas
+  - JavaScript: 39.512 líneas
+  - CSS: 2.648 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
@@ -1415,7 +1430,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **574 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **585 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1452,8 +1467,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **101 grupos** de comprobaciones automáticas (**100 grupos** por defecto; el último es
-  contra el Ollama real) y **71 E2E** de navegador (más 13 lentas con
+- **102 grupos** de comprobaciones automáticas (**101 grupos** por defecto; el último es
+  contra el Ollama real) y **72 E2E** de navegador (más 13 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1515,7 +1530,7 @@ la leen de ahí, así que nunca pueden desincronizarse entre sí.
 Al publicar una versión nueva:
 
 ```bash
-echo "3.1.3" > VERSION
+echo "3.1.4" > VERSION
 ```
 
 y se actualiza la cabecera correspondiente del `CHANGELOG.md`.
@@ -1591,7 +1606,7 @@ node tests/tools/auditar_seguridad.mjs
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
 Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 77
-de 101).
+de 102).
 
 ---
 
@@ -1648,7 +1663,7 @@ Ver [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ---
 
-**MSN-AI v3.1.3** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
+**MSN-AI v3.1.4** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
 **Desarrollado con ❤️ por Alan Mac-Arthur García Díaz**
 
