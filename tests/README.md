@@ -300,6 +300,16 @@ tests/
                                llama, usa APIs de Node). Ademas prueba TODAS las
                                herramientas con TODAS sus opciones (57 llamadas),
                                contra el servidor de verdad
+    qa_herramientas_vivo_e88.mjs (LENTA) la misma ronda contra un modelo DE VERDAD
+                               (del servidor Ollama): el prompt exacto de la QA
+                               ("dime la hora actual y dime tambien que
+                               herramientas tienes"), con las herramientas
+                               ENCENDIDAS. Comprueba que el modelo llama a la
+                               herramienta, que la app le devuelve el
+                               resultado, que la respuesta se PINTA y que el
+                               modelo no dice "no tengo acceso a
+                               herramientas". Se salta si el servidor no tiene
+                               ningun modelo con la capacidad "tools"
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones
