@@ -653,6 +653,90 @@ const {
     "",
   );
 
+  // ---------------------------------------------------------------
+  seccion("P) las llamadas que NO se ejecutan se dicen (E88)");
+
+  // QUE PASABA (medido el 18/12/2026 en la ronda en vivo, con
+  // minimax-m3.1-flash:cloud y el prompt de la QA de buscar en internet)
+  //
+  // ------------------------------------------------------
+  // El modelo pidio 9 busquedas en internet. Se ejecutaron 7 y las 2
+  // ULTIMAS quedaron con "ok" a null: el turno habia llegado al tope de
+  // rondas (4) y se quedaron sin ejecutar, SIN decir nada. El usuario veia
+  // en el chat que el modelo habia pedido una herramienta que no se habia
+  // ejecutado, y el modelo decia "voy a buscar varias alternativas" sin
+  // explicar que no las habia buscado.
+  check(
+    "el tope de rondas marca las llamadas que no se ejecutan",
+    /No se ha ejecutado: el turno ha llegado al tope de/.test(SRC),
+  );
+  check(
+    "y se lo dice al modelo (para que no diga que lo consulto)",
+    // El texto va partido en varias lineas (por el limite de longitud de
+    // las lineas del codigo), asi que se comprueba por partes.
+    /NO se han/.test(SRC) && /ejecutado\. Dilo con claridad/.test(SRC),
+  );
+  check(
+    "el aviso de la consola cuenta cuantas son",
+    /llamada\(s\) no se ejecutan/.test(SRC),
+  );
+
+  // Y el servidor descarta la pagina de RETO del buscador (que no es un
+  // resultado: el modelo se llevaba un "1. here https://duckduckgo.com/").
+  check(
+    "el servidor de Node descarta la pagina de reto",
+    /function esRetoDeBuscador/.test(servidorJs) &&
+      /unusual traffic\|challenge\|captcha/.test(servidorJs),
+  );
+  check(
+    "y el de Python tambien",
+    /def es_reto_de_buscador/.test(servidorPy) &&
+      /unusual traffic\|challenge\|captcha/.test(servidorPy),
+  );
+  check(
+    "y se usa al parsear los resultados",
+    /esRetoDeBuscador\(titulo, url\)/.test(servidorJs) &&
+      /es_reto_de_buscador\(titulo, url\)/.test(servidorPy),
+  );
+
+  // ---------------------------------------------------------------
+  seccion("Q) la busqueda funciona con la frase del usuario (E88)");
+
+  // QUE PASABA (medido el 18/12/2026 en la ronda EN VIVO, con el prompt
+  // EXACTO de la QA)
+  //
+  // ------------------------------------------------------
+  // "busca en internet los proyectos de github que permitan realizar
+  // busquedas de personas" devolvia "no hay ningun motor de busqueda
+  // disponible": la API de GitHub busca REPOSITORIOS con PALABRAS, no con
+  // frases (la frase entera da 0 resultados; "people search osint" da 48).
+  // Y la busqueda Instant Answer de DuckDuckGo (que tampoco necesita
+  // clave) era el ultimo recurso: sin ella no habia nada cuando la
+  // consulta no era de Wikipedia.
+  check(
+    "la busqueda en GitHub prueba con las palabras significativas",
+    /function consultasAGitHub/.test(servidorJs) &&
+      /def consultas_a_github/.test(servidorPy),
+  );
+  check(
+    "la respuesta instantanea de DuckDuckGo es el ultimo recurso",
+    /buscarDuckduckgoInstantanea/.test(servidorJs) &&
+      /buscar_duckduckgo_instantanea/.test(servidorPy),
+  );
+  check(
+    "y se prueba antes que la pagina lite (que da el reto)",
+    // El orden en el codigo: Brave, GitHub, Wikipedia, instantanea, lite.
+    /buscarDuckduckgoInstantanea/.test(servidorJs) &&
+      servidorJs.indexOf("buscarDuckduckgoInstantanea") <
+        servidorJs.indexOf("await buscarDuckduckgo(consulta, maximo)"),
+    "",
+  );
+  check(
+    "GitHub se usa tambien cuando la consulta habla de PROYECTOS",
+    /pareceDeProyectos/.test(servidorJs) &&
+      /parece_de_proyectos/.test(servidorPy),
+  );
+
   console.log("");
   const r = resumen();
   process.exit(r.failed ? 1 : 0);

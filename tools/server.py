@@ -1059,39 +1059,118 @@ def buscar_brave(consulta: str, maximo: int) -> list:
 # deje de reintentar y se lo explique al usuario.
 
 
-def buscar_github(consulta: str, maximo: int) -> list:
-    """La API de busqueda de repositorios de GitHub (sin clave)."""
-    url = (
-        "https://api.github.com/search/repositories?q="
-        + urllib.parse.quote(consulta)
-        + "&per_page="
-        + str(maximo)
-    )
-    cabeceras = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "MSN-AI",
+def consultas_a_github(consulta: str) -> str:
+    """E88: las palabras "significativas" de una consulta, para la API de GitHub.
+
+    Se quitan los conectores y las palabras de la pregunta ("que", "para",
+    "permitan", "de", "las"...): lo que queda es lo que el usuario quiere
+    buscar.
+    """
+    relleno = {
+        "que",
+        "para",
+        "permitan",
+        "permitiendo",
+        "hagan",
+        "hacer",
+        "con",
+        "los",
+        "las",
+        "del",
+        "por",
+        "unos",
+        "unas",
+        "en",
+        "y",
+        "o",
+        "de",
+        "la",
+        "el",
+        "al",
+        "un",
+        "una",
+        "se",
+        "me",
+        "mi",
+        "buscar",
+        "busqueda",
+        "búsquedas",
+        "personas",
+        "person",
+        "people",
+        "proyecto",
+        "proyectos",
+        "project",
+        "projects",
+        "github",
+        "the",
+        "and",
+        "for",
+        "with",
+        "of",
+        "to",
+        "can",
+        "how",
+        "best",
     }
-    texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
-    if texto is None:
-        return []
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return []
-    resultados = []
-    for item in (datos.get("items") or []) if isinstance(datos, dict) else []:
-        if not isinstance(item, dict):
-            continue
-        resultados.append(
-            {
-                "titulo": str(item.get("full_name") or item.get("name") or ""),
-                "url": str(item.get("html_url") or ""),
-                "snippet": str(item.get("description") or "")[:400],
-            }
+    palabras = [
+        p.strip().lower()
+        for p in re.split(r"[\s,.;:!?¡¿()\"'`]+", str(consulta or ""))
+    ]
+    utiles = [p for p in palabras if len(p) >= 3 and p not in relleno]
+    return " ".join(utiles[:6])
+
+
+def buscar_github(consulta: str, maximo: int) -> list:
+    """La API de busqueda de repositorios de GitHub (sin clave).
+
+    E88: la API busca REPOSITORIOS con PALABRAS, no frases: la pregunta de
+    la QA ("proyectos de github que permitan hacer busquedas de personas")
+    devuelve 0 resultados tal cual, pero "people search osint" devuelve
+    48. Asi que se prueban varias formas: la consulta entera y, si no hay
+    nada, solo las palabras "significativas".
+    """
+    intentos = [consulta]
+    palabras = consultas_a_github(consulta)
+    if palabras and palabras != consulta:
+        intentos.append(palabras)
+    for intento in intentos:
+        url = (
+            "https://api.github.com/search/repositories?q="
+            + urllib.parse.quote(intento)
+            + "&per_page="
+            + str(maximo)
         )
-        if len(resultados) >= maximo:
-            break
-    return resultados
+        cabeceras = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "MSN-AI",
+        }
+        texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
+        if texto is None:
+            continue
+        try:
+            datos = json.loads(texto)
+        except ValueError:
+            continue
+        items = (datos.get("items") or []) if isinstance(datos, dict) else []
+        if not items:
+            continue
+        resultados = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            resultados.append(
+                {
+                    "titulo": str(item.get("full_name") or item.get("name") or ""),
+                    "url": str(item.get("html_url") or ""),
+                    "snippet": str(item.get("description") or "")[:400],
+                }
+            )
+            if len(resultados) >= maximo:
+                break
+        if resultados:
+            return resultados
+    return []
 
 
 def buscar_wikipedia(consulta: str, maximo: int) -> list:
@@ -1138,6 +1217,12 @@ def parsear_duckduckgo(markup: str, maximo: int) -> list:
     El HTML de "lite.duckduckgo.com" es una tabla con un "<a>" por
     resultado y un "div" con el resumen. No se instala nada: se leen las
     etiquetas con una regex.
+
+    E88: la pagina de RETO (anti-bot) tambien tiene enlaces, asi que el
+    patron los encuentra y los devuelve como si fueran resultados: el
+    modelo se llevaba un "1. here https://duckduckgo.com/" (medido el
+    18/12/2026 en el HAR de la QA, y en la ronda en vivo con minimax). Se
+    descartan (ver `es_reto_de_buscador`).
     """
     resultados = []
     for encontrado in RE_ANCLA.finditer(markup):
@@ -1155,6 +1240,9 @@ def parsear_duckduckgo(markup: str, maximo: int) -> list:
         titulo = texto_plano(encontrado.group(2))
         if not titulo:
             continue
+        # E88: el pagina de reto (o el propio buscador) NO es un resultado.
+        if es_reto_de_buscador(titulo, url):
+            continue
         trozo = markup[encontrado.end() : encontrado.end() + 600]
         resumen = RE_SNIPPET.search(trozo)
         resultados.append(
@@ -1169,6 +1257,29 @@ def parsear_duckduckgo(markup: str, maximo: int) -> list:
     return resultados
 
 
+def es_reto_de_buscador(titulo: str, url: str) -> bool:
+    """E88: ¿este "resultado" es en realidad la pagina de reto del buscador?
+
+    DuckDuckGo responde con una pagina de verificacion ("Unusual traffic",
+    "challenge", un titulo de un solo boton) cuyos enlaces apuntan al propio
+    buscador. Si se pasan como resultados, el modelo se lleva un
+    "here https://duckduckgo.com/" y cree que ha buscado.
+    """
+    t = str(titulo or "").strip().lower()
+    u = str(url or "").lower()
+    # El propio buscador como resultado ("here" hacia duckduckgo.com).
+    if "duckduckgo.com" in u and len(t) <= 12:
+        return True
+    # Los titulos de los retos ("unusual traffic", "are you a robot"...).
+    return bool(
+        re.search(
+            r"unusual traffic|challenge|captcha|verify you are|robot|"
+            r"are you a human|blocked|access denied",
+            t,
+        )
+    )
+
+
 def buscar_duckduckgo(consulta: str, maximo: int) -> list:
     url = "https://lite.duckduckgo.com/lite/?q=" + urllib.parse.quote(consulta)
     texto, error = descargar(url, {}, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
@@ -1177,23 +1288,97 @@ def buscar_duckduckgo(consulta: str, maximo: int) -> list:
     return parsear_duckduckgo(texto, maximo)
 
 
+def buscar_duckduckgo_instantanea(consulta: str, maximo: int) -> list:
+    """E88: la API de "respuesta instantanea" de DuckDuckGo (sin clave).
+
+    Es el ultimo recurso: no es un buscador general (solo tiene ficha de
+    entidades conocidas), pero SI funciona sin clave y sin reto anti-bot, y
+    da un resultado de verdad donde el resto no da nada.
+    """
+    url = (
+        "https://api.duckduckgo.com/?q="
+        + urllib.parse.quote(consulta)
+        + "&format=json&no_html=1&no_redirect=1&skip_disambig=1"
+    )
+    texto, error = descargar(
+        url, {"Accept": "application/json"}, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB
+    )
+    if texto is None:
+        return []
+    try:
+        datos = json.loads(texto)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(datos, dict):
+        return []
+    resultados: list = []
+
+    def anadir(titulo: str, url_destino: str, resumen: str) -> None:
+        t = str(titulo or "").strip()
+        u = str(url_destino or "").strip()
+        if not t or not u:
+            return
+        if not u.startswith(("http://", "https://")):
+            return
+        if es_reto_de_buscador(t, u):
+            return
+        resultados.append(
+            {"titulo": t, "url": u, "snippet": str(resumen or "")[:400]}
+        )
+
+    anadir(datos.get("Heading"), datos.get("AbstractURL"), datos.get("AbstractText"))
+    for topico in datos.get("RelatedTopics") or []:
+        if len(resultados) >= maximo:
+            break
+        if not isinstance(topico, dict):
+            continue
+        if topico.get("FirstURL"):
+            anadir(topico.get("Text"), topico.get("FirstURL"), topico.get("Text"))
+        # Los "topicos" vienen anidados.
+        for sub in topico.get("Topics") or []:
+            if len(resultados) >= maximo:
+                break
+            if isinstance(sub, dict) and sub.get("FirstURL"):
+                anadir(sub.get("Text"), sub.get("FirstURL"), sub.get("Text"))
+    return resultados[:maximo]
+
+
 def accion_web_buscar(cuerpo: dict) -> dict:
     consulta = str(cuerpo.get("consulta") or "").strip()
     if not consulta:
         return {"ok": False, "error": "consulta vacia"}
     maximo = entero(cuerpo.get("max_resultados"), 5, 1, 20)
     # El orden es el del enunciado: si hay clave de Brave, Brave manda; si
-    # no, se prueban los proveedores SIN clave (GitHub y Wikipedia), y
-    # DuckDuckGo al final (su pagina lite responde con un reto anti-bot y
-    # normalmente no sirve para nada).
-    #
-    # Se prueba GitHub cuando la consulta lo menciona: su API es la que
-    # responde de verdad a "proyectos de github que permitan buscar personas".
+    # no, se prueban los proveedores SIN clave:
+    #   1. GitHub, cuando la consulta habla de github o de PROYECTOS (la
+    #      pregunta de la QA era justo esa: "proyectos de github que
+    #      permitan hacer busquedas de personas").
+    #   2. Wikipedia (su API no necesita clave).
+    #   3. La respuesta instantanea de DuckDuckGo (tampoco necesita clave).
+    #   4. DuckDuckGo lite al final: su pagina responde con un reto
+    #      anti-bot y normalmente no sirve para nada.
+    minusculas = consulta.lower()
+    parece_de_proyectos = any(
+        palabra in minusculas
+        for palabra in (
+            "github",
+            "proyecto",
+            "project",
+            "repositorio",
+            "repository",
+            "herramienta",
+            "tool",
+            "libreria",
+            "library",
+        )
+    )
     resultados = buscar_brave(consulta, maximo)
-    if not resultados and "github" in consulta.lower():
+    if not resultados and parece_de_proyectos:
         resultados = buscar_github(consulta, maximo)
     if not resultados:
         resultados = buscar_wikipedia(consulta, maximo)
+    if not resultados:
+        resultados = buscar_duckduckgo_instantanea(consulta, maximo)
     if not resultados:
         resultados = buscar_duckduckgo(consulta, maximo)
     if not resultados:

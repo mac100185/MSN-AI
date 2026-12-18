@@ -58,6 +58,8 @@ resultados) y la consola del navegador.
 | 11 | `preguntar_a_experto` → «Unexpected non-whitespace character after JSON» | Se lee el cuerpo como texto y se tolera **NDJSON** | `res.json()` peta con una respuesta por lineas |
 | 12 | En la sala, un participante **no entrego nada** | Se le pide un **resumen** antes de cerrar el turno | Se gasto el turno en herramientas y se quedo con la prosa |
 | 13 | La **cuota del navegador** llena → «no se pudo guardar» | Se guardan los chats **mas recientes** | Antes solo se avisaba y el usuario perdia la copia del navegador |
+| 14 | Las busquedas que se quedan **sin ejecutar** quedan con «ok» a null | Se marcan y **se le dice al modelo** | El turno llegaba al tope de 4 rondas y las últimas llamadas se quedaban a medias (el modelo pedía 9 búsquedas, se ejecutaban 7) |
+| 15 | La busqueda con la **frase entera** del usuario no encontraba nada | Se buscan también las **palabras significativas** | La API de GitHub busca repos con palabras, no con frases («people search osint» da 48 resultados; la frase entera da 0) |
 
 ### 🔧 Los argumentos que el modelo escribe mal (E88)
 
@@ -136,12 +138,43 @@ ahora responde con una **pagina de reto** (anti-bot). El patron no encontraba
 nada y el modelo se llevaba un «1. here https://duckduckgo.com/» (que no es
 un resultado).
 
-**Que es ahora**: hay **tres** proveedores y se prueban en orden:
+**Que es ahora**: hay **tres** proveedores sin clave y se prueban en orden:
 
 1. **Brave** (si hay clave: `MSN_AI_WEB_SEARCH_KEY`).
-2. **GitHub** (su API no necesita clave) cuando la consulta habla de GitHub.
-3. **Wikipedia** (su API no necesita clave).
-4. DuckDuckGo al final (su pagina lite no sirve para nada, pero se deja).
+2. **GitHub**, cuando la consulta habla de GitHub **o de PROYECTOS** (la
+   pregunta de la QA era justo esa: «proyectos de github que permitan
+   realizar busquedas de personas»).
+3. **Wikipedia**.
+4. La **respuesta instantanea** de DuckDuckGo (tampoco necesita clave).
+5. DuckDuckGo lite al final (su pagina lite no sirve para nada, pero se
+   deja).
+
+Dos detalles que costaron sangre:
+
+- La **pagina de reto se descarta**: sus enlaces apuntan al propio
+  buscador, asi que el patron los encontraba y los devolvia como si fueran
+  resultados («here https://duckduckgo.com/»). Ahora se detectan y se
+  tiran.
+- La API de GitHub busca **repositorios con PALABRAS**, no con frases: la
+  pregunta de la QA tal cual devuelve 0 resultados, pero «people search
+  osint» devuelve 48. Asi que se prueban **las dos formas**: la consulta
+  entera y, si no hay nada, solo las palabras significativas (se quitan los
+  conectores: «que», «para», «permitan», «de», «las»…).
+
+### 🛑 Las herramientas que no se ejecutan se dicen (E88)
+
+**Que pasaba**: en la ronda EN VIVO (con el prompt exacto de la QA: «busca en
+internet los proyectos de github que permitan realizar busquedas de
+personas»), el modelo pidio **9** busquedas. Se ejecutaron **7** y las **2
+ultimas** quedaron con «ok» a null: el turno habia llegado al tope de rondas
+(4) y se quedaron a medias, **sin decir nada**. El usuario veia en el chat
+que el modelo habia pedido una herramienta que no se habia ejecutado, y el
+modelo decia «voy a buscar varias alternativas» sin explicar que no las
+habia buscado.
+
+**Que es ahora**: al llegar al tope, las llamadas pendientes se marcan
+explicitamente como **no ejecutadas** (con el motivo) y **se le dice al
+modelo**, para que lo explique en vez de dejar el turno a medias.
 
 ### 💻 El entorno de codigo dice que es de NAVEGADOR (E88)
 
@@ -197,14 +230,16 @@ La copia del **disco** conserva todos los chats (ahi no hay cuota).
 
 ### 🧪 Verificado (E88)
 
-- **59 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E88.js`):
+- **65 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E88.js`):
   que los argumentos se normalicen (alias y tipos), que el error de un
   parametro que falta diga cual falta, que la ficha diga como llamar a la
   herramienta, que el listado se parta en declaradas y «por el puente», que
   se avise de que no se invente, que la respuesta NDJSON se lea, que
   `preguntar_a_experto` avise si el modelo no existe, que el error de una
   ruta diga cual es la raiz valida, que la sala pida un resumen, y que el
-  recorte de la cuota guarde el chat activo sin bloquear el hilo.
+  que el recorte de la cuota guarde el chat activo sin bloquear el hilo, que
+  las llamadas que no se ejecutan se digan y que la pagina de reto del
+  buscador se descarte.
 - **Una prueba de navegador** nueva (`tests/e2e/qa_herramientas_e88.mjs`):
   replica los **prompts EXACTOS** de la QA (el de buscar en internet, el de
   «dime si tienes acceso a herramientas» y el de la sala de expertos) con un

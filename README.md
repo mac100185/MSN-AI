@@ -1272,7 +1272,7 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 ```
 MSN-AI/
 ├── 📄 msn-ai.html              # HTML (1.332 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (43.877 líneas) - Lógica
+├── 📄 msn-ai.js                # JavaScript (43.928 líneas) - Lógica
 ├── 📄 herramientas.js          # El REGISTRO de herramientas (catálogo progresivo, permisos)
 ├── 📄 herramientas-p1.js       # Las herramientas de Prioridad 1 (preguntar, memoria, notas…)
 ├── 📄 herramientas-p2.js       # Las herramientas de Prioridad 2 (ficheros, web, MCP, código)
@@ -1433,9 +1433,9 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **48.015 líneas totales** de código frontend
+- **48.066 líneas totales** de código frontend
   - HTML: 1.332 líneas
-  - JavaScript: 43.877 líneas
+  - JavaScript: 43.928 líneas
   - CSS: 2.806 líneas
 
 ### Scripts

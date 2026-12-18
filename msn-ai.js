@@ -8563,6 +8563,57 @@ class MSNAI {
                 //
                 // El tope de rondas evita el bucle infinito (un modelo que
                 // pide la misma herramienta sin parar).
+                //
+                // E88: cuando se llega al tope, las llamadas PENDIENTES ya
+                // no se ejecutan. Antes se dejaban tal cual, con "ok" a null:
+                // el usuario veia en el chat que el modelo habia pedido una
+                // herramienta que NO se habia ejecutado, sin saber por que
+                // (medido el 18/12/2026 con minimax-m3.1-flash:cloud: pidio
+                // 9 busquedas en internet, se ejecutaron 7 y las 2 últimas
+                // quedaron a null).
+                //
+                // Ahora se marcan explicitamente como NO ejecutadas y se le
+                // dice al modelo, para que lo explique en vez de dejar el
+                // turno a medias.
+                if (
+                  usarChatApi &&
+                  toolCallsPendientesE86.length > 0 &&
+                  rondaHerramientasE86 >= MAX_RONDAS_HERRAMIENTAS
+                ) {
+                  const sinEjecutar = toolCallsPendientesE86.splice(0);
+                  console.warn(
+                    `⚠️ [Stream] Se ha alcanzado el tope de rondas de ` +
+                      `herramientas (${MAX_RONDAS_HERRAMIENTAS}): ` +
+                      `${sinEjecutar.length} llamada(s) no se ejecutan.`,
+                  );
+                  for (const c of sinEjecutar) {
+                    if (!c) continue;
+                    c.ok = false;
+                    c.resultado =
+                      "No se ha ejecutado: el turno ha llegado al tope de " +
+                      "rondas de herramientas (" +
+                      `${MAX_RONDAS_HERRAMIENTAS}).`;
+                  }
+                  if (turno && turno.aiMessage && Array.isArray(turno.aiMessage.toolCalls)) {
+                    for (const c of sinEjecutar) {
+                      const ya = turno.aiMessage.toolCalls.find((x) => x && x.id === c.id);
+                      if (ya) {
+                        ya.ok = c.ok;
+                        ya.resultado = c.resultado;
+                      }
+                    }
+                  }
+                  // El modelo lo sabe: no puede decir "ya lo he buscado".
+                  requestBody.messages.push({
+                    role: "user",
+                    content:
+                      "Has llegado al tope de rondas de herramientas: " +
+                      `${sinEjecutar.length} de tus llamadas NO se han ` +
+                      "ejecutado. Dilo con claridad en tu respuesta final " +
+                      "(no digas que hasconsultado lo que no consultaste) y " +
+                      "entrega lo que sí tienes.",
+                  });
+                }
                 if (
                   usarChatApi &&
                   toolCallsPendientesE86.length > 0 &&

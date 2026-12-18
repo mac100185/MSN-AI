@@ -966,38 +966,84 @@ async function buscarBrave(consulta, maximo) {
  * PAGINA DE RETO (anti-bot): el patron no encuentra nada y el modelo se
  * llevaba un "1. here https://duckduckgo.com/" (que no es un resultado).
  *
- * Asi que hay dos proveedores de reserva que SI funcionan sin clave:
- * GitHub (su API no necesita clave: 10 peticiones por minuto) y Wikipedia.
+ * Asi que hay tres proveedores de reserva que SI funcionan sin clave:
+ * GitHub (su API no necesita clave: 10 peticiones por minuto), Wikipedia y
+ * la respuesta instantanea de DuckDuckGo.
  */
 async function buscarGithub(consulta, maximo) {
-  const url =
-    "https://api.github.com/search/repositories?q=" +
-    encodeURIComponent(consulta) +
-    "&per_page=" +
-    String(maximo);
-  const cabeceras = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "MSN-AI",
-  };
-  const [texto] = await descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB);
-  if (texto === null) return [];
-  let datos;
-  try {
-    datos = JSON.parse(texto);
-  } catch {
-    return [];
+  // E88: la API de GitHub busca REPOSITORIOS con PALABRAS, no frases: la
+  // pregunta de la QA ("proyectos de github que permitan hacer busquedas de
+  // personas") devuelve 0 resultados tal cual, pero "people search osint"
+  // devuelve 48. Asi que se prueban varias formas: la consulta entera y,
+  // si no hay nada, solo las palabras "significativas" (las que no son
+  // conectores ni preguntas).
+  const intentos = [consulta];
+  const palabras = consultasAGitHub(consulta);
+  if (palabras.length && palabras !== consulta) intentos.push(palabras);
+  for (const intento of intentos) {
+    const url =
+      "https://api.github.com/search/repositories?q=" +
+      encodeURIComponent(intento) +
+      "&per_page=" +
+      String(maximo);
+    const cabeceras = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "MSN-AI",
+    };
+    const [texto] = await descargar(
+      url,
+      cabeceras,
+      MAXIMO_BYTES_WEB,
+      TIEMPO_LIMITE_WEB,
+    );
+    if (texto === null) continue;
+    let datos;
+    try {
+      datos = JSON.parse(texto);
+    } catch {
+      continue;
+    }
+    const items = (datos && datos.items) || [];
+    if (!items.length) continue;
+    const resultados = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      resultados.push({
+        titulo: String(item.full_name || item.name || ""),
+        url: String(item.html_url || ""),
+        snippet: String(item.description || "").slice(0, 400),
+      });
+      if (resultados.length >= maximo) break;
+    }
+    if (resultados.length) return resultados;
   }
-  const resultados = [];
-  for (const item of (datos && datos.items) || []) {
-    if (!item || typeof item !== "object") continue;
-    resultados.push({
-      titulo: String(item.full_name || item.name || ""),
-      url: String(item.html_url || ""),
-      snippet: String(item.description || "").slice(0, 400),
-    });
-    if (resultados.length >= maximo) break;
-  }
-  return resultados;
+  return [];
+}
+
+/**
+ * E88: las palabras "significativas" de una consulta, para la API de GitHub.
+ *
+ * Se quitan los conectores y las palabras de la pregunta ("que", "para",
+ * "permitan", "de", "las"...): lo que queda es lo que el usuario quiere
+ * buscar.
+ *
+ * @param {string} consulta - La consulta
+ * @returns {string} La consulta con las palabras útiles
+ */
+function consultasAGitHub(consulta) {
+  const relleno = new Set([
+    "que", "para", "permitan", "permitiendo", "hagan", "hacer", "con", "los",
+    "las", "del", "por", "unos", "unas", "en", "y", "o", "de", "la", "el",
+    "al", "un", "una", "se", "me", "mi", "buscar", "busqueda", "búsquedas",
+    "personas", "person", "people", "proyecto", "proyectos", "project",
+    "projects", "github", "que", "the", "and", "for", "with", "of", "to",
+    "can", "how", "best",
+  ]);
+  const palabras = String(consulta || "")
+    .split(/[\s,.;:!?¡¿()"'`]+/)
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p.length >= 3 && !relleno.has(p));
+  return palabras.slice(0, 6).join(" ");
 }
 
 /** La API de busqueda de Wikipedia (sin clave). */
@@ -1041,6 +1087,13 @@ async function buscarWikipedia(consulta, maximo) {
  * resultado y un "div" con el resumen. No se instala nada: se leen las
  * etiquetas con una regex.
  *
+ * E88: la pagina de RETO (anti-bot) tambien tiene enlaces, asi que el
+ * patron los encontra y los devuelve como si fueran resultados: el modelo
+ * se llevaba un "1. here https://duckduckgo.com/" (medido el 18/12/2026
+ * en el HAR de la QA, y en la ronda en vivo con minimax). Se descartan:
+ * un resultado cuyo titulo es "here" y cuya URL es la del propio buscador
+ * no es un resultado de la busqueda.
+ *
  * @param {string} markup - El HTML
  * @param {number} maximo - Cuantos resultados
  * @returns {Array} Los resultados
@@ -1064,6 +1117,8 @@ function parsearDuckduckgo(markup, maximo) {
     if (!url.startsWith("http://") && !url.startsWith("https://")) continue;
     const titulo = textoPlano(encontrado[2]);
     if (!titulo) continue;
+    // E88: el pagina de reto (o el propio buscador) NO es un resultado.
+    if (esRetoDeBuscador(titulo, url)) continue;
     const trozo = markup.slice(
       encontrado.index + encontrado[0].length,
       encontrado.index + encontrado[0].length + 600,
@@ -1079,6 +1134,34 @@ function parsearDuckduckgo(markup, maximo) {
   return resultados;
 }
 
+/**
+ * E88: ¿este "resultado" es en realidad la pagina de reto del buscador?
+ *
+ * DuckDuckGo responde con una pagina de verificacion ("Unusual traffic",
+ * "challenge", un titulo de un solo boton) cuyos enlaces apuntan al propio
+ * buscador. Si se pasan como resultados, el modelo se lleva un
+ * "here https://duckduckgo.com/" y cree que ha buscado.
+ *
+ * @param {string} titulo - El titulo del enlace
+ * @param {string} url - La URL del enlace
+ * @returns {boolean} true si es la pagina de reto
+ */
+function esRetoDeBuscador(titulo, url) {
+  const t = String(titulo || "").trim().toLowerCase();
+  const u = String(url || "").toLowerCase();
+  // El propio buscador como resultado ("here" hacia duckduckgo.com).
+  if (u.includes("duckduckgo.com") && t.length <= 12) return true;
+  // Los titulos de los retos ("unusual traffic", "are you a robot"...).
+  if (
+    /unusual traffic|challenge|captcha|verify you are|robot|are you a human|blocked|access denied/i.test(
+      t,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /** La busqueda en DuckDuckGo lite. */
 async function buscarDuckduckgo(consulta, maximo) {
   const url = "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(consulta);
@@ -1087,20 +1170,93 @@ async function buscarDuckduckgo(consulta, maximo) {
   return parsearDuckduckgo(texto, maximo);
 }
 
+/**
+ * E88: la API de "respuesta instantanea" de DuckDuckGo (sin clave).
+ *
+ * Es elUltimo recurso: no es un buscador general (solo tiene ficha de
+ * entidades conocidas), pero SI funciona sin clave y sin reto anti-bot, y
+ * da un resultado de verdad donde el resto no da nada.
+ *
+ * @param {string} consulta - La consulta
+ * @param {number} maximo - Cuantos resultados
+ * @returns {Array} Los resultados
+ */
+async function buscarDuckduckgoInstantanea(consulta, maximo) {
+  const url =
+    "https://api.duckduckgo.com/?q=" +
+    encodeURIComponent(consulta) +
+    "&format=json&no_html=1&no_redirect=1&skip_disambig=1";
+  const [texto] = await descargar(
+    url,
+    { Accept: "application/json" },
+    MAXIMO_BYTES_WEB,
+    TIEMPO_LIMITE_WEB,
+  );
+  if (texto === null) return [];
+  let datos;
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    return [];
+  }
+  if (!datos || typeof datos !== "object") return [];
+  const resultados = [];
+  const anadir = (titulo, url, resumen) => {
+    const t = String(titulo || "").trim();
+    const u = String(url || "").trim();
+    if (!t || !u) return;
+    if (!u.startsWith("http://") && !u.startsWith("https://")) return;
+    if (esRetoDeBuscador(t, u)) return;
+    resultados.push({ titulo: t, url: u, snippet: String(resumen || "").slice(0, 400) });
+  };
+  anadir(datos.Heading, datos.AbstractURL, datos.AbstractText);
+  for (const t of datos.RelatedTopics || []) {
+    if (resultados.length >= maximo) break;
+    if (t && t.FirstURL) anadir(t.Text, t.FirstURL, t.Text);
+    // Los "topicos" vienen anidados.
+    for (const sub of (t && t.Topics) || []) {
+      if (resultados.length >= maximo) break;
+      if (sub && sub.FirstURL) anadir(sub.Text, sub.FirstURL, sub.Text);
+    }
+  }
+  return resultados.slice(0, maximo);
+}
+
 async function accionWebBuscar(cuerpo) {
   const consulta = String(cuerpo.consulta || "").trim();
   if (!consulta) return { ok: false, error: "consulta vacia" };
   const maximo = entero(cuerpo.max_resultados, 5, 1, 20);
   // El orden es el del enunciado: si hay clave de Brave, Brave manda; si no,
-  // se prueban los proveedores SIN clave (GitHub cuando la consulta lo
-  // menciona, y Wikipedia), y DuckDuckGo al final (su pagina lite responde
-  // con un reto anti-bot y normalmente no sirve para nada).
+  // se prueban los proveedores SIN clave:
+  //   1. GitHub, cuando la consulta habla de github o de PROYECTOS (la
+  //      pregunta de la QA era justo esa: "proyectos de github que
+  //      permitan hacer busquedas de personas").
+  //   2. Wikipedia (su API no necesita clave).
+  //   3. La respuesta instantanea de DuckDuckGo (tampoco necesita clave).
+  //   4. DuckDuckGo lite al final: su pagina responde con un reto
+  //      anti-bot y normalmente no sirve para nada.
+  const minusculas = consulta.toLowerCase();
+  const pareceDeProyectos =
+    minusculas.includes("github") ||
+    minusculas.includes("proyecto") ||
+    minusculas.includes("project") ||
+    minusculas.includes("repositorio") ||
+    minusculas.includes("repository") ||
+    minusculas.includes("herramienta") ||
+    minusculas.includes("tool") ||
+    minusculas.includes("libreria") ||
+    minusculas.includes("library");
   let resultados = await buscarBrave(consulta, maximo);
-  if (!resultados.length && consulta.toLowerCase().includes("github")) {
+  if (!resultados.length && pareceDeProyectos) {
     resultados = resultados.concat(await buscarGithub(consulta, maximo));
   }
   if (!resultados.length) {
     resultados = resultados.concat(await buscarWikipedia(consulta, maximo));
+  }
+  if (!resultados.length) {
+    resultados = resultados.concat(
+      await buscarDuckduckgoInstantanea(consulta, maximo),
+    );
   }
   if (!resultados.length) {
     resultados = resultados.concat(await buscarDuckduckgo(consulta, maximo));
