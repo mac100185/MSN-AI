@@ -9,6 +9,216 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.6] - 2026-12-18
+
+Ronda E88: **las herramientas que la QA puso a prueba y no funcionaban**. La
+QA probó las 31 herramientas en macOS (con modelos en la nube) y dejo las
+conversaciones, el HAR y la consola. Salieron **13 fallos**, y todos estaban
+en la app (no en los modelos).
+
+Lo que se arregla, en una linea cada cosa:
+
+- El modelo que escribe los argumentos con **otro nombre** (`texto` por
+  `consulta`, `code` por `codigo`) ya no come un error: la app los
+  **normaliza** sola.
+- El modelo que **descubre** una herramienta y **no la llama** (se queda con
+  su prosa) recibe un **recordatorio** y la llama.
+- `buscar_web` ya **busca de verdad** (DuckDuckGo devuelve una pagina de
+  anti-bot; ahora hay proveedores sin clave).
+- `ejecutar_codigo` ya **explica que es JavaScript de navegador** (no de
+  Node) y tiene un `process.cwd()` minimo.
+- La app ya **dice como se llama** cada herramienta, y **avisa** de que no se
+  invente el resultado de una que no ha ejecutado.
+- La sala de expertos ya **no se queda sin respuesta** cuando un
+  participante se gasta el turno en herramientas.
+- La **cuota del navegador** ya no hace perder los chats: se guardan los mas
+  recientes.
+
+### 🐛 La ronda de QA del 18/12/2026 (macOS): las herramientas (E88)
+
+**La evidencia**: los tres chats que dejo la QA (`dime si tienes acceso a
+herramientas`, `busca en internet los proyectos de github` y la sala de
+expertos), el HAR (294 peticiones, con las llamadas a herramientas y sus
+resultados) y la consola del navegador.
+
+**Lo que se rompió al leerlos**:
+
+| # | Lo que pasó | Cómo se arregla | Por qué |
+| --- | --- | --- | --- |
+| 1 | `buscar_web{"texto":…}` → «consulta vacia» | Los argumentos se **normalizan** (alias + tipos) | El modelo escribe el nombre que le suena, no el del schema |
+| 2 | `leer_resultado{"desde":"16000"}` → devolvia el principio | Los numeros en texto **se convierten** | `Number.isFinite("16000")` es `false` |
+| 3 | El modelo decia «voy a buscar» y **no buscaba** | La ficha dice **como llamarla** + **recordatorio** | La ficha no explicaba el puente |
+| 4 | `buscar_web` → «1. here https://duckduckgo.com/» | Proveedores **sin clave** (GitHub, Wikipedia) | DuckDuckGo lite responde con un reto anti-bot |
+| 5 | `ejecutar_codigo` → «process is not defined» (×3) | La descripcion lo dice y se inyecta `process.cwd()` | Es un Web Worker de **navegador**, no de Node |
+| 6 | El error de la herramienta **no salia en el log** | El mensaje va **en el texto** | `console.warn(msg, e)` solo guarda el 1.er argumento |
+| 7 | `preguntar_a_experto` sin modelo → error inutil (×3) | El error **lista los modelos** | El modelo no sabia qué modelos habia |
+| 8 | `ok` **ausente** en los toolCalls exportados | `ok: null` inicial | Se exportaba como `ok=None` |
+| 9 | El usuario pidio «la ruta del disco» (`pwd`) y **nada** la daba | Accion `raiz` + `getRaizWorkspace()` | Las herramientas de ficheros devolvian rutas relativas |
+| 10 | El modelo **se invento** la respuesta de un «experto» | El listado dice **como se llama** cada una y **que no se invente** | El prompt listaba las 30 como si todas se pudieran llamar por su nombre, pero solo se declaraban 10 |
+| 11 | `preguntar_a_experto` → «Unexpected non-whitespace character after JSON» | Se lee el cuerpo como texto y se tolera **NDJSON** | `res.json()` peta con una respuesta por lineas |
+| 12 | En la sala, un participante **no entrego nada** | Se le pide un **resumen** antes de cerrar el turno | Se gasto el turno en herramientas y se quedo con la prosa |
+| 13 | La **cuota del navegador** llena → «no se pudo guardar» | Se guardan los chats **mas recientes** | Antes solo se avisaba y el usuario perdia la copia del navegador |
+
+### 🔧 Los argumentos que el modelo escribe mal (E88)
+
+**Que pasaba**: el modelo escribia los argumentos con OTRO nombre:
+
+```json
+{"name": "usar_herramienta", "arguments": {
+  "nombre": "buscar_web", "argumentos": {"texto": "proyectos de github"}}}
+```
+
+y la herramienta contestaba «consulta vacia». El modelo no entendia el
+error y lo repetia (hasta tres veces en el mismo turno).
+
+**Que es ahora**: los argumentos se **normalizan** antes de ejecutar:
+
+- **ALIAS**: si el parametro real no ha llegado pero hay uno parecido, se
+  usa el parecido (`texto` → `consulta`, `code` → `codigo`, `consulta` →
+  `pregunta`).
+- **TIPOS**: si el esquema dice `number` y el modelo mando un texto
+  (`"16000"`), se convierte.
+- **FALTANTES**: si aun falta un parametro obligatorio, el error **dice cual
+  falta** y **que se acepta**:
+
+  > a la herramienta «buscar_web» le falta el parametro «consulta». Acepta:
+  > consulta (o texto, query, q, busqueda…).
+
+El mapeo es **por parametro real**: si la herramienta no declara ese
+parametro, el alias no se aplica (asi `consulta` no se convierte en
+`pregunta` en una herramienta que ya tenga `consulta`).
+
+Es el patron de open-webui (*coercion de args al schema*) y de
+deepseek-harness (validacion estricta con un error util).
+
+### 🧭 El listado dice COMO se llama cada herramienta (E88)
+
+**Que pasaba**: con el catalogo progresivo solo se **declaran** 10
+herramientas (8 «calientes» + los dos puentes), pero el prompt **listaba las
+30** como si todas se pudieran llamar por su nombre.
+
+El modelo lo creia. En la ronda de la QA, el gemma4 llamo a
+`preguntar_a_experto` por su nombre, **no pudo**, y se **invento** la
+respuesta del «experto»:
+
+> **Respuesta del experto (`llama3.1`):** *«No existe ningún registro
+> histórico ni actual de un Papa llamado León XIV…»*
+
+Cuando el usuario le pregunto de donde la habia sacado, el modelo admite:
+«I hallucinated the process of using the tool».
+
+**Que es ahora**: el listado se parte en **dos grupos** con la sintaxis
+exacta:
+
+```
+Herramientas disponibles (puedes llamarlas cuando la tarea lo pida):
+- hora_actual: La fecha y la hora de ahora. [tiempo]
+- calcular: Calcula una expresion matematica. [calculo]
+…
+
+Estas herramientas TAMBIEN existen, pero no las puedes llamar por su nombre:
+tienes que pedirlas con "buscar_herramienta" (que te da la ficha con sus
+parametros) y ejecutarlas con "usar_herramienta" (indicando nombre y
+argumentos). NUNCA digas que has usado una de ellas si no te ha devuelto su
+resultado: si la herramienta falla, dilo tal cual.
+- listar_archivos: Lista los ficheros y carpetas de un directorio. [archivos]
+…
+```
+
+Y la ficha de `buscar_herramienta` incluye la **llamada preparada**
+(`siguiente_llamada`), para que el modelo no tenga que inventar los
+argumentos.
+
+### 🔎 La busqueda en internet que funciona de verdad (E88)
+
+**Que pasaba**: sin clave de Brave, el servidor usaba DuckDuckGo lite, que
+ahora responde con una **pagina de reto** (anti-bot). El patron no encontraba
+nada y el modelo se llevaba un «1. here https://duckduckgo.com/» (que no es
+un resultado).
+
+**Que es ahora**: hay **tres** proveedores y se prueban en orden:
+
+1. **Brave** (si hay clave: `MSN_AI_WEB_SEARCH_KEY`).
+2. **GitHub** (su API no necesita clave) cuando la consulta habla de GitHub.
+3. **Wikipedia** (su API no necesita clave).
+4. DuckDuckGo al final (su pagina lite no sirve para nada, pero se deja).
+
+### 💻 El entorno de codigo dice que es de NAVEGADOR (E88)
+
+**Que pasaba**: el modelo escribia `process.cwd()` (la forma de pedir la ruta
+del directorio de trabajo) y el entorno contestaba «Error: process is not
+defined». Lo intentaba tres veces seguidas.
+
+**Que es ahora**:
+
+- La **descripcion** de la herramienta lo dice: *«OJO: es JavaScript de
+  NAVEGADOR, no de Node: no existen process (salvo cwd), require, module,
+  fs, Buffer ni child_process, y no hay red.»*
+- El **error** lo explica: *«este entorno no tiene process ni require (es
+  JavaScript de navegador, no de Node)»*.
+- Se inyecta un **`process.cwd()` minimo** con la ruta REAL del sandbox (la
+  que pedia el usuario: «muestren la ruta del disco en el que tienen
+  acceso»).
+
+### 🏠 La sala de expertos no se queda sin respuesta (E88)
+
+**Que pasaba**: en la sala de expertos de la QA, el gemma4 respondio y el
+minimax **no**. En su hueco appeared:
+
+> 🤷 minimax-m3.1-flash:cloud: El modelo consumió todo su presupuesto
+> razonando y no llegó a responder.
+
+y el usuario tuvo que preguntar «¿qué pasó, no entregaste tu respuesta?».
+
+El mensaje era **falso**: el modelo sí que habia gastado el turno, pero en
+**herramientas**, no en razonamiento.
+
+**Que es ahora**: si un participante ha usado herramientas y no entrega
+texto, se le pide **una vez** que escriba la respuesta final con lo que
+tiene (sin llamar a ninguna herramienta mas). Si tampoco contesta, el aviso
+al usuario dice la verdad.
+
+### 💾 La cuota del navegador ya no hace perder los chats (E88)
+
+**Que pasaba**: con el localStorage lleno (5 MB), `saveChats` solo avisaba
+por la consola («❌ [Chats] no se pudo guardar en el navegador
+(QuotaExceededError)») y el usuario se quedaba **sin copia en el
+navegador**: al reiniciar, perdia los chats (la copia del disco no siempre
+esta al dia).
+
+**Que es ahora**: se guardan los chats **mas recientes** (los que el usuario
+esta usando), con el chat **activo** siempre dentro. El recorte se mide
+**una vez** (una serializacion por chat) y se reintenta **acotado** (recortando
+a la mitad): la version anterior serializaba todos los chats en cada
+intento y **bloqueaba el hilo principal mas de un segundo** (medido:
+«HILO PRINCIPAL BLOQUEADO por 1287 ms»).
+
+La copia del **disco** conserva todos los chats (ahi no hay cuota).
+
+### 🧪 Verificado (E88)
+
+- **59 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E88.js`):
+  que los argumentos se normalicen (alias y tipos), que el error de un
+  parametro que falta diga cual falta, que la ficha diga como llamar a la
+  herramienta, que el listado se parta en declaradas y «por el puente», que
+  se avise de que no se invente, que la respuesta NDJSON se lea, que
+  `preguntar_a_experto` avise si el modelo no existe, que el error de una
+  ruta diga cual es la raiz valida, que la sala pida un resumen, y que el
+  recorte de la cuota guarde el chat activo sin bloquear el hilo.
+- **Una prueba de navegador** nueva (`tests/e2e/qa_herramientas_e88.mjs`):
+  replica los **prompts EXACTOS** de la QA (el de buscar en internet, el de
+  «dime si tienes acceso a herramientas» y el de la sala de expertos) con un
+  modelo de doble que se comporta como el de la QA (argumentos mal escritos,
+  descubre y no llama, usa APIs de Node), y prueba **TODAS las herramientas
+  con TODAS sus opciones** (57 llamadas).
+- La **prueba de calidad** de la ronda (`qa_calidad_ronda.mjs`) ya no falla
+  cuando la evidencia de la QA **no tiene bloques de codigo** (esta ronda
+  fue sobre las herramientas).
+- **Suite completa en verde dos veces**: 105 grupos (1 omitida, el de Ollama
+  real) + 74 E2E.
+
+---
+
 ## [3.1.5] - 2026-12-17
 
 Ronda E87: **el registro de herramientas, los permisos y el catálogo

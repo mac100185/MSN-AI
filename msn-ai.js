@@ -6426,19 +6426,175 @@ class MSNAI {
       }
       this.chatsGuardadosEn = ahora;
     } catch (e) {
-      // Cuota llena o almacenamiento no disponible: NO se pierde el chat en
-      // memoria, pero hay que avisar al usuario (si no, creera que esta
-      // guardado y lo pierdera al cerrar).
-      console.error(
-        `❌ [Chats] no se pudo guardar en el navegador (${e.name}). Se intenta solo en el disco.`,
+      // E88: la cuota del navegador se llena (5 MB) cuando hay muchos chats
+      // o alguno es enorme (una respuesta larga con codigo, un export, un
+      // archivo adjunto). Antes el error era solo un aviso y el usuario se
+      // quedaba SIN COPIA en el navegador: al reiniciar, perdia los chats
+      // (la copia del disco no siempre esta al dia).
+      //
+      // Ahora se RECORTA: se guardan los chats mas recientes (que son los
+      // que el usuario esta usando) y se avisa de cuantos se han dejado
+      // fuera. La copia del disco conserva todos.
+      console.warn(
+        `⚠️ [Chats] el navegador no tiene sitio para todos los chats ` +
+          `(${e.name}). Se guardan solo los mas recientes.`,
       );
-      this.showNotification(this.t("errors.chats_not_saved"), "error");
+      const guardados = this.guardarChatsRecortados();
+      if (guardados > 0) {
+        this.showNotification(
+          (this.t("errors.chats_not_saved") || "") +
+            ` Se han guardado solo los ${guardados} chats mas recientes en el ` +
+            "navegador (la copia del disco conserva todos).",
+          "warning",
+        );
+      } else {
+        this.showNotification(this.t("errors.chats_not_saved"), "error");
+      }
     }
     // E48: mientras se esta restaurando la copia del disco NO se guarda: si
     // no, el guardado del chat de bienvenida (que se crea al arrancar)
     // pisaria la copia buena del disco.
     if (this.restaurandoChats) return;
     this.guardarChatsEnDisco(ahora);
+  }
+
+  /**
+   * E88: guarda los chats mas RECIENTES en el navegador cuando la cuota
+   * está llena.
+   *
+   * Va quitando los chats mas antiguos hasta que lo que queda cabe en el
+   * localStorage. Los chats quitados NO se pierden: siguen en memoria (y en
+   * el disco, que no tiene cuota).
+   *
+   * QUE SE HACE AQUI Y POR QUE (no es lo obvio)
+   * --------------------------------------------
+   * Probar "de uno en uno" (quitar un chat, serializar, probar, quitar
+   * otro...) es O(n²): con 30 chats de 100 KB cada uno son 30
+   * serializaciones de hasta 3 MB, y el hilo principal se queda bloqueado
+   * mas de un segundo (medido el 18/12/2026: "HILO PRINCIPAL BLOQUEADO
+   * por 1287 ms").
+   *
+   * Asi que se mide el tamaño de cada chat UNA vez y se busca de UNA vez
+   * cuantos caben (con un presupuesto estimado). Si la escritura falla
+   * (porque la cuota real es menor que la estimada), se recorta a la
+   * MITAD y se reintenta: few intentos, no uno por chat.
+   *
+   * @returns {number} Cuantos chats se han guardado
+   */
+  guardarChatsRecortados() {
+    const ahora = new Date().toISOString();
+    const chats = this.chatsParaGuardar();
+    if (!chats.length) return 0;
+    // El chat ACTIVO siempre se guarda: es el que el usuario esta viendo.
+    const activo = chats.find((c) => c && c.id === this.currentChatId);
+    // El tamaño de cada chat, medido UNA vez (una serializacion por chat,
+    // no una por intento).
+    const pesos = chats.map((c) => {
+      try {
+        return JSON.stringify(c).length;
+      } catch (e) {
+        return 0;
+      }
+    });
+    // La cuota del navegador (5 MB) menos lo que ya ocupan los ajustes.
+    const presupuesto = 4 * 1024 * 1024;
+    // Se van añadiendo chats desde el MAS RECIENTE hacia el mas antiguo.
+    let total = 0;
+    let cuantos = 0;
+    for (let i = chats.length - 1; i >= 0; i--) {
+      total += pesos[i];
+      if (total > presupuesto) break;
+      cuantos++;
+    }
+    if (cuantos === 0) cuantos = 1;
+    let n = Math.min(cuantos, chats.length);
+    // Si la escritura falla (la cuota real es menor que la estimada), se
+    // recorta a la mitad y se reintenta: pocos intentos, no uno por chat.
+    for (let intento = 0; intento < 6 && n >= 1; intento++) {
+      let quedan = chats.slice(chats.length - n);
+      // El chat activo siempre entra (aunque sea el mas antiguo).
+      if (activo && !quedan.some((c) => c.id === activo.id)) {
+        quedan.unshift(activo);
+      }
+      if (this.guardarChatsEnDiscoNavegador(quedan, ahora) > 0) {
+        if (quedan.length < chats.length) {
+          console.warn(
+            `⚠️ [Chats] la cuota del navegador no daba: se han guardado ` +
+              `los ${quedan.length} chats mas recientes de ${chats.length}.`,
+          );
+        }
+        return quedan.length;
+      }
+      n = Math.floor(n / 2);
+    }
+    // Ni asi cabe: al menos se deja el chat activo, recortado.
+    const soloActivo = activo ? [activo] : [chats[chats.length - 1]];
+    const recortado = this.recortarChatsParaNavegador(soloActivo);
+    const guardados = this.guardarChatsEnDiscoNavegador(recortado, ahora);
+    if (guardados === 0) return 0;
+    console.warn(
+      `⚠️ [Chats] ni el chat activo cabia en el navegador: se ha guardado ` +
+        "una version recortada.",
+    );
+    return guardados;
+  }
+
+  /**
+   * E88: recorta los mensajes de un chat para que quepa en el navegador.
+   *
+   * Se quitan los mensajes mas ANTIGUOS (que son los que el usuario ya
+   * tiene en la copia del disco) hasta que el chat quepa.
+   *
+   * @param {Array} chats - Los chats a recortar
+   * @returns {Array} Los chats recortados
+   */
+  recortarChatsParaNavegador(chats) {
+    const salida = [];
+    for (const chat of chats) {
+      if (!chat || !Array.isArray(chat.messages)) {
+        salida.push(chat);
+        continue;
+      }
+      const mensajes = chat.messages.slice();
+      while (mensajes.length > 1) {
+        const prueba = { ...chat, messages: mensajes.slice(0, -1) };
+        let bytes = 0;
+        try {
+          bytes = JSON.stringify(prueba).length;
+        } catch (e) {
+          bytes = 0;
+        }
+        if (bytes <= 4 * 1024 * 1024) {
+          mensajes.pop();
+          continue;
+        }
+        break;
+      }
+      salida.push({ ...chat, messages: mensajes });
+    }
+    return salida;
+  }
+
+  /**
+   * E88: escribe unos chats en el localStorage del navegador.
+   *
+   * @param {Array} chats - Los chats a guardar
+   * @param {string} ahora - La marca de tiempo
+   * @returns {number} Cuantos se han guardado (0 si no cabe ninguno)
+   */
+  guardarChatsEnDiscoNavegador(chats, ahora) {
+    try {
+      localStorage.setItem("msnai-chats", JSON.stringify(chats));
+      try {
+        localStorage.setItem("msnai-chats-meta", JSON.stringify({ savedAt: ahora }));
+      } catch (e) {
+        /* la marca de tiempo es un extra: si no cabe, no pasa nada */
+      }
+      this.chatsGuardadosEn = ahora;
+      return chats.length;
+    } catch (e) {
+      return 0;
+    }
   }
 
   /**
@@ -7985,6 +8141,12 @@ class MSNAI {
         const toolCallsPendientesE86 = [];
         const MAX_RONDAS_HERRAMIENTAS = 4;
         let rondaHerramientasE86 = 0;
+        // E87: las herramientas DESCUBIERTAS (con la llamada preparada) y las
+        // EJECUTADAS. Si el modelo descubre una y se para sin llamarla, se
+        // le recuerda una vez (si no, el turno se queda con su prosa).
+        const herramientasDescubiertasE87 = new Map();
+        const herramientasEjecutadasE87 = new Set();
+        let recordatorioHerramientasE87Hecho = false;
         // E86: se pone a true cuando el modelo ha pedido herramientas: el
         // bucle de lineas se corta y el bucle de lectura sigue con la
         // respuesta nueva.
@@ -8414,6 +8576,30 @@ class MSNAI {
                   // E86: el resultado se pinta en el mensaje (el usuario ve
                   // que hizo la app en su nombre).
                   this.anadirResultadosHerramientas(pedidas, resultados);
+                  // E87: si el modelo descubrio herramientas (con la llamada
+                  // preparada), se guardan por si despues se para sin
+                  // llamarlas.
+                  for (const c of pedidas) {
+                    if (!c || !c.nombre) continue;
+                    herramientasEjecutadasE87.add(c.nombre);
+                    // E87: cuando la llamada es al puente ("usar_herramienta"),
+                    // la herramienta REAL es la de dentro: sin esto, el
+                    // recordatorio creeria que no se ha llamado.
+                    const interna = c.argumentos?.nombre;
+                    if (c.nombre === "usar_herramienta" && interna) {
+                      herramientasEjecutadasE87.add(String(interna));
+                    }
+                    if (c.nombre !== "buscar_herramienta") continue;
+                    try {
+                      const fichas = JSON.parse(String(c.resultado || ""));
+                      const sugerida = fichas?.siguiente_llamada;
+                      if (sugerida && sugerida.nombre) {
+                        herramientasDescubiertasE87.set(sugerida.nombre, sugerida);
+                      }
+                    } catch (e) {
+                      /* el resultado no es el JSON esperado */
+                    }
+                  }
                   if (turno && turno.aiMessage && Array.isArray(turno.aiMessage.toolCalls)) {
                     for (const c of pedidas) {
                       const ya = turno.aiMessage.toolCalls.find(
@@ -8480,6 +8666,71 @@ class MSNAI {
                     );
                   }
                   if (continuarConHerramientas) break;
+                }
+
+                // E87: el RECORDATORIO. El modelo ha descubierto una
+                // herramienta (con la llamada preparada) pero se ha parado
+                // sin llamarla: el turno se queda con su prosa y el usuario
+                // se queda sin resultado (medido el 18/12/2026 en la ronda
+                // de la QA: el usuario pregunto dos veces "por que no
+                // presentas tu respuesta").
+                //
+                // Se le recuerda UNA vez y se le pide el resultado.
+                if (
+                  usarChatApi &&
+                  !toolCallsPendientesE86.length &&
+                  !recordatorioHerramientasE87Hecho &&
+                  herramientasDescubiertasE87.size
+                ) {
+                  const pendientes = [...herramientasDescubiertasE87.keys()].filter(
+                    (n) => !herramientasEjecutadasE87.has(n),
+                  );
+                  if (pendientes.length) {
+                    recordatorioHerramientasE87Hecho = true;
+                    const detalle = pendientes
+                      .map((n) => {
+                        const d = herramientasDescubiertasE87.get(n);
+                        return `- ${n}: llama a usar_herramienta con nombre="${n}" ` +
+                          `y argumentos=${JSON.stringify(d.argumentos || {})}`;
+                      })
+                      .join("\n");
+                    console.warn(
+                      `🔧 [Stream] El modelo ha descubierto herramientas y no ha ` +
+                        `llamado a ninguna. Se le recuerda una vez.`,
+                    );
+                    requestBody.messages.push({
+                      role: "user",
+                      content:
+                        "Has descubierto estas herramientas pero NO las has " +
+                        "llamado:\n" +
+                        detalle +
+                        "\n\nLlama AHORA a usar_herramienta con esos datos y " +
+                        "espera su resultado. No respondas con prosa hasta " +
+                        "tener el resultado.",
+                    });
+                    try {
+                      const nuevaRespuesta = await fetchAttempt();
+                      if (nuevaRespuesta && nuevaRespuesta.ok) {
+                        try {
+                          reader.releaseLock();
+                        } catch (e) {
+                          /* el lector viejo ya estaba cerrado */
+                        }
+                        reader = nuevaRespuesta.body.getReader();
+                        continuarConHerramientas = true;
+                        console.log(
+                          `🔧 [Stream] Recordatorio de herramientas: se sigue ` +
+                            `leyendo la respuesta del modelo.`,
+                        );
+                      }
+                    } catch (e) {
+                      console.warn(
+                        `⚠️ [Stream] El recordatorio de herramientas fallo: ` +
+                          `${e?.message || e}. Se entrega lo que hay.`,
+                      );
+                    }
+                    if (continuarConHerramientas) break;
+                  }
                 }
 
                 // E38: repeticion degenerada. Si el modelo se ha metido en un
@@ -24675,6 +24926,10 @@ MSNAI.prototype.extraerMultimodalDeRespuesta = function (respuesta) {
       id: String(c.id || ""),
       nombre: String(fn.name || ""),
       argumentos: args,
+      // E87: "ok" empieza a null (todavia no se ha ejecutado). Asi el
+      // historial no deja el campo ausente (que se exportaba como "ok=None"
+      // y no se sabe que pasara).
+      ok: null,
     });
   }
 
@@ -24861,7 +25116,10 @@ MSNAI.prototype.construirTurnosParaChatApi = function (
   // herramienta). Sin esto, el modelo no sabe que existen las frias.
   const listado =
     typeof this.getListadoHerramientasPrompt === "function"
-      ? this.getListadoHerramientasPrompt(extra.contexto)
+      ? this.getListadoHerramientasPrompt(
+          extra.contexto,
+          extra.declaradas || this.ultimasHerramientasDeclaradas,
+        )
       : "";
   const sistema = `${extra.idioma || ""}${extra.adjuntos || ""}${
     extra.pdf ? extra.pdf + "\n\n---\n\n" : ""
@@ -25050,6 +25308,11 @@ MSNAI.prototype.getHerramientasParaElModelo = function (model, chat) {
   }));
 
   if (!this.debeUsarCatalogoProgresivo(declarables, ctx)) {
+    // E88: sin catalogo progresivo se declaran todas: el listado del prompt
+    // no tiene que(partirse (se guarda para el prompt).
+    this.ultimasHerramientasDeclaradas = declarables.map(
+      (d) => d.function.name,
+    );
     return declarables;
   }
 
@@ -25069,6 +25332,14 @@ MSNAI.prototype.getHerramientasParaElModelo = function (model, chat) {
     `🔎 [E87] Catálogo progresivo: se declaran ${calientes.length} herramientas ` +
       `de ${declarables.length} (las demás se descubren con buscar_herramienta).`,
   );
+  // E88: el prompt tiene que saber cuales se declaran y cuales no: si no,
+  // el modelo llama por su nombre a una que no existe y se lo inventa
+  // (medido el 18/12/2026: el gemma4 dijo haber consultado a un modelo
+  // "llama3.1" que no estaba en el servidor).
+  this.ultimasHerramientasDeclaradas = [
+    ...calientes.map((d) => d.function.name),
+    ...puentes.map((d) => d.function.name),
+  ];
   return [...calientes, ...puentes];
 };
 
@@ -25308,8 +25579,15 @@ MSNAI.prototype.ejecutarHerramientasPedidas = async function (
       ok: salida.ok,
       resultado: String(salida.resultado ?? ""),
     });
+    // E87: el mensaje de error va EN EL TEXTO. Antes iba como segundo
+    // argumento y el registro de la consola (el que se manda a la QA) solo
+    // guardaba el primero: el error era invisible.
     console.log(
-      `🔧 [E86] Herramienta "${nombre}": ${salida.ok ? "ok" : "error"}`,
+      salida.ok
+        ? `🔧 [E87] Herramienta "${nombre}": ok`
+        : `🔧 [E87] Herramienta "${nombre}": error — ${String(
+            salida.resultado || "",
+          ).slice(0, 240)}`,
     );
   }
   return resultados;
@@ -35630,6 +35908,7 @@ MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
     typeof this.getListadoHerramientasPrompt === "function"
       ? this.getListadoHerramientasPrompt(
           this.crearContextoHerramienta(chat, chat?.id),
+          this.ultimasHerramientasDeclaradas,
         )
       : "";
   const conHerramientas = listado ? `${base}\n\n${listado}` : base;
@@ -35932,6 +36211,22 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     finalMessage = `${attachmentsContext}${pdfContext ? pdfContext + "\n\n---\n\n" : ""}${message}`;
   } else if (pdfContext) {
     finalMessage = `${pdfContext}\n\nConsulta del usuario: ${message}`;
+  }
+
+  // E86: las herramientas que se le declaran al modelo.
+  //
+  // Solo si el usuario las ha habilitado Y el modelo declara la capacidad
+  // "tools" (el servidor la publica en /api/show). Preguntar por las
+  // capacidades es barato (~0,1 s) y se cachea por modelo.
+  //
+  // E88: esto se calcula ANTES de construir el prompt del sistema: el
+  // listado de herramientas del prompt tiene que decir cuales se declaran
+  // y cuales no (si no, el modelo llama por su nombre a una que no existe
+  // y se lo inventa: medido el 18/12/2026 con el gemma4 de la QA).
+  let herramientasE86 = [];
+  if (this.settings?.toolsEnabled) {
+    await this.asegurarCapacidades(model);
+    herramientasE86 = this.getHerramientasParaElModelo(model, chat);
   }
 
   // Preparar array de mensajes
@@ -36385,16 +36680,11 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     }
   }
 
-  // E86: las herramientas que se le declaran al modelo.
+  // E86: las herramientas que se le declaran al modelo (ya se calcularon
+  // arriba, antes del prompt del sistema: ver el comentario E88).
   //
   // Solo si el usuario las ha habilitado Y el modelo declara la capacidad
-  // "tools" (el servidor la publica en /api/show). Preguntar por las
-  // capacidades es barato (~0,1 s) y se cachea por modelo.
-  let herramientasE86 = [];
-  if (this.settings?.toolsEnabled) {
-    await this.asegurarCapacidades(model);
-    herramientasE86 = this.getHerramientasParaElModelo(model, chat);
-  }
+  // "tools" (el servidor la publica en /api/show).
 
   const payload = {
     model: model,
@@ -36877,13 +37167,79 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   // entrega junto con la llamada a la herramienta se pierde si solo se mira
   // la ultima respuesta: la de la ronda final no la trae).
   const mediaE86Acumulada = [];
+  // E87: las herramientas que el modelo ha DESCUBIERTO (con la llamada
+  // preparada) y las que ha ejecutado de verdad.
+  //
+  // QUE PASABA (medido el 18/12/2026 en la ronda de la QA): el modelo
+  // llamaba a "buscar_herramienta", recibia las fichas y se quedaba
+  // pensando en voz alta ("voy a buscar...") sin llamar a la herramienta.
+  // El turno se terminaba con su prosa y el usuario se quedaba sin
+  // resultado: pregunto dos veces "por que no presentas tu respuesta".
+  //
+  // Aqui se le recuerda UNA vez: si ha descubierto una herramienta y no
+  // la ha llamado, se le dice cual, con que argumentos y que la llame
+  // ahora. Es el patron de open-webui ("tool reminder") y de hermes-agent
+  // (el guardiano de las tools).
+  const descubiertasE87 = new Map();
+  const ejecutadasE87 = new Set();
+  let recordatorioE87Hecho = false;
   if (herramientasE86.length) {
     let ronda = 0;
     const maxRondas = 4;
     while (ronda < maxRondas) {
       const pedidas = this.extraerMultimodalDeRespuesta(data).toolCalls;
-      if (!pedidas.length) break;
+      if (!pedidas.length) {
+        // E87: el modelo se ha parado sin llamar a la herramienta que
+        // acaba de descubrir. Se le recuerda una vez.
+        const pendientes = [...descubiertasE87.keys()].filter(
+          (n) => !ejecutadasE87.has(n),
+        );
+        if (!pendientes.length || recordatorioE87Hecho) break;
+        recordatorioE87Hecho = true;
+        const detalle = pendientes
+          .map((n) => {
+            const d = descubiertasE87.get(n);
+            return `- ${n}: llama a usar_herramienta con nombre="${n}" y ` +
+              `argumentos=${JSON.stringify(d.argumentos || {})}`;
+          })
+          .join("\n");
+        console.warn(
+          `🔧 [ExpertRoom] ${model}: ha descubierto herramientas y no ha ` +
+            `llamado a ninguna. Se le recuerda una vez.`,
+        );
+        messages.push({
+          role: "user",
+          content:
+            "Has descubierto estas herramientas pero NO las has llamado:\n" +
+            detalle +
+            "\n\nLlama AHORA a usar_herramienta con esos datos y espera su " +
+            "resultado. No respondas con prosa hasta tener el resultado.",
+        });
+        try {
+          const nueva = await requestOnce(firstAttemptNumPredict);
+          if (!nueva) break;
+          data = nueva;
+          ronda++;
+          continue;
+        } catch (e) {
+          console.warn(
+            `⚠️ [ExpertRoom] ${model}: el recordatorio de herramientas fallo: ` +
+              `${e?.message || e}. Se entrega lo que hay.`,
+          );
+          break;
+        }
+      }
       toolCallsE86.push(...pedidas);
+      for (const c of pedidas) {
+        if (!c || !c.nombre) continue;
+        ejecutadasE87.add(c.nombre);
+        // E87: cuando la llamada es al puente ("usar_herramienta"), la
+        // herramienta REAL es la de dentro.
+        const interna = c.argumentos?.nombre;
+        if (c.nombre === "usar_herramienta" && interna) {
+          ejecutadasE87.add(String(interna));
+        }
+      }
       for (const m of this.extraerMultimodalDeRespuesta(data).media) {
         if (!m || !m.url) continue;
         if (mediaE86Acumulada.some((x) => x.url === m.url)) continue;
@@ -36895,6 +37251,20 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
       });
       // E86: el resultado de cada herramienta se pinta en el mensaje.
       this.anadirResultadosHerramientas(pedidas, resultados);
+      // E87: si el modelo descubrio herramientas (con la llamada preparada),
+      // se guardan por si despues se para sin llamarlas.
+      for (const c of pedidas) {
+        if (!c || c.nombre !== "buscar_herramienta") continue;
+        try {
+          const fichas = JSON.parse(String(c.resultado || ""));
+          const sugerida = fichas?.siguiente_llamada;
+          if (sugerida && sugerida.nombre) {
+            descubiertasE87.set(sugerida.nombre, sugerida);
+          }
+        } catch (e) {
+          /* el resultado no es el JSON esperado: no hay nada que recordar */
+        }
+      }
       // El turno del modelo (con sus llamadas) y, detras, los resultados.
       messages.push({
         role: "assistant",
@@ -36939,6 +37309,59 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
         `⚠️ [ExpertRoom] ${model}: se ha alcanzado el tope de rondas de ` +
           `herramientas (${maxRondas}). Se entrega la respuesta actual.`,
       );
+    }
+    // E88: el participante se ha quedado SIN RESPUESTA.
+    //
+    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS)
+    //
+    // ------------------------------------------------------
+    // La sala de expertos con dos participantes en la nube: el gemma4
+    // respondio y el minimax NO. En su hueco appeared:
+    //
+    //   "🤷 minimax-m3.1-flash:cloud: El modelo consumió todo su
+    //    presupuesto razonando y no llegó a responder."
+    //
+    // y el usuario tuvo que preguntar "¿qué pasó, no entregaste tu
+    // respuesta?" (el chat exportado de la QA).
+    //
+    // Por que: el modelo se gastó el turno entero en las rondas de
+    // herramientas (llego al tope de 4) y se quedo con la prosa de
+    // "voy a comprobarlo" sin contenido final. El mensaje de error que se
+    // pintaba era el de "consumio todo su presupuesto razonando", que
+    // NO era lo que habia pasado (si que habia herramientas).
+    //
+    // Que se hace: si el participante ha gastado el turno en herramientas
+    // pero no entrega texto, se le pide UNA vez que de su respuesta con
+    // lo que tiene (sin mas herramientas). Si tampoco contesta, se le
+    // entrega al usuario un aviso que diga la verdad: que se quedo
+    // trabajando con herramientas y no llego a responder.
+    if (
+      String(data?.message?.content || data?.response || "").trim() === "" &&
+      toolCallsE86.length
+    ) {
+      console.warn(
+        `⚠️ [ExpertRoom] ${model}: ha usado ${toolCallsE86.length} ` +
+          `herramientas y no ha entregado texto. Se le pide que resuma.`,
+      );
+      try {
+        messages.push({
+          role: "user",
+          content:
+            "Ya has usado las herramientas. NO llames a ninguna mas: " +
+            "escribe ahora la respuesta final para el usuario con los " +
+            "resultados que tienes. Si alguna herramienta fallo, dilo " +
+            "tal cual (no lo inventes).",
+        });
+        const resumen = await requestOnce(firstAttemptNumPredict);
+        if (resumen && String(resumen?.message?.content || "").trim()) {
+          data = resumen;
+        }
+      } catch (e) {
+        console.warn(
+          `⚠️ [ExpertRoom] ${model}: el resumen final tras las herramientas ` +
+            `fallo: ${e?.message || e}.`,
+        );
+      }
     }
   }
 

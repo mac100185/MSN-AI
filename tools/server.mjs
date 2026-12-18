@@ -337,21 +337,39 @@ function rutaReal(camino) {
 /**
  * Resuelve una ruta de la peticion dentro del sandbox.
  *
+ * E88: los errores DICEN cual es la raiz valida. Antes el modelo recibia
+ * un "ruta invalida" a secas y no tenia forma de acertar: en la ronda de
+ * la QA del 18/12/2026 probo "/" y ".." (los dos rechazados) y solo
+ * acertó con "." (medido en el HAR de la QA).
+ *
  * @param {*} ruta - La ruta pedida
  * @returns {[string|null, string|null]} [ruta absoluta, error]
  */
 function resolverRuta(ruta) {
   if (ruta === undefined || ruta === null) ruta = "";
-  if (typeof ruta !== "string") return [null, "ruta invalida"];
-  if (ruta.includes("\u0000")) return [null, "ruta invalida"];
+  if (typeof ruta !== "string") {
+    return [null, `ruta invalida (tiene que ser un texto). La raiz es "${RAIZ_HERRAMIENTAS}".`];
+  }
+  if (ruta.includes("\u0000")) {
+    return [null, `ruta invalida. La raiz es "${RAIZ_HERRAMIENTAS}".`];
+  }
   if (rutaTieneOculto(ruta)) return [null, "fichero oculto no permitido"];
   if (isAbsolute(ruta) || /^[A-Za-z]:[\\/]/.test(ruta)) {
-    return [null, "ruta invalida"];
+    return [
+      null,
+      `ruta invalida: las rutas son RELATIVAS a la raiz del directorio de ` +
+        `trabajo ("${RAIZ_HERRAMIENTAS}"). Usa "." para la raiz, o el ` +
+        `nombre de un fichero o carpeta (por ejemplo "README.md" o "tools").`,
+    ];
   }
   const destino = rutaReal(join(RAIZ_HERRAMIENTAS, ruta));
   const base = RAIZ_HERRAMIENTAS_REAL;
   if (destino !== base && !destino.startsWith(base + sep)) {
-    return [null, "ruta fuera del sandbox"];
+    return [
+      null,
+      `ruta fuera del sandbox: no se puede subir por encima de la raiz ` +
+        `("${RAIZ_HERRAMIENTAS}"). Usa una ruta relativa dentro de ella.`,
+    ];
   }
   return [destino, null];
 }
@@ -541,6 +559,17 @@ function buscarEnFicheros(rutaAbsoluta, consulta, maximo, profundidad, resultado
 // Las acciones de /api/archivos
 // ------------------------------------------------------------------
 
+/**
+ * La ruta ABSOLUTA del directorio de trabajo (la raiz del sandbox).
+ *
+ * Que la sepa el usuario: en la ronda de QA del 18/12/2026 pidio
+ * "muestren la ruta del disco en el que tienen acceso" y ninguna
+ * herramienta la Teaching (las de ficheros devolvian rutas relativas).
+ */
+function accionRaiz() {
+  return { ok: true, raiz: RAIZ_HERRAMIENTAS, raiz_absoluta: RAIZ_HERRAMIENTAS_REAL };
+}
+
 function accionListar(cuerpo) {
   const [ruta, error] = resolverRuta(cuerpo.ruta);
   if (error) return { ok: false, error };
@@ -619,6 +648,7 @@ function accionBorrar(cuerpo) {
 /** El despachador de /api/archivos. */
 function accionArchivos(cuerpo) {
   const accion = String(cuerpo.accion || "");
+  if (accion === "raiz") return accionRaiz();
   if (accion === "listar") return accionListar(cuerpo);
   if (accion === "leer") return accionLeer(cuerpo);
   if (accion === "escribir") return accionEscribir(cuerpo);
@@ -929,6 +959,82 @@ async function buscarBrave(consulta, maximo) {
 }
 
 /**
+ * Los proveedores de busqueda que NO necesitan clave.
+ *
+ * QUE PASABA (medido el 18/12/2026 en la ronda de la QA): sin la clave de
+ * Brave, el servidor usaba DuckDuckGo lite, que ahora responde con una
+ * PAGINA DE RETO (anti-bot): el patron no encuentra nada y el modelo se
+ * llevaba un "1. here https://duckduckgo.com/" (que no es un resultado).
+ *
+ * Asi que hay dos proveedores de reserva que SI funcionan sin clave:
+ * GitHub (su API no necesita clave: 10 peticiones por minuto) y Wikipedia.
+ */
+async function buscarGithub(consulta, maximo) {
+  const url =
+    "https://api.github.com/search/repositories?q=" +
+    encodeURIComponent(consulta) +
+    "&per_page=" +
+    String(maximo);
+  const cabeceras = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "MSN-AI",
+  };
+  const [texto] = await descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB);
+  if (texto === null) return [];
+  let datos;
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    return [];
+  }
+  const resultados = [];
+  for (const item of (datos && datos.items) || []) {
+    if (!item || typeof item !== "object") continue;
+    resultados.push({
+      titulo: String(item.full_name || item.name || ""),
+      url: String(item.html_url || ""),
+      snippet: String(item.description || "").slice(0, 400),
+    });
+    if (resultados.length >= maximo) break;
+  }
+  return resultados;
+}
+
+/** La API de busqueda de Wikipedia (sin clave). */
+async function buscarWikipedia(consulta, maximo) {
+  const url =
+    "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json" +
+    "&srlimit=" +
+    String(maximo) +
+    "&srsearch=" +
+    encodeURIComponent(consulta);
+  const cabeceras = { Accept: "application/json", "User-Agent": "MSN-AI" };
+  const [texto] = await descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB);
+  if (texto === null) return [];
+  let datos;
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    return [];
+  }
+  const resultados = [];
+  for (const item of ((datos && datos.query) || {}).search || []) {
+    if (!item || typeof item !== "object") continue;
+    const titulo = String(item.title || "");
+    if (!titulo) continue;
+    resultados.push({
+      titulo,
+      url:
+        "https://es.wikipedia.org/wiki/" +
+        encodeURIComponent(titulo.replace(/ /g, "_")),
+      snippet: textoPlano(String(item.snippet || "")).slice(0, 400),
+    });
+    if (resultados.length >= maximo) break;
+  }
+  return resultados;
+}
+
+/**
  * El HTML de DuckDuckGo lite, parseado con expresiones regulares.
  *
  * El HTML de "lite.duckduckgo.com" es una tabla con un "<a>" por
@@ -985,13 +1091,28 @@ async function accionWebBuscar(cuerpo) {
   const consulta = String(cuerpo.consulta || "").trim();
   if (!consulta) return { ok: false, error: "consulta vacia" };
   const maximo = entero(cuerpo.max_resultados, 5, 1, 20);
-  // El orden es el del enunciado: si hay clave de Brave, Brave manda; si
-  // no, DuckDuckGo lite. Si el de arriba no da nada, se prueba el otro
-  // (una clave caducada no deja al usuario sin busqueda).
+  // El orden es el del enunciado: si hay clave de Brave, Brave manda; si no,
+  // se prueban los proveedores SIN clave (GitHub cuando la consulta lo
+  // menciona, y Wikipedia), y DuckDuckGo al final (su pagina lite responde
+  // con un reto anti-bot y normalmente no sirve para nada).
   let resultados = await buscarBrave(consulta, maximo);
-  if (!resultados.length) resultados = await buscarDuckduckgo(consulta, maximo);
+  if (!resultados.length && consulta.toLowerCase().includes("github")) {
+    resultados = resultados.concat(await buscarGithub(consulta, maximo));
+  }
   if (!resultados.length) {
-    return { ok: false, error: "no hay backend de busqueda configurado" };
+    resultados = resultados.concat(await buscarWikipedia(consulta, maximo));
+  }
+  if (!resultados.length) {
+    resultados = resultados.concat(await buscarDuckduckgo(consulta, maximo));
+  }
+  if (!resultados.length) {
+    return {
+      ok: false,
+      error:
+        "no hay ningun motor de busqueda disponible. Configura la variable " +
+        "MSN_AI_WEB_SEARCH_KEY (Brave) para buscar en internet, o dile al " +
+        "usuario que no hay busqueda configurada.",
+    };
   }
   return { ok: true, resultados };
 }

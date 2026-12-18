@@ -30,6 +30,55 @@
 // ---------------------------------------------------------------
 
 /**
+ * E88: parsea la respuesta de /api/chat tanto si es UN JSON como si es
+ * NDJSON (una linea JSON por objeto).
+ *
+ * QUE PASABA (medido el 18/12/2026 en la ronda de la QA)
+ *
+ * ------------------------------------------------------
+ * La herramienta "preguntar_a_experto" hacia `res.json()` sobre la
+ * respuesta y el proveedor devolvio NDJSON (dos objetos en dos lineas).
+ * `res.json()` peta con "Unexpected non-whitespace character after JSON at
+ * position 210 (line 2 column 1)" y la herramienta fallaba con un error
+ * de sintaxis, sin decir nada util.
+ *
+ * El patron es el de open-webui (backend/open_webui/utils/chat.py):
+ * se acumulan las lineas y se parsea la ultima completa.
+ *
+ * @param {string} texto - El cuerpo de la respuesta
+ * @returns {object} El objeto parseado ({} si no hay nada)
+ */
+MSNAI.prototype.parsearRespuestaChat = function (texto) {
+  const bruto = String(texto || "").trim();
+  if (!bruto) return {};
+  // 1) Un solo JSON (lo normal cuando se pide stream:false).
+  try {
+    return JSON.parse(bruto);
+  } catch (e) {
+    /* no es un JSON solo: puede ser NDJSON */
+  }
+  // 2) NDJSON: se parsea linea a linea y se queda con la ULTIMA que tenga
+  //    contenido (la final es la que tiene el texto del modelo).
+  let ultimo = {};
+  let hayAlgo = false;
+  for (const linea of bruto.split("\n")) {
+    const t = linea.trim();
+    if (!t) continue;
+    try {
+      const obj = JSON.parse(t);
+      if (!obj || typeof obj !== "object") continue;
+      hayAlgo = true;
+      ultimo = obj;
+    } catch (e) {
+      /* linea que no es JSON (o JSON partido): se ignora */
+    }
+  }
+  return hayAlgo ? ultimo : {};
+};
+
+// ---------------------------------------------------------------
+
+/**
  * E87: llama a una ruta del servidor local y devuelve su JSON.
  *
  * El patron es el mismo que usa la app para "/api/msn-chats" (una URL
@@ -101,8 +150,10 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
     descripcion:
       "Lista el contenido de un directorio del equipo del usuario " +
       "(nombre, tipo y tamano). Usa esta herramienta cuando el usuario " +
-      "pregunte que ficheros hay o por un fichero en concreto. La ruta es " +
-      "relativa al directorio de trabajo; sin ruta, lista la raiz.",
+      "pregunte que ficheros hay, por un fichero en concreto o CUAL ES LA " +
+      "RUTA del directorio en el que tienes acceso (la respuesta empieza " +
+      "por esa ruta). La ruta es relativa al directorio de trabajo; sin " +
+      "ruta, lista la raiz.",
     parametros: {
       type: "object",
       properties: {
@@ -121,7 +172,8 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
     permiso: "archivos",
     disponible: () => true,
     ejecutar: async (args, ctx) => {
-      const r = await ctx.app.llamarServidorHerramientas("/api/archivos", {
+      const app = ctx.app;
+      const r = await app.llamarServidorHerramientas("/api/archivos", {
         accion: "listar",
         ruta: String(args?.ruta || ""),
         max_entradas: Math.min(Number(args?.max_entradas) || 200, 1000),
@@ -130,14 +182,23 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
         return { ok: false, resultado: String(r?.error || "No se ha podido listar.") };
       }
       const entradas = Array.isArray(r.entradas) ? r.entradas : [];
+      // E87: la ruta del directorio de trabajo, que el usuario pide
+      // ("muestren la ruta del disco en el que tienen acceso").
+      const raiz = await app.getRaizWorkspace();
+      const cabecera = raiz ? `Directorio de trabajo: ${raiz}\n` : "";
       if (!entradas.length) {
-        return { ok: true, resultado: "El directorio está vacío." };
+        return { ok: true, resultado: `${cabecera}El directorio está vacío.` };
       }
       return {
         ok: true,
-        resultado: entradas
-          .map((e) => `${e.tipo === "carpeta" ? "[dir] " : "      "}${e.nombre}  (${e.tamano ?? 0} bytes)`)
-          .join("\n"),
+        resultado:
+          cabecera +
+          entradas
+            .map(
+              (e) =>
+                `${e.tipo === "carpeta" ? "[dir] " : "      "}${e.nombre}  (${e.tamano ?? 0} bytes)`,
+            )
+            .join("\n"),
       };
     },
   });
@@ -533,12 +594,13 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
     categoria: "desarrollo",
     resumen: "Ejecuta codigo JavaScript en un entorno aislado.",
     descripcion:
-      "Ejecuta codigo JavaScript en un Web Worker aislado (sin DOM, sin " +
-      "red y con un limite de tiempo) y devuelve lo que imprima por " +
-      "consola y el valor que devuelva. Usa esta herramienta para calcular " +
-      "cosas complicadas, manipular datos o probar una idea rapida. " +
-      "Devuelve el resultado con 'return'. Si necesitas internet, no " +
-      "funciona aqui: usa buscar_web.",
+      "Ejecuta codigo JavaScript en un Web Worker aislado y devuelve lo que " +
+      "imprima por consola y el valor que devuelva. Usa esta herramienta " +
+      "para calcular cosas complicadas, manipular datos o probar una idea " +
+      "rapida. OJO: es JavaScript de NAVEGADOR, no de Node: no existen " +
+      "process (salvo cwd), require, module, fs, Buffer ni child_process, y " +
+      "no hay red. Para leer ficheros usa las herramientas de archivos y " +
+      "para internet usa buscar_web. Usa 'return' para devolver un valor.",
     parametros: {
       type: "object",
       properties: {
@@ -668,6 +730,10 @@ MSNAI.prototype.ejecutarCodigoEnWorker = async function (codigo, timeoutMs) {
       resultado: "Este navegador no puede ejecutar codigo aislado.",
     };
   }
+  // E87: la ruta del directorio de trabajo. El modelo la pide ("ejecuta
+  // pwd") y el worker no tiene sistema de ficheros: se le inyecta un
+  // "process.cwd()" minimo con la ruta REAL del sandbox.
+  const raiz = await this.getRaizWorkspace();
   const fuente = `
 self.onmessage = function (ev) {
   var salida = [];
@@ -697,6 +763,17 @@ self.onmessage = function (ev) {
   };
   self.importScripts = undefined;
   self.XMLHttpRequest = undefined;
+  // E87: un "process" MINIMO (solo cwd). Es JavaScript de navegador, no de
+  // Node: no hay require, ni module, ni fs, ni Buffer. Se inyecta cwd para
+  // que el modelo pueda preguntar por la ruta del directorio de trabajo.
+  var raiz = ${JSON.stringify(raiz || "")};
+  self.process = {
+    cwd: function () { return raiz; },
+    env: {},
+    platform: "navigator",
+    version: "",
+    argv: [],
+  };
   var fn;
   try {
     fn = new Function("return (async function () {" + ev.data.codigo + "\\n})();");
@@ -771,10 +848,27 @@ self.onmessage = function (ev) {
           resultado: texto || "(el codigo no ha impreso nada ni ha devuelto nada)",
         });
       } else {
+        // E87: si el codigo fallo por usar APIs de Node, se explica que
+        // este entorno es de NAVEGADOR. Sin esta explicacion, el modelo lo
+        // intentaba otra vez con el mismo codigo (medido el 18/12/2026: tres
+        // intentos con "process.cwd()" y "require").
+        const error = String(d.error || "desconocido");
+        const esDeNode =
+          /process is not defined|require is not defined|module is not defined|Buffer is not defined|fs is not defined/i.test(
+            error,
+          );
         terminar({
           ok: false,
           resultado:
-            (texto ? texto + "\n" : "") + `Error: ${String(d.error || "desconocido")}`,
+            (texto ? texto + "\n" : "") +
+            `Error: ${error}` +
+            (esDeNode
+              ? "\n\nOjo: este entorno es JavaScript de NAVEGADOR (un Web Worker " +
+                "aislado), no de Node: no hay process (salvo cwd), require, " +
+                "module, fs, Buffer ni child_process, y no hay red. Para leer " +
+                "ficheros usa las herramientas de archivos y para internet usa " +
+                "buscar_web."
+              : ""),
         });
       }
     };
@@ -802,6 +896,31 @@ self.onmessage = function (ev) {
 // ---------------------------------------------------------------
 
 /**
+ * E87: la ruta ABSOLUTA del directorio de trabajo (la raiz del sandbox).
+ *
+ * Se pregunta al servidor UNA vez y se cachea: el usuario pide saber
+ * "en que directorio tiene acceso el bot" (medido el 18/12/2026) y sin
+ * esto ninguna herramienta lo decia.
+ *
+ * @returns {Promise<string>} La ruta ("" si el servidor no lo dice)
+ */
+MSNAI.prototype.getRaizWorkspace = async function () {
+  if (this._raizWorkspace !== undefined) return this._raizWorkspace || "";
+  this._raizWorkspace = "";
+  try {
+    const r = await this.llamarServidorHerramientas("/api/archivos", {
+      accion: "raiz",
+    });
+    if (r && r.ok) {
+      this._raizWorkspace = String(r.raiz || r.raiz_absoluta || "");
+    }
+  } catch (e) {
+    this._raizWorkspace = "";
+  }
+  return this._raizWorkspace;
+};
+
+/**
  * E87: le pregunta a otro modelo y devuelve su respuesta.
  *
  * Va DENTRO del limitador de peticiones (para no lanzar mas peticiones de
@@ -815,7 +934,43 @@ self.onmessage = function (ev) {
 MSNAI.prototype.preguntarAOtroModelo = async function (modelo, pregunta) {
   const nombre = String(modelo || "").trim();
   if (!nombre) {
-    return { ok: false, resultado: "No se ha indicado a que modelo preguntar." };
+    // E87: el error dice QUE modelos hay. Antes decia "No se ha indicado a
+    // que modelo preguntar" y el modelo lo repetia tres veces sin saber
+    // qué hacer (medido el 18/12/2026).
+    const disponibles = (this.availableModels || [])
+      .map((m) => m.name || m.model || "")
+      .filter(Boolean);
+    return {
+      ok: false,
+      resultado:
+        "No se ha indicado a que modelo preguntar. Usa el parametro " +
+        '"modelo" con uno de estos: ' +
+        (disponibles.length
+          ? disponibles.join(", ")
+          : "(el servidor no tiene ningun modelo)") +
+        ".",
+    };
+  }
+  // E88: si el modelo NO existe en el servidor, se dice antes de preguntar:
+  // antes el modelo se comia un turno entero (y devolvia "el modelo X no
+  // ha contestado nada", que no dice nada). Medido el 18/12/2026 con la QA:
+  // el gemma4 pregunto a "llama3.1", que no estaba en el servidor, y se
+  // invento la respuesta.
+  //
+  // Va ANTES de mirar el servidor: si el modelo no existe, ese es el
+  // problema de verdad (y sirve aunque el servidor no este configurado).
+  const disponibles = (this.availableModels || [])
+    .map((m) => m.name || m.model || "")
+    .filter(Boolean);
+  if (disponibles.length && !disponibles.includes(nombre)) {
+    return {
+      ok: false,
+      resultado:
+        `El modelo "${nombre}" no esta en el servidor. No lo inventes: ` +
+        "usa uno de estos: " +
+        disponibles.join(", ") +
+        " (o llama primero a listar_modelos para verlos).",
+    };
   }
   const servidor = String(this.settings?.ollamaServer || "").replace(/\/+$/, "");
   if (!servidor) {
@@ -851,17 +1006,23 @@ MSNAI.prototype.preguntarAOtroModelo = async function (modelo, pregunta) {
             resultado: `El modelo ${nombre} ha contestado HTTP ${r.status}.`,
           };
         }
-        const datos = await r.json();
-        const texto = String(
+        // E88: la respuesta puede venir como NDJSON (una linea JSON por
+        // objeto) aunque se pida "stream:false": algunos proveedores (y el
+        // proxy de la nube) lo hacen igual. Con `res.json()` eso peta con
+        // "Unexpected non-whitespace character after JSON at position 210" y
+        // la herramienta falla sin explicación (medido el 18/12/2026).
+        const texto = await r.text();
+        const datos = this.parsearRespuestaChat(texto);
+        const contenido = String(
           datos?.message?.content ?? datos?.response ?? "",
         ).trim();
-        if (!texto) {
+        if (!contenido) {
           return {
             ok: false,
             resultado: `El modelo ${nombre} no ha contestado nada.`,
           };
         }
-        return { ok: true, resultado: texto };
+        return { ok: true, resultado: contenido };
       },
       { priority: "normal", model: nombre },
     );

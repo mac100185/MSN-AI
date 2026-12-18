@@ -495,17 +495,26 @@ def resolver_ruta(ruta) -> tuple:
     if ruta is None:
         ruta = ""
     if not isinstance(ruta, str):
-        return None, "ruta invalida"
+        return None, (
+            f'ruta invalida (tiene que ser un texto). La raiz es "{RAIZ_HERRAMIENTAS}".'
+        )
     if "\x00" in ruta:
-        return None, "ruta invalida"
+        return None, f'ruta invalida. La raiz es "{RAIZ_HERRAMIENTAS}".'
     if ruta_tiene_oculto(ruta):
         return None, "fichero oculto no permitido"
     if os.path.isabs(ruta) or re.match(r"^[A-Za-z]:[\\/]", ruta):
-        return None, "ruta invalida"
+        return None, (
+            f'ruta invalida: las rutas son RELATIVAS a la raiz del directorio de '
+            f'trabajo ("{RAIZ_HERRAMIENTAS}"). Usa "." para la raiz, o el '
+            f'nombre de un fichero o carpeta (por ejemplo "README.md" o "tools").'
+        )
     destino = ruta_real(os.path.join(RAIZ_HERRAMIENTAS, ruta))
     base = RAIZ_HERRAMIENTAS_REAL
     if destino != base and not destino.startswith(base + os.sep):
-        return None, "ruta fuera del sandbox"
+        return None, (
+            f'ruta fuera del sandbox: no se puede subir por encima de la raiz '
+            f'("{RAIZ_HERRAMIENTAS}"). Usa una ruta relativa dentro de ella.'
+        )
     return destino, None
 
 
@@ -655,6 +664,16 @@ def buscar_en_ficheros(
 # ------------------------------------------------------------------
 
 
+def accion_raiz(cuerpo: dict) -> dict:
+    """La ruta ABSOLUTA del directorio de trabajo (la raiz del sandbox).
+
+    Que la sepa el usuario: en la ronda de QA del 18/12/2026 pidio
+    "muestren la ruta del disco en el que tienen acceso" y ninguna
+    herramienta la Teaching (las de ficheros devolvian rutas relativas).
+    """
+    return {"ok": True, "raiz": RAIZ_HERRAMIENTAS, "raiz_absoluta": RAIZ_HERRAMIENTAS_REAL}
+
+
 def accion_listar(cuerpo: dict) -> dict:
     ruta, error = resolver_ruta(cuerpo.get("ruta"))
     if error:
@@ -738,6 +757,8 @@ def accion_buscar(cuerpo: dict) -> dict:
 def accion_archivos(cuerpo: dict) -> dict:
     """El despachador de /api/archivos."""
     accion = str(cuerpo.get("accion") or "")
+    if accion == "raiz":
+        return accion_raiz(cuerpo)
     if accion == "listar":
         return accion_listar(cuerpo)
     if accion == "leer":
@@ -1019,6 +1040,98 @@ def buscar_brave(consulta: str, maximo: int) -> list:
     return resultados
 
 
+# Los proveedores de busqueda que NO necesitan clave.
+#
+# QUE PASABA (medido el 18/12/2026 en la ronda de la QA): sin la clave de
+# Brave, el servidor usaba DuckDuckGo lite, que ahora responde con una PAGINA
+# DE RETO (anti-bot): el patron no encuentra nada y el modelo se llevaba un
+# "1. here https://duckduckgo.com/" (que no es un resultado de busqueda).
+#
+# Asi que hay dos proveedores de reserva que SI funcionan sin clave:
+#
+#   - GitHub: su API publica no necesita clave (10 peticiones por minuto sin
+#     autenticar). Es justo lo que se pide cuando se buscan "proyectos de
+#     github".
+#   - Wikipedia: su API tampoco necesita clave y es de fiar. Cubre las
+#     consultas deenciclopedia (quien es tal persona, que es tal cosa).
+#
+# Si no hay ninguno de los tres, se dice con claridad para que el modelo
+# deje de reintentar y se lo explique al usuario.
+
+
+def buscar_github(consulta: str, maximo: int) -> list:
+    """La API de busqueda de repositorios de GitHub (sin clave)."""
+    url = (
+        "https://api.github.com/search/repositories?q="
+        + urllib.parse.quote(consulta)
+        + "&per_page="
+        + str(maximo)
+    )
+    cabeceras = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "MSN-AI",
+    }
+    texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
+    if texto is None:
+        return []
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return []
+    resultados = []
+    for item in (datos.get("items") or []) if isinstance(datos, dict) else []:
+        if not isinstance(item, dict):
+            continue
+        resultados.append(
+            {
+                "titulo": str(item.get("full_name") or item.get("name") or ""),
+                "url": str(item.get("html_url") or ""),
+                "snippet": str(item.get("description") or "")[:400],
+            }
+        )
+        if len(resultados) >= maximo:
+            break
+    return resultados
+
+
+def buscar_wikipedia(consulta: str, maximo: int) -> list:
+    """La API de busqueda de Wikipedia (sin clave)."""
+    url = (
+        "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json"
+        "&srlimit="
+        + str(maximo)
+        + "&srsearch="
+        + urllib.parse.quote(consulta)
+    )
+    cabeceras = {"Accept": "application/json", "User-Agent": "MSN-AI"}
+    texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
+    if texto is None:
+        return []
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        return []
+    consulta_datos = (datos.get("query") or {}) if isinstance(datos, dict) else {}
+    resultados = []
+    for item in consulta_datos.get("search") or []:
+        if not isinstance(item, dict):
+            continue
+        titulo = str(item.get("title") or "")
+        if not titulo:
+            continue
+        resultados.append(
+            {
+                "titulo": titulo,
+                "url": "https://es.wikipedia.org/wiki/"
+                + urllib.parse.quote(titulo.replace(" ", "_")),
+                "snippet": texto_plano(str(item.get("snippet") or ""))[:400],
+            }
+        )
+        if len(resultados) >= maximo:
+            break
+    return resultados
+
+
 def parsear_duckduckgo(markup: str, maximo: int) -> list:
     """El HTML de DuckDuckGo lite, parseado con expresiones regulares.
 
@@ -1070,13 +1183,28 @@ def accion_web_buscar(cuerpo: dict) -> dict:
         return {"ok": False, "error": "consulta vacia"}
     maximo = entero(cuerpo.get("max_resultados"), 5, 1, 20)
     # El orden es el del enunciado: si hay clave de Brave, Brave manda; si
-    # no, DuckDuckGo lite. Si el de arriba no da nada, se prueba el otro
-    # (una clave caducada no deja al usuario sin busqueda).
+    # no, se prueban los proveedores SIN clave (GitHub y Wikipedia), y
+    # DuckDuckGo al final (su pagina lite responde con un reto anti-bot y
+    # normalmente no sirve para nada).
+    #
+    # Se prueba GitHub cuando la consulta lo menciona: su API es la que
+    # responde de verdad a "proyectos de github que permitan buscar personas".
     resultados = buscar_brave(consulta, maximo)
+    if not resultados and "github" in consulta.lower():
+        resultados = buscar_github(consulta, maximo)
+    if not resultados:
+        resultados = buscar_wikipedia(consulta, maximo)
     if not resultados:
         resultados = buscar_duckduckgo(consulta, maximo)
     if not resultados:
-        return {"ok": False, "error": "no hay backend de busqueda configurado"}
+        return {
+            "ok": False,
+            "error": (
+                "no hay ningun motor de busqueda disponible. Configura la "
+                "variable MSN_AI_WEB_SEARCH_KEY (Brave) para buscar en internet, "
+                "o dile al usuario que no hay busqueda configurada."
+            ),
+        }
     return {"ok": True, "resultados": resultados}
 
 

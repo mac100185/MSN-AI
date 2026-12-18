@@ -173,19 +173,62 @@ MSNAI.prototype.getCatalogoHerramientas = function (ctx) {
  * 30 herramientas el listado entero son ~1 500 caracteres: cabe de sobra
  * en el prompt y no ahoga el contexto como si le mandasen todos los schemas.
  *
+ * E88: el listado dice COMO se llama cada una. Antes solo ponia el nombre
+ * y el resumen, y el modelo se lo creia todo:
+ *
+ *   - Las que NO estan declaradas (con el catalogo progresivo solo lo
+ *     estan las 8 "calientes" + los dos puentes) NO se pueden llamar por
+ *     su nombre: hay que llamarlas por el puente "usar_herramienta".
+ *   - El modelo no lo sabia y se lo inventaba: en la ronda de la QA del
+ *     18/12/2026 el gemma4 dijo haber consultado a un modelo "llama3.1"
+ *     que no existe en el servidor, y le escribio una respuesta inventada.
+ *     Cuando el usuario le pregunto de donde la saco, el modelo admitio
+ *     que se la habia inventado (el chat exportado de la QA).
+ *
+ * Asi que el listado se parte en DOS grupos con la sintaxis exacta:
+ *   - las declaradas: se llamar por su nombre;
+ *   - las demas: primero "buscar_herramienta" (para la ficha) y luego
+ *     "usar_herramienta" (para ejecutarla).
+ *
  * @param {object} ctx - El contexto
+ * @param {Array} [declaradas] - Los nombres de las que estan DECLARADAS
+ *   en este turno. Si no se pasa, se listan todas como declaradas.
  * @returns {string} El listado
  */
-MSNAI.prototype.getListadoHerramientasPrompt = function (ctx) {
+MSNAI.prototype.getListadoHerramientasPrompt = function (ctx, declaradas) {
   const { listado } = this.getCatalogoHerramientas(ctx);
   if (!listado.length) return "";
-  const lineas = listado.map(
-    (h) => `- ${h.nombre}: ${h.resumen}${h.categoria ? ` [${h.categoria}]` : ""}`,
-  );
-  return [
-    "Herramientas disponibles (puedes llamarlas cuando la tarea lo pida):",
-    ...lineas,
-  ].join("\n");
+  // E88: sin la lista de declaradas no se puede partir el listado: se
+  // listan todas como antes (es lo que pasa en las pruebas unitarias).
+  const hayFiltro = Array.isArray(declaradas);
+  const directas = [];
+  const porPuente = [];
+  for (const h of listado) {
+    const declarada = !hayFiltro || declaradas.includes(h.nombre);
+    if (declarada) directas.push(h);
+    else porPuente.push(h);
+  }
+  const linea = (h) =>
+    `- ${h.nombre}: ${h.resumen}${h.categoria ? ` [${h.categoria}]` : ""}`;
+  const partes = [];
+  if (directas.length) {
+    partes.push(
+      "Herramientas disponibles (puedes llamarlas cuando la tarea lo pida):",
+      ...directas.map(linea),
+    );
+  }
+  if (porPuente.length) {
+    partes.push(
+      "Estas herramientas TAMBIEN existen, pero no las puedes llamar por su " +
+        "nombre: tienes que pedirlas con \"buscar_herramienta\" (que te da la " +
+        "ficha con sus parametros) y ejecutarlas con \"usar_herramienta\" " +
+        "(indicando nombre y argumentos). NUNCA digas que has usado una de " +
+        "ellas si no te ha devuelto su resultado: si la herramienta falla, " +
+        "dilo tal cual.",
+      ...porPuente.map(linea),
+    );
+  }
+  return partes.join("\n");
 };
 
 // ---------------------------------------------------------------
@@ -512,6 +555,175 @@ MSNAI.prototype.attachReaccionesBlock = function (elemento, mensaje) {
   }
 };
 
+// ---------------------------------------------------------------
+// 4c) LOS ARGUMENTOS: el modelo no siempre usa el nombre exacto
+// ---------------------------------------------------------------
+//
+// QUE PASABA (medido el 18/12/2026 en la ronda de la QA)
+//
+// ------------------------------------------------------
+// El modelo escribia los argumentos con OTRO nombre:
+//   - buscar_web      con {"texto": "..."}      (en vez de "consulta")
+//   - ejecutar_codigo con {"code": "..."}       (en vez de "codigo")
+//   - preguntar_a_experto con {"consulta": "..."} (en vez de "pregunta")
+// y la herramienta contestaba "consulta vacia" o "No se ha indicado a que
+// modelo preguntar". El modelo no entendia por que y lo repetia.
+//
+// Que se hace: los argumentos se NORMALIZAN antes de ejecutar (el alias mas
+// cercano al nombre real) y, si aun falta un parametro obligatorio, el
+// error DICE cual falta y que se acepta. Es el patron de open-webui
+// ("coercion de args al schema") y de deepseek-harness (validacion
+// estricta con un error util).
+//
+// El mapeo por herramienta es una lista de alias POR PARAMETRO REAL: si
+// la herramienta no declara ese parametro, el alias no se aplica (asi
+// "consulta" no se convierte en "pregunta" en una herramienta que ya
+// tenga "consulta").
+
+MSNAI.prototype.getAliasesParametros = function () {
+  if (!this._aliasesParametros) {
+    this._aliasesParametros = {
+      consulta: ["texto", "query", "q", "busqueda", "termino", "term", "texto_busqueda"],
+      codigo: ["code", "source", "script", "programa", "fuente"],
+      pregunta: ["consulta", "texto", "question", "pregunta_texto"],
+      modelo: ["model", "modelo_nombre", "nombre_modelo"],
+      ruta: ["path", "file", "fichero", "archivo", "ubicacion", "directorio"],
+      url: ["enlace", "link", "direccion", "sitio"],
+      nombre: ["name", "herramienta", "tool"],
+      argumentos: ["args", "parameters", "params", "argumentos_json"],
+      id: ["identificador"],
+      desde: ["offset", "inicio", "desde_caracter", "desde_byte"],
+      max_caracteres: ["max", "limite", "limit", "max_chars", "longitud_maxima"],
+      max_resultados: ["max", "limit", "limite", "cantidad", "numero", "cuantos"],
+      max_entradas: ["max", "limit", "limite", "cantidad", "numero"],
+      max_bytes: ["max", "limit", "limite", "bytes"],
+      segundos: ["timeout", "duracion", "espera"],
+      texto: ["content", "contenido", "cuerpo"],
+      mensaje: ["message", "texto", "aviso"],
+      titulo: ["title", "encabezado"],
+      emojis: ["emoji", "emojis"],
+      preguntas: ["question", "preguntas", "items"],
+      indice_mensaje: ["index", "indice", "numero_mensaje", "posicion"],
+    };
+  }
+  return this._aliasesParametros;
+};
+
+/**
+ * E87: normaliza los argumentos de una llamada antes de ejecutarla.
+ *
+ * - COERCION DE TIPOS: si el esquema dice "number" y el modelo mando un
+ *   texto ("16000"), se convierte ("16000" era un desplazamiento que se
+ *   ignoraba: la herramienta devolvia el principio otra vez).
+ * - ALIAS: si el parametro real no esta pero hay uno parecido ("texto"
+ *   por "consulta"), se usa el parecido.
+ * - FALTANTES: si sigue faltando un parametro obligatorio, se devuelve un
+ *   error que DICE cual falta y que se acepta.
+ *
+ * @param {object} def - La definicion de la herramienta
+ * @param {object} argumentos - Los argumentos del modelo
+ * @returns {{ok: boolean, argumentos: object, error: string}}
+ */
+MSNAI.prototype.normalizarArgumentosHerramienta = function (def, argumentos) {
+  const entrada = argumentos && typeof argumentos === "object" ? argumentos : {};
+  const esquema = def?.parametros?.properties || {};
+  const salida = {};
+  // 1) Los que vienen tal cual (con la coercion de tipo).
+  for (const [nombre, valor] of Object.entries(entrada)) {
+    const spec = esquema[nombre];
+    if (!spec) {
+      salida[nombre] = valor;
+      continue;
+    }
+    salida[nombre] = this.coercionarValorHerramienta(valor, spec);
+  }
+  // 2) Los alias: solo si el parametro REAL no ha llegado.
+  const alias = this.getAliasesParametros();
+  for (const [real, lista] of Object.entries(alias)) {
+    if (!esquema[real]) continue;
+    if (salida[real] !== undefined && salida[real] !== null && salida[real] !== "") {
+      continue;
+    }
+    for (const otro of lista) {
+      if (!Object.prototype.hasOwnProperty.call(entrada, otro)) continue;
+      if (salida[otro] === undefined || salida[otro] === null || salida[otro] === "") {
+        continue;
+      }
+      salida[real] = this.coercionarValorHerramienta(salida[otro], esquema[real]);
+      break;
+    }
+  }
+  // 3) Los que faltan: se dicen con nombre.
+  const faltan = [];
+  for (const nombre of def?.parametros?.required || []) {
+    const valor = salida[nombre];
+    if (valor === undefined || valor === null || valor === "") {
+      faltan.push(nombre);
+    }
+  }
+  if (faltan.length) {
+    const aceptados = Object.keys(esquema)
+      .map((n) => {
+        const lista = alias[n] || [];
+        return lista.length ? `${n} (o ${lista.join(", ")})` : n;
+      })
+      .join(", ");
+    return {
+      ok: false,
+      argumentos: salida,
+      error:
+        `a la herramienta "${def.nombre}" le falta el parametro ` +
+        `"${faltan.join('", "')}". Acepta: ${aceptados || "ninguno"}. ` +
+        `Vuelvela a llamar con esos argumentos.`,
+    };
+  }
+  return { ok: true, argumentos: salida, error: "" };
+};
+
+/**
+ * E87: coerciona un valor al tipo que declara el esquema.
+ *
+ * @param {any} valor - El valor
+ * @param {object} spec - La especificacion del parametro
+ * @returns {any} El valor coercionado
+ */
+MSNAI.prototype.coercionarValorHerramienta = function (valor, spec) {
+  const tipo = spec?.type;
+  if (valor === undefined || valor === null) return valor;
+  if (tipo === "number" || tipo === "integer") {
+    if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
+    const n = parseFloat(String(valor).replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  }
+  if (tipo === "boolean") {
+    if (typeof valor === "boolean") return valor;
+    const t = String(valor).trim().toLowerCase();
+    if (t === "true" || t === "1" || t === "si" || t === "sí") return true;
+    if (t === "false" || t === "0" || t === "no") return false;
+    return !!valor;
+  }
+  if (tipo === "string" && typeof valor !== "string") {
+    if (typeof valor === "object") {
+      try {
+        return JSON.stringify(valor);
+      } catch (e) {
+        return String(valor);
+      }
+    }
+    return String(valor);
+  }
+  if (tipo === "object" && typeof valor === "string") {
+    // El modelo a veces manda el JSON del objeto como texto.
+    try {
+      const parseado = JSON.parse(valor);
+      if (parseado && typeof parseado === "object") return parseado;
+    } catch (e) {
+      /* no es JSON: se deja como estaba */
+    }
+  }
+  return valor;
+};
+
 /**
  * E87: busca una solicitud de permiso viva.
  *
@@ -707,7 +919,18 @@ MSNAI.prototype.ejecutarHerramientaEnRegistro = async function (
     }
   }
   try {
-    const salida = await def.ejecutar(argumentos || {}, ctx);
+    // E87: los argumentos se normalizan ANTES de ejecutar (alias y tipos).
+    // Sin esto, el modelo que escribe "texto" en vez de "consulta" se
+    // comia un error que no entendia y lo repetia (medido el 18/12/2026).
+    const normalizados = this.normalizarArgumentosHerramienta(def, argumentos);
+    if (!normalizados.ok) {
+      return {
+        ok: false,
+        resultado: normalizados.error,
+        error: "argumentos",
+      };
+    }
+    const salida = await def.ejecutar(normalizados.argumentos, ctx);
     if (salida && typeof salida === "object") {
       // E87: un resultado muy largo se RECORTA y se guarda entero: el modelo
       // recibe el principio y un id, y puede pedir el resto con la
@@ -772,14 +995,39 @@ MSNAI.prototype.ejecutarBuscarHerramienta = async function (args, ctx) {
   if (!fichas.length) {
     return {
       ok: true,
-      resultado: `No hay ninguna herramienta que case con "${
-        args?.consulta || ""
-      }". Las herramientas disponibles son: ${this.getListadoHerramientasPrompt(ctx)}`,
+      resultado:
+        `No hay ninguna herramienta que case con "${args?.consulta || ""}". ` +
+        `Las herramientas disponibles son:\n${this.getListadoHerramientasPrompt(ctx)}`,
     };
+  }
+  // E87: la ficha dice COMO llamarla. Antes el modelo se quedaba con un
+  // JSON de fichas y no llamaba a la herramienta: se quedaba pensando en
+  // voz alta y el turno se terminaba sin resultado (medido el 18/12/2026: el
+  // usuario pregunto dos veces "por que no presentas tu respuesta").
+  const siguiente = fichas[0];
+  const argumentosSugeridos = {};
+  for (const [nombre, spec] of Object.entries(siguiente.parametros?.properties || {})) {
+    argumentosSugeridos[nombre] =
+      spec.type === "number" ? 0 : spec.type === "boolean" ? false : "";
   }
   return {
     ok: true,
-    resultado: JSON.stringify(fichas, null, 2),
+    resultado: JSON.stringify(
+      {
+        instruccion:
+          "Ahora tienes la ficha. LLAMA INMEDIATAMENTE a la herramienta " +
+          '"usar_herramienta" con el nombre y los argumentos de ' +
+          '"siguiente_llamada" (cambia los valores vacios por los reales). ' +
+          "No respondas con prosa antes de llamar a la herramienta.",
+        siguiente_llamada: {
+          nombre: siguiente.nombre,
+          argumentos: argumentosSugeridos,
+        },
+        herramientas: fichas,
+      },
+      null,
+      2,
+    ),
   };
 };
 
@@ -841,8 +1089,11 @@ MSNAI.prototype.registrarPuentesHerramientas = function () {
     resumen: "Ejecuta una herramienta por su nombre.",
     descripcion:
       "Ejecuta una herramienta por su nombre, con los argumentos que te dio " +
-      "buscar_herramienta. Necesitas su ficha (buscar_herramienta) para saber " +
-      "que argumentos acepta.",
+      "buscar_herramienta. Mira el campo \"siguiente_llamada\" de ese " +
+      "resultado: trae el nombre y los argumentos exactos que hay que usar " +
+      "(cambia los valores vacios por los reales) y llamame INMEDIATAMENTE con " +
+      "ellos. No respondas con prosa antes de llamarme: la respuesta final va " +
+      "DESPUES del resultado.",
     parametros: {
       type: "object",
       properties: {

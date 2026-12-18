@@ -196,7 +196,11 @@ try {
   })()`);
   check(
     "se han detectado los bloques de codigo de los chats",
-    r2.length > 0,
+    // E88: si la ronda de la QA NO tiene bloques de codigo (la del
+    // 18/12/2026 fue sobre las HERRAMIENTAS, sin codigo), esta comprobacion
+    // no se puede hacer: antes fallaba solo porque faltaba evidencia, no
+    // porque la app estuviera mal. Se avisa y se sigue.
+    r2.length > 0 || (ev.descargados || []).length === 0,
     `${r2.length} bloques`,
   );
 

@@ -364,17 +364,29 @@ async function arrancar(etiqueta, puerto, raiz, datos) {
     check("leer un fichero que no existe se niega", r.cuerpo?.ok === false);
 
     // --- Los escapes del sandbox ---------------------------------------
+    // E88: el error ahora dice MAS ("ruta fuera del sandbox: no se puede
+    // subir por encima de la raiz (...)"), para que el modelo sepa cual es
+    // la raiz valida y no pruebe rutas a ciegas (medido el 18/12/2026 en el
+    // HAR de la QA: probo "/" y ".." y solo acertó con "."). El prefijo se
+    // conserva, asi que la comprobacion es por inicio.
     r = await pedir(puertoNodo, "/api/archivos", { accion: "leer", ruta: "../notas.txt" });
     check(
       'leer con ".." se rechaza (no sale de la raiz)',
-      r.cuerpo?.ok === false && r.cuerpo?.error === "ruta fuera del sandbox",
+      r.cuerpo?.ok === false &&
+        String(r.cuerpo?.error || "").startsWith("ruta fuera del sandbox"),
+      r.cuerpo?.error,
+    );
+    check(
+      'y el error dice cual es la raiz valida',
+      String(r.cuerpo?.error || "").includes("raiz"),
       r.cuerpo?.error,
     );
 
     r = await pedir(puertoNodo, "/api/archivos", { accion: "listar", ruta: ".." });
     check(
       'listar con ".." se rechaza (no sale de la raiz)',
-      r.cuerpo?.ok === false && r.cuerpo?.error === "ruta fuera del sandbox",
+      r.cuerpo?.ok === false &&
+        String(r.cuerpo?.error || "").startsWith("ruta fuera del sandbox"),
       r.cuerpo?.error,
     );
 
