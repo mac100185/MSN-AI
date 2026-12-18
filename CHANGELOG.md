@@ -9,6 +9,153 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.5] - 2026-12-17
+
+Ronda E87: **el registro de herramientas, los permisos y el catálogo
+progresivo**. Con esto el LLM deja de responder y empieza a **actuar**: 31
+herramientas en el chat individual y en la sala de expertos, con el modelo
+**sabiendo lo que tiene** y **pidiendo permiso** para lo que lo requiere.
+
+Lo que se arregla, en una linea cada cosa:
+
+- El modelo **sabe qué herramientas tiene**: el listado va en el prompt.
+- Con muchas herramientas, el modelo recibe solo las "calientes" y dos
+  **puentes** para descubrir el resto (si no, se va un 30 % del contexto de
+  un modelo local de 8k en cada turno).
+- Las herramientas que tocan el disco, internet o ejecutan código **piden
+  permiso** al usuario, con una tarjeta y tres decisiones.
+- Se pueden **añadir herramientas propias** y **conectar servidores MCP** de
+  otras aplicaciones.
+- La app es **servidor MCP** también: otras aplicaciones pueden usar sus
+  herramientas.
+
+### 🔧 El registro de herramientas (E87)
+
+**Que era**: siete herramientas metidas a mano en `msn-ai.js`, con su
+ejecutor propio. Cada vez que hacia falta una, se tocaba el fichero mas
+grande del proyecto.
+
+**Que es ahora**: un **registro** (`herramientas.js`), donde cada
+herramienta es un objeto:
+
+```js
+{ nombre, descripcion, categoria, parametros, permiso, disponible, ejecutar }
+```
+
+Y **31 herramientas** registradas:
+
+| Grupo | Herramientas |
+| --- | --- |
+| Integradas (E86) | `hora_actual`, `calcular`, `listar_modelos`, `listar_adjuntos`, `leer_adjunto`, `buscar_en_adjuntos`, `resumen_conversacion` |
+| Prioridad 1 | `preguntar_usuario`, `memoria`, `buscar_chats`, `ver_chat`, `reaccionar_a_mensaje`, `notas`, `tareas`, `notificar`, `temporizador`, `voz`, `leer_resultado` |
+| Prioridad 2 | `listar_archivos`, `leer_archivo`, `escribir_archivo`, `buscar_en_archivos`, `buscar_web`, `extraer_web`, `mcp_listar_servidores`, `mcp_listar_herramientas`, `mcp_ejecutar`, `ejecutar_codigo`, `preguntar_a_experto` |
+| Puentes | `buscar_herramienta`, `usar_herramienta` |
+
+**Los JSON Schema se han mejorado** (comparados con los de las apps de
+ejemplo): la descripcion dice **para que se usa** (no solo que hace), cada
+parametro tiene su descripcion, y **ninguno** usa `$ref` ni `$defs` (varias
+CLIs de agentes aplanan o pierden la composicion de JSON Schema: el modelo se
+equivoca).
+
+Ademas, `leer_adjunto` ahora acepta el **id** o el nombre y se puede leer
+**por partes** (`desde_caracter`), y `listar_adjuntos` devuelve el id y si
+el fichero es una imagen.
+
+### 🧭 El catálogo progresivo (E87)
+
+**El problema, medido**: con 31 herramientas, los schemas son unos 2 500
+tokens. En el contexto minimo de la app (8 192) eso es **un 30 % en cada
+turno**, y con un modelo local el turno se queda sin sitio para la
+respuesta.
+
+**La solucion** (la misma en las seis apps de ejemplo que se han
+estudiado): no se le mandan todas. Se le mandan las **"calientes"** (las
+que no piden permiso) y dos puentes:
+
+- `buscar_herramienta(consulta)`: busca por nombre o por lo que hace y
+  devuelve la ficha con sus parametros.
+- `usar_herramienta(nombre, argumentos)`: la ejecuta (con los mismos
+  permisos y las mismas reglas que una llamada directa).
+
+Ademas, **el listado completo va en el prompt** (una linea por
+herramienta): el modelo sabe lo que tiene aunque no reciba todos los
+schemas.
+
+### 🔐 Los permisos los pide el usuario (E87)
+
+**Que pasa**: hay herramientas que actuAN en nombre del usuario (leer un
+fichero, llamar a internet, ejecutar codigo). Antes no habia nada de eso, y
+con un modelo que puede llamar a 31 herramientas, "puede hacer cualquier
+cosa" no es una opcion.
+
+**Como funciona**: cada herramienta declara que permiso necesita
+(`archivos`, `red`, `ejecucion` o `externo`; las de solo lectura no
+necesitan ninguno). Cuando el modelo llama a una que lo necesita y el
+usuario no la ha autorizado todavia:
+
+1. Se pinta una **tarjeta** en el chat con la herramienta, sus argumentos y
+   el motivo.
+2. El turno **se queda abierto** (el boton de detener sigue funcionando) y
+   la app **espera** al usuario.
+3. El usuario decide: **Permitir una vez**, **Permitir siempre** (se
+   guarda la autorizacion) o **Denegar**.
+4. Con permiso, la herramienta se ejecuta y el modelo continua. Sin
+   permiso, el modelo recibe el aviso y sigue sin ella.
+
+Las decisiones se guardan en los ajustes (`herramientasAutorizadas`).
+
+### 🌍 Los servidores MCP, de las dos maneras (E87)
+
+- **Consumir MCP de otras aplicaciones**: se configuran en los ajustes
+  (un array JSON de `{nombre, url}`) y el modelo puede llamar a sus
+  herramientas con `mcp_listar_herramientas` y `mcp_ejecutar`. El servidor
+  local hace de proxy (`/api/mcp-proxy`) y **solo** llama a los servidores
+  que el usuario ha puesto: nunca a una direccion cualquiera (seria un
+  SSRF).
+- **Servir nuestro MCP**: `POST /api/mcp` habla JSON-RPC 2.0 y expone
+  `hora_actual`, `calcular`, `listar_modelos`, los ficheros, los chats del
+  usuario y la web. Otra aplicacion puede usar todo eso como si fueran sus
+  propias herramientas.
+
+### 🗄️ El servidor, con cuatro rutas nuevas (E87)
+
+Los dos servidores (el de Python y el de Node) tienen las mismas
+cuatro rutas, con la misma comprobacion de origen (CSRF) que ya tenia la de
+los chats:
+
+- `POST /api/archivos` - Listar, leer, escribir y buscar ficheros del
+  equipo del usuario, **confinados** a un directorio raiz (la variable
+  `MSN_AI_WORKSPACE`, o el directorio que sirve el servidor). Se rechazan
+  las rutas que se salen de la raiz y los ficheros ocultos.
+- `POST /api/web` - Buscar en internet (Brave si hay clave, DuckDuckGo si
+  no) y extraer el texto de una pagina.
+- `POST /api/mcp` - **Nuestro** servidor MCP.
+- `POST /api/mcp-proxy` - El cliente MCP (reenvia a un servidor externo ya
+  configurado).
+
+### 🧪 Verificado (E87)
+
+- **41 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E87.js`):
+  que esten las 31 herramientas, que cada una tenga un JSON Schema decente
+  (descripcion, parametros descritos, sin `$ref`), que el listado llegue al
+  prompt, que el catalogo progresivo entre en juego, que una herramienta con
+  permiso **no** se ejecute sin autorizacion y que con autorizacion si, y
+  que el resultado largo se pueda releer.
+- **Una prueba de navegador** nueva (`tests/e2e/qa_ronda_e87.mjs`): con un
+  modelo de mentira que pide una herramienta con permiso, se comprueba que
+  la tarjeta aparece, que el turno sigue abierto, que al pulsar «Permitir
+  una vez» la tarjeta desaparece, que el resultado vuelve al modelo con un
+  turno `tool` y que la respuesta final llega.
+- **Una prueba del servidor** nueva
+  (`tests/unit/test_servidor_herramientas.js`): las cuatro rutas en los dos
+  servidores, el sandbox (que `..` no sale de la raiz, que los ocultos se
+  rechazan, que escribir sin permiso no se hace), el 403 por origen y la
+  **paridad** entre Python y Node.
+- **Suite completa en verde dos veces**: 104 grupos (1 omitida, el de Ollama
+  real) + 73 E2E.
+
+---
+
 ## [3.1.4] - 2026-12-16
 
 Ronda E86: **los modelos pueden entregar multimedia y usar herramientas**, en

@@ -15,7 +15,7 @@ if (Test-Path $versionFile) {
     $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
                         Select-Object -First 1)
 }
-if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.4" }
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.5" }
 $MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
 
 Write-Host "[INFO] MSN-AI v$MSN_AI_VERSION - Docker Debug Mode" -ForegroundColor Cyan

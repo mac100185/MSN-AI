@@ -4,7 +4,7 @@
 
 > *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
-**Versión 3.1.4** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
+**Versión 3.1.5** | **Licencia GPL-3.0** | **Por Alan Mac-Arthur García Díaz**
 
 <p align="center">
   <img src="assets/screenshots/msn-ai-v3.1.0.png" alt="MSN-AI v3.1.0 - Interfaz principal" width="850"/>
@@ -126,6 +126,14 @@ MSN-AI es una aplicación web que combina la interfaz nostálgica de **Windows L
 - **Herramientas de la app** - `hora_actual`, `calcular` (sin `eval`: hay un analizador propio que solo hace cuentas), `listar_modelos`, `listar_adjuntos`, `leer_adjunto`, `buscar_en_adjuntos` y `resumen_conversacion`. Todas son locales y de solo lectura.
 - **Tus propias herramientas** - En los ajustes (JSON) puedes añadir herramientas que devuelven un texto fijo o que llaman a una URL.
 - **En el chat individual y en la sala** - El ciclo completo funciona en los dos sitios, con modelos locales y de la nube.
+
+### 🔧 El registro de herramientas, los permisos y el catálogo progresivo
+- **31 herramientas, todas en un solo registro** - Las siete primeras (hora, calculadora, adjuntos…), las once de **Prioridad 1** (preguntar al usuario, memoria, buscar en los chats, reaccionar con un emoji, notas, tareas, avisar, temporizador, voz, leer resultados largos) y las once de **Prioridad 2** (ficheros del disco, buscar en internet, **MCP**, ejecutar código, preguntar a otro modelo). Cada una con su JSON Schema y su descripción de **cuándo** usarla.
+- **El modelo sabe lo que tiene** - En el prompt va el listado de herramientas disponibles (una línea cada una): el modelo no adivina, sabe qué puede pedir.
+- **Catálogo progresivo** 🧭 - Con 31 herramientas los schemas no caben en el contexto de un modelo local de 8k (serían casi 2 500 tokens en cada turno). Así que el modelo recibe solo las "calientes" y dos puentes (**buscar_herramienta** y **usar_herramienta**): si necesita otra, la busca y la llama. Es lo que hacen las seis apps de ejemplo de las que se ha estudiado el diseño.
+- **Los permisos los pide el usuario** 🔐 - Las herramientas que tocan el disco, internet, la red o ejecutan código **no se ejecutan solas**: el modelo pide permiso, aparece una tarjeta con lo que va a hacer y tres botones («Permitir una vez», «Permitir siempre», «Denegar»), y el turno **se queda abierto** esperando. Sin un «sí», la herramienta no se ejecuta y el modelo recibe el aviso.
+- **Herramientas propias y MCP** - Puedes definir tus propias herramientas en JSON (texto fijo o una llamada HTTP) y conectar servidores MCP de otras aplicaciones. El modelo **solo** puede llamar a los que tú hayas configurado: nunca a una dirección cualquiera.
+- **Nuestro propio MCP** 🔌 - La app también es un servidor MCP (`/api/mcp`): otras aplicaciones pueden usar sus herramientas (leer tus chats, buscar en tus ficheros, buscar en internet) como si fueran las suyas.
 
 ### 🗺️ Hoja de ruta
 - **CodeMirror 6 en los bloques de código** - Poder abrir un bloque en un editor de verdad (con números de línea, edición y copiado) en vez de solo leerlo. Queda para una versión posterior: es un *editor*, no un resaltador, y necesita un `EditorView` por bloque con su ciclo de vida (sobre todo mientras el modelo escribe).
@@ -1117,7 +1125,7 @@ las salas por defecto:
 
 **Mejoras en v3.0.3:**
 - ✅ Eliminado todo texto hardcodeado en notificaciones
-- ✅ 585 claves de traducción por idioma
+- ✅ 593 claves de traducción por idioma
 - ✅ Mensajes de estado, archivos y salas de expertos completamente traducidos
 - ✅ Interpolación inteligente: tamaños, cantidades, páginas y nombres en cada idioma
 
@@ -1194,7 +1202,7 @@ pestañas:
 ## 🧪 Pruebas
 
 El proyecto incluye una batería de pruebas propia (sin dependencias de npm):
-**102 grupos** de comprobaciones automáticas que cubren el limitador de
+**104 grupos** de comprobaciones automáticas que cubren el limitador de
 peticiones, las salas de expertos, el control del razonamiento, la migración
 de los idiomas, la exportación y la impresión, el render en vivo, la
 persistencia, la seguridad y **el recorrido completo de la app**.
@@ -1228,7 +1236,7 @@ bash tests/run.sh --live
 bash tests/run.sh --e2e
 ```
 
-Por defecto se ejecutan **101 grupos**: el último (el `102/102`) es la prueba
+Por defecto se ejecutan **103 grupos**: el último (el `104/104`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
 navegador son **72** (más 14 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
@@ -1257,9 +1265,12 @@ Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](te
 
 ```
 MSN-AI/
-├── 📄 msn-ai.html              # HTML (1.309 líneas) - Estructura
-├── 📄 msn-ai.js                # JavaScript (39.566 líneas) - Lógica
-├── 📄 styles.css               # CSS (2.669 líneas) - Estilos
+├── 📄 msn-ai.html              # HTML (1.332 líneas) - Estructura
+├── 📄 msn-ai.js                # JavaScript (43.042 líneas) - Lógica
+├── 📄 herramientas.js          # El REGISTRO de herramientas (catálogo progresivo, permisos)
+├── 📄 herramientas-p1.js       # Las herramientas de Prioridad 1 (preguntar, memoria, notas…)
+├── 📄 herramientas-p2.js       # Las herramientas de Prioridad 2 (ficheros, web, MCP, código)
+├── 📄 styles.css               # CSS (2.806 líneas) - Estilos
 ├── 📄 VERSION                  # Versión (fuente única de verdad para los lanzadores)
 ├── 📄 host_info.sh             # Detección de RAM/CPU del host donde corre Ollama
 ├── 📄 start.sh                 # Wrapper universal (Linux/macOS)
@@ -1300,7 +1311,7 @@ MSN-AI/
 │   └── globals.d.ts
 │
 ├── 📁 tests/                   # Batería de pruebas propia (sin npm)
-│   ├── run.sh                  # Runner: 101 grupos + E2E
+│   ├── run.sh                  # Runner: 104 grupos + E2E
 │   ├── unit/                   # 55 pruebas unitarias
 │   ├── e2e/                    # 71 pruebas en navegador real
 │   ├── tools/                  # Auditores y medidores
@@ -1416,10 +1427,10 @@ MSN-AI/
 ## 📊 Estadísticas del Proyecto
 
 ### Código Fuente
-- **43.544 líneas totales** de código frontend
-  - HTML: 1.309 líneas
-  - JavaScript: 39.566 líneas
-  - CSS: 2.669 líneas
+- **47.180 líneas totales** de código frontend
+  - HTML: 1.332 líneas
+  - JavaScript: 43.042 líneas
+  - CSS: 2.806 líneas
 
 ### Scripts
 - **45 scripts** de automatización total
@@ -1430,7 +1441,7 @@ MSN-AI/
 ### Internacionalización
 - **22 idiomas** completamente traducidos (100 % cobertura)
 - **23 archivos JSON** (22 idiomas + el índice de idiomas disponibles)
-- **585 claves** de traducción por idioma, agrupadas en **30 grupos**
+- **593 claves** de traducción por idioma, agrupadas en **30 grupos**
 - **Sistema de notificaciones** completamente traducido sin texto hardcodeado
 - **Interpolación de variables** en 22 idiomas ({size}, {count}, {pages}, {filename}, {status})
 
@@ -1467,8 +1478,8 @@ MSN-AI/
 - **System Prompt dinámico** con variables {{MODEL_NAME}} y {{PARTICIPANT_LIST}}
 
 ### Pruebas
-- **102 grupos** de comprobaciones automáticas (**101 grupos** por defecto; el último es
-  contra el Ollama real) y **72 E2E** de navegador (más 14 lentas con
+- **104 grupos** de comprobaciones automáticas (**103 grupos** por defecto; el último es
+  contra el Ollama real) y **73 E2E** de navegador (más 14 lentas con
   `--e2e-all`)
 - Auditorías propias: seguridad (OWASP), ámbito, despliegues, higiene de la
   suite, exports y numeración del runner
@@ -1530,7 +1541,7 @@ la leen de ahí, así que nunca pueden desincronizarse entre sí.
 Al publicar una versión nueva:
 
 ```bash
-echo "3.1.4" > VERSION
+echo "3.1.5" > VERSION
 ```
 
 y se actualiza la cabecera correspondiente del `CHANGELOG.md`.
@@ -1606,7 +1617,7 @@ node tests/tools/auditar_seguridad.mjs
 La auditoría sigue la **OWASP Web Security Testing Guide** (A01 a A10) sobre
 los **dos** servidores (el de Node, que usan macOS, Linux y Windows, y el de
 Python, que usa Docker) y sobre la app. Está en la suite numerada (grupo 77
-de 102).
+de 104).
 
 ---
 
@@ -1663,7 +1674,7 @@ Ver [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ---
 
-**MSN-AI v3.1.4** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
+**MSN-AI v3.1.5** - *Donde la nostalgia se encuentra con la inteligencia artificial moderna*
 
 **Desarrollado con ❤️ por Alan Mac-Arthur García Díaz**
 
