@@ -328,6 +328,17 @@ tests/
                                (el que guarda el dialogo de Ajustes) y varias
                                rondas, se comprueba que LOS DOS participantes
                                reciben la pregunta (no un turno vacio)
+    qa_herramientas_rol_qa_e89.mjs (LENTA) la ronda del 18/12/2026 COMO QA, con
+                               los prompts EXACTOS que mando la QA ("dime si
+                               tienes acceso a herramientas", "ok, lista los
+                               archivos", "muestren la ruta del disco") en el
+                               chat individual y en la sala, con el "num_ctx"
+                               de 4096. Comprueba que cada turno entrega
+                               texto, que nadie dice "no tengo acceso" ni
+                               "no has escrito ninguna instruccion", que
+                               ninguna llamada se queda con "ok" a null y
+                               que el sandbox de ficheros es la carpeta de
+                               trabajo (workspace/)
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones
@@ -508,7 +519,7 @@ Total de comprobaciones automáticas: **más de 1.600**.
 > **Cuántos grupos hay.** La suite tiene **107 grupos** numerados (del `1/107`
 > al `107/107`). Por defecto se ejecutan **106**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (74 con `--e2e`, más las 17 lentas con `--e2e-all`)
+> se cuentan aparte (74 con `--e2e`, más las 18 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
