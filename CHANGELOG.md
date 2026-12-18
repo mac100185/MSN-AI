@@ -9,6 +9,123 @@ y este proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es
 
 ---
 
+## [3.1.7] - 2026-12-18
+
+Ronda E89: **el mensaje del usuario no llegaba a los participantes de la sala
+de expertos** y **los LLM trabajaban sobre el codigo de la propia app**.
+
+Lo que se arregla, en una linea cada cosa:
+
+- Los participantes de la sala **reciben la pregunta del usuario** (les
+  llegaba vacia: contestaban «Parece que no has escrito ninguna instruccion
+  en tu ultimo mensaje»).
+- La **carpeta de trabajo** de los LLM es `workspace/` (dentro del
+  proyecto), no el proyecto entero: no pueden tocar el codigo de la app.
+- El **numero de herramientas** que se declara en el prompt es el real, para
+  que los participantes no discutan si hay 30 o 33.
+- La busqueda de ficheros dice **que la raiz ES la carpeta de trabajo**, para
+  que el modelo no busque una subcarpeta que no existe.
+
+### 🐛 La sala de expertos perdia el mensaje del usuario (E89)
+
+**Sintoma** (el de la QA): «no todos los llm reciben las instrucciones del
+usuario, es como si se perdieran los mensajes del usuario y solo algunos
+llm (participantes) lo recibieran».
+
+En el chat exportado se ve como el gemma4 contestaba:
+
+> Parece que no has escrito ninguna instruccion en tu ultimo mensaje. Quedo a
+> la espera de que me indiques que accion prefieres realizar...
+
+y en otra ronda, el **saludo de inicio** (es decir, no vio ninguna
+pregunta):
+
+> Hola. Estoy listo para participar en la discusion. Por favor, plantea el
+> tema o la pregunta para que podamos empezar a analizarlo y encontrar la
+> mejor respuesta posible.
+
+**Causa**: eran **dos** bugs encadenados, y solo se ven en el HAR (no en la
+consola):
+
+1. **El «num_ctx» de fabrica (4096) acoraba el contexto de la nube**. El
+   dialogo de Ajustes muestra 4096 como valor por defecto (es lo que el
+   usuario ve al abrirlo) y lo guarda al pulsar «Guardar» — que es
+   exactamente lo que hizo la QA al habilitar las herramientas. En una sala
+   **en la nube** ese valor sustituia al contexto que da el proveedor (131
+   072 tokens), asi que el presupuesto de la sala se quedaba en **2 867
+   tokens**: el prompt (con el listado de herramientas) lo pasaba de sobra.
+
+2. **Al recortar, lo primero que se sacrificaba era el mensaje del
+   usuario**. El recorte hacia el mensaje del usuario *antes* que el
+   historial, y como el exceso era mayor que su longitud, lo recortaba a
+   **CERO caracteres**: el participante recibia un turno de usuario **vacio**.
+   El historial viejo (que el modelo ya tiene y no necesita) se conservaba
+   mientras se tiraba justo lo que el modelo necesitaba para responder.
+
+**Arreglo**:
+
+- En la nube manda el **contexto del proveedor**. El valor manual solo se
+  usa si el usuario lo ha puesto a mano (distinto del 4096 de fabrica), y
+  el dialogo de Ajustes muestra el valor real (`0` = automático) en vez de
+  un 4096 que se guarda sin querer.
+- Al recortar, se **suelta primero el historial viejo** y el mensaje del
+  usuario es lo **ultimo** que se toca. Y aunque haya que recortarlo,
+  **nunca se deja en blanco**: se conservan al menos sus primeros 400
+  caracteres (si el recorte no deja nada, se avisa en la consola).
+
+**Verificado** con los prompts EXACTO de la QA y los dos modelos de verdad
+(`gemma4:31b-cloud` y `minimax-m3.1-flash:cloud`): con el «num_ctx» de
+4096 y varias rondas, **0 de 19** peticiones llegaron con el mensaje del
+usuario vacio (antes: casi todas las de la segunda mitad de la ronda).
+
+### 📁 La carpeta de trabajo de los LLM (E89)
+
+**Requisito del usuario**: «la ruta de trabajo de los llm debe ser una carpeta
+de trabajo dentro del proyecto llamada "workspace" [...] es importante para
+evitar que los llm dañen los archivos de la APP (aplicar el sandbox)».
+
+**Que es ahora**: el sandbox de las herramientas de ficheros es
+`workspace/` (dentro del proyecto), no el proyecto entero. Con la raiz en el
+proyecto, un LLM con la herramienta «escribir_archivo» podia **borrar el
+codigo de la propia app** (`msn-ai.js`, `CHANGELOG.md`…).
+
+- La carpeta se **crea sola** si no existe (el usuario no tiene que hacer
+  nada).
+- Se puede cambiar con la variable `MSN_AI_WORKSPACE` (manda sobre el
+  valor por defecto).
+- Su **contenido no se versiona** en git (`.gitignore`): es trabajo del
+  usuario, se puede borrar y no forma parte del proyecto. La carpeta vacia si
+  se versiona (con su `.gitkeep`).
+
+### 🧮 El numero de herramientas, el real (E89)
+
+En la ronda de la QA los dos participantes discutieron: el gemma4 decia
+**38** herramientas y el minimax **30** (las hay **31**). Los dos contaban
+a mano de un listado.
+
+**Que es ahora**: el listado del prompt dice el numero exacto («31 en
+total; estas 10 las puedes llamar por su nombre…»), y la herramienta de
+listar ficheros dice que **la raiz ES la carpeta de trabajo** (el modelo
+buscaba una subcarpeta llamada `workspace` dentro de la raiz, que es justo
+la raiz).
+
+### 🧪 Verificado (E89)
+
+- **23 comprobaciones unitarias** nuevas
+  (`tests/unit/test_fixes_E89.js` y `tests/unit/test_fixes_E89_sala.js`):
+  que el 4096 de fabrica no acote la nube, que los Ajustes muestren el
+  valor real, que el recorte suelte el historial antes que el mensaje del
+  usuario, que el mensaje nunca se quede en blanco, que el sandbox sea
+  `workspace/` y que su contenido no se versione.
+- **Una prueba de navegador** nueva
+  (`tests/e2e/qa_sala_mensaje_usuario_e89.mjs`): la sala con el
+  «num_ctx» de 4096 y varias rondas, con los modelos de verdad, se comprueba
+  que **ningun** participante recibe el mensaje vacio.
+- **Suite completa en verde dos veces**: 106 grupos (1 omitida, el de Ollama
+  real) + 75 E2E.
+
+---
+
 ## [3.1.6] - 2026-12-18
 
 Ronda E88: **las herramientas que la QA puso a prueba y no funcionaban**. La

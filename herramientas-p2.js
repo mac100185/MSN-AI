@@ -148,12 +148,15 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
     categoria: "archivos",
     resumen: "Lista los ficheros y carpetas de un directorio.",
     descripcion:
-      "Lista el contenido de un directorio del equipo del usuario " +
-      "(nombre, tipo y tamano). Usa esta herramienta cuando el usuario " +
+      "Lista los ficheros y carpetas de un directorio del equipo del usuario " +
+      "(nombre, tipo y tamano). El directorio de trabajo ES la carpeta de " +
+      "trabajo del proyecto (la que la app llama 'workspace'): sin ruta, " +
+      "listes ESA carpeta, que es donde el usuario deja sus ficheros para " +
+      "que trabajen con ellos. Usa esta herramienta cuando el usuario " +
       "pregunte que ficheros hay, por un fichero en concreto o CUAL ES LA " +
       "RUTA del directorio en el que tienes acceso (la respuesta empieza " +
-      "por esa ruta). La ruta es relativa al directorio de trabajo; sin " +
-      "ruta, lista la raiz.",
+      "por esa ruta). La ruta es relativa al directorio de trabajo; sin ruta, " +
+      "lista la raiz.",
     parametros: {
       type: "object",
       properties: {
@@ -184,8 +187,18 @@ MSNAI.prototype.registrarHerramientasP2 = function () {
       const entradas = Array.isArray(r.entradas) ? r.entradas : [];
       // E87: la ruta del directorio de trabajo, que el usuario pide
       // ("muestren la ruta del disco en el que tienen acceso").
+      //
+      // E89: se dice que ESA carpeta ES la carpeta de trabajo (la
+      // "workspace"): si no, el modelo busca una carpeta llamada "workspace"
+      // DENTRO de la raiz y no la encuentra (le paso el 18/12/2026: decia
+      // "no encuentro la carpeta workspace" cuando la raiz era justo esa).
       const raiz = await app.getRaizWorkspace();
-      const cabecera = raiz ? `Directorio de trabajo: ${raiz}\n` : "";
+      const cabecera = raiz
+        ? `Directorio de trabajo: ${raiz}\n` +
+          "(esta ES la carpeta de trabajo del proyecto: aqui es donde el " +
+          "usuario deja sus ficheros y donde puedes escribir. No busques " +
+          "una subcarpeta llamada 'workspace' dentro: esta es la raiz).\n"
+        : "";
       if (!entradas.length) {
         return { ok: true, resultado: `${cabecera}El directorio está vacío.` };
       }

@@ -52,7 +52,7 @@ if (Test-Path $versionFile) {
     $MSN_AI_VERSION = (Get-Content $versionFile -ErrorAction SilentlyContinue |
                         Select-Object -First 1)
 }
-if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.6" }
+if (-not $MSN_AI_VERSION) { $MSN_AI_VERSION = "3.1.7" }
 $MSN_AI_VERSION = "$MSN_AI_VERSION".Trim()
 
 Write-Host "============================================" -ForegroundColor Cyan

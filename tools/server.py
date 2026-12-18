@@ -305,8 +305,29 @@ def escribir_chats(datos):
 # usuario y BORRARLOS.
 
 # La RAIZ del sandbox de ficheros: primero la variable de entorno (para que
-# el usuario elija donde) y si no el directorio que el servidor sirve.
-RAIZ_HERRAMIENTAS = os.path.abspath(os.environ.get("MSN_AI_WORKSPACE") or ROOT)
+# el usuario elija donde) y si no la CARPETA DE TRABAJO del proyecto.
+#
+# E89: la raiz por defecto es "workspace/" DENTRO del proyecto, NO el
+# proyecto entero. Lo pidio el usuario el 18/12/2026: con la raiz en el
+# proyecto, un LLM con la herramienta "escribir_archivo" podia BORRAR el
+# codigo de la propia app (msn-ai.js, CHANGELOG.md...). El sandbox confina
+# las escrituras a "workspace/", que es una carpeta de trabajo descartable.
+#
+# La carpeta se crea si no existe: el usuario no tiene que crear nada para
+# que las herramientas funcionen.
+CARPETA_WORKSPACE = "workspace"
+RAIZ_HERRAMIENTAS = os.path.abspath(
+    os.environ.get("MSN_AI_WORKSPACE") or os.path.join(ROOT, CARPETA_WORKSPACE)
+)
+try:
+    os.makedirs(RAIZ_HERRAMIENTAS, exist_ok=True)
+except OSError as exc:  # pragma: no cover - solo si el disco falla
+    print(
+        f"⚠️ [E89] No se ha podido crear la carpeta de trabajo "
+        f'"{RAIZ_HERRAMIENTAS}": {exc}. Las herramientas de ficheros no '
+        "podran escribir.",
+        file=sys.stderr,
+    )
 # La version REAL (con los enlaces simbolicos resueltos): es contra esta
 # contra la que se comprueba que ninguna ruta se sale del sandbox.
 RAIZ_HERRAMIENTAS_REAL = os.path.realpath(RAIZ_HERRAMIENTAS)
@@ -1173,42 +1194,121 @@ def buscar_github(consulta: str, maximo: int) -> list:
     return []
 
 
+def consultas_a_wikipedia(consulta: str) -> str:
+    """E89: las palabras "significativas" de una consulta, para Wikipedia.
+
+    La busqueda de Wikipedia es de TEXTO COMPLETO: con una frase larga
+    ("teoria funcionamiento Large Language Models LLM arquitectura transform")
+    no encuentra NADA (0 resultados), pero con las palabras sueltas ("Large
+    Language Models") encuentra la ficha. Medido el 18/12/2026 en la ronda de
+    la QA: la busqueda del modelo fallaba y acababa en "no hay ningun motor
+    de busqueda disponible".
+    """
+    relleno = {
+        "que",
+        "para",
+        "permitan",
+        "permitiendo",
+        "hagan",
+        "hacer",
+        "con",
+        "los",
+        "las",
+        "del",
+        "por",
+        "unos",
+        "unas",
+        "en",
+        "y",
+        "o",
+        "de",
+        "la",
+        "el",
+        "al",
+        "un",
+        "una",
+        "se",
+        "me",
+        "mi",
+        "buscar",
+        "busqueda",
+        "búsquedas",
+        "cual",
+        "cuál",
+        "son",
+        "the",
+        "and",
+        "for",
+        "with",
+        "of",
+        "to",
+        "can",
+        "how",
+        "best",
+        "sobre",
+        "explica",
+        "explicar",
+        "funcionamiento",
+        "arquitectura",
+        "teoria",
+        "teoría",
+    }
+    palabras = [
+        p.strip().lower()
+        for p in re.split(r"[\s,.;:!?¡¿()\"'`]+", str(consulta or ""))
+    ]
+    utiles = [p for p in palabras if len(p) >= 3 and p not in relleno]
+    return " ".join(utiles[:4])
+
+
 def buscar_wikipedia(consulta: str, maximo: int) -> list:
-    """La API de busqueda de Wikipedia (sin clave)."""
-    url = (
-        "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json"
-        "&srlimit="
-        + str(maximo)
-        + "&srsearch="
-        + urllib.parse.quote(consulta)
-    )
-    cabeceras = {"Accept": "application/json", "User-Agent": "MSN-AI"}
-    texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
-    if texto is None:
-        return []
-    try:
-        datos = json.loads(texto)
-    except ValueError:
-        return []
-    consulta_datos = (datos.get("query") or {}) if isinstance(datos, dict) else {}
-    resultados = []
-    for item in consulta_datos.get("search") or []:
-        if not isinstance(item, dict):
-            continue
-        titulo = str(item.get("title") or "")
-        if not titulo:
-            continue
-        resultados.append(
-            {
-                "titulo": titulo,
-                "url": "https://es.wikipedia.org/wiki/"
-                + urllib.parse.quote(titulo.replace(" ", "_")),
-                "snippet": texto_plano(str(item.get("snippet") or ""))[:400],
-            }
+    """La API de busqueda de Wikipedia (sin clave).
+
+    E89: se prueban varias formas: la consulta entera y, si no hay nada,
+    solo las palabras significativas (la busqueda de Wikipedia es de texto
+    completo y no encuentra nada con una frase larga).
+    """
+    intentos = [consulta]
+    palabras = consultas_a_wikipedia(consulta)
+    if palabras and palabras != consulta:
+        intentos.append(palabras)
+    for intento in intentos:
+        url = (
+            "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json"
+            "&srlimit="
+            + str(maximo)
+            + "&srsearch="
+            + urllib.parse.quote(intento)
         )
-        if len(resultados) >= maximo:
-            break
-    return resultados
+        cabeceras = {"Accept": "application/json", "User-Agent": "MSN-AI"}
+        texto, error = descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB)
+        if texto is None:
+            continue
+        try:
+            datos = json.loads(texto)
+        except ValueError:
+            continue
+        consulta_datos = (datos.get("query") or {}) if isinstance(datos, dict) else {}
+        resultados = []
+        for item in consulta_datos.get("search") or []:
+            if not isinstance(item, dict):
+                continue
+            titulo = str(item.get("title") or "")
+            if not titulo:
+                continue
+            resultados.append(
+                {
+                    "titulo": titulo,
+                    "url": "https://es.wikipedia.org/wiki/"
+                    + urllib.parse.quote(titulo.replace(" ", "_")),
+                    "snippet": texto_plano(str(item.get("snippet") or ""))[:400],
+                }
+            )
+            if len(resultados) >= maximo:
+                break
+        if resultados:
+            return resultados
+    return []
 
 
 def parsear_duckduckgo(markup: str, maximo: int) -> list:

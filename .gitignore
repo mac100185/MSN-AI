@@ -69,3 +69,10 @@ config.local.*
 
 # Datos del host detectados por el lanzador (se regeneran en cada arranque)
 host-info.json
+
+# E89: la CARPETA DE TRABAJO de los LLM. Es el sandbox de las herramientas de
+# ficheros: los modelos escriben aqui, nunca en el codigo de la app (lo
+# pidio el usuario el 18/12/2026). Su contenido NO se versiona: es trabajo
+# del usuario, se puede borrar y no forma parte del proyecto.
+workspace/*
+!workspace/.gitkeep

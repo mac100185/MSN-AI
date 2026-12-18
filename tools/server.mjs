@@ -157,8 +157,33 @@ const MIME = {
 // Node).
 
 // La RAIZ del sandbox de ficheros: primero la variable de entorno (para que
-// el usuario elija donde) y si no el directorio que el servidor sirve.
-const RAIZ_HERRAMIENTAS = resolve(process.env.MSN_AI_WORKSPACE || ROOT);
+// el usuario elija donde) y si no la CARPETA DE TRABAJO del proyecto.
+//
+// E89: la raiz por defecto es "workspace/" DENTRO del proyecto, NO el
+// proyecto entero. Lo pidio el usuario el 18/12/2026: con la raiz en el
+// proyecto, un LLM con la herramienta "escribir_archivo" podia BORRAR el
+// codigo de la propia app (msn-ai.js, CHANGELOG.md...). El sandbox
+// confina las escrituras a "workspace/", que es una carpeta de trabajo
+// descartable.
+//
+// La carpeta se crea si no existe: el usuario no tiene que crear nada para
+// que las herramientas funcionen.
+const CARPETA_WORKSPACE = "workspace";
+const RAIZ_HERRAMIENTAS = resolve(
+  process.env.MSN_AI_WORKSPACE || join(ROOT, CARPETA_WORKSPACE),
+);
+// E89: la carpeta de trabajo se crea si no existe (el usuario no tiene que
+// hacer nada para que las herramientas de ficheros funcionen). Se hace ANTES
+// del realpathSync, que falla si la ruta no existe.
+try {
+  mkdirSync(RAIZ_HERRAMIENTAS, { recursive: true });
+} catch (e) {
+  console.warn(
+    `⚠️ [E89] No se ha podido crear la carpeta de trabajo ` +
+      `"${RAIZ_HERRAMIENTAS}": ${e.message}. Las herramientas de ficheros ` +
+      "no podran escribir.",
+  );
+}
 // La version REAL (con los enlaces simbolicos resueltos): es contra esta
 // contra la que se comprueba que ninguna ruta se sale del sandbox.
 const RAIZ_HERRAMIENTAS_REAL = realpathSync(RAIZ_HERRAMIENTAS);
@@ -1046,38 +1071,81 @@ function consultasAGitHub(consulta) {
   return palabras.slice(0, 6).join(" ");
 }
 
+/**
+ * E89: las palabras "significativas" de una consulta, para Wikipedia.
+ *
+ * La busqueda de Wikipedia es de TEXTO COMPLETO: con una frase larga
+ * ("teoria funcionamiento Large Language Models LLM arquitectura transform")
+ * no encuentra NADA (0 resultados), pero con las palabras sueltas ("Large
+ * Language Models") encuentra la ficha. Medido el 18/12/2026 en la ronda de
+ * la QA: la busqueda del modelo fallaba y acababa en "no hay ningun motor de
+ * busqueda disponible".
+ *
+ * @param {string} consulta - La consulta
+ * @returns {string} La consulta con las palabras útiles
+ */
+function consultasAWikipedia(consulta) {
+  const relleno = new Set([
+    "que", "para", "permitan", "permitiendo", "hagan", "hacer", "con", "los",
+    "las", "del", "por", "unos", "unas", "en", "y", "o", "de", "la", "el",
+    "al", "un", "una", "se", "me", "mi", "buscar", "busqueda", "búsquedas",
+    "cual", "cuál", "son", "the", "and", "for", "with", "of", "to", "can",
+    "how", "best", "sobre", "explica", "explicar", "funcionamiento",
+    "arquitectura", "teoria", "teoría",
+  ]);
+  const palabras = String(consulta || "")
+    .split(/[\s,.;:!?¡¿()"'`]+/)
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p.length >= 3 && !relleno.has(p));
+  return palabras.slice(0, 4).join(" ");
+}
+
 /** La API de busqueda de Wikipedia (sin clave). */
 async function buscarWikipedia(consulta, maximo) {
-  const url =
-    "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json" +
-    "&srlimit=" +
-    String(maximo) +
-    "&srsearch=" +
-    encodeURIComponent(consulta);
-  const cabeceras = { Accept: "application/json", "User-Agent": "MSN-AI" };
-  const [texto] = await descargar(url, cabeceras, MAXIMO_BYTES_WEB, TIEMPO_LIMITE_WEB);
-  if (texto === null) return [];
-  let datos;
-  try {
-    datos = JSON.parse(texto);
-  } catch {
-    return [];
+  // E89: se prueban varias formas: la consulta entera y, si no hay nada,
+  // solo las palabras significativas (la busqueda de Wikipedia es de texto
+  // completo y no encuentra nada con una frase larga).
+  const intentos = [consulta];
+  const palabras = consultasAWikipedia(consulta);
+  if (palabras && palabras !== consulta) intentos.push(palabras);
+  for (const intento of intentos) {
+    const url =
+      "https://es.wikipedia.org/w/api.php?action=query&list=search&format=json" +
+      "&srlimit=" +
+      String(maximo) +
+      "&srsearch=" +
+      encodeURIComponent(intento);
+    const cabeceras = { Accept: "application/json", "User-Agent": "MSN-AI" };
+    const [texto] = await descargar(
+      url,
+      cabeceras,
+      MAXIMO_BYTES_WEB,
+      TIEMPO_LIMITE_WEB,
+    );
+    if (texto === null) continue;
+    let datos;
+    try {
+      datos = JSON.parse(texto);
+    } catch {
+      continue;
+    }
+    const resultados = [];
+    for (const item of ((datos && datos.query) || {}).search || []) {
+      if (!item || typeof item !== "object") continue;
+      const titulo = String(item.title || "");
+      if (!titulo) continue;
+      resultados.push({
+        titulo,
+        url:
+          "https://es.wikipedia.org/wiki/" +
+          encodeURIComponent(titulo.replace(/ /g, "_")),
+        snippet: textoPlano(String(item.snippet || "")).slice(0, 400),
+      });
+      if (resultados.length >= maximo) break;
+    }
+    if (resultados.length) return resultados;
   }
-  const resultados = [];
-  for (const item of ((datos && datos.query) || {}).search || []) {
-    if (!item || typeof item !== "object") continue;
-    const titulo = String(item.title || "");
-    if (!titulo) continue;
-    resultados.push({
-      titulo,
-      url:
-        "https://es.wikipedia.org/wiki/" +
-        encodeURIComponent(titulo.replace(/ /g, "_")),
-      snippet: textoPlano(String(item.snippet || "")).slice(0, 400),
-    });
-    if (resultados.length >= maximo) break;
-  }
-  return resultados;
+  return [];
 }
 
 /**

@@ -361,15 +361,18 @@ try {
     salida.listar_archivos = await probar('listar_archivos', {});
     salida.listar_archivos_ruta = await probar('listar_archivos', { ruta: 'tools' });
     salida.listar_archivos_max = await probar('listar_archivos', { ruta: '', max_entradas: 3 });
-    salida.leer_archivo = await probar('leer_archivo', { ruta: 'VERSION' });
+    // E89: el sandbox de ficheros es la CARPETA DE TRABAJO (workspace/),
+    // no el proyecto: las pruebas leen y escriben ahi (que es lo que hace
+    // el usuario con sus ficheros).
+    //
+    // La prueba es AUTOSUFICIENTE: primero escribe un fichero, luego lo
+    // lee y lo busca. Asi no depende de lo que haya en el proyecto.
+    salida.escribir_archivo = await probar('escribir_archivo', { ruta: 'prueba-e88.txt', contenido: 'hola MSN-AI' });
+    salida.leer_archivo = await probar('leer_archivo', { ruta: 'prueba-e88.txt' });
     salida.leer_archivo_sin = await probar('leer_archivo', { ruta: 'no-existe' });
     salida.leer_archivo_fuera = await probar('leer_archivo', { ruta: '../etc/passwd' });
-    // E88: el fichero de prueba se escribe con un nombre TEMPORAL: la
-    // prueba no debe dejar basura en el repositorio del usuario (esta
-    // escribia "prueba-e88.txt" en la raiz del proyecto).
-    salida.escribir_archivo = await probar('escribir_archivo', { ruta: 'tmp_msn/prueba-e88.txt', contenido: 'hola' });
     salida.buscar_archivos = await probar('buscar_en_archivos', { consulta: 'MSN-AI' });
-    salida.buscar_archivos_ruta = await probar('buscar_en_archivos', { consulta: 'MSN', ruta: 'README.md' });
+    salida.buscar_archivos_ruta = await probar('buscar_en_archivos', { consulta: 'hola', ruta: 'prueba-e88.txt' });
     salida.buscar_web = await probar('buscar_web', { consulta: 'Leon XIV' });
     salida.buscar_web_max = await probar('buscar_web', { consulta: 'Leon XIV', max_resultados: 2 });
     salida.buscar_web_sin = await probar('buscar_web', {});
@@ -495,6 +498,19 @@ try {
     "listar_archivos dice cual es la ruta del directorio de trabajo",
     r3.listar_archivos.ok === true && /Directorio de trabajo:/.test(r3.listar_archivos.texto),
     r3.listar_archivos.texto.slice(0, 70),
+  );
+  check(
+    "E89: el directorio de trabajo es la CARPETA DE TRABAJO (workspace)",
+    // El requisito del usuario: el sandbox es workspace/, no el proyecto
+    // entero, para que los LLM no puedan tocar el codigo de la app.
+    /workspace/.test(r3.listar_archivos.texto) &&
+      !/Directorio de trabajo: \S*MSN-AI\s/.test(r3.listar_archivos.texto),
+    r3.listar_archivos.texto.slice(0, 90),
+  );
+  check(
+    "y dice que ESA carpeta es la de trabajo (el modelo no la busca dentro)",
+    /esta ES la carpeta de trabajo/i.test(r3.listar_archivos.texto),
+    r3.listar_archivos.texto.slice(0, 160),
   );
   check(
     "leer_archivo lee un fichero de verdad",

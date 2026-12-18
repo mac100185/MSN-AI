@@ -213,18 +213,20 @@ MSNAI.prototype.getListadoHerramientasPrompt = function (ctx, declaradas) {
   const partes = [];
   if (directas.length) {
     partes.push(
-      "Herramientas disponibles (puedes llamarlas cuando la tarea lo pida):",
+      `Herramientas disponibles (${listado.length} en total; estas ${
+        directas.length
+      } las puedes llamar por su nombre cuando la tarea lo pida):`,
       ...directas.map(linea),
     );
   }
   if (porPuente.length) {
     partes.push(
-      "Estas herramientas TAMBIEN existen, pero no las puedes llamar por su " +
-        "nombre: tienes que pedirlas con \"buscar_herramienta\" (que te da la " +
-        "ficha con sus parametros) y ejecutarlas con \"usar_herramienta\" " +
-        "(indicando nombre y argumentos). NUNCA digas que has usado una de " +
-        "ellas si no te ha devuelto su resultado: si la herramienta falla, " +
-        "dilo tal cual.",
+      `Estas ${porPuente.length} herramientas TAMBIEN existen, pero no las ` +
+        "puedes llamar por su nombre: tienes que pedirlas con " +
+        "\"buscar_herramienta\" (que te da la ficha con sus parametros) y " +
+        "ejecutarlas con \"usar_herramienta\" (indicando nombre y " +
+        "argumentos). NUNCA digas que has usado una de ellas si no te ha " +
+        "devuelto su resultado: si la herramienta falla, dilo tal cual.",
       ...porPuente.map(linea),
     );
   }

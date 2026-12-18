@@ -11126,8 +11126,29 @@ class MSNAI {
    * @returns {number} Tokens de contexto
    */
   getContextoNube(model) {
+    // E89: el valor MANUAL de "num_ctx" NO acota el contexto de la nube.
+    //
+    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS)
+    //
+    // ------------------------------------------------------
+    // El dialogo de Ajustes muestra 4096 como valor por defecto (es el que
+    // el usuario ve al abrirlo) y lo guarda al pulsar "Guardar". Ese valor
+    // acoraba el contexto de la SALA DE EXPERTOS a 4096 tokens, cuando el
+    // proveedor da 131 072 (o 262 144). Con la sala llena, el prompt se
+    // pasaba del presupuesto y la app recortaba el historial.
+    //
+    // Y AL RECORTAR, lo primero que se sacrificaba era el mensaje del
+    // USUARIO: el participante recibia un turno de usuario VACIO y contestaba
+    // "Parece que no has escrito ninguna instruccion en tu ultimo mensaje"
+    // (exactamente lo que reporto la QA: "no todos los llm reciben las
+    // instrucciones del usuario").
+    //
+    // Que es ahora: en la nube manda el contexto del PROVEEDOR. El valor
+    // manual solo se usa si el usuario lo ha puesto ALGO (distinto del 4096
+    // de fabrica, que es lo que se guarda al abrir y guardar los ajustes).
     const manual = parseInt(this.settings.numCtx) || 0;
-    if (manual > 0) return manual;
+    const manualReal = manual > 0 && manual !== 4096 ? manual : 0;
+    if (manualReal > 0) return manualReal;
     // E54: la base es el contexto RESTRINGIDO (`soloRestringido`: si no,
     // `getEffectiveContextSize` devolveria el de la nube y llamaria aqui
     // otra vez).
@@ -13869,8 +13890,19 @@ class MSNAI {
     }
 
     // Actualizar num_ctx (tamaño del contexto)
+    //
+    // E89: se muestra el valor REAL. Antes se ponia 4096 cuando el valor
+    // era 0 (= automatico), y el usuario lo guardaba sin querer: el campo
+    // quedaba en 4096 y, en una sala de expertos en la nube, el contexto
+    // se acotaba a 4096 tokens cuando el proveedor da 131 072. Con la sala
+    // llena, el prompt se pasaba del presupuesto y la app recortaba el
+    // historial... y el mensaje del usuario llegaba VACIO al participante
+    // (lo que reporto la QA el 18/12/2026).
     if (numCtxEl) {
-      numCtxEl.value = this.settings.numCtx || 4096;
+      numCtxEl.value = this.settings.numCtx || 0;
+      numCtxEl.title =
+        "0 = automático: se usa el contexto que declara el modelo " +
+        "(en la nube, el que da el proveedor).";
     }
 
     // Actualizar API key para modelos cloud
@@ -36515,43 +36547,73 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
   if (tokensPrompt > presupuestoEntrada) {
     const excesoTokens = tokensPrompt - presupuestoEntrada;
 
-    // 1) Recortar el documento del mensaje actual.
-    const ultimo = messages[messages.length - 1];
-    if (ultimo && ultimo.role === "user") {
-      const excesoChars = Math.ceil(excesoTokens * 3.4);
-      const recortado =
-        typeof this.truncateDocumentForContext === "function"
-          ? this.truncateDocumentForContext(
-              ultimo.content,
-              Math.max(0, ultimo.content.length - excesoChars),
-            )
-          : ultimo.content.slice(
-              0,
-              Math.max(0, ultimo.content.length - excesoChars),
-            );
-      if (recortado !== ultimo.content) {
-        ultimo.content = recortado;
-        tokensPrompt = this.estimateTokens(
-          messages.map((m) => m.content).join("\n"),
-        );
-      }
-    }
-
-    // 2) Si todavia no cabe, soltar las intervenciones mas antiguas.
+    // E89: 1) LO PRIMERO ES SOLTAR EL HISTORIAL ANTIGUO, no el mensaje del
+    // usuario.
     //
-    // E50: en una CONTINUACION no se toca la cola del prompt (el turno del
-    // usuario y el prefill): si se quitaran, el prompt acabaria con dos
-    // turnos `assistant` seguidos y el servidor responde con contenido
-    // vacio (medido el 27/11/2026). Ademas, quitar el turno del usuario
-    // dejaria al modelo contestando a una pregunta que no ve.
+    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS)
+    //
+    // ------------------------------------------------------
+    // El recorte se hacia en este orden: primero el mensaje del USUARIO y
+    // despues el historial. Con la sala llena, el mensaje del usuario se
+    // recortaba a CERO caracteres (el exceso era mayor que su longitud) y
+    // el participante recibia un turno de usuario VACIO: contestaba
+    // "Parece que no has escrito ninguna instruccion en tu ultimo mensaje"
+    // y el usuario recibia la sensacion de que "no todos los llm recibian
+    // las instrucciones del usuario" (exactamente lo que reporto la QA).
+    //
+    // El historial viejo es lo primero que se puede perder: el modelo ya
+    // tiene lo importante (la pregunta) y lo que el otro participante dijo
+    // hace dos rondas. Al reves, la app le quitaba al modelo PRECISAMENTE
+    // lo que necesitaba para responder.
+    //
+    // Ademas, aunque haya que recortar el mensaje del usuario, NUNCA se
+    // deja en blanco: se conserva al menos su principio (que es lo que
+    // dice lo que el usuario quiere).
     const minimoAConservar = continuation ? 3 : 2;
-    if (tokensPrompt > presupuestoEntrada && messages.length > minimoAConservar) {
+    if (messages.length > minimoAConservar) {
       while (
         tokensPrompt > presupuestoEntrada &&
         messages.length > minimoAConservar &&
         messages[1].role !== "system"
       ) {
         messages.splice(1, 1);
+        tokensPrompt = this.estimateTokens(
+          messages.map((m) => m.content).join("\n"),
+        );
+      }
+    }
+
+    // 2) Si todavia no cabe, recortar el mensaje del usuario (el documento
+    // que el usuario pegó), CONSERVANDO SU PRINCIPIO.
+    //
+    // E89: antes se recortaba a `max(0, longitud - exceso)`, que cuando el
+    // exceso era mayor que el mensaje lo dejaba VACIO. Ahora el minimo son
+    // 400 caracteres (o el mensaje entero si es mas corto): el modelo siempre
+    // recibe ALGO de lo que el usuario pidio.
+    const ultimo = messages[messages.length - 1];
+    if (ultimo && ultimo.role === "user" && ultimo.content) {
+      const excesoChars = Math.ceil(excesoTokens * 3.4);
+      const MINIMO_USUARIO = 400;
+      const objetivo = Math.max(
+        MINIMO_USUARIO,
+        ultimo.content.length - excesoChars,
+      );
+      const recortado =
+        typeof this.truncateDocumentForContext === "function"
+          ? this.truncateDocumentForContext(ultimo.content, objetivo)
+          : ultimo.content.slice(0, objetivo);
+      if (recortado !== ultimo.content) {
+        if (!String(recortado || "").trim()) {
+          // El recorte no deja nada: se conserva el principio del mensaje.
+          console.warn(
+            `⚠️ [ExpertRoom] ${model}: el prompt no cabia y el mensaje del ` +
+              "usuario se recortaba a cero. Se conserva su principio (no se " +
+              "le manda un turno vacio).",
+          );
+          ultimo.content = ultimo.content.slice(0, MINIMO_USUARIO);
+        } else {
+          ultimo.content = recortado;
+        }
         tokensPrompt = this.estimateTokens(
           messages.map((m) => m.content).join("\n"),
         );

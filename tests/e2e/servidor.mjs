@@ -17,7 +17,7 @@
  * NO tocan los del usuario.
  */
 import { spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   CARPETA_CHATS_E2E,
@@ -35,12 +35,23 @@ try {
   /* si no se puede borrar, se sigue (la carpeta se crea al guardar) */
 }
 
-// El directorio de trabajo de las herramientas: el propio repositorio (es
-// lo que el usuario ve cuando lanza la app desde el proyecto).
+// E89: el directorio de trabajo de las herramientas es la CARPETA DE
+// TRABAJO ("workspace/"), igual que en la app real: los LLM escriben ahi y
+// nunca en el codigo del proyecto (que es lo que pide el usuario).
+//
+// Las pruebas usan una carpeta propia (dentro de la de trabajo) para no
+// ensuciar la del usuario. Se vacia al arrancar, como los chats.
+const CARPETA_WORKSPACE_E2E = join(REPO_ROOT, "workspace", ".e2e");
+try {
+  rmSync(CARPETA_WORKSPACE_E2E, { recursive: true, force: true });
+  mkdirSync(CARPETA_WORKSPACE_E2E, { recursive: true });
+} catch {
+  /* si no se puede preparar, el servidor la crea */
+}
 const entorno = {
   ...process.env,
   MSN_AI_DATA_DIR: CARPETA_CHATS_E2E,
-  MSN_AI_WORKSPACE: REPO_ROOT,
+  MSN_AI_WORKSPACE: CARPETA_WORKSPACE_E2E,
 };
 
 const proceso = spawn(

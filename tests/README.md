@@ -323,6 +323,11 @@ tests/
                                chat, que las llamadas se ejecutan (ninguna se
                                queda con "ok" a null) y que la consola queda
                                limpia
+    qa_sala_mensaje_usuario_e89.mjs (LENTA) la sala de expertos NO puede perder el
+                               mensaje del usuario: con el "num_ctx" de 4096
+                               (el que guarda el dialogo de Ajustes) y varias
+                               rondas, se comprueba que LOS DOS participantes
+                               reciben la pregunta (no un turno vacio)
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones
@@ -500,10 +505,10 @@ tests/
 
 Total de comprobaciones automáticas: **más de 1.600**.
 
-> **Cuántos grupos hay.** La suite tiene **105 grupos** numerados (del `1/105`
-> al `105/105`). Por defecto se ejecutan **104**: el último es la prueba contra
+> **Cuántos grupos hay.** La suite tiene **107 grupos** numerados (del `1/107`
+> al `107/107`). Por defecto se ejecutan **106**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (74 con `--e2e`, más las 14 lentas con `--e2e-all`)
+> se cuentan aparte (74 con `--e2e`, más las 17 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que
