@@ -432,12 +432,33 @@ console.log("\n▸ OWASP A09/A10: Registro y peticiones salientes\n");
     "el servidor registra las peticiones rechazadas",
     /peticion rechazada/.test(apiJs) && /peticion rechazada/.test(servidorPy),
   );
-  // A10: el servidor NO hace peticiones salientes por cuenta del usuario
-  // (eso seria una puerta a SSRF).
+  // A10: el servidor AHORA hace peticiones salientes (la herramienta
+  // "extraer_web" descarga una pagina y el proxy de MCP habla con
+  // servidores externos), asi que la regla ya no es "no sale nada": la
+  // regla es "no sale nada a donde no debe".
+  //
+  // Las tres salidas legitimas son:
+  //   1) Los buscadores (destinos FIJOS: Brave o DuckDuckGo).
+  //   2) El proxy de MCP: solo los servidores que el USUARIO ha
+  //      configurado (nunca una URL que el modelo invente).
+  //   3) "extraer_web": una URL cualquiera, pero SOLO si pasa el guardian
+  //      de SSRF (que rechaza las direcciones de la red local).
   check(
-    "el servidor no hace peticiones salientes (no hay SSRF)",
-    !/fetch\(|requests\.|urlopen\(|urllib\.request/.test(servidorJs) &&
-      !/requests\.|urlopen\(|urllib\.request/.test(servidorPy),
+    "el servidor tiene un guardian de SSRF (resuelve el host y rechaza la red local)",
+    /url_de_internet|urlDeInternet/.test(servidorPy) &&
+      /url_de_internet|urlDeInternet/.test(servidorJs) &&
+      /is_loopback|ipaddress\.ip_address|ipEsPrivada/.test(servidorPy) &&
+      /ipEsPrivada/.test(servidorJs),
+  );
+  check(
+    "el guardian se aplica ANTES de descargar la pagina",
+    /url_de_internet\(url\)|urlDeInternet\(url\)/.test(servidorPy) &&
+      /urlDeInternet\(url\)/.test(servidorJs),
+  );
+  check(
+    "el proxy de MCP solo llama a los servidores configurados por el usuario",
+    /servidor MCP no configurado/.test(servidorPy) &&
+      /servidor MCP no configurado/.test(servidorJs),
   );
   // A10: la app solo habla con Ollama y con el proveedor del modelo: no con
   // una URL que venga del contenido de un chat.
