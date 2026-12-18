@@ -310,6 +310,19 @@ tests/
                                modelo no dice "no tengo acceso a
                                herramientas". Se salta si el servidor no tiene
                                ningun modelo con la capacidad "tools"
+    qa_herramientas_rol_qa_e88.mjs (LENTA) la ronda de la QA COMO QA, contra
+                               modelos de verdad (en la nube): los prompts
+                               EXACTOS que mando la QA ("dime si tienes acceso a
+                               herramientas", "ok, lista los archivos",
+                               "muestren la ruta del disco en el que tienen
+                               acceso") en el chat individual y en una sala con
+                               dos participantes. Comprueba que CADA uno
+                               responde, que no dicen "no tengo acceso a
+                               herramientas" (que es lo que contestaba el
+                               gemma4 de la QA), que el texto llega entero al
+                               chat, que las llamadas se ejecutan (ninguna se
+                               queda con "ok" a null) y que la consola queda
+                               limpia
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones

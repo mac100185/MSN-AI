@@ -1238,8 +1238,14 @@ bash tests/run.sh --e2e
 
 Por defecto se ejecutan **104 grupos**: el último (el `105/105`) es la prueba
 contra el servidor Ollama real, que solo corre con `--live`. Las E2E de
-navegador son **72** (más 14 lentas con `--e2e-all`) y van aparte: no forman
+navegador son **74** (más 16 lentas con `--e2e-all`) y van aparte: no forman
 parte de los grupos.
+
+> ⏱️ **Cuanto tardan.** La tanda de E2E tarda entre 10 y 20 minutos (son 74
+> pruebas de navegador, cada una abre su propio Chrome). Las **lentas**
+> (`--e2e-all`) esperan a modelos de verdad y pueden tardar mas de una hora
+> entre todas: no hace falta lanzarlas para cada cambio. Para saber cuanto
+> tarda cada una sin adivinar: `sh tests/e2e/medir_tiempos.sh`.
 
 Detalle de qué cubre cada grupo y cómo añadir pruebas: **[tests/README.md](tests/README.md)**.
 
@@ -1434,7 +1440,7 @@ MSN-AI/
 
 ### Scripts
 - **45 scripts** de automatización total
-  - 37 scripts Shell (.sh) para Linux/macOS
+  - 38 scripts Shell (.sh) para Linux/macOS
   - 12 scripts PowerShell (.ps1) para Windows
   - Scripts de instalación, actualización, limpieza y gestión
 

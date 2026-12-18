@@ -214,6 +214,27 @@ La copia del **disco** conserva todos los chats (ahi no hay cuota).
 - La **prueba de calidad** de la ronda (`qa_calidad_ronda.mjs`) ya no falla
   cuando la evidencia de la QA **no tiene bloques de codigo** (esta ronda
   fue sobre las herramientas).
+- **Dos pruebas de navegador** nuevas contra **modelos de verdad**:
+  - `qa_herramientas_vivo_e88.mjs`: el prompt exacto de la QA ("dime la
+    hora actual y dime tambien que herramientas tienes") con las
+    herramientas **encendidas**, contra el modelo que tenga la capacidad
+    "tools". Comprueba que el modelo llama a la herramienta, que la app le
+    devuelve el resultado, que la respuesta se pinta y que el modelo **no
+    dice "no tengo acceso a herramientas"**.
+  - `qa_herramientas_rol_qa_e88.mjs`: **la ronda hecha COMO QA**: los tres
+    prompts que mando la QA ("dime si tienes acceso a herramientas", "ok,
+    lista los archivos", "muestren la ruta del disco en el que tienen
+    acceso") en el chat individual **y** en una sala de expertos con dos
+    participantes. Comprueba que cada uno responde, que ninguno dice "no
+    tengo acceso", que el texto llega entero, que las llamadas se ejecutan
+    y que la consola queda limpia.
+
+  Verificado en verde contra `gemma4:31b-cloud` y `minimax-m3.1-flash:cloud`
+  (los dos de la QA): el modelo responde "La ruta del directorio de trabajo
+  al que tengo acceso es: `/Users/quanium/Proyectos/MSN-AI`" y lista los
+  ficheros.
+- Un **cronometro** para las E2E (`tests/e2e/medir_tiempos.sh`): dice
+  cuanto tarda cada una, para no esperar a ciegas.
 - **Suite completa en verde dos veces**: 105 grupos (1 omitida, el de Ollama
   real) + 74 E2E.
 
