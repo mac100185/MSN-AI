@@ -97,6 +97,23 @@ codigo de la propia app** (`msn-ai.js`, `CHANGELOG.md`…).
   usuario, se puede borrar y no forma parte del proyecto. La carpeta vacia si
   se versiona (con su `.gitkeep`).
 
+### 🔎 La busqueda con la FRASE del usuario (E89)
+
+**Que pasaba** (medido en el HAR de la QA): el modelo pedia «teoria
+funcionamiento Large Language Models LLM arquitectura transform» y la
+busqueda contestaba «no hay ningun motor de busqueda disponible».
+
+La busqueda de **Wikipedia** es de texto completo: con una frase larga no
+encuentra **nada** (0 resultados); con las palabras sueltas («Large Language
+Models») encuentra la ficha. Lo mismo pasa con la API de GitHub, que busca
+**repositorios con palabras**.
+
+**Que es ahora**: los dos proveedores proban **dos formas** de la consulta:
+la entera y, si no hay resultados, solo las palabras significativas (se
+quitan los conectores: «que», «para», «funcionamiento», «the», «and»…).
+La frase del modelo ahora encuentra la ficha de «Modelo de lenguaje de gran
+tamaño».
+
 ### 🧮 El numero de herramientas, el real (E89)
 
 En la ronda de la QA los dos participantes discutieron: el gemma4 decia
@@ -111,16 +128,24 @@ la raiz).
 
 ### 🧪 Verificado (E89)
 
-- **23 comprobaciones unitarias** nuevas
+- **26 comprobaciones unitarias** nuevas
   (`tests/unit/test_fixes_E89.js` y `tests/unit/test_fixes_E89_sala.js`):
   que el 4096 de fabrica no acote la nube, que los Ajustes muestren el
   valor real, que el recorte suelte el historial antes que el mensaje del
   usuario, que el mensaje nunca se quede en blanco, que el sandbox sea
   `workspace/` y que su contenido no se versione.
-- **Una prueba de navegador** nueva
-  (`tests/e2e/qa_sala_mensaje_usuario_e89.mjs`): la sala con el
-  «num_ctx» de 4096 y varias rondas, con los modelos de verdad, se comprueba
-  que **ningun** participante recibe el mensaje vacio.
+- **Dos pruebas de navegador** nuevas, con los modelos de verdad:
+  - `qa_sala_mensaje_usuario_e89.mjs`: la sala con el «num_ctx» de 4096 y
+    varias rondas, se comprueba que **ningun** participante recibe el
+    mensaje vacio.
+  - `qa_herramientas_rol_qa_e89.mjs`: **la ronda hecha COMO QA**: los tres
+    prompts que mando la QA («dime si tienes acceso a herramientas», «ok,
+    lista los archivos», «muestren la ruta del disco») en el chat
+    individual **y** en la sala. Comprueba que cada turno entrega texto,
+    que nadie dice «no tengo acceso a herramientas» ni «no has escrito
+    ninguna instruccion», que ninguna llamada se queda con «ok» a null, que
+    el sandbox es `workspace/` y que desde ahi no se puede leer el codigo
+    de la app.
 - **Suite completa en verde dos veces**: 106 grupos (1 omitida, el de Ollama
   real) + 75 E2E.
 
@@ -347,7 +372,7 @@ La copia del **disco** conserva todos los chats (ahi no hay cuota).
 
 ### 🧪 Verificado (E88)
 
-- **65 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E88.js`):
+- **69 comprobaciones unitarias** nuevas (`tests/unit/test_fixes_E88.js`):
   que los argumentos se normalicen (alias y tipos), que el error de un
   parametro que falta diga cual falta, que la ficha diga como llamar a la
   herramienta, que el listado se parta en declaradas y «por el puente», que
