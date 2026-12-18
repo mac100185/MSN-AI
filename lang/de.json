@@ -180,7 +180,10 @@
     "tools_enabled_description": "Das Modell kann vor der Antwort Daten anfordern (Uhrzeit, Berechnung, Inhalt eines Anhangs). Werkzeuge werden nur den Modellen angeboten, die der Server als unterstützend meldet; im Einzelchat und in Expertenräumen.",
     "custom_tools": "Eigene Werkzeuge (JSON)",
     "custom_tools_description": "Zusätzliche Werkzeuge für das Modell. Mit \"kind\": \"text\" wird eine feste Antwort geliefert; mit \"kind\": \"http\" wird die angegebene URL aufgerufen (die Argumente gehen bei POST in den Body, bei GET in die Query) und die Antwort zurückgegeben. Sie werden unverändert in der Werkzeugliste des Modells deklariert.",
-    "custom_tools_invalid": "Die eigenen Werkzeuge sind kein gültiges JSON: sie wurden nicht gespeichert."
+    "custom_tools_invalid": "Die eigenen Werkzeuge sind kein gültiges JSON: sie wurden nicht gespeichert.",
+    "mcp_servers": "MCP-Server (JSON)",
+    "mcp_servers_description": "Die externen Anwendungen, deren MCP das Modell benutzen darf (ein JSON-Array aus {nombre, url}). Das Modell kann nur die hier eingetragenen aufrufen: niemals eine beliebige Adresse.",
+    "mcp_servers_invalid": "Die MCP-Server sind kein gültiges JSON: sie wurden nicht gespeichert."
   },
   "export_import": {
     "export_title": "Chats exportieren",
@@ -452,7 +455,12 @@
     "tool_calls_one": "🔧 Das Modell hat 1 Werkzeug angefordert",
     "tool_calls_many": "🔧 Das Modell hat {n} Werkzeuge angefordert",
     "media_image_alt": "Vom Modell erzeugtes Bild",
-    "media_download": "⬇ Herunterladen"
+    "media_download": "⬇ Herunterladen",
+    "tool_permission_title": "Das Modell bittet um Erlaubnis, ein Werkzeug zu verwenden",
+    "tool_permission_once": "Einmal erlauben",
+    "tool_permission_always": "Immer erlauben",
+    "tool_permission_deny": "Ablehnen",
+    "tool_question_submit": "Antworten"
   },
   "messages": {
     "status_changed": "Ich habe meinen Status auf {status} geändert. {message}",

@@ -180,7 +180,10 @@
     "tools_enabled_description": "모델은 답변하기 전에 데이터를 요청할 수 있습니다(시간, 계산, 첨부 파일 내용). 도구는 서버가 지원한다고 밝힌 모델에만 선언되며, 개인 채팅과 전문가 방 모두에 적용됩니다.",
     "custom_tools": "사용자 도구(JSON)",
     "custom_tools_description": "모델에 줄 수 있는 추가 도구입니다. \"kind\": \"text\"이면 고정된 응답을 돌려주고, \"kind\": \"http\"이면 지정한 URL을 호출합니다(인수는 POST일 때 본문에, GET일 때 쿼리에 들어갑니다) 그 응답을 돌려줍니다. 모델의 도구 목록에 그대로 선언됩니다.",
-    "custom_tools_invalid": "사용자 도구가 올바른 JSON이 아니어서 저장되지 않았습니다."
+    "custom_tools_invalid": "사용자 도구가 올바른 JSON이 아니어서 저장되지 않았습니다.",
+    "mcp_servers": "MCP 서버 (JSON)",
+    "mcp_servers_description": "모델이 MCP를 사용할 수 있는 외부 앱({이름, url}의 JSON 배열)입니다. 모델은 여기에 적힌 것만 호출할 수 있고, 임의의 주소로는 호출하지 않습니다.",
+    "mcp_servers_invalid": "MCP 서버가 올바른 JSON이 아니어서 저장되지 않았습니다."
   },
   "export_import": {
     "export_title": "대화 내보내기",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 모델이 도구 1개를 요청했습니다",
     "tool_calls_many": "🔧 모델이 도구 {n}개를 요청했습니다",
     "media_image_alt": "모델이 생성한 이미지",
-    "media_download": "⬇ 다운로드"
+    "media_download": "⬇ 다운로드",
+    "tool_permission_title": "모델이 도구를 사용하려고 허가를 요청합니다",
+    "tool_permission_once": "한 번만 허용",
+    "tool_permission_always": "항상 허용",
+    "tool_permission_deny": "거부",
+    "tool_question_submit": "답변"
   },
   "messages": {
     "status_changed": "상태를 {status}(으)로 변경했습니다. {message}",

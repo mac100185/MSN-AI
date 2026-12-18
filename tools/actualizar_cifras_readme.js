@@ -26,7 +26,22 @@ function conSeparador(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-const js = lineas(fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8"));
+// E87: el JavaScript del frontend son varios ficheros (el nucleo y las
+// herramientas van en ficheros aparte, para que el nucleo no crezca sin
+// limite). Se cuentan TODOS: si no, el README diria que el frontend tiene
+// menos lineas de las que tiene.
+const JS_FRONTEND = [
+  "msn-ai.js",
+  "herramientas.js",
+  "herramientas-p1.js",
+  "herramientas-p2.js",
+];
+let js = 0;
+for (const f of JS_FRONTEND) {
+  const camino = path.join(REPO, f);
+  if (!fs.existsSync(camino)) continue;
+  js += lineas(fs.readFileSync(camino, "utf8"));
+}
 const html = lineas(fs.readFileSync(path.join(REPO, "msn-ai.html"), "utf8"));
 const css = lineas(fs.readFileSync(path.join(REPO, "styles.css"), "utf8"));
 const total = js + html + css;

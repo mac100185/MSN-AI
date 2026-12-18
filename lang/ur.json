@@ -180,7 +180,10 @@
     "tools_enabled_description": "جواب دینے سے پہلے ماڈل ڈیٹا مانگ سکتا ہے (وقت، گنائی، منسلک فائل کا مواد)۔ سرور کے مطابق مدعوم کہے جانے والے ماڈلز کو ہی ٹولز دیے جاتے ہیں؛ ذاتی چیٹ اور ماہران کے کمروں میں۔",
     "custom_tools": "اپنے ٹولز (JSON)",
     "custom_tools_description": "ایسے اضافی ٹولز جو آپ ماڈل کو دے سکتے ہیں۔ \"kind\": \"text\" کے ساتھ یہ مقررہ جواب دیتا ہے؛ \"kind\": \"http\" کے ساتھ آپ کا دیا ہوا URL بلاتا ہے (POST میں پیمانے 请求 کے جسم میں، GET میں استعلام میں جاتے ہیں) اور جواب واپس کرتا ہے۔ یہ ماڈل کی ٹول فہرست میں بطورِ خود اعلان کیے جاتے ہیں۔",
-    "custom_tools_invalid": "آپ کے اپنے ٹولز درست JSON نہیں ہیں: محفوظ نہیں کیے گئے۔"
+    "custom_tools_invalid": "آپ کے اپنے ٹولز درست JSON نہیں ہیں: محفوظ نہیں کیے گئے۔",
+    "mcp_servers": "MCP سرورز (JSON)",
+    "mcp_servers_description": "باہری ایپس جن کا MCP ماڈل استعمال کر سکتا ہے ({نام, url} کا JSON ایرے)۔ ماڈل صرف یہاں درج کردہ کو ہی کال کر سکتا ہے: کوئی بے ترتیب پتہ نہیں۔",
+    "mcp_servers_invalid": "MCP سرورز درست JSON نہیں: محفوظ نہیں کیے گئے۔"
   },
   "export_import": {
     "export_title": "چیٹس برآمد کریں",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 ماڈل نے 1 ٹول مانگا",
     "tool_calls_many": "🔧 ماڈل نے {n} ٹولز مانگے",
     "media_image_alt": "ماڈل کی تیار کردہ تصویر",
-    "media_download": "⬇ ڈاؤن لوڈ"
+    "media_download": "⬇ ڈاؤن لوڈ",
+    "tool_permission_title": "ماڈل ٹول استعمال کرنے کی اجازت مانگتا ہے",
+    "tool_permission_once": "ایک بار اجازت دیں",
+    "tool_permission_always": "ہمیشہ اجازت دیں",
+    "tool_permission_deny": "مسترد کریں",
+    "tool_question_submit": "جواب دیں"
   },
   "messages": {
     "status_changed": "میں نے اپنی حیثیت {status} میں تبدیل کر دی ہے۔ {message}",

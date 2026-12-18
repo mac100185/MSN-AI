@@ -449,6 +449,13 @@ class MSNAI {
       // E86: las herramientas PROPIAS del usuario, en JSON. Ver
       // getConfiguracionHerramientasPropias.
       customTools: "",
+      // E87: los SERVIDORES MCP que el modelo puede usar (un array de
+      // {nombre, url}). El modelo solo puede llamar a los de esta lista:
+      // nunca a una direccion cualquiera (seria un SSRF).
+      mcpServers: [],
+      // E87: las herramientas que el usuario ha autorizado PARA SIEMPRE
+      // (el "permitir siempre" de la tarjeta de permiso).
+      herramientasAutorizadas: {},
       minContextSize: 8192, // Contexto minimo garantizado (evita truncar cualquier prompt)
       maxContextSize: 32768, // Tope del contexto automatico (equilibrio RAM/velocidad)
       seed: 0, // Semilla para reproducibilidad (0 = aleatorio)
@@ -7622,6 +7629,9 @@ class MSNAI {
             idioma: prefijoIdioma,
             adjuntos: attachmentsContext,
             pdf: pdfContext,
+            // E87: el contexto, para que la herramienta pueda saber de que
+            // chat y de que modelo viene la llamada (y para el listado).
+            contexto: this.crearContextoHerramienta(chat, chat.id),
           },
         );
         requestBody.tools = herramientasIndividuales;
@@ -12854,6 +12864,13 @@ class MSNAI {
       // Bloque de razonamiento plegado, fuera del pipeline de Markdown.
       this.attachThinkingBlock(messageElement, message);
 
+      // E87: las reacciones con emoji (el "tapback" de iMessage) que se hayan
+      // puesto a este mensaje.
+      this.attachThinkingBlock(messageElement, message);
+
+      // E87: las reacciones con emoji del mensaje.
+      this.attachReaccionesBlock(messageElement, message);
+
       // E86: el multimedia que entrega el modelo y las herramientas que pide.
       this.attachMediaBlock(messageElement, message);
       this.attachToolCallsBlock(messageElement, message);
@@ -13529,9 +13546,19 @@ class MSNAI {
     if (toolsEnabledEl) {
       toolsEnabledEl.value = this.settings.toolsEnabled ? "true" : "false";
     }
+    // E86: las herramientas propias del usuario.
     const customToolsEl = document.getElementById("custom-tools-input");
     if (customToolsEl) {
       customToolsEl.value = String(this.settings.customTools || "");
+    }
+
+    // E87: los servidores MCP (los que el modelo puede usar).
+    const mcpServersEl = document.getElementById("mcp-servers-input");
+    if (mcpServersEl) {
+      const lista = this.settings.mcpServers;
+      mcpServersEl.value = Array.isArray(lista) && lista.length
+        ? JSON.stringify(lista, null, 2)
+        : "";
     }
 
     // Actualizar la RAM del servidor (0 = deteccion automatica)
@@ -15296,6 +15323,12 @@ class MSNAI {
           try {
             JSON.parse(bruto);
             this.settings.customTools = bruto;
+            // E87: el registro se construye una vez: hay que volver a
+            // registrar las herramientas propias para que el modelo las vea
+            // (si no, seguirian las de antes de guardar).
+            if (typeof this.registrarHerramientasPropias === "function") {
+              this.registrarHerramientasPropias();
+            }
           } catch (e) {
             console.warn(
               "⚠️ [Settings] Las herramientas propias no son JSON válido: " +
@@ -15305,6 +15338,32 @@ class MSNAI {
               this.t
                 ? this.t("settings.custom_tools_invalid")
                 : "Las herramientas propias no son JSON válido: no se han guardado.",
+              "error",
+            );
+          }
+        }
+      }
+
+      // E87: los servidores MCP. Mismo criterio que las herramientas
+      // propias: un JSON roto no se guarda (se avisa), para que el usuario
+      // sepa por que el modelo no ve sus servidores.
+      const mcpServersEl = document.getElementById("mcp-servers-input");
+      if (mcpServersEl) {
+        const bruto = String(mcpServersEl.value || "").trim();
+        if (!bruto) {
+          this.settings.mcpServers = [];
+        } else {
+          try {
+            const datos = JSON.parse(bruto);
+            this.settings.mcpServers = Array.isArray(datos) ? datos : [];
+          } catch (e) {
+            console.warn(
+              "⚠️ [Settings] Los servidores MCP no son JSON válido: no se guardan.",
+            );
+            this.showNotification?.(
+              this.t
+                ? this.t("settings.mcp_servers_invalid")
+                : "Los servidores MCP no son un JSON válido: no se han guardado.",
               "error",
             );
           }
@@ -24796,9 +24855,17 @@ MSNAI.prototype.construirTurnosParaChatApi = function (
   extra = {},
 ) {
   const turnos = [];
+  // E87: el modelo tiene que saber QUE HERRAMIENTAS tiene. Con el catalogo
+  // progresivo solo le llegan los schemas de las "calientes", asi que el
+  // listado completo va en el prompt (es barato: una linea por
+  // herramienta). Sin esto, el modelo no sabe que existen las frias.
+  const listado =
+    typeof this.getListadoHerramientasPrompt === "function"
+      ? this.getListadoHerramientasPrompt(extra.contexto)
+      : "";
   const sistema = `${extra.idioma || ""}${extra.adjuntos || ""}${
     extra.pdf ? extra.pdf + "\n\n---\n\n" : ""
-  }`.trim();
+  }${listado ? `\n\n${listado}\n` : ""}`.trim();
   if (sistema) turnos.push({ role: "system", content: sistema });
 
   const lista = Array.isArray(historyWindow) ? historyWindow : [];
@@ -24853,120 +24920,6 @@ MSNAI.prototype.construirTurnosParaChatApi = function (
  *
  * @returns {Array} Lista de herramientas en el formato que espera Ollama
  */
-MSNAI.prototype.getHerramientasIntegradas = function () {
-  return [
-    {
-      type: "function",
-      function: {
-        name: "hora_actual",
-        description:
-          "Devuelve la fecha y la hora de ahora: en ISO 8601 (UTC) y en " +
-          "hora local. Usala cuando la pregunta dependa del momento actual.",
-        parameters: { type: "object", properties: {}, required: [] },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "calcular",
-        description:
-          "Calcula una expresion matematica (por ejemplo \"(12+3)*4/2\"). " +
-          "Admite + - * / % ^ y parentesis, y las funciones sqrt, abs, " +
-          "round, floor, ceil, min, max, pow, log, ln, exp, sin, cos y tan.",
-        parameters: {
-          type: "object",
-          properties: {
-            expresion: {
-              type: "string",
-              description: "La expresion a calcular.",
-            },
-          },
-          required: ["expresion"],
-        },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "listar_modelos",
-        description:
-          "Devuelve la lista de modelos disponibles en el servidor, con su " +
-          "tamano y sus capacidades declaradas.",
-        parameters: { type: "object", properties: {}, required: [] },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "listar_adjuntos",
-        description:
-          "Devuelve los archivos adjuntos de esta conversacion (nombre, " +
-          "tipo y tamano).",
-        parameters: { type: "object", properties: {}, required: [] },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "leer_adjunto",
-        description:
-          "Lee el contenido de un archivo de TEXTO adjunto a esta " +
-          "conversacion y devuelve el texto (recortado si es muy largo).",
-        parameters: {
-          type: "object",
-          properties: {
-            nombre: {
-              type: "string",
-              description:
-                "El nombre exacto del adjunto (el que devuelve listar_adjuntos).",
-            },
-            max_caracteres: {
-              type: "number",
-              description:
-                "Cuantos caracteres devolver como maximo (por defecto 20000).",
-            },
-          },
-          required: ["nombre"],
-        },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "buscar_en_adjuntos",
-        description:
-          "Busca un texto en los archivos adjuntos de esta conversacion y " +
-          "devuelve las coincidencias con su numero de linea.",
-        parameters: {
-          type: "object",
-          properties: {
-            texto: {
-              type: "string",
-              description: "Lo que se busca (no distingue mayusculas).",
-            },
-            max_coincidencias: {
-              type: "number",
-              description:
-                "Cuantas coincidencias devolver como maximo (por defecto 40).",
-            },
-          },
-          required: ["texto"],
-        },
-      },
-    },
-    {
-      type: "function",
-      function: {
-        name: "resumen_conversacion",
-        description:
-          "Devuelve un resumen de la conversacion: cuantos mensajes hay, " +
-          "cuantos son del usuario y cuantos del modelo, y cuantos " +
-          "caracteres lleva en total.",
-        parameters: { type: "object", properties: {}, required: [] },
-      },
-    },
-  ];
-};
 
 /**
  * E86: las herramientas PROPIAS del usuario (las que escribe en los ajustes).
@@ -25064,18 +25017,59 @@ MSNAI.prototype.getConfiguracionHerramientasPropias = function () {
  * @returns {Array} Definiciones de herramientas
  */
 MSNAI.prototype.getHerramientasParaElModelo = function (model, chat) {
-  // E86: el interruptor maestro (los ajustes) y el del chat.
+  // E86/E87: el interruptor maestro (los ajustes) y el del chat.
   const globalOn = this.settings?.toolsEnabled === true;
   const chatOn = !chat || chat.toolsEnabled !== false;
   if (!globalOn || !chatOn) return [];
   if (!this.modelAdmiteHerramientas(model)) return [];
-  const herramientas = [...this.getHerramientasIntegradas()];
-  for (const t of this.getHerramientasPropias()) {
-    // Una herramienta propia no puede pisar el nombre de una integrada.
-    if (herramientas.some((h) => h.function.name === t.function.name)) continue;
-    herramientas.push(t);
+
+  // E87: el REGISTRO es la fuente de verdad (herramientas.js). Ahi estan las
+  // integradas, las del usuario y las que se anaden.
+  //
+  // Es DEFENSIVO: si el fichero de herramientas no esta cargado (o se
+  // monta el metodo suelto en una prueba), el turno va sin herramientas en
+  // vez de romperse.
+  if (typeof this.getCatalogoHerramientas !== "function") return [];
+  const ctx = this.crearContextoHerramienta(chat, chat && chat.id);
+  const { schemas } = this.getCatalogoHerramientas(ctx);
+
+  // E87: CATALOGO PROGRESIVO. Si los schemas no caben en el presupuesto, no
+  // se le mandan todos: se le mandan los "calientes" y dos puentes
+  // ("buscar_herramienta" y "usar_herramienta") para descubrir el resto.
+  //
+  // Es lo que hacen los seis proyectos de ejemplo: sin esto, 30
+  // herramientas serian 2 500 tokens en cada turno (un 30 % del contexto de
+  // un modelo local de 8k).
+  const declarables = schemas.map((d) => ({
+    type: "function",
+    function: {
+      name: d.nombre,
+      description: d.descripcion,
+      parameters: d.parametros,
+    },
+  }));
+
+  if (!this.debeUsarCatalogoProgresivo(declarables, ctx)) {
+    return declarables;
   }
-  return herramientas;
+
+  // Con muchas herramientas: solo las "calientes" (las que no piden
+  // permiso y son baratas) + los dos puentes (que ya estan en el registro).
+  const gratis = declarables.filter((d) => {
+    const def = this.getRegistroHerramientas()[d.function.name];
+    return !def?.permiso && d.function.name !== "buscar_herramienta" && d.function.name !== "usar_herramienta";
+  });
+  const calientes = gratis.slice(0, 8);
+  const puentes = declarables.filter(
+    (d) =>
+      d.function.name === "buscar_herramienta" ||
+      d.function.name === "usar_herramienta",
+  );
+  console.log(
+    `🔎 [E87] Catálogo progresivo: se declaran ${calientes.length} herramientas ` +
+      `de ${declarables.length} (las demás se descubren con buscar_herramienta).`,
+  );
+  return [...calientes, ...puentes];
 };
 
 /**
@@ -25278,177 +25272,16 @@ MSNAI.prototype.ejecutarHerramienta = async function (
   argumentos,
   contexto = {},
 ) {
-  const args = argumentos && typeof argumentos === "object" ? argumentos : {};
-  const chat = contexto.chat || null;
-  try {
-    switch (String(nombre || "")) {
-      case "hora_actual": {
-        const ahora = new Date();
-        return {
-          ok: true,
-          resultado: JSON.stringify({
-            iso: ahora.toISOString(),
-            local: ahora.toLocaleString(),
-            zona: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-          }),
-        };
-      }
-      case "calcular": {
-        const valor = this.evaluarExpresionMatematica(args.expresion);
-        return { ok: true, resultado: String(valor) };
-      }
-      case "listar_modelos": {
-        const modelos = (this.availableModels || []).map((m) => ({
-          nombre: m.name || m.model || "",
-          tamano: m.size ?? m.details?.parameter_size ?? null,
-          capacidades: m.capabilities || [],
-        }));
-        return { ok: true, resultado: JSON.stringify(modelos) };
-      }
-      case "listar_adjuntos": {
-        const lista = (chat?.attachments || []).map((a) => ({
-          nombre: a.name || "",
-          tipo: a.type || "",
-          tamano: a.size ?? null,
-        }));
-        return { ok: true, resultado: JSON.stringify(lista) };
-      }
-      case "leer_adjunto": {
-        const nombreBuscado = String(args.nombre || "");
-        const adjunto = (chat?.attachments || []).find(
-          (a) => a && a.name === nombreBuscado,
-        );
-        if (!adjunto) {
-          return {
-            ok: false,
-            resultado: `No hay ningun adjunto llamado "${nombreBuscado}".`,
-          };
-        }
-        const maximo = Math.min(
-          Math.max(Number(args.max_caracteres) || 20000, 100),
-          200000,
-        );
-        const datos = await this.getAttachment(adjunto.id);
-        const texto = String(datos?.content || "");
-        const recortado = texto.length > maximo;
-        return {
-          ok: true,
-          resultado:
-            (recortado ? texto.slice(0, maximo) : texto) +
-            (recortado
-              ? `\n\n[recortado: ${texto.length} caracteres en total]`
-              : ""),
-        };
-      }
-      case "buscar_en_adjuntos": {
-        const texto = String(args.texto || "");
-        if (!texto) return { ok: false, resultado: "No se indico que buscar." };
-        const maximo = Math.min(
-          Math.max(Number(args.max_coincidencias) || 40, 1),
-          200,
-        );
-        const coincidencias = [];
-        for (const a of chat?.attachments || []) {
-          if (!a || !a.id) continue;
-          let contenido = "";
-          try {
-            const datos = await this.getAttachment(a.id);
-            contenido = String(datos?.content || "");
-          } catch (e) {
-            continue;
-          }
-          const lineas = contenido.split("\n");
-          for (let n = 0; n < lineas.length; n++) {
-            if (lineas[n].toLowerCase().includes(texto.toLowerCase())) {
-              coincidencias.push({
-                archivo: a.name || "",
-                linea: n + 1,
-                texto: lineas[n].slice(0, 300),
-              });
-              if (coincidencias.length >= maximo) break;
-            }
-          }
-          if (coincidencias.length >= maximo) break;
-        }
-        return { ok: true, resultado: JSON.stringify(coincidencias) };
-      }
-      case "resumen_conversacion": {
-        const mensajes = chat?.messages || [];
-        let delUsuario = 0;
-        let delModelo = 0;
-        let caracteres = 0;
-        for (const m of mensajes) {
-          if (!m) continue;
-          caracteres += String(m.content || "").length;
-          if (m.type === "user") delUsuario++;
-          else if (m.type === "ai") delModelo++;
-        }
-        return {
-          ok: true,
-          resultado: JSON.stringify({
-            mensajes: mensajes.length,
-            del_usuario: delUsuario,
-            del_modelo: delModelo,
-            caracteres: caracteres,
-          }),
-        };
-      }
-      default:
-        break;
-    }
-
-    // Herramienta PROPIA del usuario.
-    const propia = this.getConfiguracionHerramientasPropias().find(
-      (t) => t.name === String(nombre || ""),
-    );
-    if (propia) {
-      if (propia.kind === "http") {
-        if (!propia.url) {
-          return { ok: false, resultado: "La herramienta no tiene URL." };
-        }
-        const metodo = propia.method === "GET" ? "GET" : "POST";
-        let url = propia.url;
-        const opciones = { method: metodo, headers: {} };
-        if (metodo === "POST") {
-          // En POST los argumentos van en el cuerpo.
-          opciones.headers["Content-Type"] = "application/json";
-          opciones.body = JSON.stringify(args);
-        } else {
-          // En GET van en la query.
-          try {
-            const u = new URL(propia.url);
-            for (const [k, v] of Object.entries(args)) {
-              u.searchParams.set(k, String(v));
-            }
-            url = u.toString();
-          } catch (e) {
-            return {
-              ok: false,
-              resultado: `La URL de la herramienta no es valida: ${propia.url}`,
-            };
-          }
-        }
-        const resp = await fetch(url, opciones);
-        const cuerpo = await resp.text().catch(() => "");
-        return {
-          ok: resp.ok,
-          resultado: `[HTTP ${resp.status}] ${cuerpo.slice(0, 20000)}`,
-        };
-      }
-      return { ok: true, resultado: propia.respuesta || "" };
-    }
-
-    return {
-      ok: false,
-      resultado: `La herramienta "${nombre}" no existe.`,
-    };
-  } catch (e) {
-    console.warn(`⚠️ [E86] La herramienta "${nombre}" fallo:`, e);
-    return {
-      ok: false,
-      resultado: `La herramienta "${nombre}" fallo: ${e?.message || e}`,
-    };
-  }
+  // E87: TODA llamada a una herramienta pasa por aqui (las integradas, las
+  // del usuario y las de los puentes). El ejecutor real vive en el
+  // REGISTRO (herramientas.js): aqui solo se le delega, para no tener dos
+  // sitios donde se Decide si una herramienta se puede usar.
+  const ctx =
+    contexto && contexto.app
+      ? contexto
+      : this.crearContextoHerramienta(contexto.chat || null, contexto.chatId);
+  if (!ctx.app) ctx.app = this;
+  return await this.ejecutarHerramientaEnRegistro(nombre, argumentos, ctx);
 };
 
 /**
@@ -25510,6 +25343,33 @@ MSNAI.prototype.anadirResultadosHerramientas = function (
     c.resultado = r.resultado;
   }
   return lista;
+};
+
+/**
+ * E87: el CONTEXTO de una llamada a una herramienta.
+ *
+ * Se le pasa a `disponible` y a `ejecutar` para que puedan mirar de donde
+ * viene la llamada (que chat, que participante, que mensaje).
+ *
+ * @param {object} chat - El chat
+ * @param {string} chatId - Id del chat
+ * @param {object} extra - Mas datos (participante, mensaje, peticion)
+ * @returns {object} El contexto
+ */
+MSNAI.prototype.crearContextoHerramienta = function (chat, chatId, extra) {
+  // OJO: el valor por defecto NO va en la firma (un "{}" ahi rompe la
+  // extraccion de metodos que hacen las pruebas unitarias).
+  const mas = extra && typeof extra === "object" ? extra : {};
+  return {
+    app: this,
+    chat: chat || null,
+    chatId: chatId || (chat && chat.id) || "",
+    mensaje: mas.mensaje || null,
+    participante: mas.participante || null,
+    eleccion: mas.eleccion || null,
+    esSala: !!(chat && chat.isExpertRoom),
+    ahora: Date.now(),
+  };
 };
 
 /**
@@ -35759,6 +35619,21 @@ MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
       this.t("settings.default_group_chat_system_prompt") ||
       "";
 
+  // E87: el modelo tiene que saber QUE HERRAMIENTAS tiene. Con el catalogo
+  // progresivo solo le llegan los schemas de las "calientes", asi que el
+  // listado completo va en el prompt del sistema (una linea por
+  // herramienta: es barato).
+  //
+  // Es DEFENSIVO: si el fichero de herramientas no esta cargado (o se
+  // monta el metodo suelto en una prueba), el prompt sigue siendo valido.
+  const listado =
+    typeof this.getListadoHerramientasPrompt === "function"
+      ? this.getListadoHerramientasPrompt(
+          this.crearContextoHerramienta(chat, chat?.id),
+        )
+      : "";
+  const conHerramientas = listado ? `${base}\n\n${listado}` : base;
+
   // E49: si la conversacion se ha compactado, el historial empieza con un
   // RESUMEN en lugar de con los mensajes. Sin avisar, el modelo ve un
   // contexto que no es el suyo y responde "aqui tienes una version
@@ -35766,7 +35641,7 @@ MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
   // entrego tres versiones del juego desde cero y el usuario tuvo que
   // readjuntar el codigo).
   const tieneResumen = (chat?.messages || []).some((m) => m.isCompaction);
-  if (!tieneResumen) return base;
+  if (!tieneResumen) return conHerramientas;
 
   const aviso =
     this.t("chat.compaction_system_notice") ||
@@ -35776,7 +35651,7 @@ MSNAI.prototype.getExpertRoomSystemPrompt = function (chat) {
       "lo hubieras escrito tu, respeta lo que se decidio y lo que quedo " +
       "PENDIENTE (si el resumen dice que algo esta terminado pero el " +
       "codigo no funcionaba, corrigelo).";
-  return `${base}\n\n${aviso}`;
+  return `${conHerramientas}\n\n${aviso}`;
 };
 
 /**

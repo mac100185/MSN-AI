@@ -180,7 +180,10 @@
     "tools_enabled_description": "応答の前に、モデルはデータ（時刻、計算、添付ファイルの内容）を要求できます。ツールが宣言されるのは、サーバーが対応と宣言したモデルだけです（個人チャットとエキスパートルームの両方）。",
     "custom_tools": "独自のツール (JSON)",
     "custom_tools_description": "モデルに追加できるツールです。\"kind\": \"text\" なら固定の応答を返し、\"kind\": \"http\" なら指定した URL を呼び出します(引数は POST なら本体、GET ならクエリに入ります) その応答を返します。モデルに宣言される際はそのまま宣言されます。",
-    "custom_tools_invalid": "独自のツールが正しい JSON ではありません: 保存されませんでした。"
+    "custom_tools_invalid": "独自のツールが正しい JSON ではありません: 保存されませんでした。",
+    "mcp_servers": "MCP サーバー (JSON)",
+    "mcp_servers_description": "モデルが MCP を使える外部アプリ ({名前, url} の JSON 配列)。モデルが呼べるのはここに挙げたものだけで、任意の場所へは行けません。",
+    "mcp_servers_invalid": "MCP サーバーは正しい JSON ではありません: 保存されませんでした。"
   },
   "export_import": {
     "export_title": "チャットをエクスポート",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 モデルが 1 つのツールを求めました",
     "tool_calls_many": "🔧 モデルが {n} 個のツールを求めました",
     "media_image_alt": "モデルが生成した画像",
-    "media_download": "⬇ ダウンロード"
+    "media_download": "⬇ ダウンロード",
+    "tool_permission_title": "モデルがツールを使う許可を求めています",
+    "tool_permission_once": "一度だけ許可",
+    "tool_permission_always": "常に許可",
+    "tool_permission_deny": "拒否",
+    "tool_question_submit": "回答"
   },
   "messages": {
     "status_changed": "ステータスを{status}に変更しました。{message}",

@@ -142,6 +142,8 @@ const methods = [
   "getSelectableModels",
   "retireModel",
   "sendToAIWithoutStreaming",
+  // E87: el contexto de las herramientas (lo usa el prompt de la sala).
+  "crearContextoHerramienta",
   "isSameOllamaServer",
   "getLocalRamBudgetBytes",
   "getOllamaMaxLoadedModels",

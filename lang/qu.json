@@ -180,7 +180,10 @@
     "tools_enabled_description": "Mamaqtañ yachaytaq qichapamanta mana yuyayni qichaytaq sut'ichk'a utaq rurqsimiytaq. Herramientasllata huk iskaynin llapanamanta kullarin hina llamk'achisqa mamapas kichaytaq llamk'achisqa.",
     "custom_tools": "Herramientas markaq (JSON)",
     "custom_tools_description": "Herramientas yupaychaq mana tarispaqtaqtaqtaqta. \"kind\": \"text\" nispa qhawaytaq rikuchiytaqtaqta; \"kind\": \"http\" nispa llapanan URLtaqtaqta rikuchiytaqta (POSTpi ariykuna chawpi, GETpi mane rikuchiytaqta) chaymanta rikuchiytaqta. Modelpa kikinmanta achka rikuchisqa.",
-    "custom_tools_invalid": "Kikinmanta mana chiqap JSON mana karqan: mana waqaychasqachu."
+    "custom_tools_invalid": "Kikinmanta mana chiqap JSON mana karqan: mana waqaychasqachu.",
+    "mcp_servers": "MCP ñitakuna (JSON)",
+    "mcp_servers_description": "Las aplicaciones externas cuyo MCP puede usar el modelo (un array JSON de {nombre, url}). El modelo solo puede llamar a los que esten aqui: nunca a una direccion cualquiera.",
+    "mcp_servers_invalid": "MCP ñitakuna mana chiqap JSON mana karqan: mana waqaychasqachu."
   },
   "export_import": {
     "export_title": "Rimanakuykunata Lluqsichiy",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 Modeloqa hunk'ay utaqtaq rikuchisqa",
     "tool_calls_many": "🔧 Modeloqa {n} herramiento rikuchisqa",
     "media_image_alt": "Rikchaynin waqaychasqan模型",
-    "media_download": "⬇ Descargar"
+    "media_download": "⬇ Descargar",
+    "tool_permission_title": "Mamaqtañ rikuytaq munasqa, ariñinchataqta rikuchin",
+    "tool_permission_once": "Huk iskay",
+    "tool_permission_always": "Kama qamklla",
+    "tool_permission_deny": "Chinkay",
+    "tool_question_submit": "Rikuchiy"
   },
   "messages": {
     "status_changed": "Estadoyta {status}-man tikrarqani. {message}",

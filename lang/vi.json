@@ -180,7 +180,10 @@
     "tools_enabled_description": "Mô hình có thể yêu cầu dữ liệu (thời gian, phép tính, nội dung tệp đính kèm) trước khi trả lời. Công cụ chỉ được khai báo cho các mô hình mà máy chủ xác nhận hỗ trợ; trong trò chuyện cá nhân và phòng chuyên gia.",
     "custom_tools": "Công cụ riêng (JSON)",
     "custom_tools_description": "Các công cụ bổ sung mà bạn có thể đưa cho mô hình. Với \"kind\": \"text\" nó trả về câu trả lời cố định; với \"kind\": \"http\" nó gọi URL bạn đưa (đối số nằm trong thân yêu cầu nếu là POST, hoặc trong query nếu là GET) và trả về phản hồi. Chúng được khai báo nguyên trạng trong danh sách công cụ của mô hình.",
-    "custom_tools_invalid": "Công cụ riêng của bạn không phải JSON hợp lệ: chúng chưa được lưu."
+    "custom_tools_invalid": "Công cụ riêng của bạn không phải JSON hợp lệ: chúng chưa được lưu.",
+    "mcp_servers": "Máy chủ MCP (JSON)",
+    "mcp_servers_description": "Các ứng dụng ngoài mà MCP của chúng có thể dùng bởi mô hình (mảng JSON {tên, url}). Mô hình chỉ gọi được những cái được liệt kê ở đây: không bao giờ một địa chỉ bất kỳ.",
+    "mcp_servers_invalid": "Máy chủ MCP không phải JSON hợp lệ: chúng chưa được lưu."
   },
   "export_import": {
     "export_title": "Xuất trò chuyện",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 Mô hình đã yêu cầu 1 công cụ",
     "tool_calls_many": "🔧 Mô hình đã yêu cầu {n} công cụ",
     "media_image_alt": "Hình ảnh do mô hình tạo ra",
-    "media_download": "⬇ Tải xuống"
+    "media_download": "⬇ Tải xuống",
+    "tool_permission_title": "Mô hình xin phép dùng công cụ",
+    "tool_permission_once": "Cho phép một lần",
+    "tool_permission_always": "Luôn cho phép",
+    "tool_permission_deny": "Từ chối",
+    "tool_question_submit": "Trả lời"
   },
   "messages": {
     "status_changed": "Tôi đã thay đổi trạng thái thành {status}. {message}",

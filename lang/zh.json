@@ -180,7 +180,10 @@
     "tools_enabled_description": "模型可以在回答前索取数据(时间、计算、附件内容)。只有服务器声明支持的模型才会被声明这些工具,适用于个人聊天和专家房间。",
     "custom_tools": "自定义工具(JSON)",
     "custom_tools_description": "可以交给模型的额外工具。\"kind\": \"text\" 时返回固定回答;\"kind\": \"http\" 时调用你给出的 URL(参数在 POST 时放入请求体,在 GET 时放入查询串)并返回响应。它们会原样声明在模型的工具列表中。",
-    "custom_tools_invalid": "自定义工具不是有效的 JSON,未保存。"
+    "custom_tools_invalid": "自定义工具不是有效的 JSON,未保存。",
+    "mcp_servers": "MCP 服务器 (JSON)",
+    "mcp_servers_description": "模型可以使用其 MCP 的外部应用({名称, url} 的 JSON 数组)。模型只能调用这里列出的应用,绝不会调用任意地址。",
+    "mcp_servers_invalid": "MCP 服务器不是有效的 JSON,未保存。"
   },
   "export_import": {
     "export_title": "导出聊天",
@@ -452,7 +455,12 @@
     "tool_calls_one": "🔧 模型请求了 1 个工具",
     "tool_calls_many": "🔧 模型请求了 {n} 个工具",
     "media_image_alt": "模型生成的图片",
-    "media_download": "⬇ 下载"
+    "media_download": "⬇ 下载",
+    "tool_permission_title": "模型请求使用工具的许可",
+    "tool_permission_once": "允许一次",
+    "tool_permission_always": "始终允许",
+    "tool_permission_deny": "拒绝",
+    "tool_question_submit": "回答"
   },
   "messages": {
     "status_changed": "我已将状态更改为{status}。{message}",

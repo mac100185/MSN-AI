@@ -180,7 +180,10 @@
     "tools_enabled_description": "يمكن للنموذج أن يطلب بيانات (الوقت، عملية حسابية، محتوى مرفق) قبل الإجابة. لا تُعلن الأدوات إلا للنماذج التي يقول الخادم إنها تدعمها؛ في المحادثة الفردية وغرف الخبراء.",
     "custom_tools": "أدوات خاصة (JSON)",
     "custom_tools_description": "أدوات إضافية يمكنك إعطاؤها للنموذج. مع \"kind\": \"text\" يعيد رداً ثابتاً؛ ومع \"kind\": \"http\" يستدعي العنوان الذي تحدده (تذهب الوسائط إلى جسم الطلب في POST، أو إلى الاستعلام في GET) ويعيد الاستجابة. تُعلن كما هي في قائمة أدوات النموذج.",
-    "custom_tools_invalid": "أدواتك الخاصة ليست JSON صالحًا: لم يتم حفظها."
+    "custom_tools_invalid": "أدواتك الخاصة ليست JSON صالحًا: لم يتم حفظها.",
+    "mcp_servers": "خوادم MCP (JSON)",
+    "mcp_servers_description": "التطبيقات الخارجية التي يمكن للنموذج استخدام MCP الخاص بها (مصفوفة JSON من {الاسم, url}). يمكن للنموذج استدعاء المذكورة هنا فقط: ولا عنوان عشوائي.",
+    "mcp_servers_invalid": "خوادم MCP ليست JSON صالحًا: لم يتم حفظها."
   },
   "export_import": {
     "export_title": "تصدير المحادثات",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 طلب النموذج أداة واحدة",
     "tool_calls_many": "🔧 طلب النموذج {n} أدوات",
     "media_image_alt": "صورة أنشأها النموذج",
-    "media_download": "⬇ تنزيل"
+    "media_download": "⬇ تنزيل",
+    "tool_permission_title": "يطلب النموذج إذنًا لاستخدام أداة",
+    "tool_permission_once": "السماح مرة واحدة",
+    "tool_permission_always": "السماح دائمًا",
+    "tool_permission_deny": "رفض",
+    "tool_question_submit": "أجب"
   },
   "messages": {
     "status_changed": "لقد قمت بتغيير حالتي إلى {status}. {message}",

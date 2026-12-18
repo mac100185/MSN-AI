@@ -155,6 +155,9 @@
     "custom-tools-input": {
       "testeado_por": "tests/unit/test_fixes_E86.js"
     },
+    "mcp-servers-input": {
+      "testeado_por": "tests/unit/test_fixes_E87.js"
+    },
     "api-timeout-input": {
       "testeado_por": "tests/unit/test_qa_ajustes.js"
     },

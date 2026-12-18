@@ -952,6 +952,143 @@ a {
     border-color: #d93025;
 }
 
+/* E87: la tarjeta de AUTORIZACION de una herramienta. El modelo pide
+   permiso y el usuario decide: sin su "si", la herramienta no se ejecuta. */
+.tool-permission-card {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px solid #d0a215;
+    border-left: 4px solid #d0a215;
+    border-radius: 8px;
+    background-color: #fffbe6;
+    font-size: 8pt;
+}
+
+.tool-permission-title {
+    font-weight: bold;
+    color: #7a5b00;
+    margin-bottom: 6px;
+}
+
+.tool-permission-name {
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    background-color: #fff3cd;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.95em;
+}
+
+.tool-permission-motive {
+    margin: 6px 0 0 0;
+    color: #5c4a00;
+}
+
+.tool-permission-args {
+    margin: 6px 0 0 0;
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 0.9em;
+    background-color: #ffffff;
+    border: 1px solid #e1e4e8;
+    border-radius: 4px;
+    padding: 6px;
+}
+
+.tool-permission-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+
+.tool-permission-btn {
+    padding: 4px 10px;
+    font-size: 8pt;
+    font-family: Tahoma, sans-serif;
+    border: 1px solid #b78b00;
+    border-radius: 4px;
+    background-color: #ffe08a;
+    color: #3d2f00;
+    cursor: pointer;
+}
+
+.tool-permission-btn:hover {
+    background-color: #ffd24d;
+}
+
+/* E87: la tarjeta de PREGUNTA del modelo (preguntar_usuario). */
+.tool-question-card {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px solid #6f42c1;
+    border-left: 4px solid #6f42c1;
+    border-radius: 8px;
+    background-color: #f6f0ff;
+    font-size: 8pt;
+}
+
+.tool-question-card-title {
+    font-weight: bold;
+    color: #4b2a86;
+    margin-bottom: 8px;
+}
+
+.tool-question-item {
+    margin-bottom: 10px;
+}
+
+.tool-question-text {
+    display: block;
+    margin-bottom: 4px;
+    color: #2f1a52;
+}
+
+.tool-question-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    font-size: 8pt;
+    font-family: Tahoma, sans-serif;
+    border: 1px solid #b9a4de;
+    border-radius: 4px;
+}
+
+.tool-question-submit {
+    padding: 4px 12px;
+    font-size: 8pt;
+    font-family: Tahoma, sans-serif;
+    border: 1px solid #6f42c1;
+    border-radius: 4px;
+    background-color: #6f42c1;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.tool-question-submit:hover {
+    background-color: #5a35b0;
+}
+
+/* E87: las reacciones con emoji de un mensaje (el "tapback"). */
+.message-reacciones {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin: 4px 0 2px 0;
+}
+
+.message-reaccion {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid #d0d7de;
+    border-radius: 10px;
+    background-color: #f6f8fa;
+    font-size: 0.9em;
+    line-height: 1.4;
+}
+
 .message-content del {
     text-decoration: line-through;
 }

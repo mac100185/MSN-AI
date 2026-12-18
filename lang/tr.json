@@ -180,7 +180,10 @@
     "tools_enabled_description": "Model yanıt vermeden önce veri isteyebilir (saat, hesaplama, ek içeriği). Araçlar yalnızca sunucunun desteklediğini bildirdiği modellere bildirilir; bireysel sohbette ve uzman odalarında.",
     "custom_tools": "Özel araçlar (JSON)",
     "custom_tools_description": "Modele verebileceğiniz ek araçlar. \"kind\": \"text\" sabit bir yanıt döndürür; \"kind\": \"http\" belirttiğiniz URL'yi çağırır (POST'ta argümanlar gövdeye, GET'te sorguya gider) ve yanıtı döndürür. Modelin araç listesine olduğu gibi bildirilir.",
-    "custom_tools_invalid": "Özel araçlarınız geçerli bir JSON değil: kaydedilmedi."
+    "custom_tools_invalid": "Özel araçlarınız geçerli bir JSON değil: kaydedilmedi.",
+    "mcp_servers": "MCP sunucuları (JSON)",
+    "mcp_servers_description": "Modelin MCP'sini kullanabileceği dış uygulamalar ({ad, url} biçiminde bir JSON dizisi). Model yalnızca buradakileri çağırabilir: hiçbir keyfi adresi değil.",
+    "mcp_servers_invalid": "MCP sunucuları geçerli bir JSON değil: kaydedilmedi."
   },
   "export_import": {
     "export_title": "Sohbetleri Dışa Aktar",
@@ -368,7 +371,12 @@
     "tool_calls_one": "🔧 Model 1 araç istedi",
     "tool_calls_many": "🔧 Model {n} araç istedi",
     "media_image_alt": "Model tarafından üretilen görsel",
-    "media_download": "⬇ İndir"
+    "media_download": "⬇ İndir",
+    "tool_permission_title": "Model bir araç kullanmak için izin istiyor",
+    "tool_permission_once": "Bir kez izin ver",
+    "tool_permission_always": "Her zaman izin ver",
+    "tool_permission_deny": "Reddet",
+    "tool_question_submit": "Yanitla"
   },
   "messages": {
     "status_changed": "Durumumu {status} olarak değiştirdim. {message}",

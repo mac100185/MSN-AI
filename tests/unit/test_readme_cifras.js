@@ -22,8 +22,19 @@ const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
 
 const readme = read("README.md");
 const html = read("msn-ai.html");
-const js = read("msn-ai.js");
 const css = read("styles.css");
+// E87: el JavaScript del frontend son varios ficheros (el nucleo en
+// msn-ai.js y las herramientas en los suyos). Se cuentan TODOS: si el README
+// dijera solo el del nucleo, mentiria sobre el tamaño del frontend.
+const FICHEROS_JS = [
+  "msn-ai.js",
+  "herramientas.js",
+  "herramientas-p1.js",
+  "herramientas-p2.js",
+];
+// El contenido de todo el JavaScript del frontend (para las comprobaciones
+// de "lo que el README dice del codigo").
+const js = FICHEROS_JS.map((f) => read(f)).join("\n");
 const runSh = read(path.join("tests", "run.sh"));
 
 let passed = 0,
@@ -85,7 +96,10 @@ function diceElReadme(etiqueta, n) {
 console.log("\n=== README.1: las lineas del frontend ===\n");
 
 const lineasHtml = lineas(html);
-const lineasJs = lineas(js);
+// E87: el JavaScript se cuenta fichero a fichero (como hace
+// tools/actualizar_cifras_readme.js): si se juntaran con un salto de linea
+// entre ellos, las cifras no cuadrarian.
+const lineasJs = FICHEROS_JS.reduce((n, f) => n + lineas(read(f)), 0);
 const lineasCss = lineas(css);
 const totalFrontend = lineasHtml + lineasJs + lineasCss;
 

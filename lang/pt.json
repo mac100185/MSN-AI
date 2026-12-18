@@ -180,7 +180,10 @@
     "tools_enabled_description": "O modelo pode pedir dados (a hora, um cálculo, o conteúdo de um anexo) antes de responder. As ferramentas só são declaradas aos modelos que o servidor diz suportar; no chat individual e nas salas de especialistas.",
     "custom_tools": "Ferramentas próprias (JSON)",
     "custom_tools_description": "Ferramentas adicionais que pode dar ao modelo. Com \"kind\": \"text\" devolve uma resposta fixa; com \"kind\": \"http\" chama o URL indicado (os argumentos vão no corpo se for POST, ou na query se for GET) e devolve a resposta. São declaradas tal e qual na lista de ferramentas do modelo.",
-    "custom_tools_invalid": "As suas ferramentas próprias não são JSON válido: não foram guardadas."
+    "custom_tools_invalid": "As suas ferramentas próprias não são JSON válido: não foram guardadas.",
+    "mcp_servers": "Servidores MCP (JSON)",
+    "mcp_servers_description": "As aplicações externas cujo MCP o modelo pode usar (um array JSON de {nome, url}). O modelo só pode chamar os que estão aqui: nunca um endereço qualquer.",
+    "mcp_servers_invalid": "Os servidores MCP não são JSON válido: não foram guardados."
   },
   "export_import": {
     "export_title": "Exportar Chats",
@@ -452,7 +455,12 @@
     "tool_calls_one": "🔧 O modelo pediu 1 ferramenta",
     "tool_calls_many": "🔧 O modelo pediu {n} ferramentas",
     "media_image_alt": "Imagem gerada pelo modelo",
-    "media_download": "⬇ Transferir"
+    "media_download": "⬇ Transferir",
+    "tool_permission_title": "O modelo pede permissão para usar uma ferramenta",
+    "tool_permission_once": "Permitir uma vez",
+    "tool_permission_always": "Permitir sempre",
+    "tool_permission_deny": "Negar",
+    "tool_question_submit": "Responder"
   },
   "messages": {
     "status_changed": "Mudei o meu estado para {status}. {message}",

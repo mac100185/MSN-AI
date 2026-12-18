@@ -180,7 +180,10 @@
     "tools_enabled_description": "Le modèle peut demander des données (l'heure, un calcul, le contenu d'une pièce jointe) avant de répondre. Les outils ne sont proposés qu'aux modèles que le serveur déclare compatibles ; dans le chat individuel et dans les salons d'experts.",
     "custom_tools": "Outils personnalisés (JSON)",
     "custom_tools_description": "Des outils supplémentaires que vous pouvez donner au modèle. Avec \"kind\": \"text\" il renvoie une réponse fixe ; avec \"kind\": \"http\" il appelle l'URL indiquée (les arguments vont dans le corps pour POST, dans la query pour GET) et renvoie la réponse. Ils sont déclarés tels quels dans la liste d'outils du modèle.",
-    "custom_tools_invalid": "Vos outils personnalisés ne sont pas du JSON valide : ils n'ont pas été enregistrés."
+    "custom_tools_invalid": "Vos outils personnalisés ne sont pas du JSON valide : ils n'ont pas été enregistrés.",
+    "mcp_servers": "Serveurs MCP (JSON)",
+    "mcp_servers_description": "Les applications externes dont le MCP peut être utilisé par le modèle (un tableau JSON de {nombre, url}). Le modèle ne peut appeler que ceux d'ici : jamais une adresse arbitraire.",
+    "mcp_servers_invalid": "Les serveurs MCP ne sont pas du JSON valide : ils n'ont pas été enregistrés."
   },
   "export_import": {
     "export_title": "Exporter les Chats",
@@ -452,7 +455,12 @@
     "tool_calls_one": "🔧 Le modèle a demandé 1 outil",
     "tool_calls_many": "🔧 Le modèle a demandé {n} outils",
     "media_image_alt": "Image générée par le modèle",
-    "media_download": "⬇ Télécharger"
+    "media_download": "⬇ Télécharger",
+    "tool_permission_title": "Le modèle demande la permission d'utiliser un outil",
+    "tool_permission_once": "Autoriser une fois",
+    "tool_permission_always": "Toujours autoriser",
+    "tool_permission_deny": "Refuser",
+    "tool_question_submit": "Répondre"
   },
   "messages": {
     "status_changed": "J'ai changé mon statut en {status}. {message}",

@@ -44,6 +44,8 @@ const {
   const { check, seccion, resumen } = crearInformador("E86");
   const REPO = path.join(__dirname, "..", "..");
   const SRC = fs.readFileSync(path.join(REPO, "msn-ai.js"), "utf8");
+  // E87: el REGISTRO de herramientas vive en su propio fichero (herramientas.js).
+  const SRC_HERR = fs.readFileSync(path.join(REPO, "herramientas.js"), "utf8");
   const CSS = fs.readFileSync(path.join(REPO, "styles.css"), "utf8");
   const HTML = fs.readFileSync(path.join(REPO, "msn-ai.html"), "utf8");
 
@@ -56,6 +58,36 @@ const {
     customTools: "",
     sendReasoning: false,
   };
+  // E87: primero el REGISTRO (herramientas.js), luego lo de msn-ai.js (que
+  // llama al registro).
+  montarConDependencias(
+    app,
+    [
+      "crearContextoHerramienta",
+      "getRegistroHerramientas",
+      "registrarHerramientasIntegradas",
+      "registrarPuentesHerramientas",
+      "registrarHerramientasPropias",
+      "getCatalogoHerramientas",
+      "herramientaDisponible",
+      "getListadoHerramientasPrompt",
+      "getPresupuestoEsquemaHerramientas",
+      "debeUsarCatalogoProgresivo",
+      "buscarHerramientas",
+      "ejecutarHerramientaEnRegistro",
+      "getPermisoHerramienta",
+      "permisoConcedido",
+      "pedirAutorizacionHerramienta",
+      "responderSolicitudPermiso",
+      "buscarSolicitudPermiso",
+      "pintarSolicitudPermiso",
+      "retirarSolicitudPermiso",
+      "guardarResultadoGrande",
+      "leerResultadoGrande",
+      "attachReaccionesBlock",
+    ],
+    SRC_HERR,
+  );
   montarConDependencias(app, [
     "detectarMimeMultimodal",
     "extraerMultimodalDeRespuesta",
@@ -419,6 +451,9 @@ const {
       respuesta: "El dato es 42",
     },
   ]);
+  // E87: al cambiar los ajustes hay que volver a registrar las herramientas
+  // propias (el registro se construye una vez).
+  app.registrarHerramientasPropias();
   const cfg = app.getConfiguracionHerramientasPropias();
   check(
     "la herramienta propia se lee de los ajustes",

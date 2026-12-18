@@ -90,7 +90,7 @@
             </ul>
 
             <div id="chats-footer">
-                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.1.4 </span>
+                <span style="color: #9bb3d4; font-size: 7pt;">MSN-AI v3.1.5 </span>
                 <div>
                     <span class="connection-status" id="connection-indicator"></span>
                     <span style="font-size: 7pt;" id="connection-text">Desconectado</span>
@@ -522,6 +522,22 @@
                         ></textarea>
                         <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
                             <span data-i18n="settings.custom_tools_description">Herramientas adicionales que puedes darle al modelo. Con "kind": "texto" devuelve una respuesta fija; con "kind": "http" llama a la URL que indiques (los argumentos van en el cuerpo si es POST, o en la query si es GET) y devuelve la respuesta. Se declaran tal cual en la lista de herramientas del modelo.</span>
+                        </p>
+                    </div>
+
+                    <!-- SERVIDORES MCP (E87) -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: bold;">
+                            <span data-i18n="settings.mcp_servers">Servidores MCP (JSON)</span>:
+                        </label>
+                        <textarea
+                            id="mcp-servers-input"
+                            rows="4"
+                            placeholder='[{"nombre":"mi-app","url":"http://127.0.0.1:3000/mcp"}]'
+                            style="width: 100%; padding: 6px 8px; font-size: 8pt; border: thin solid #c7c7c7; box-sizing: border-box; font-family: Consolas, Monaco, monospace;"
+                        ></textarea>
+                        <p style="margin: 4px 0 0 0; font-size: 7pt; color: #666;">
+                            <span data-i18n="settings.mcp_servers_description">Las aplicaciones externas cuyo MCP puede usar el modelo (un array JSON de {nombre, url}). El modelo solo puede llamar a los que estén aquí: nunca a una dirección cualquiera.</span>
                         </p>
                     </div>
 
@@ -1304,6 +1320,13 @@
          mismo motivo). -->
 
     <script src="msn-ai.js"></script>
+    <!-- E87: el REGISTRO de herramientas (catalogo progresivo, permisos y
+         las herramientas de la app). Va DESPUES de msn-ai.js porque extiende
+         MSNAI.prototype (que se define ahi). Los dos se cargan antes del
+         DOMContentLoaded, que es cuando arranca la app. -->
+    <script src="herramientas.js"></script>
+    <script src="herramientas-p1.js"></script>
+    <script src="herramientas-p2.js"></script>
 
 </body>
 </html>
