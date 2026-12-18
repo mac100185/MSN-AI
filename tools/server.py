@@ -114,6 +114,13 @@ def _host_y_puerto(valor):
 RECURSOS_PUBLICOS = {
     "msn-ai.html",
     "msn-ai.js",
+    # E87: el REGISTRO de herramientas va en ficheros aparte (para que el
+    # nucleo no crezca sin limite). Si no estan aqui, el servidor responde
+    # 404 y la app NO ARRANCA: se queda sin "attachReaccionesBlock" y sin
+    # el registro entero (medido el 17/12/2026 en el log de la QA).
+    "herramientas.js",
+    "herramientas-p1.js",
+    "herramientas-p2.js",
     "styles.css",
     "host-info.json",
     "favicon.ico",

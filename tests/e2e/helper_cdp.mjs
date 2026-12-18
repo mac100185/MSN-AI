@@ -36,7 +36,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 export const CARPETA_CHATS_E2E =
   process.env.MSN_AI_DATA_DIR || join(tmpdir(), "msn-ai-e2e-chats");
 process.env.MSN_AI_DATA_DIR = CARPETA_CHATS_E2E;
-const { manejarApiChats } = await import("../../tools/chats-api.mjs");
+const { manejarApiChats, esRecursoPublico } = await import("../../tools/chats-api.mjs");
 
 export const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname);
 
@@ -512,6 +512,27 @@ export function startServer(root = REPO_ROOT, port = E2E_PORT) {
       return;
     }
     if (pathname === "/") pathname = "/msn-ai.html";
+
+    // E87: el filtro de recursos publicos es el MISMO que usa el servidor
+    // de verdad (tools/chats-api.mjs). Antes las pruebas usaban un servidor
+    // permisivo que servia cualquier fichero del repositorio, asi que un
+    // fichero nuevo que el servidor de verdad NO Sirve (por ejemplo los
+    // ficheros del registro de herramientas) no se detectaba: la app se
+    // quedaba sin una parte y reventaba al arrancar (medido el 17/12/2026 en
+    // el log de la QA: tres 404 y "attachReaccionesBlock is not a
+    // function").
+    if (!esRecursoPublico(pathname)) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("404");
+      return;
+    }
+    // Tampoco se sirven los ficheros ocultos (como hace el servidor real).
+    const segmentos = pathname.split("/").filter(Boolean);
+    if (segmentos.some((s) => s.startsWith(".") && s !== "." && s !== "..")) {
+      res.writeHead(403, { "Content-Type": "text/plain" });
+      res.end("403");
+      return;
+    }
 
     const filePath = join(root, normalize(pathname).replace(/^(\.\.[/\\])+/, ""));
     if (!filePath.startsWith(root) || !existsSync(filePath)) {

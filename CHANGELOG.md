@@ -61,6 +61,43 @@ Ademas, `leer_adjunto` ahora acepta el **id** o el nombre y se puede leer
 **por partes** (`desde_caracter`), y `listar_adjuntos` devuelve el id y si
 el fichero es una imagen.
 
+### 🐛 La app NO ARRANCABA con el servidor de verdad (E87)
+
+**Sintoma** (log de la QA del 17/12/2026): al abrir la app con el servidor
+real, la consola dice:
+
+```
+GET http://localhost:8000/herramientas.js  404 (Not Found)
+Refused to execute script from 'http://localhost:8000/herramientas.js'
+  because its MIME type ('text/plain') is not executable
+Uncaught (in promise) TypeError: this.attachReaccionesBlock is not a function
+```
+
+y la app se queda **sin arrancar**: al abrir un chat, `renderMessages`
+revienta.
+
+**Causa**: el servidor de verdad NO sirve todo el proyecto: tiene una lista
+de recursos publicos (por seguridad: asi no se sirven el codigo fuente, el
+`.env` ni el repositorio git). Los ficheros nuevos del registro de
+herramientas (`herramientas.js`, `herramientas-p1.js` y
+`herramientas-p2.js`) no estaban en esa lista, asi que el servidor
+contaba 404 y el navegador se negaba a ejecutarlos. Sin ellos, la app se
+quedaba sin el registro entero.
+
+**Arreglo**: los tres ficheros estan en la lista de recursos publicos de
+los DOS servidores (el de Python y el de Node).
+
+**Y para que no vuelva a pasar**: dos comprobaciones nuevas.
+
+- El grupo de pruebas del servidor comprueba que **el servidor real**
+  (con su lista de recursos publicos) sirve **todos** los ficheros que
+  declara `msn-ai.html`, con su MIME correcto, y que el codigo del
+  servidor NO se sirve.
+- Las pruebas de navegador han pasado a usar **el mismo filtro de recursos
+  publicos** que el servidor de verdad. Antes usaban un servidor de
+  pruebas permisivo (sirvia cualquier fichero del repositorio), y por eso
+  este fallo no se veia: en las pruebas, los tres ficheros se servian.
+
 ### 🧭 El catálogo progresivo (E87)
 
 **El problema, medido**: con 31 herramientas, los schemas son unos 2 500
@@ -149,8 +186,9 @@ los chats:
 - **Una prueba del servidor** nueva
   (`tests/unit/test_servidor_herramientas.js`): las cuatro rutas en los dos
   servidores, el sandbox (que `..` no sale de la raiz, que los ocultos se
-  rechazan, que escribir sin permiso no se hace), el 403 por origen y la
-  **paridad** entre Python y Node.
+  rechazan, que escribir sin permiso no se hace), el 403 por origen, la
+  **paridad** entre Python y Node y que **el servidor real sirva todos los
+  ficheros que declara la pagina** (con su MIME).
 - **Suite completa en verde dos veces**: 104 grupos (1 omitida, el de Ollama
   real) + 73 E2E.
 

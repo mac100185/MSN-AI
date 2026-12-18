@@ -156,7 +156,12 @@ function pedir(puerto, ruta, cuerpo, cabeceras = {}) {
           } catch {
             json = null;
           }
-          resolve({ estado: respuesta.statusCode, cuerpo: json, texto });
+          resolve({
+            estado: respuesta.statusCode,
+            cuerpo: json,
+            texto,
+            tipo: respuesta.headers["content-type"] || "",
+          });
         });
       },
     );
@@ -166,6 +171,48 @@ function pedir(puerto, ruta, cuerpo, cabeceras = {}) {
       reject(new Error("timeout"));
     });
     peticion.end(datos);
+  });
+}
+
+/**
+ * Pide un recurso ESTATICO (un GET).
+ *
+ * Lo necesita la seccion "el servidor REAL sirve los ficheros del frontend":
+ * los scripts se piden con GET, y hay que mirar el Content-Type (el
+ * navegador se niega a ejecutar un .js servido como "text/plain").
+ *
+ * @param {number} puerto - El puerto
+ * @param {string} ruta - La ruta
+ * @returns {Promise<object>} {estado, texto, tipo}
+ */
+function pedirGET(puerto, ruta) {
+  return new Promise((resolve, reject) => {
+    const peticion = http.request(
+      {
+        host: "127.0.0.1",
+        port: puerto,
+        path: ruta,
+        method: "GET",
+        timeout: 30000,
+      },
+      (respuesta) => {
+        const trozos = [];
+        respuesta.on("data", (trozo) => trozos.push(trozo));
+        respuesta.on("end", () => {
+          resolve({
+            estado: respuesta.statusCode,
+            texto: Buffer.concat(trozos).toString("utf8"),
+            tipo: respuesta.headers["content-type"] || "",
+          });
+        });
+      },
+    );
+    peticion.on("error", reject);
+    peticion.on("timeout", () => {
+      peticion.destroy();
+      reject(new Error("timeout"));
+    });
+    peticion.end();
   });
 }
 
@@ -865,6 +912,111 @@ async function arrancar(etiqueta, puerto, raiz, datos) {
         calculoPython.cuerpo?.result?.content?.[0]?.text,
       `${calculoNodo.cuerpo?.result?.content?.[0]?.text} vs ${calculoPython.cuerpo?.result?.content?.[0]?.text}`,
     );
+
+    // ===============================================================
+    seccion("H) el servidor REAL sirve los ficheros del frontend");
+    // ===============================================================
+
+    // QUE PASABA
+    // ------------
+    // El servidor de verdad (tools/server.py y tools/server.mjs) NO sirve
+    // todo el proyecto: tiene una lista de recursos publicos. Los ficheros
+    // nuevos del registro de herramientas no estaban en esa lista, asi que
+    // el servidor contestaba 404 y el navegador se negaba a ejecutarlos
+    // ("Refused to execute script ... MIME type 'text/plain'").
+    //
+    // Consecuencia: la app NO ARRANCABA (se quedaba sin
+    // "attachReaccionesBlock" y sin el registro entero).
+    //
+    // Esto no lo detecto la prueba de navegador, porque las E2E usan un
+    // servidor de pruebas PERMISIVO (tests/e2e/servidor.mjs), no el de
+    // verdad. Por eso hace falta esta comprobacion.
+    //
+    // Se arrancan los dos servidores de verdad, con el REPOSITORIO como
+    // raiz, y se pide cada fichero que la pagina carga.
+    const raizReal = REPO;
+    const datosReales = fs.mkdtempSync(path.join(os.tmpdir(), "msn-ai-datos2-"));
+    let nodoReal = null;
+    let pythonReal = null;
+    let puertoNodoReal = 0;
+    let puertoPythonReal = 0;
+    try {
+      puertoNodoReal = await puertoLibre();
+      puertoPythonReal = await puertoLibre();
+      nodoReal = await arrancar("node", puertoNodoReal, raizReal, datosReales);
+      pythonReal = await arrancar("python", puertoPythonReal, raizReal, datosReales);
+
+      // Cada <script> y cada <link> que declara msn-ai.html.
+      const html = fs.readFileSync(path.join(REPO, "msn-ai.html"), "utf8");
+      const rutas = [
+        ...html.matchAll(/<script src="([^"]+)"/g),
+        ...html.matchAll(/<link[^>]+href="([^"]+)"/g),
+      ]
+        .map((m) => m[1])
+        // Con barra inicial: sin ella, la peticion es "recurso HTTP/1.1" y
+        // el servidor de Node la rechaza con un 400 (el de Python la
+        // acepta: son mas laxos).
+        .map((r) => `/${String(r).replace(/^\/+/, "")}`)
+        .filter((r) => r !== "/" && !r.startsWith("/http"));
+      check(
+        "la pagina declara varios recursos",
+        rutas.length >= 4,
+        `${rutas.length} recursos`,
+      );
+
+      for (const ruta of rutas) {
+        const enNodo = await pedirGET(puertoNodoReal, ruta);
+        const enPython = await pedirGET(puertoPythonReal, ruta);
+        check(
+          `el servidor de Node sirve ${ruta}`,
+          enNodo.estado === 200,
+          `HTTP ${enNodo.estado}`,
+        );
+        check(
+          `el servidor de Python sirve ${ruta}`,
+          enPython.estado === 200,
+          `HTTP ${enPython.estado}`,
+        );
+      }
+
+      // Y el MIME: el navegador se NEGA a ejecutar un script que no sea de
+      // JavaScript ("Refused to execute script ... MIME type").
+      const js = await pedirGET(puertoNodoReal, "/herramientas.js");
+      check(
+        "el JavaScript se sirve como JavaScript (no como texto plano)",
+        String(js.tipo || "").includes("javascript"),
+        js.tipo,
+      );
+      const jsPython = await pedirGET(puertoPythonReal, "/herramientas.js");
+      check(
+        "y tambien en el servidor de Python",
+        String(jsPython.tipo || "").includes("javascript"),
+        jsPython.tipo,
+      );
+
+      // Y lo que NO se debe servir (la lista de recursos publicos).
+      const secreto = await pedirGET(puertoNodoReal, "/tools/server.py");
+      check(
+        "el codigo del servidor NO se sirve",
+        secreto.estado === 404 || secreto.estado === 403,
+        `HTTP ${secreto.estado}`,
+      );
+    } finally {
+      for (const proceso of [nodoReal, pythonReal]) {
+        if (proceso) {
+          try {
+            proceso.kill("SIGTERM");
+          } catch {
+            /* ya estaba muerto */
+          }
+        }
+      }
+      try {
+        fs.rmSync(datosReales, { recursive: true, force: true });
+      } catch {
+        /* ya no estaba */
+      }
+    }
   } catch (error) {
     failed++;
     fallos.push("la prueba ha petado");
