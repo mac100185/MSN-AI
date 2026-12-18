@@ -1313,7 +1313,7 @@ def buscar_duckduckgo_instantanea(consulta: str, maximo: int) -> list:
         return []
     resultados: list = []
 
-    def anadir(titulo: str, url_destino: str, resumen: str) -> None:
+    def anadir(titulo: object, url_destino: object, resumen: object) -> None:
         t = str(titulo or "").strip()
         u = str(url_destino or "").strip()
         if not t or not u:
@@ -1326,7 +1326,11 @@ def buscar_duckduckgo_instantanea(consulta: str, maximo: int) -> list:
             {"titulo": t, "url": u, "snippet": str(resumen or "")[:400]}
         )
 
-    anadir(datos.get("Heading"), datos.get("AbstractURL"), datos.get("AbstractText"))
+    anadir(
+        datos.get("Heading"),
+        datos.get("AbstractURL"),
+        datos.get("AbstractText"),
+    )
     for topico in datos.get("RelatedTopics") or []:
         if len(resultados) >= maximo:
             break
