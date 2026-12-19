@@ -339,6 +339,13 @@ tests/
                                ninguna llamada se queda con "ok" a null y
                                que el sandbox de ficheros es la carpeta de
                                trabajo (workspace/)
+    qa_sala_contexto_e89.mjs (LENTA) la sala con el "num_ctx" de 4096 (el valor
+                               que el dialogo de Ajustes dejaba guardado, que
+                               es como lo encontro la QA): varias rondas con
+                               los modelos de verdad, comprobando que el
+                               mensaje del usuario llega a TODOS los
+                               participantes y que ninguno contesta "no has
+                               escrito ninguna instruccion"
     qa_ronda_e85.mjs           la ronda de QA del 16/12/2026 en WINDOWS (E85) con
                                los prompts EXACTO que mando la QA (se sacan del
                                export de chats): los chats individuales (funciones
@@ -519,7 +526,7 @@ Total de comprobaciones automáticas: **más de 1.600**.
 > **Cuántos grupos hay.** La suite tiene **107 grupos** numerados (del `1/107`
 > al `107/107`). Por defecto se ejecutan **106**: el último es la prueba contra
 > el servidor Ollama real, que solo corre con `--live`. Las E2E de navegador
-> se cuentan aparte (74 con `--e2e`, más las 18 lentas con `--e2e-all`)
+> se cuentan aparte (74 con `--e2e`, más las 19 lentas con `--e2e-all`)
 > porque no forman parte de la suite numerada.
 >
 > El runner se audita a sí mismo (`test_auditor_runner.js`): comprueba que

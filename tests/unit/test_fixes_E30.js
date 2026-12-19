@@ -329,11 +329,13 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
   );
 
   // La sala de expertos: idem.
-  const sala = src.slice(
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function"),
-    src.indexOf("MSNAI.prototype.sendToAIWithoutStreaming = async function") +
-      40000,
-  );
+  //
+  // E89: la ventana era FIJA (40 000 caracteres) y se quedaba corta en
+  // cuanto el metodo crecia (los comentarios de una correccion lo
+  // empujaron fuera del recorte y esta comprobacion fallo sin que
+  // cambiara el comportamiento). Ahora se extrae el metodo entero,
+  // contando las llaves: no depende de lo que mida.
+  const sala = extractAsyncFnSource("sendToAIWithoutStreaming");
   check(
     "la sala pide el nivel a getThinkOption",
     /this\.getThinkOption\(model, firstAttemptNumPredict, chat\)/.test(sala),
@@ -341,6 +343,11 @@ console.log("\n=== E30.6: los dos caminos usan el nivel ===");
   check(
     "la sala manda el valor en el cuerpo de la peticion",
     /attemptPayload\.think = think/.test(sala),
+  );
+  check(
+    "y la extraccion del metodo es completa (no una ventana fija)",
+    sala.includes("attemptPayload.think = think") &&
+      sala.includes("getExpertRoomSystemPrompt"),
   );
 }
 

@@ -64,14 +64,25 @@ consola):
 
 **Arreglo**:
 
-- En la nube manda el **contexto del proveedor**. El valor manual solo se
-  usa si el usuario lo ha puesto a mano (distinto del 4096 de fabrica), y
-  el dialogo de Ajustes muestra el valor real (`0` = automático) en vez de
-  un 4096 que se guarda sin querer.
+- En la nube manda el **contexto del proveedor** (E54/E55: «la restriccion de
+  contexto existe en funcion de los modelos LOCALES; en la nube no hay cache
+  KV que pagar y el limite es del proveedor»). El valor manual de «num_ctx»
+  sigue mandando cuando el usuario lo pone a mano (E1/E55: «si el usuario
+  fija el contexto a mano, manda, tambien en la nube»).
+- El **4096 de fabrica** ya no se cuela: el dialogo de Ajustes mostraba 4096
+  como si fuera el valor real y lo guardaba al pulsar «Guardar» (que es lo que
+  hizo la QA al habilitar las herramientas). La app **ya tenia** una
+  migracion que pasaba el 4096 guardado a automatico, pero al guardar los
+  ajustes el 4096 volvia a escribirse y la migracion ya no podia
+  arreglarlo. Ahora el dialogo muestra el valor real (`0` = automatico).
 - Al recortar, se **suelta primero el historial viejo** y el mensaje del
   usuario es lo **ultimo** que se toca. Y aunque haya que recortarlo,
   **nunca se deja en blanco**: se conservan al menos sus primeros 400
   caracteres (si el recorte no deja nada, se avisa en la consola).
+- El tope de **adjuntos** de la sala usa ahora el mismo contexto que el
+  prompt (antes usaba el «restringido»: con el 4096 colado, los adjuntos
+  del usuario se recortaban a 5 850 caracteres aunque el prompt tuviera el
+  contexto del proveedor).
 
 **Verificado** con los prompts EXACTO de la QA y los dos modelos de verdad
 (`gemma4:31b-cloud` y `minimax-m3.1-flash:cloud`): con el «num_ctx» de
@@ -134,10 +145,13 @@ la raiz).
   valor real, que el recorte suelte el historial antes que el mensaje del
   usuario, que el mensaje nunca se quede en blanco, que el sandbox sea
   `workspace/` y que su contenido no se versione.
-- **Dos pruebas de navegador** nuevas, con los modelos de verdad:
+- **Tres pruebas de navegador** nuevas, con los modelos de verdad:
   - `qa_sala_mensaje_usuario_e89.mjs`: la sala con el «num_ctx» de 4096 y
     varias rondas, se comprueba que **ningun** participante recibe el
     mensaje vacio.
+  - `qa_sala_contexto_e89.mjs`: lo mismo, pero con el valor guardado tal
+    cual (4096) y tres rondas seguidas: el mensaje del usuario tiene que
+    llegar **intacto** a los 19 turnos.
   - `qa_herramientas_rol_qa_e89.mjs`: **la ronda hecha COMO QA**: los tres
     prompts que mando la QA («dime si tienes acceso a herramientas», «ok,
     lista los archivos», «muestren la ruta del disco») en el chat

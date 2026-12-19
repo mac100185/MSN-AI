@@ -54,16 +54,26 @@ const {
   // ---------------------------------------------------------------
   seccion("A) con el contexto de la NUBE, el prompt NO se recorta");
 
-  // El 4096 de fabrica (el que guarda el dialogo de Ajustes) hacia que el
-  // presupuesto de la sala fuera de 2867 tokens: el prompt de la sala (con
-  // el listado de herramientas) lo pasaba de sobra y el mensaje del usuario
-  // acababa vacio.
+  // El 4096 de fabrica (el que guarda el dialogo de Ajustes) acoraba la
+  // sala a 2867 tokens de presupuesto. El diseño (E1/E55) es que el valor
+  // manual manda, asi que no se cambia esa regla: lo que se arregla es que
+  // el recorte NO pueda vaciar el mensaje del usuario (seccion B).
+  app.settings.numCtx = 0;
   const contextoAntes = app.getContextoNube("modelo-nube:cloud");
   check(
-    "el presupuesto de la sala es el del proveedor",
+    "el presupuesto de la sala (sin num_ctx manual) es el del proveedor",
     Math.floor(contextoAntes * 0.7) > 50000,
     `${Math.floor(contextoAntes * 0.7)} tokens de presupuesto`,
   );
+
+  app.settings.numCtx = 4096;
+  const contextoManual = app.getContextoNube("modelo-nube:cloud");
+  check(
+    "con un num_ctx manual, el presupuesto es el que se pidio (E1/E55)",
+    Math.floor(contextoManual * 0.7) === 2867,
+    `${Math.floor(contextoManual * 0.7)} tokens de presupuesto`,
+  );
+  app.settings.numCtx = 0;
 
   // ---------------------------------------------------------------
   seccion("B) el recorte del prompt conserva el mensaje del usuario");

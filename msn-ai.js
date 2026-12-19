@@ -11126,29 +11126,16 @@ class MSNAI {
    * @returns {number} Tokens de contexto
    */
   getContextoNube(model) {
-    // E89: el valor MANUAL de "num_ctx" NO acota el contexto de la nube.
+    // E89: en la nube manda el contexto del PROVEEDOR (E54/E55: "la
+    // restriccion de contexto existe en funcion de los modelos LOCALES; en la
+    // nube no hay cache KV que pagar y el limite es del proveedor").
     //
-    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS)
-    //
-    // ------------------------------------------------------
-    // El dialogo de Ajustes muestra 4096 como valor por defecto (es el que
-    // el usuario ve al abrirlo) y lo guarda al pulsar "Guardar". Ese valor
-    // acoraba el contexto de la SALA DE EXPERTOS a 4096 tokens, cuando el
-    // proveedor da 131 072 (o 262 144). Con la sala llena, el prompt se
-    // pasaba del presupuesto y la app recortaba el historial.
-    //
-    // Y AL RECORTAR, lo primero que se sacrificaba era el mensaje del
-    // USUARIO: el participante recibia un turno de usuario VACIO y contestaba
-    // "Parece que no has escrito ninguna instruccion en tu ultimo mensaje"
-    // (exactamente lo que reporto la QA: "no todos los llm reciben las
-    // instrucciones del usuario").
-    //
-    // Que es ahora: en la nube manda el contexto del PROVEEDOR. El valor
-    // manual solo se usa si el usuario lo ha puesto ALGO (distinto del 4096
-    // de fabrica, que es lo que se guarda al abrir y guardar los ajustes).
-    const manual = parseInt(this.settings.numCtx) || 0;
-    const manualReal = manual > 0 && manual !== 4096 ? manual : 0;
-    if (manualReal > 0) return manualReal;
+    // El valor manual, si el usuario lo ha puesto a mano, manda (E1/E55).
+    const manual =
+      typeof this.getNumCtxManual === "function"
+        ? this.getNumCtxManual()
+        : parseInt(this.settings.numCtx) || 0;
+    if (manual > 0) return manual;
     // E54: la base es el contexto RESTRINGIDO (`soloRestringido`: si no,
     // `getEffectiveContextSize` devolveria el de la nube y llamaria aqui
     // otra vez).
@@ -11161,6 +11148,20 @@ class MSNAI {
       return Math.min(declarado, topeNube);
     }
     return base;
+  }
+
+  /**
+   * E89: el "num_ctx" manual guardado, tal cual.
+   *
+   * Se expone para poder comprobar (y explicar) el valor con el que se
+   * esta calculando el contexto. El 4096 de fabrica lo trata la migracion
+   * de la carga de los ajustes (que lo pasa a automatico) y el dialogo de
+   * Ajustes (que ya no lo ofrece).
+   *
+   * @returns {number} El valor manual, o 0 si no hay ninguno
+   */
+  getNumCtxManual() {
+    return parseInt(this.settings.numCtx) || 0;
   }
 
   /**
@@ -36142,7 +36143,19 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
 
   // E37: el contexto efectivo y el tope de contenido de adjuntos se
   // calculan ANTES de mandar los adjuntos (ver el tope de abajo).
-  const ctxEfectivoSala = this.getEffectiveContextSize(model, chat.models);
+  //
+  // E89: se usa el MISMO contexto que el prompt de la sala
+  // (getRoomDebateContextSize), no el "restringido". Antes se usaba
+  // getEffectiveContextSize, que en una sala solo-nube con el 4096 de
+  // fabrica se quedaba en 4096: los adjuntos del usuario se recortaban a
+  // 5 850 caracteres aunque el prompt tuviera el contexto del proveedor.
+  // Y en una sala MIATA el getRoomDebateContextSize da el del local mas
+  // pequeno, que es lo que tiene que mandar (si no, el historial
+  // compartido no cabe en el local).
+  const ctxEfectivoSala =
+    typeof this.getRoomDebateContextSize === "function"
+      ? this.getRoomDebateContextSize(chat, model)
+      : this.getEffectiveContextSize(model, chat.models);
   const presupuestoEntradaSala = Math.floor(ctxEfectivoSala * 0.7);
   const topeAdjuntosChars = Math.floor(presupuestoEntradaSala * 0.6 * 3.4);
 
@@ -36550,25 +36563,18 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     // E89: 1) LO PRIMERO ES SOLTAR EL HISTORIAL ANTIGUO, no el mensaje del
     // usuario.
     //
-    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS)
-    //
-    // ------------------------------------------------------
-    // El recorte se hacia en este orden: primero el mensaje del USUARIO y
-    // despues el historial. Con la sala llena, el mensaje del usuario se
-    // recortaba a CERO caracteres (el exceso era mayor que su longitud) y
-    // el participante recibia un turno de usuario VACIO: contestaba
-    // "Parece que no has escrito ninguna instruccion en tu ultimo mensaje"
-    // y el usuario recibia la sensacion de que "no todos los llm recibian
-    // las instrucciones del usuario" (exactamente lo que reporto la QA).
+    // QUE PASABA (medido el 18/12/2026 en la ronda de la QA, en macOS): el
+    // recorte se hacia en este orden (primero el mensaje del USUARIO y
+    // despues el historial) y, como el exceso era mayor que su longitud, el
+    // mensaje del usuario se recortaba a CERO caracteres: el participante
+    // recibia un turno de usuario VACIO y contestaba "Parece que no has
+    // escrito ninguna instruccion en tu ultimo mensaje" (lo que reporto la
+    // QA: "no todos los llm reciben las instrucciones del usuario").
     //
     // El historial viejo es lo primero que se puede perder: el modelo ya
-    // tiene lo importante (la pregunta) y lo que el otro participante dijo
-    // hace dos rondas. Al reves, la app le quitaba al modelo PRECISAMENTE
-    // lo que necesitaba para responder.
-    //
-    // Ademas, aunque haya que recortar el mensaje del usuario, NUNCA se
-    // deja en blanco: se conserva al menos su principio (que es lo que
-    // dice lo que el usuario quiere).
+    // tiene lo importante (la pregunta). Y aunque haya que recortar el
+    // mensaje del usuario, NUNCA se deja en blanco: se conserva al menos
+    // su principio.
     const minimoAConservar = continuation ? 3 : 2;
     if (messages.length > minimoAConservar) {
       while (
@@ -36588,8 +36594,8 @@ MSNAI.prototype.sendToAIWithoutStreaming = async function (
     //
     // E89: antes se recortaba a `max(0, longitud - exceso)`, que cuando el
     // exceso era mayor que el mensaje lo dejaba VACIO. Ahora el minimo son
-    // 400 caracteres (o el mensaje entero si es mas corto): el modelo siempre
-    // recibe ALGO de lo que el usuario pidio.
+    // 400 caracteres: el modelo siempre recibe ALGO de lo que el usuario
+    // pidio.
     const ultimo = messages[messages.length - 1];
     if (ultimo && ultimo.role === "user" && ultimo.content) {
       const excesoChars = Math.ceil(excesoTokens * 3.4);
@@ -38102,7 +38108,30 @@ MSNAI.prototype.getEffectiveContextSize = function (
   siblings,
   soloRestringido = false,
 ) {
-  const manual = parseInt(this.settings.numCtx) || 0;
+  // E89: el valor MANUAL de "num_ctx" que cuenta es el que el usuario puso
+  // a CONSCIENCIA. El 4096 no cuenta: es el valor que el dialogo de Ajustes
+  // mostraba de fabrica (y que, al guardar, se colaba sin que el usuario
+  // lo eligiera).
+  // E89: el valor MANUAL manda, tal cual (asi se acordo en E1 y en E55:
+  // "si el usuario fija el contexto a mano, manda, tambien en la nube").
+  //
+  // Lo que NO se hace es dejar que el 4096 de fabrica se cuelgue: el
+  // dialogo de Ajustes lo mostrava al abrirlo y lo guardaba al pulsar
+  // "Guardar", asi que el usuario acababa con 4096 sin haberlo elegido (que
+  // es lo que hizo la QA al habilitar las herramientas). Eso se arregla en
+  // el dialogo (que ahora muestra el valor real, 0 = automatico) y en la
+  // migracion de la carga de los ajustes (que pasa el 4096 guardado a
+  // automatico).
+  //
+  // Y si aun asi se colara un 4096, el recorte del prompt ya no puede
+  // vaciar el mensaje del usuario (ver el recorte de la sala).
+  //
+  // La llamada es DEFENSIVA: este metodo tambien se extrae aislado en las
+  // pruebas unitarias (donde el metodo nuevo puede no estar montado).
+  const manual =
+    typeof this.getNumCtxManual === "function"
+      ? this.getNumCtxManual()
+      : parseInt(this.settings.numCtx) || 0;
   if (manual > 0) {
     return manual;
   }

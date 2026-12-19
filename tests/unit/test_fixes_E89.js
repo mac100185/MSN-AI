@@ -72,21 +72,34 @@ const {
   montarConDependencias(app, [
     "getEffectiveContextSize",
     "getContextoNube",
+    "getNumCtxManual",
+    "isCloudModel",
+    "isLocalModel",
   ]);
 
   // ---------------------------------------------------------------
-  seccion("A) el 4096 de fabrica NO acota el contexto de la nube");
+  seccion("A) el 4096 de fabrica no se cuela en el contexto");
 
-  // QUE PASABA: el dialogo de Ajustes muestra 4096 y lo guarda al pulsar
-  // "Guardar". Ese valor acoraba la SALA DE EXPERTOS en la nube a 4096
-  // tokens (el proveedor da 131 072). Con la sala llena, el prompt se
-  // pasaba del presupuesto y la app recortaba el historial.
+  // QUE PASABA: el dialogo de Ajustes muestra 4096 (es el valor que el
+  // usuario ve al abrirlo) y lo guarda al pulsar "Guardar". Ese valor
+  // acoraba la SALA DE EXPERTOS en la nube a 4096 tokens (el proveedor da
+  // 131 072), asi que el presupuesto de la sala se quedaba en 2 867 y el
+  // mensaje del usuario llegaba vacio a los participantes.
+  //
+  // El diseño (E1/E55) es: el valor MANUAL manda, tal cual ("si el usuario
+  // fija el contexto a mano, manda, tambien en la nube"). Lo que no puede
+  // pasar es que el 4096 de fabrica se cuele sin que el usuario lo elija.
+  //
+  // Hay tres defences:
+  //   1. la migracion de la carga de ajustes (4096 -> automatico),
+  //   2. el dialogo de Ajustes, que ahora muestra el valor real,
+  //   3. el recorte del prompt, que ya no puede vaciar el mensaje.
   app.settings.numCtx = 4096;
-  const contextoCon4096 = app.getContextoNube("modelo-nube:cloud");
   check(
-    "un num_ctx de 4096 (el de fabrica) NO acota la nube",
-    contextoCon4096 > 4096,
-    `${contextoCon4096} tokens`,
+    "el valor manual sigue mandando (E1/E55: si el usuario lo fija, se respeta)",
+    app.getEffectiveContextSize("modelo-nube:cloud", null) === 4096 &&
+      app.getContextoNube("modelo-nube:cloud") === 4096,
+    `${app.getEffectiveContextSize("modelo-nube:cloud", null)} tokens`,
   );
 
   app.settings.numCtx = 0;
@@ -96,16 +109,11 @@ const {
     contextoAuto >= 131072,
     `${contextoAuto} tokens`,
   );
-
-  // Un valor MANUAL de verdad (distinto del de fabrica) si se respeta: el
-  // usuario que lo pone a mano quiere eso.
-  app.settings.numCtx = 8192;
   check(
-    "un num_ctx puesto a mano (8192) si se respeta",
-    app.getContextoNube("modelo-nube:cloud") === 8192,
-    `${app.getContextoNube("modelo-nube:cloud")}`,
+    "y no hay recorte por el 4096 de fabrica",
+    contextoAuto > 4096,
+    `${contextoAuto} tokens`,
   );
-  app.settings.numCtx = 0;
 
   // Y el dialogo de Ajustes tiene que mostrar el valor REAL (0 = automatico),
   // no un 4096 que el usuario guarda sin querer.
@@ -116,6 +124,10 @@ const {
   check(
     "y no el 4096 de fabrica",
     !/numCtxEl\.value = this\.settings\.numCtx \|\| 4096/.test(SRC),
+  );
+  check(
+    "la migracion de la carga de ajustes sigue estando (4096 -> 0)",
+    /savedSettings\.numCtx === 4096/.test(SRC),
   );
 
   // ---------------------------------------------------------------
@@ -221,6 +233,25 @@ const {
     "GitHub tambien lo hacia (E88)",
     /function consultasAGitHub/.test(servidorJs) &&
       /def consultas_a_github/.test(servidorPy),
+  );
+
+  // ---------------------------------------------------------------
+  seccion("F) los ADJUNTOS de la sala usan el contexto del prompt");
+
+  // QUE PASABA: el tope de contenido de adjuntos de la sala se calculaba
+  // con getEffectiveContextSize (el "restringido") en vez del contexto del
+  // prompt de la sala (getRoomDebateContextSize). En una sala solo-nube con
+  // el 4096 colado, los adjuntos del usuario se recortaban a 5 850
+  // caracteres aunque el prompt tuviera el contexto del proveedor.
+  check(
+    "el tope de adjuntos usa el contexto del debate",
+    /getRoomDebateContextSize\(chat, model\)/.test(SRC),
+  );
+  check(
+    "y no el contexto restringido a secas",
+    !/const ctxEfectivoSala = this\.getEffectiveContextSize\(model, chat\.models\)/.test(
+      SRC,
+    ),
   );
 
   console.log("");
